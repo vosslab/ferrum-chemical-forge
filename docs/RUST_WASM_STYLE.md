@@ -6,6 +6,11 @@ Use this guide for Rust that ships as WebAssembly to a browser or a WASI runtime
 [RUST_STYLE.md](RUST_STYLE.md) owns Rust language and shared Cargo practice; this
 document owns the runtime contract, host adapter, and delivered artifact.
 
+For browser-facing work, consult Modern Web Guidance first. Target current stable browsers.
+Keep controls in HTML and responsive layout in CSS. Use Wasm for computation and rendering
+that needs it. Follow `docs/WEB_STYLE.md` and `docs/CSS_STYLE.md` with the website overlay.
+[Modern Web Guidance setup](https://developer.chrome.com/docs/modern-web-guidance/get-started)
+
 ## Start with the runtime contract
 
 Record the target triple, runtime, supported browsers or runtime version, crate type,
@@ -52,16 +57,30 @@ export, then broaden the host API after its contract and proof are established.
 
 ## Deliver the browser package
 
-Use the generated `wasm-bindgen` bindings as the JavaScript contract. Load the release
-package from a minimal real browser page before connecting it to a larger frontend.
-Keep generated package output separate from handwritten browser code so ownership is
-obvious.
+Use the generated `wasm-bindgen` bindings and type declarations as the JavaScript contract.
+Keep host input validation and application types at the TypeScript call site. Choose the
+`wasm-pack` output target the host can load. Use `web` for a browser-native ES module and
+`bundler` when the configured bundler supports that output. Initialize through the generated
+loader and ship its `.wasm` asset with the JavaScript. Verify the resolved URL under the actual
+site base path and serve `.wasm` as `application/wasm` for streaming. Load the release package
+over HTTP in a minimal real browser page before connecting it to a larger frontend.
+[wasm-pack output targets](https://wasm-bindgen.github.io/wasm-pack/book/commands/build.html),
+[WebAssembly streaming](https://developer.mozilla.org/en-US/docs/WebAssembly/Reference/JavaScript_interface/instantiateStreaming_static)
+
+Refresh Cargo and npm dependencies in local maintenance. When the host uses npm, install its
+reviewed lockfile with `npm ci` for the local release proof and run the package's declared checks.
+Use the TypeScript template's `./devel/update_dependencies.sh` when it owns that npm package.
 
 For Canvas or interactive rendering, use `requestAnimationFrame` as the browser
 scheduler. Keep update and rendering responsibilities explicit, use a measured frame
 budget, and record input, update, and draw timing for a fixed scene. A fixed-step
 simulation paired with time-based rendering is often a useful starting point when
 consistent simulation behavior matters.
+
+Load optional Wasm features on demand and keep the page usable while they initialize.
+If a required module fails, show an accessible error and a recovery action. Move computation
+to a worker when measurements show it blocks input. For canvas interactions, expose controls
+and essential results in semantic HTML and verify keyboard operation in the host page.
 
 Use browser developer tools, source maps, and console diagnostics while resolving
 host integration behavior. Treat browser-visible output, a rendered known result, or
