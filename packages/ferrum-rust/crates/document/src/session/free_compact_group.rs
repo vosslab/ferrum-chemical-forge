@@ -72,20 +72,28 @@ impl FreeCompactGroupPlacementCommitResultV1 {
 /// Closed refusal vocabulary for free compact-group placement.
 #[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
 pub enum FreeCompactGroupPlacementSessionErrorV1 {
+    /// The requested revision no longer identifies the live document.
     #[error("free compact-group placement revision is stale")]
     StaleRevision,
+    /// The requested digest differs from the live document content.
     #[error("free compact-group placement digest is stale")]
     StaleDigest,
+    /// The pending placement was prepared by a different document session.
     #[error("free compact-group placement belongs to another session")]
     ForeignSession,
+    /// The pending placement has already been committed or canceled.
     #[error("free compact-group placement was already consumed")]
     Consumed,
+    /// The request names a compact group other than Methyl.
     #[error("free compact-group placement supports the Methyl catalog key only")]
     UnsupportedCatalogKey,
+    /// The session could not construct the proposed durable molecule and group.
     #[error("free compact-group placement candidate could not be admitted")]
     CandidateAdmission,
+    /// The renderer could not admit the complete proposed document.
     #[error("free compact-group placement candidate could not be rendered completely")]
     RendererAdmission,
+    /// The session could not reserve identities or advance the transaction.
     #[error("free compact-group placement session conflict")]
     SessionConflict,
 }
@@ -96,6 +104,11 @@ impl DocumentSession {
     /// The pending capability intentionally exposes no precommit overlay: the accepted
     /// overlay protocol currently addresses only atoms and bonds, while this candidate
     /// contains neither. Complete-document renderer admission remains mandatory here.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a stale fence, an unsupported catalog key, or a
+    /// candidate the document session or renderer cannot admit.
     pub fn prepare_place_free_compact_group_v1(
         &mut self,
         fence: DocumentFenceV1,
@@ -145,6 +158,11 @@ impl DocumentSession {
     }
 
     /// Commit one already renderer-admitted free compact-group placement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a foreign, consumed, or stale preparation, or if
+    /// renderer admission or a deferred session effect cannot be completed.
     pub fn commit_place_free_compact_group_v1(
         &mut self,
         pending: &mut PendingPlaceFreeCompactGroupV1,
@@ -170,6 +188,10 @@ impl DocumentSession {
     }
 
     /// Cancel one pending free compact-group placement without mutating the document.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the pending placement is foreign or already consumed.
     pub fn cancel_place_free_compact_group_v1(
         &mut self,
         pending: &mut PendingPlaceFreeCompactGroupV1,

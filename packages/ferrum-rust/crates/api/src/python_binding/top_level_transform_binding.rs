@@ -16,8 +16,7 @@ use super::document_error_binding::document_object_id as parse_document_object_i
     hash,
     module = "ferrum_chem",
     name = "DocumentTopLevelRootKindV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyDocumentTopLevelRootKindV1 {
@@ -53,8 +52,7 @@ impl From<PyDocumentTopLevelRootKindV1> for TopLevelRootKindV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentTopLevelRootSelectorV1",
-    skip_from_py_object
+    name = "DocumentTopLevelRootSelectorV1"
 )]
 #[derive(Clone)]
 pub(crate) struct PyDocumentTopLevelRootSelectorV1 {
@@ -90,8 +88,7 @@ impl PyDocumentTopLevelRootSelectorV1 {
     hash,
     module = "ferrum_chem",
     name = "DocumentTopLevelAlignmentV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyDocumentTopLevelAlignmentV1 {
@@ -109,8 +106,7 @@ pub(crate) enum PyDocumentTopLevelAlignmentV1 {
     hash,
     module = "ferrum_chem",
     name = "DocumentTopLevelMirrorV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyDocumentTopLevelMirrorV1 {

@@ -86,6 +86,11 @@ impl DirectGlycosidicHaworthLayoutV1 {
 }
 
 /// Lay out two validated rings around their exterior oxygen with a fixed local convention.
+///
+/// # Errors
+///
+/// Returns an error for a nonfinite or nonpositive scale, missing or invalid
+/// layout facts, or ring geometry that cannot be positioned around the bridge.
 pub fn layout_direct_glycosidic_haworth_v1(
     request: &DirectGlycosidicHaworthLayoutRequestV1,
 ) -> Result<DirectGlycosidicHaworthLayoutV1, HaworthError> {

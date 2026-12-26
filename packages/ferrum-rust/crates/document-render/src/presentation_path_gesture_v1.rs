@@ -10,8 +10,9 @@ use ferrum_document::{
 use ferrum_render::{RenderPaintV3, Rgb24};
 use thiserror::Error;
 
-use super::require_fence;
+use crate::presentation_gesture_fence;
 
+/// Stroke and optional fill resolved from the document standard at gesture start.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PresentationPathAppearanceV1 {
     stroke_paint: RenderPaintV3,
@@ -19,22 +20,25 @@ pub struct PresentationPathAppearanceV1 {
     fill_paint: Option<RenderPaintV3>,
 }
 impl PresentationPathAppearanceV1 {
+    /// Return the stroke paint selected for the path preview.
     #[must_use]
     pub const fn stroke_paint(&self) -> &RenderPaintV3 {
         &self.stroke_paint
     }
+    /// Return the resolved stroke width in scene points.
     #[must_use]
     pub fn stroke_width(&self) -> f64 {
         self.stroke_width.value()
     }
+    /// Return the resolved opaque fill when the standard supplies one.
     #[must_use]
     pub fn fill_paint(&self) -> Option<&RenderPaintV3> {
         self.fill_paint.as_ref()
     }
 }
 
-#[derive(Debug)]
 /// Opaque, session-fenced candidate for one incremental presentation path.
+#[derive(Debug)]
 pub struct PresentationPathRenderGestureV1 {
     capability: AuthoringCapabilityV1,
     fence: DocumentFenceV1,
@@ -59,16 +63,20 @@ pub struct PresentationPathProgressV1 {
 }
 
 impl PresentationPathProgressV1 {
+    /// Return the number of distinct vertices accepted into the candidate.
     #[must_use]
     pub const fn accepted_points(self) -> usize {
         self.accepted_points
     }
 
+    /// Return the minimum vertex count for the path family.
     #[must_use]
     pub const fn minimum_points(self) -> usize {
         self.minimum_points
     }
 
+    /// Return whether enough vertices were accepted to attempt preparation. Further
+    /// geometry checks run when constructing the preview.
     #[must_use]
     pub const fn can_prepare(self) -> bool {
         self.accepted_points >= self.minimum_points
@@ -93,59 +101,86 @@ impl PresentationPathOverlayV1 {
         &self.appearance
     }
 
+    /// Borrow the accepted vertices in authoring order.
     #[must_use]
     pub fn accepted_points(&self) -> &[PresentationGesturePoint2V1] {
         &self.points
     }
 
+    /// Return the optional display-only cursor point.
     #[must_use]
     pub const fn hover(&self) -> Option<PresentationGesturePoint2V1> {
         self.hover
     }
 
+    /// Borrow the validated path once enough accepted points are available.
     #[must_use]
     pub fn path(&self) -> Option<&PresentationPathGestureV1> {
         self.path.as_ref()
     }
 }
+/// Stable incremental-path failure categories for caller recovery.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PresentationPathRenderCategoryV1 {
+    /// The source revision or digest has changed.
     StaleSnapshot,
+    /// The gesture belongs to a different document session.
     ForeignSession,
+    /// The overlay was issued for different candidate facts.
     MismatchedPreview,
+    /// The one-use authorization has already been redeemed.
     Consumed,
+    /// The cancellation boundary reports an unchanged document.
     Cancelled,
+    /// The point set fails the authoring geometry contract.
     InvalidGeometry,
+    /// The renderer could not resolve preview appearance.
     RenderPreparation,
+    /// The document session rejected the transaction.
     SessionConflict,
 }
+/// Caller actions for incremental-path authoring failures.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PresentationPathRenderRecoveryV1 {
+    /// Refresh the snapshot and begin a fresh path gesture.
     RefreshAndRestart,
+    /// Adjust the candidate vertices to satisfy the path geometry.
     ChangeGeometry,
+    /// Keep the requested path within the supported vertex limit.
     ReduceRequest,
+    /// Clear the failed or cancelled preview and leave the document as it is.
     DocumentUnchanged,
 }
+/// Failure while capturing, previewing, or resolving an incremental path gesture.
 #[derive(Clone, Debug, Error, PartialEq)]
 pub enum PresentationPathRenderErrorV1 {
+    /// The source revision or digest has changed or cannot be checked.
     #[error("presentation path gesture snapshot is stale")]
     StaleSnapshot,
+    /// The receiving session differs from the gesture issuer.
     #[error("presentation path gesture belongs to another document session")]
     ForeignSession,
+    /// The fence, kind, appearance, or accepted points differ from the overlay.
     #[error("presentation path preview belongs to another gesture")]
     MismatchedPreview,
+    /// The one-use authorization has already been redeemed.
     #[error("presentation path gesture was already committed")]
     Consumed,
+    /// The caller cancelled before any document transition.
     #[error("presentation path gesture was cancelled without changing the document")]
     Cancelled,
+    /// The geometry or resource limit was rejected by the document path contract.
     #[error("{0}")]
     InvalidGeometry(PresentationPathGestureErrorV1),
+    /// Preview appearance could not be resolved from the source snapshot.
     #[error("presentation path candidate could not be rendered for preview")]
     RenderPreparation,
+    /// The document session rejected the gesture transaction.
     #[error("presentation path commit was rejected by the document session")]
     SessionConflict,
 }
 impl PresentationPathRenderErrorV1 {
+    /// Return the stable classification without inspecting the geometry error detail.
     #[must_use]
     pub const fn category(&self) -> PresentationPathRenderCategoryV1 {
         match self {
@@ -159,6 +194,7 @@ impl PresentationPathRenderErrorV1 {
             Self::SessionConflict => PresentationPathRenderCategoryV1::SessionConflict,
         }
     }
+    /// Return the supported recovery action, including the vertex-limit case.
     #[must_use]
     pub const fn recovery(&self) -> PresentationPathRenderRecoveryV1 {
         match self {
@@ -179,13 +215,20 @@ impl PresentationPathRenderErrorV1 {
 
 /// Begin a session-fenced incremental path from one current document snapshot.
 ///
-/// The returned opaque handle is accepted only by the issuing session.
+/// Document preparation checks that the authoring capability came from the
+/// receiving session.
+///
+/// # Errors
+///
+/// Returns an error when the fence cannot be checked against the current
+/// snapshot or when the document standard cannot supply a valid appearance.
 pub fn begin_presentation_path_gesture_v1(
     session: &DocumentSession,
     fence: DocumentFenceV1,
     kind: PresentationPathKindV1,
 ) -> Result<PresentationPathRenderGestureV1, PresentationPathRenderErrorV1> {
-    require_fence(session, fence).map_err(|_| PresentationPathRenderErrorV1::StaleSnapshot)?;
+    presentation_gesture_fence::require_fence(session, fence)
+        .map_err(|_| PresentationPathRenderErrorV1::StaleSnapshot)?;
     Ok(PresentationPathRenderGestureV1 {
         capability: session.issue_authoring_capability_v1(),
         fence,
@@ -196,12 +239,17 @@ pub fn begin_presentation_path_gesture_v1(
 }
 
 /// Add exactly one finite scene point to an opaque candidate.
+///
+/// # Errors
+///
+/// Returns an error for a stale fence, a repeated point, or a candidate already
+/// at the vertex limit. The accepted vertex list is preserved on failure.
 pub fn add_presentation_path_gesture_point_v1(
     session: &DocumentSession,
     gesture: &mut PresentationPathRenderGestureV1,
     point: PresentationGesturePoint2V1,
 ) -> Result<PresentationPathProgressV1, PresentationPathRenderErrorV1> {
-    require_fence(session, gesture.fence)
+    presentation_gesture_fence::require_fence(session, gesture.fence)
         .map_err(|_| PresentationPathRenderErrorV1::StaleSnapshot)?;
     if gesture.points.len() >= PRESENTATION_PATH_MAXIMUM_POINTS_V1 {
         return Err(PresentationPathRenderErrorV1::InvalidGeometry(
@@ -218,12 +266,17 @@ pub fn add_presentation_path_gesture_point_v1(
 }
 
 /// Derive immutable display geometry from accepted vertices and one optional hover point.
+///
+/// # Errors
+///
+/// Returns an error for a stale fence, a hover point equal to an accepted
+/// vertex, or invalid geometry in a path with enough accepted vertices.
 pub fn preview_incremental_presentation_path_gesture_v1(
     session: &DocumentSession,
     gesture: &PresentationPathRenderGestureV1,
     hover: Option<PresentationGesturePoint2V1>,
 ) -> Result<PresentationPathOverlayV1, PresentationPathRenderErrorV1> {
-    require_fence(session, gesture.fence)
+    presentation_gesture_fence::require_fence(session, gesture.fence)
         .map_err(|_| PresentationPathRenderErrorV1::StaleSnapshot)?;
     if hover.is_some_and(|point| gesture.points.contains(&point)) {
         return Err(PresentationPathRenderErrorV1::InvalidGeometry(
@@ -247,11 +300,16 @@ pub fn preview_incremental_presentation_path_gesture_v1(
 
 /// Cancel before preparation by dropping the move-only gesture; this compatibility
 /// boundary reports that no document transition occurred.
+///
+/// # Errors
+///
+/// Returns the cancellation status as [PresentationPathRenderErrorV1::Cancelled]
+/// after validating the fence, or a stale-snapshot error if the fence check fails.
 pub fn cancel_presentation_path_gesture_v1(
     session: &DocumentSession,
     gesture: &PresentationPathRenderGestureV1,
 ) -> Result<(), PresentationPathRenderErrorV1> {
-    require_fence(session, gesture.fence)
+    presentation_gesture_fence::require_fence(session, gesture.fence)
         .map_err(|_| PresentationPathRenderErrorV1::StaleSnapshot)?;
     Err(PresentationPathRenderErrorV1::Cancelled)
 }
@@ -259,6 +317,11 @@ pub fn cancel_presentation_path_gesture_v1(
 /// Resolve a Rust-issued overlay into a generic document-transition request without mutation.
 ///
 /// Generic document APIs own preparation and commit.
+///
+/// # Errors
+///
+/// Returns an error if the overlay differs from the gesture, the fence is stale,
+/// or the overlay lacks enough accepted vertices for the required path.
 pub fn resolve_incremental_presentation_path_gesture_v1(
     session: &DocumentSession,
     gesture: PresentationPathRenderGestureV1,
@@ -271,7 +334,7 @@ pub fn resolve_incremental_presentation_path_gesture_v1(
     {
         return Err(PresentationPathRenderErrorV1::MismatchedPreview);
     }
-    require_fence(session, gesture.fence)
+    presentation_gesture_fence::require_fence(session, gesture.fence)
         .map_err(|_| PresentationPathRenderErrorV1::StaleSnapshot)?;
     let path = overlay
         .path

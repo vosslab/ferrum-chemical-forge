@@ -16,7 +16,9 @@ pub struct PendingLinearFormConvertV1 {
 
 /// The complete outcome of classifying one native linear-form request.
 pub enum PreparedLinearFormConvertResultV1 {
+    /// The request left the document unchanged. The result observes the current state.
     NoChange(Box<SessionOperationResultV1>),
+    /// The request produced an admitted candidate awaiting commit.
     Pending(Box<PendingLinearFormConvertV1>),
 }
 
@@ -41,6 +43,7 @@ impl std::fmt::Debug for PendingLinearFormConvertV1 {
 }
 
 impl PendingLinearFormConvertV1 {
+    /// Return the persistent ID of the fragment the conversion will create or repair.
     #[must_use]
     pub fn fragment_id(&self) -> &PersistentId {
         &self.fragment_id
@@ -49,6 +52,11 @@ impl PendingLinearFormConvertV1 {
 
 impl DocumentSession {
     /// Classify and prepare one exact selected-atom native linear-form conversion.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a stale revision, an empty or invalid atom selection,
+    /// or a conversion the session or renderer cannot admit.
     pub fn prepare_convert_linear_form_v1(
         &mut self,
         expected_revision: u64,
@@ -117,6 +125,11 @@ impl DocumentSession {
     }
 
     /// Commit a prepared native linear-form conversion exactly once.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a stale or mismatched revision, a consumed
+    /// or foreign preparation, or renderer refusal.
     pub fn commit_convert_linear_form_v1(
         &mut self,
         expected_revision: u64,

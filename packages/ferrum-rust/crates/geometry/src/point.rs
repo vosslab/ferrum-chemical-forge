@@ -20,6 +20,10 @@ pub struct Point2 {
 
 impl Point2 {
     /// Creates a finite point.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GeometryError::NonFiniteCoordinate`] for NaN or infinity.
     pub fn new(x: f64, y: f64) -> Result<Self, GeometryError> {
         if !x.is_finite() || !y.is_finite() {
             return Err(GeometryError::NonFiniteCoordinate);
@@ -48,11 +52,18 @@ impl Point2 {
     }
 
     /// Computes Euclidean distance.
+    ///
+    /// Returns infinity if the distance exceeds the finite `f64` range.
     pub fn distance_to(self, other: Self) -> f64 {
         (self - other).length()
     }
 
     /// Returns this point translated by a scaled finite vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GeometryError::NonFiniteCoordinate`] if the scale or a
+    /// calculated coordinate is NaN or infinite.
     pub fn offset(self, vector: Vector2, scale: f64) -> Result<Self, GeometryError> {
         if !scale.is_finite() {
             return Err(GeometryError::NonFiniteCoordinate);
@@ -92,6 +103,10 @@ pub struct Vector2 {
 
 impl Vector2 {
     /// Creates a finite displacement.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GeometryError::NonFiniteCoordinate`] for NaN or infinity.
     pub fn new(x: f64, y: f64) -> Result<Self, GeometryError> {
         if !x.is_finite() || !y.is_finite() {
             return Err(GeometryError::NonFiniteCoordinate);
@@ -174,7 +189,12 @@ pub enum GeometryError {
     EmptyCoordinateSet,
     /// A bond refers to an atom position that was not supplied.
     #[error("bond endpoint {index} is outside the coordinate array of length {len}")]
-    BondIndexOutOfBounds { index: usize, len: usize },
+    BondIndexOutOfBounds {
+        /// Zero-based atom index requested by the bond endpoint.
+        index: usize,
+        /// Number of supplied atom coordinates.
+        len: usize,
+    },
     /// A depicted bond joins two coincident source coordinates.
     #[error("molecule placement requires every depicted bond to have positive length")]
     ZeroLengthBond,

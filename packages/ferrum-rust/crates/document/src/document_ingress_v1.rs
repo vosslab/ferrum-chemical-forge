@@ -17,6 +17,8 @@ use crate::{
     CdsvgExtractionError, DocumentSession, DocumentSessionError, TypedDocument, TypedDocumentError,
     XmlInputBudgetV1, XmlInputError, extract_cdml_from_svg_with_budget,
 };
+use rustix::fs::{Mode, OFlags};
+use rustix::io::Errno;
 use thiserror::Error;
 
 /// Complete CDML resource policy selected by the ingress owner.
@@ -67,7 +69,7 @@ pub enum SourcePolicyErrorV1 {
     /// The requested local path was a symlink before it was opened.
     #[error("local document ingress does not accept symlink paths")]
     Symlink,
-    /// The opened local handle was not a regular file.
+    /// The local path or opened handle was not a regular file.
     #[error("local document ingress requires a regular file")]
     NonRegularFile,
 }
@@ -200,8 +202,8 @@ pub fn load_document_reader_with_budget(
 
 /// Admit one non-symlink regular local file as CDML or CD-SVG under an explicit budget.
 ///
-/// This is a normal desktop-file policy, not a claim of a race-free privileged-file API: portable
-/// `std` must inspect the path before open. The opened handle is independently checked regular.
+/// The final path component is opened without following symlinks. The file
+/// type is checked both before and after a nonblocking open.
 pub fn load_document_file_with_budget(
     path: &Path,
     format: DocumentIngressFormatV1,
@@ -269,9 +271,29 @@ fn open_regular_file(
             reason: SourcePolicyErrorV1::Symlink,
         });
     }
-    let file = File::open(path).map_err(|source| DocumentIngressErrorV1::Read {
-        origin: origin.clone(),
-        source,
+    if !metadata.is_file() {
+        return Err(DocumentIngressErrorV1::SourcePolicy {
+            origin: origin.clone(),
+            reason: SourcePolicyErrorV1::NonRegularFile,
+        });
+    }
+    let file = rustix::fs::open(
+        path,
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map(File::from)
+    .map_err(|source| {
+        if source == Errno::LOOP {
+            return DocumentIngressErrorV1::SourcePolicy {
+                origin: origin.clone(),
+                reason: SourcePolicyErrorV1::Symlink,
+            };
+        }
+        DocumentIngressErrorV1::Read {
+            origin: origin.clone(),
+            source: source.into(),
+        }
     })?;
     let opened = file
         .metadata()

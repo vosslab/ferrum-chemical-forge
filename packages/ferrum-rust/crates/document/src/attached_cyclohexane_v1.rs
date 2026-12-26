@@ -39,6 +39,11 @@ pub struct AttachedCyclohexaneReleaseV1 {
 }
 
 impl AttachedCyclohexaneReleaseV1 {
+    /// Record the pointer release point in the document's y-down coordinate system.
+    ///
+    /// # Errors
+    ///
+    /// Returns `InvalidPose` if either coordinate is non-finite.
     pub fn new(x: f64, y: f64) -> Result<Self, AttachedCyclohexaneErrorV1> {
         if !x.is_finite() || !y.is_finite() {
             return Err(AttachedCyclohexaneErrorV1::InvalidPose);
@@ -96,8 +101,10 @@ impl AttachedCyclohexaneBondV1 {
 /// Refusal before identity allocation or session mutation.
 #[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
 pub enum AttachedCyclohexaneErrorV1 {
+    /// The anchor does not satisfy the atom and incident-bond rules for the shared ring vertex.
     #[error("cyclohexane attachment anchor is ineligible")]
     IneligibleAnchor,
+    /// The release point and anchor cannot produce valid ring geometry.
     #[error("cyclohexane attachment pose is invalid")]
     InvalidPose,
 }

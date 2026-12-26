@@ -26,8 +26,7 @@ create_exception!(
     hash,
     module = "ferrum_chem",
     name = "FreeCompactGroupPlacementCategoryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyFreeCompactGroupPlacementCategoryV1 {
@@ -58,8 +57,7 @@ pub(crate) struct PyPendingPlaceFreeCompactGroupV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "FreeCompactGroupPlacementCommitFactsV1",
-    skip_from_py_object
+    name = "FreeCompactGroupPlacementCommitFactsV1"
 )]
 pub(crate) struct PyFreeCompactGroupPlacementCommitFactsV1 {
     #[pyo3(get)]

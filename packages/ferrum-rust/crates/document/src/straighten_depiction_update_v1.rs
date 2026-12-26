@@ -117,12 +117,16 @@ impl PreparedStraightenDepictionsV1 {
 /// Preparation failure before a session can issue a straightening result.
 #[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
 pub enum StraightenDepictionUpdateV1Error {
+    /// The request selected no molecule roots.
     #[error("whole-depiction straightening requires at least one molecule")]
     EmptyMolecules,
+    /// The request selected the same molecule more than once.
     #[error("whole-depiction straightening molecule targets must be unique")]
     DuplicateMolecule,
+    /// The result lacks a complete, matching set of source and calculated coordinates.
     #[error("whole-depiction straightening requires complete finite atom positions")]
     InvalidPositions,
+    /// The calculated rotation is not finite.
     #[error("whole-depiction straightening produced an invalid rotation")]
     InvalidRotation,
 }

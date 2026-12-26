@@ -25,8 +25,7 @@ create_exception!(
     hash,
     module = "ferrum_chem",
     name = "CurvedElectronArrowGestureCategoryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyCurvedElectronArrowGestureCategoryV1 {
@@ -48,8 +47,7 @@ enum PyCurvedElectronArrowGestureCategoryV1 {
     hash,
     module = "ferrum_chem",
     name = "CurvedElectronArrowGestureRecoveryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyCurvedElectronArrowGestureRecoveryV1 {

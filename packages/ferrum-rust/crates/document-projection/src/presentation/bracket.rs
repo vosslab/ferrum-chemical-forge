@@ -26,6 +26,11 @@ impl<'de> Deserialize<'de> for BracketPairProjectionV1 {
 
 impl BracketPairProjectionV1 {
     /// Construct one validated durable left/right bracket pair.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PresentationStackProjectionV1Error::InvalidBracketPair`] if
+    /// both sides name the same durable object.
     pub fn try_new(
         members: [DocumentObjectIdV1; 2],
         style: PresentationBracketStyleV1,

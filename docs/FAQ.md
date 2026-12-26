@@ -46,13 +46,12 @@ publication rules.
 
 ## Why does the repository include Atkinson Hyperlegible Mono?
 
-Ferrum vendors the official Atkinson Hyperlegible Next and Mono families with
-their provenance and license records. The current molecule-label role is not
-Mono: Rust selects the vendored proportional Atkinson Hyperlegible Next Regular
-resource by exact bytes, and Qt replays that issued choice without system-font
-discovery or substitution. The Mono files are vendored assets, not a desktop
-preference or an alternative molecule-label default. See
-[PROVENANCE.md](PROVENANCE.md) for the selected resource and font catalog.
+Atkinson Hyperlegible Mono Regular keeps columns aligned in the Molecule Report
+and Atom Oxidation State detail views. Rust verifies the bundled Mono face
+before Qt registers it. Chemical labels use the verified proportional Atkinson
+Hyperlegible Next Regular face and Rust-issued glyph positions. Both font
+families ship with their license and source records. See
+[PROVENANCE.md](PROVENANCE.md) for the selected resources and font catalog.
 
 ## How are Wavy, Bold, and Dashed CDXML bonds imported?
 
@@ -86,5 +85,5 @@ No. Ferrum is a local-checkout, pre-alpha build, not a released desktop
 distribution. Local automated Rust, PyO3, Qt, and end-to-end evidence covers
 bounded behavior, but full migration parity, human desktop/accessibility
 acceptance, remote CI, and release-artifact validation remain open. The
-supported local route is macOS arm64 with Rust 1.97.1 or newer and Python 3.12;
+supported local route is macOS arm64 with Rust 1.101.0 or newer and Python 3.12;
 [INSTALL.md](INSTALL.md) defines the exact build and runtime environment.

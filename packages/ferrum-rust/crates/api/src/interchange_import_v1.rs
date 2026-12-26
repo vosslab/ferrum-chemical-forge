@@ -34,7 +34,9 @@ const INTERCHANGE_IMPORT_MAX_RESPONSE_BYTES_V1: usize = 1_048_576;
 #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InterchangeOperationV1 {
+    /// Decode the source and convert its molecular records to another interchange format.
     ChemistryConvert,
+    /// Create a new Ferrum document from the source records.
     DocumentImportNew,
 }
 
@@ -46,6 +48,7 @@ pub struct InterchangeOperationRefusalV1 {
 }
 
 impl InterchangeOperationRefusalV1 {
+    /// Record the requested operation and the options the resolved descriptor supports.
     #[must_use]
     pub const fn new(
         requested_operation: InterchangeOperationV1,
@@ -57,16 +60,19 @@ impl InterchangeOperationRefusalV1 {
         }
     }
 
+    /// Return the operation the caller requested from the descriptor.
     #[must_use]
     pub const fn requested_operation(self) -> InterchangeOperationV1 {
         self.requested_operation
     }
 
+    /// Return the operations advertised by the resolved input descriptor.
     #[must_use]
     pub const fn supported_operations(self) -> &'static [InterchangeOperationV1] {
         self.supported_operations
     }
 
+    /// Return the CLI guidance for the refused operation.
     #[must_use]
     pub const fn recovery_message(self) -> &'static str {
         match self.requested_operation {
@@ -84,6 +90,7 @@ impl InterchangeOperationRefusalV1 {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InterchangeCompressionPolicyV1 {
+    /// Require uncompressed source bytes at ingress.
     Forbidden,
 }
 
@@ -91,6 +98,7 @@ pub enum InterchangeCompressionPolicyV1 {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InterchangeSemanticLossPolicyV1 {
+    /// Refuse a source containing semantic facts the profile cannot represent.
     RejectUnrepresentedSemantics,
 }
 
@@ -101,8 +109,11 @@ pub enum InterchangeSemanticLossPolicyV1 {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InterchangeDecoderKeyV1 {
+    /// Decode the supported CML and CML2 simple-molecule subset.
     CmlSimpleMolecule,
+    /// Decode the supported ChemDraw XML simple-molecule subset.
     CdxmlSimpleMolecule,
+    /// Decode a bounded Structure Data File through the native chemistry runtime.
     Sdf,
 }
 
@@ -110,11 +121,14 @@ pub enum InterchangeDecoderKeyV1 {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InterchangeRuntimeRequirementV1 {
+    /// The capability can execute without loading the native chemistry runtime.
     RuntimeFree,
+    /// The capability needs an admitted native chemistry runtime.
     RuntimeRequired,
 }
 
 impl InterchangeRuntimeRequirementV1 {
+    /// Return whether the resolved capability needs the native chemistry runtime.
     #[must_use]
     pub const fn requires_chemistry_runtime(self) -> bool {
         matches!(self, Self::RuntimeRequired)
@@ -129,6 +143,7 @@ pub struct ConversionInputProfileV1 {
 }
 
 impl ConversionInputProfileV1 {
+    /// Pair a decoder's source byte ceiling with its runtime requirement.
     #[must_use]
     pub const fn new(
         max_source_bytes: usize,
@@ -140,11 +155,13 @@ impl ConversionInputProfileV1 {
         }
     }
 
+    /// Return the input byte ceiling imposed by this conversion profile.
     #[must_use]
     pub const fn max_source_bytes(self) -> usize {
         self.max_source_bytes
     }
 
+    /// Return whether decoding this input requires the native chemistry runtime.
     #[must_use]
     pub const fn runtime_requirement(self) -> InterchangeRuntimeRequirementV1 {
         self.runtime_requirement
@@ -159,6 +176,7 @@ pub struct ConversionExecutionProfileV1 {
 }
 
 impl ConversionExecutionProfileV1 {
+    /// Keep the input's byte ceiling and require the runtime if either end needs it.
     #[must_use]
     pub const fn join(
         input: ConversionInputProfileV1,
@@ -177,11 +195,13 @@ impl ConversionExecutionProfileV1 {
         }
     }
 
+    /// Return the source byte ceiling that applies before this conversion executes.
     #[must_use]
     pub const fn max_source_bytes(self) -> usize {
         self.max_source_bytes
     }
 
+    /// Return whether decoding or encoding requires the native chemistry runtime.
     #[must_use]
     pub const fn requires_chemistry_runtime(self) -> bool {
         self.runtime_requirement.requires_chemistry_runtime()
@@ -196,6 +216,7 @@ pub struct InterchangeImportLimitsV1 {
 }
 
 impl InterchangeImportLimitsV1 {
+    /// Set the separate bounds for source text and the complete import response.
     #[must_use]
     pub const fn new(max_source_bytes: usize, max_response_bytes: usize) -> Self {
         Self {
@@ -204,11 +225,13 @@ impl InterchangeImportLimitsV1 {
         }
     }
 
+    /// Return the maximum source ingress size in bytes.
     #[must_use]
     pub const fn max_source_bytes(self) -> usize {
         self.max_source_bytes
     }
 
+    /// Return the maximum complete response size in bytes.
     #[must_use]
     pub const fn max_response_bytes(self) -> usize {
         self.max_response_bytes
@@ -237,51 +260,63 @@ pub struct InterchangeFormatDescriptorV1 {
 }
 
 impl InterchangeFormatDescriptorV1 {
+    /// Return the primary lower-case registry name for the format.
     #[must_use]
     pub const fn canonical_name(&self) -> &'static str {
         self.canonical_name
     }
 
+    /// Return the human-readable name for CLI and desktop format lists.
     #[must_use]
     pub const fn display_name(&self) -> &'static str {
         self.display_name
     }
+    /// Return the exact public identifier for this interchange format.
     #[must_use]
     pub const fn format_id(&self) -> &'static str {
         self.format_id
     }
+    /// Return the exact profile identity used to admit and interpret the source.
     #[must_use]
     pub const fn profile_id(&self) -> &'static str {
         self.profile_id
     }
+    /// Return the accepted lower-case aliases for explicit input selection.
     #[must_use]
     pub const fn input_aliases(&self) -> &'static [&'static str] {
         self.input_aliases
     }
+    /// Return the dotted lower-case extensions advertised for this input.
     #[must_use]
     pub const fn input_suffixes(&self) -> &'static [&'static str] {
         self.input_suffixes
     }
+    /// Return the supported operations for this input format.
     #[must_use]
     pub const fn operations(&self) -> &'static [InterchangeOperationV1] {
         self.operations
     }
+    /// Return whether this descriptor admits the requested operation.
     #[must_use]
     pub fn supports_operation(&self, operation: InterchangeOperationV1) -> bool {
         self.operations.contains(&operation)
     }
+    /// Return the output suffixes declared by this descriptor, if any.
     #[must_use]
     pub const fn output_suffixes(&self) -> &'static [&'static str] {
         self.output_suffixes
     }
+    /// Return the policy the transport must apply to compressed input.
     #[must_use]
     pub const fn compression(&self) -> InterchangeCompressionPolicyV1 {
         self.compression
     }
+    /// Return how the decoder handles source facts outside its profile.
     #[must_use]
     pub const fn semantic_loss_policy(&self) -> InterchangeSemanticLossPolicyV1 {
         self.semantic_loss_policy
     }
+    /// Return the registered decoder to use for this descriptor.
     #[must_use]
     pub const fn decoder(&self) -> InterchangeDecoderKeyV1 {
         self.decoder
@@ -293,10 +328,12 @@ impl InterchangeFormatDescriptorV1 {
     ) -> Option<crate::InterchangeGraphInspectionProfileV1> {
         self.graph_inspection_profile
     }
+    /// Return maximum sizes for source ingress and the final import response.
     #[must_use]
     pub const fn limits(&self) -> InterchangeImportLimitsV1 {
         self.limits
     }
+    /// Return the conversion input profile when conversion is supported.
     #[must_use]
     pub const fn conversion_profile(&self) -> Option<ConversionInputProfileV1> {
         self.conversion_profile
@@ -391,6 +428,10 @@ impl InterchangeFormatRegistryV1 {
     }
 
     /// Resolve one exact lower-case input alias without guessing or suffix fallback.
+    ///
+    /// # Errors
+    ///
+    /// Returns `FormatAliasUnsupported` if the registry does not list the alias.
     pub fn lookup_input_alias(
         alias: &str,
     ) -> Result<&'static InterchangeFormatDescriptorV1, InterchangeImportRefusalV1> {
@@ -405,6 +446,10 @@ impl InterchangeFormatRegistryV1 {
     }
 
     /// Resolve one exact lower-case suffix without filename inference.
+    ///
+    /// # Errors
+    ///
+    /// Returns `FormatAliasUnsupported` if the registry does not list the suffix.
     pub fn lookup_input_suffix(
         suffix: &str,
     ) -> Result<&'static InterchangeFormatDescriptorV1, InterchangeImportRefusalV1> {
@@ -419,6 +464,10 @@ impl InterchangeFormatRegistryV1 {
     }
 
     /// Prove the API descriptor exactly joins the chemistry profile and document targets.
+    ///
+    /// # Errors
+    ///
+    /// Returns `InternalFailure` if any descriptor disagrees with its owner contract.
     pub fn validate_exact_join() -> Result<(), InterchangeImportRefusalV1> {
         let document_import_and_chemistry_convert = [
             InterchangeOperationV1::DocumentImportNew,
@@ -496,11 +545,17 @@ impl InterchangeFormatRegistryV1 {
 #[derive(Clone, Copy, Debug, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InterchangeImportRefusalCategoryV1 {
+    /// The source could not be decoded or its graph did not validate.
     ConversionFailed,
+    /// The source's syntax, profile, facts, or requested direction are outside support.
     ConversionUnsupported,
+    /// A source, structure, or response budget was exceeded.
     ResourceLimit,
+    /// The decoded candidate could not become an admitted Ferrum document.
     DocumentAdmissionFailed,
+    /// The destination fence or live receipt cannot authorize the operation.
     StaleDocument,
+    /// The required native chemistry capability is unavailable.
     ChemistryUnavailable,
 }
 
@@ -508,11 +563,17 @@ pub enum InterchangeImportRefusalCategoryV1 {
 #[derive(Clone, Copy, Debug, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InterchangeImportRecoveryV1 {
+    /// Provide source data in a valid supported interchange format.
     ChooseSupportedFormat,
+    /// Remove unsupported input features or choose a supported profile and direction.
     RemoveUnsupportedFeatures,
+    /// Reduce the source or requested result to fit the applicable bounds.
     ReduceInput,
+    /// Retry document admission or report a persistent problem.
     RetryOrReportProblem,
+    /// Refresh the live document or receipt before retrying.
     ReopenOrRetry,
+    /// Supply the native chemistry runtime required by this profile.
     InstallChemistryRuntime,
 }
 
@@ -521,61 +582,117 @@ pub enum InterchangeImportRecoveryV1 {
 #[allow(clippy::enum_variant_names)]
 #[serde(rename_all = "snake_case")]
 pub enum InterchangeImportRefusalReasonV1 {
+    /// The source bytes do not decode as UTF-8.
     InvalidUtf8,
+    /// The source is not well-formed XML.
     InvalidXml,
+    /// The XML declaration is malformed or declares an unsupported encoding or version.
     InvalidXmlDeclaration,
+    /// The source contains text in a position requiring structure.
     UnexpectedXmlText,
+    /// The source contains an XML node outside the admitted structure.
     UnexpectedXmlNode,
+    /// An authored scalar value does not parse in the profile.
     InvalidScalar,
+    /// A coordinate has an invalid lexical representation.
     InvalidCoordinate,
+    /// A coordinate evaluates to an infinity or NaN.
     CoordinateNotFinite,
+    /// A finite coordinate exceeds the profile's allowed range.
     CoordinateOutOfRange,
+    /// Source identifiers repeat where the profile requires unique IDs.
     DuplicateSourceId,
+    /// Two source atoms have the same ID in a molecule.
     DuplicateAtomId,
+    /// A bond references an atom that is absent from the source record.
     DanglingBond,
+    /// A bond references the same atom at both ends.
     SelfBond,
+    /// More than one bond addresses the same pair of atoms.
     DuplicateBond,
+    /// The decoded record cannot form a valid molecular graph.
     InvalidGraph,
+    /// The source contains no importable molecular records.
     EmptyDocument,
+    /// An XML namespace is outside the selected profile.
     NamespaceUnsupported,
+    /// The source root element is outside the selected profile.
     RootUnsupported,
+    /// The source does not satisfy the declared import profile.
     ProfileMismatch,
+    /// An attribute is outside the profile's supported vocabulary.
     AttributeUnsupported,
+    /// A packed array attribute cannot be represented by this profile.
     ArrayAttributeUnsupported,
+    /// The decoder found a source fact that this profile cannot preserve.
     UnrepresentedSemanticFact,
+    /// The source declares an XML document type.
     DtdForbidden,
+    /// The source uses a forbidden XML entity.
     EntityForbidden,
+    /// The source references a resource outside the supplied bytes.
     ExternalResourceForbidden,
+    /// The source requests XML inclusion through XInclude.
     XincludeForbidden,
+    /// The source requests an XML stylesheet.
     StylesheetForbidden,
+    /// The transport detected compressed source content.
     CompressionForbidden,
+    /// No registered descriptor matches the requested input alias or suffix.
     FormatAliasUnsupported,
+    /// The resolved format does not admit the requested input or output direction.
     DirectionUnsupported,
+    /// The source exceeds the byte limit for ingress.
     InputBytesLimit,
+    /// XML text exceeds the decoder's text byte budget.
     XmlTextBytesLimit,
+    /// The declaration exceeds the XML profile's declaration budget.
     XmlDeclarationLimit,
+    /// XML comments exceed the decoder's comment byte budget.
     CommentBytesLimit,
+    /// Processing instruction data exceed the decoder's byte budget.
     PiBytesLimit,
+    /// The document exceeds the allowed number of XML elements.
     XmlElementLimit,
+    /// XML nesting exceeds the maximum permitted depth.
     XmlDepthLimit,
+    /// The source exceeds the XML attribute budget.
     XmlAttributeLimit,
+    /// An XML attribute value exceeds the permitted size.
     AttributeValueLimit,
+    /// The source contains more molecular records than the profile admits.
     RecordLimit,
+    /// An individual molecular record has too many atoms.
     AtomsPerRecordLimit,
+    /// Combined atom count exceeds the source atom budget.
     AtomLimit,
+    /// An individual molecular record has too many bonds.
     BondsPerRecordLimit,
+    /// Combined bond count exceeds the source bond budget.
     BondLimit,
+    /// Tracking source identifiers would exceed the mapping budget.
     SourceIdMapLimit,
+    /// Source identifier text exceeds the profile's identifier budget.
     IdentifierBytesLimit,
+    /// The proposed CDML exceeds the document candidate budget.
     CandidateBytesLimit,
+    /// The serialized completion exceeds the public response budget.
     ResponseBytesLimit,
+    /// The generated CDML did not pass document validation.
     CandidateValidationFailed,
+    /// The candidate or completion could not be serialized.
     SerializationFailed,
+    /// A required registry or execution invariant failed.
     InternalFailure,
+    /// The expected revision differs from the current revision.
     RevisionMismatch,
+    /// The expected digest differs from the current document digest.
     DigestMismatch,
+    /// The live receipt no longer applies to the current document.
     LiveReceiptStale,
+    /// There is no usable live receipt for this operation.
     LiveReceiptUnavailable,
+    /// The decoder could not obtain its required chemistry runtime.
     ChemistryRuntimeUnavailable,
 }
 
@@ -588,6 +705,7 @@ pub struct InterchangeImportRefusalV1 {
 }
 
 impl InterchangeImportRefusalV1 {
+    /// Map a specific refusal reason to its fixed public category and recovery.
     #[must_use]
     pub const fn for_reason(reason: InterchangeImportRefusalReasonV1) -> Self {
         let (category, recovery) = match reason {
@@ -672,14 +790,17 @@ impl InterchangeImportRefusalV1 {
             recovery,
         }
     }
+    /// Return the coarse failure category for caller dispatch.
     #[must_use]
     pub const fn category(self) -> InterchangeImportRefusalCategoryV1 {
         self.category
     }
+    /// Return the precise bounded reason for this refusal.
     #[must_use]
     pub const fn reason(self) -> InterchangeImportRefusalReasonV1 {
         self.reason
     }
+    /// Return the recovery instruction assigned to this reason.
     #[must_use]
     pub const fn recovery(self) -> InterchangeImportRecoveryV1 {
         self.recovery

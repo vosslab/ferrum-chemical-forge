@@ -7,12 +7,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 
 /// Positive fixed dimensions in millimetres, before paper orientation.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "PaperDimensionsMmV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "PaperDimensionsMmV1")]
 #[derive(Clone)]
 struct PyPaperDimensionsMmV1 {
     #[pyo3(get)]
@@ -31,12 +26,7 @@ impl From<PaperDimensionsMmV1> for PyPaperDimensionsMmV1 {
 }
 
 /// One exact CDML paper-size name and its optional fixed dimensions.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "PaperSizeV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "PaperSizeV1")]
 struct PyPaperSizeV1 {
     #[pyo3(get)]
     name: String,

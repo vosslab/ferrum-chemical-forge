@@ -117,11 +117,20 @@ impl DocumentExportPaletteV1 {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RenderPaintV3 {
     /// Exact durable document color supplied by an author or document standard.
-    AuthoredRgb24 { rgb: Rgb24 },
+    AuthoredRgb24 {
+        /// Authored RGB channels in the document's supported 24-bit color space.
+        rgb: Rgb24,
+    },
     /// Ferrum-supplied semantic ink resolved by the Rust export palette.
-    ThemeRole { role: DocumentContentPaintRoleV1 },
+    ThemeRole {
+        /// Semantic document-content color role resolved by the presentation theme.
+        role: DocumentContentPaintRoleV1,
+    },
     /// Native semantic element color resolved by the Rust export palette.
-    ElementRole { element: ElementSymbolV1 },
+    ElementRole {
+        /// Element identity used to resolve an element-specific color.
+        element: ElementSymbolV1,
+    },
 }
 
 impl RenderPaintV3 {

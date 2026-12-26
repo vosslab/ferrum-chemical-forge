@@ -17,16 +17,19 @@ pub struct DocumentClipboardPasteResultV1 {
 }
 
 impl DocumentClipboardPasteResultV1 {
+    /// Borrow the authoritative post-paste operation observation.
     #[must_use]
     pub fn operation_result(&self) -> &SessionOperationResultV1 {
         &self.operation
     }
 
+    /// Take the post-paste operation result for further session processing.
     #[must_use]
     pub fn into_operation_result(self) -> SessionOperationResultV1 {
         self.operation
     }
 
+    /// Return the paste plan's root order with the newly assigned document identities.
     #[must_use]
     pub fn pasted_roots(&self) -> &[DocumentClipboardPastedRootV1] {
         &self.pasted_roots
@@ -35,6 +38,13 @@ impl DocumentClipboardPasteResultV1 {
 
 impl DocumentSession {
     /// Insert one immutable clipboard plan through renderer admission.
+    ///
+    /// The offsets translate all copied roots in document coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a stale revision or digest, an invalid translated
+    /// fragment, or a candidate the session or renderer cannot admit.
     pub fn paste_document_clipboard_v1(
         &mut self,
         expected_revision: u64,

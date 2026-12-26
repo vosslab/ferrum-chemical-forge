@@ -5,7 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 documentation.workspace = true
 publish.workspace = true
 
@@ -13,7 +12,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-serde = { version = "*", features = ["derive"] }
-xmlparser = { version = "*" }
-thiserror = { version = "*" }
-sha2 = { version = "*" }
+serde = { workspace = true, features = ["derive"] }
+xmlparser.workspace = true
+thiserror.workspace = true

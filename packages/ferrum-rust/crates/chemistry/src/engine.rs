@@ -39,6 +39,10 @@ pub struct KekulizeOptions {
 
 impl KekulizeOptions {
     /// Create options with an explicit positive backtracking limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`KekulizeOptionsError::ZeroMaxBacktracks`] for a zero limit.
     pub fn new(
         clear_aromatic_flags: bool,
         canonical: bool,
@@ -90,10 +94,15 @@ pub struct SmartsMatchOptions {
 }
 
 impl SmartsMatchOptions {
-    /// Largest number of result rows admitted by the ABI-5 matcher.
+    /// Largest number of result rows admitted by the native matcher.
     pub const MAX_MATCHES: u32 = FERRUM_CHEM_SMARTS_MATCH_MAX_ROWS;
 
     /// Construct options with one explicit, positive result cap.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SmartsMatchOptionsError`] for zero or a count above
+    /// [`Self::MAX_MATCHES`].
     pub fn new(max_matches: u32) -> Result<Self, SmartsMatchOptionsError> {
         if max_matches == 0 {
             return Err(SmartsMatchOptionsError::ZeroMaxMatches);
@@ -132,6 +141,11 @@ impl SmartsMatchResult {
     ///
     /// This accepts only typed atom positions in the caller-supplied graph; it
     /// exposes no native matcher, adapter, or wire representation.
+    ///
+    /// # Errors
+    ///
+    /// The row count must fit the options. Rows must share a positive arity,
+    /// and each row must contain distinct positions within the target graph.
     pub fn try_from_rows(
         target: &MolGraph,
         options: SmartsMatchOptions,
@@ -231,7 +245,7 @@ pub enum SmartsMatchUnavailableReason {
     RuntimeUnavailable,
     /// The native ABI is incompatible with this engine build.
     AbiIncompatible,
-    /// The required ABI-5 SMARTS capability is absent.
+    /// The adapter lacks the required native SMARTS matching capability.
     CapabilityUnavailable,
     /// The native call did not complete successfully.
     NativeCallFailed,
@@ -407,6 +421,11 @@ impl NativeTextOutputLimit {
         Self((FERRUM_CHEM_MAX_RESPONSE_BYTES - FERRUM_CHEM_TEXT_RESPONSE_HEADER_BYTES) as u64);
 
     /// Creates a caller-owned nonzero text-output budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NativeTextOutputLimitError`] for zero or a byte count above
+    /// the adapter's text payload maximum.
     pub const fn new(bytes: u64) -> Result<Self, NativeTextOutputLimitError> {
         if bytes == 0 {
             Err(NativeTextOutputLimitError::Zero)
@@ -434,7 +453,10 @@ pub enum NativeTextOutputLimitError {
     Zero,
     /// A text budget cannot exceed the adapter response envelope.
     #[error("native text output limit exceeds the {maximum}-byte adapter maximum")]
-    ExceedsAdapterMaximum { maximum: u64 },
+    ExceedsAdapterMaximum {
+        /// Maximum payload bytes available after reserving the response header.
+        maximum: u64,
+    },
 }
 
 /// A deliberate placeholder for products compiled without a chemistry engine.
@@ -572,25 +594,25 @@ pub enum ChemistryError {
         /// The explicit limit used when the native operation was called.
         maximum: Option<u64>,
     },
-    /// SMILES text violates the ABI-4 input contract before a native call.
+    /// SMILES text failed validation before the native call.
     #[error("SMILES input is invalid: {reason}")]
     InvalidSmilesInput {
         /// Stable description of the rejected input invariant.
         reason: String,
     },
-    /// SDF text violates the ABI-4 input contract before a native call.
+    /// SDF text failed validation before the native call.
     #[error("SDF input is invalid: {reason}")]
     InvalidSdfInput {
         /// Stable description of the rejected input invariant.
         reason: String,
     },
-    /// Molblock text violates the ABI-4 input contract before a native call.
+    /// Molblock text failed validation before the native call.
     #[error("molblock input is invalid: {reason}")]
     InvalidMolblockInput {
         /// Stable description of the rejected input invariant.
         reason: String,
     },
-    /// InChI text violates the ABI-4 input contract before a native call.
+    /// InChI text failed validation before the native call.
     #[error("InChI input is invalid: {reason}")]
     InvalidInchiInput {
         /// Stable description of the rejected input invariant.

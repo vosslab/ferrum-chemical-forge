@@ -25,12 +25,7 @@ use super::prepared_transition_binding::PySessionOperationTransitionRequestV1;
 ///
 /// This value owns a Rust enum rather than a mapping or XML fragment. It can only
 /// be created by a named factory and is consumed by no Python-side parser.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentOperationV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentOperationV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentOperationV1 {
     pub(crate) operation: SessionOperation,

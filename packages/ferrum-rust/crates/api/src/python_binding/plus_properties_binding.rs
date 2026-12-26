@@ -10,12 +10,7 @@ use pyo3::types::{PyAny, PyBool, PyInt, PyTuple};
 use super::binding::operation_validation_error;
 
 /// One exact direct-root Plus property change accepted by a Rust patch.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentPlusPropertyChangeV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentPlusPropertyChangeV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentPlusPropertyChangeV1 {
     change: PlusPropertyChangeV1,

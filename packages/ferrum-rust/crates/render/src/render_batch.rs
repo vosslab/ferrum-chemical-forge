@@ -1,6 +1,4 @@
-//! Closed V4 batch content and immutable molecule render-plan wire grammar.
-
-use std::collections::HashSet;
+//! Closed V4 render batches for atoms, compact groups, and bonds.
 
 use ferrum_core::{RecordId, RecordKind};
 use serde::{Deserialize, Serialize};
@@ -8,9 +6,11 @@ use serde::{Deserialize, Serialize};
 use crate::glyph_metrics::GlyphBounds;
 use crate::{
     DoubleBondCarrierMarkOp, EllipseOp, LineOp, MaskOp, PathOpV3, PositiveFinite, RenderError,
-    RenderIssue, RenderOp, RenderPoint, RenderProvenance, RenderRevision, RenderSchemaVersion,
-    RenderTarget, TextOp, TextScript,
+    RenderOp, RenderPoint, RenderTarget, TextOp, TextScript,
 };
+
+#[cfg(test)]
+mod test_fixtures;
 
 /// A finite, nonempty V4 wire rectangle in atom-local scene units.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -24,6 +24,10 @@ pub struct InkBoundsV1 {
 
 impl InkBoundsV1 {
     /// Construct canonical finite visible-ink bounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for nonfinite edges or nonpositive width or height.
     pub fn new(min_x: f64, min_y: f64, max_x: f64, max_y: f64) -> Result<Self, RenderError> {
         let glyph = GlyphBounds::new(min_x, min_y, max_x, max_y)?;
         Ok(Self::from_glyph_bounds(glyph))
@@ -38,22 +42,27 @@ impl InkBoundsV1 {
             max_y: canon(bounds.max_y()),
         }
     }
+    /// Returns the left ink edge in atom-local scene units.
     #[must_use]
     pub const fn min_x(self) -> f64 {
         self.min_x
     }
+    /// Returns the top ink edge in atom-local scene units.
     #[must_use]
     pub const fn min_y(self) -> f64 {
         self.min_y
     }
+    /// Returns the right ink edge in atom-local scene units.
     #[must_use]
     pub const fn max_x(self) -> f64 {
         self.max_x
     }
+    /// Returns the bottom ink edge in atom-local scene units.
     #[must_use]
     pub const fn max_y(self) -> f64 {
         self.max_y
     }
+    /// Tests whether these bounds inclusively enclose the other rectangle.
     #[must_use]
     pub fn contains(self, other: Self) -> bool {
         self.min_x <= other.min_x
@@ -61,6 +70,11 @@ impl InkBoundsV1 {
             && self.max_x >= other.max_x
             && self.max_y >= other.max_y
     }
+    /// Computes the midpoint in atom-local scene coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if summing the edges produces a nonfinite midpoint.
     pub fn center(self) -> Result<RenderPoint, RenderError> {
         RenderPoint::new(
             canon((self.min_x + self.max_x) / 2.0),
@@ -111,6 +125,13 @@ pub(crate) enum RenderOperationRef<'a> {
 
 impl AtomLabelRenderV1 {
     /// Construct a verified label from the exact Rust-issued layout result.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the core run is missing or non-baseline, verified
+    /// glyph bounds disagree with the supplied bounds, the core is off-center,
+    /// or a mask would paint at or after the label's z order. Also propagates
+    /// failures to load the verified font or measure its glyphs.
     pub fn new(
         mask: Option<MaskOp>,
         text: TextOp,
@@ -177,14 +198,17 @@ impl AtomLabelRenderV1 {
             core_element_ink_bounds,
         })
     }
+    /// Returns the optional knockout operation painted before the label text.
     #[must_use]
     pub fn mask(&self) -> Option<&MaskOp> {
         self.mask.as_ref()
     }
+    /// Returns the complete verified text operation for the atom label.
     #[must_use]
     pub fn text(&self) -> &TextOp {
         &self.text
     }
+    /// Returns the zero-based index of the baseline element-symbol run within the label text.
     #[must_use]
     pub const fn core_element_run_index(&self) -> u32 {
         self.core_element_run_index
@@ -194,10 +218,12 @@ impl AtomLabelRenderV1 {
     pub const fn bond_ink_clearance(&self) -> PositiveFinite {
         self.bond_ink_clearance
     }
+    /// Returns the ink bounds of the complete local label, including its modifiers.
     #[must_use]
     pub const fn full_ink_bounds(&self) -> InkBoundsV1 {
         self.full_ink_bounds
     }
+    /// Returns the local ink bounds of the element-symbol run alone.
     #[must_use]
     pub const fn core_element_ink_bounds(&self) -> InkBoundsV1 {
         self.core_element_ink_bounds
@@ -238,8 +264,11 @@ impl<'de> Deserialize<'de> for AtomLabelRenderV1 {
     rename_all = "snake_case"
 )]
 pub enum AtomDecorationRenderOpV1 {
+    /// Additional atom-local text, such as a persistent atom number.
     Text(TextOp),
+    /// Atom-local stroke used by an attached mark.
     Line(LineOp),
+    /// Atom-local ellipse used by an attached mark or orbital.
     Ellipse(EllipseOp),
 }
 impl AtomDecorationRenderOpV1 {
@@ -268,6 +297,12 @@ pub struct AtomRenderBatchV1 {
     decorations: Vec<AtomDecorationRenderOpV1>,
 }
 impl AtomRenderBatchV1 {
+    /// Builds one atom-local label batch at the supplied scene anchor.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidRequest`] when decorations fail to follow the label
+    /// text in strictly increasing z order.
     pub fn new(
         atom_local_anchor: RenderPoint,
         label: AtomLabelRenderV1,
@@ -288,14 +323,17 @@ impl AtomRenderBatchV1 {
             decorations,
         })
     }
+    /// Returns the scene point that anchors the zero of the atom-local label coordinates.
     #[must_use]
     pub const fn atom_local_anchor(&self) -> RenderPoint {
         self.atom_local_anchor
     }
+    /// Returns the frozen label, mask, bounds, and bond-clearance facts.
     #[must_use]
     pub fn label(&self) -> &AtomLabelRenderV1 {
         &self.label
     }
+    /// Returns the atom's additional paint operations in strictly increasing z order.
     #[must_use]
     pub fn decorations(&self) -> &[AtomDecorationRenderOpV1] {
         &self.decorations
@@ -339,8 +377,11 @@ impl<'de> Deserialize<'de> for AtomRenderBatchV1 {
     rename_all = "snake_case"
 )]
 pub enum CompactGroupRenderOpV1 {
+    /// Atom-local text that depicts the compact group.
     Text(TextOp),
+    /// Atom-local stroke within the compact-group depiction.
     Line(LineOp),
+    /// Atom-local ellipse within the compact-group depiction.
     Ellipse(EllipseOp),
 }
 impl CompactGroupRenderOpV1 {
@@ -367,6 +408,12 @@ pub struct CompactGroupRenderBatchV1 {
     operations: Vec<CompactGroupRenderOpV1>,
 }
 impl CompactGroupRenderBatchV1 {
+    /// Builds one compact-group batch at the supplied scene anchor.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidRequest`] for empty operations or operations that fail
+    /// to increase strictly in z order.
     pub fn new(
         atom_local_anchor: RenderPoint,
         operations: Vec<CompactGroupRenderOpV1>,
@@ -377,10 +424,12 @@ impl CompactGroupRenderBatchV1 {
             operations,
         })
     }
+    /// Returns the scene point from which the compact-group operations are measured.
     #[must_use]
     pub const fn atom_local_anchor(&self) -> RenderPoint {
         self.atom_local_anchor
     }
+    /// Returns the compact-group paint operations in strictly increasing z order.
     #[must_use]
     pub fn operations(&self) -> &[CompactGroupRenderOpV1] {
         &self.operations
@@ -414,8 +463,11 @@ impl<'de> Deserialize<'de> for CompactGroupRenderBatchV1 {
     rename_all = "snake_case"
 )]
 pub enum BondRenderOpV1 {
+    /// Clipped straight stroke for a scene-space bond.
     Line(LineOp),
+    /// Clipped scene-space path for a styled or stereochemical bond.
     Path(PathOpV3),
+    /// Accent for a neighboring E/Z double bond.
     DoubleBondCarrierMark(DoubleBondCarrierMarkOp),
 }
 impl BondRenderOpV1 {
@@ -447,6 +499,10 @@ pub struct BondAttachmentAxisV1 {
 
 impl BondAttachmentAxisV1 {
     /// Construct a finite, nonzero structural bond axis.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidRequest`] if the two endpoints coincide.
     pub fn new(start: RenderPoint, end: RenderPoint) -> Result<Self, RenderError> {
         if start == end {
             return Err(RenderError::InvalidRequest(
@@ -490,6 +546,12 @@ pub struct BondRenderBatchV1 {
     operations: Vec<BondRenderOpV1>,
 }
 impl BondRenderBatchV1 {
+    /// Builds a bond batch from the unpainted attachment axis and the clipped ink.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidRequest`] for empty operations or operations that fail
+    /// to increase strictly in z order.
     pub fn new(
         attachment_axis: BondAttachmentAxisV1,
         operations: Vec<BondRenderOpV1>,
@@ -505,6 +567,7 @@ impl BondRenderBatchV1 {
     pub const fn attachment_axis(&self) -> BondAttachmentAxisV1 {
         self.attachment_axis
     }
+    /// Returns the painted bond operations in strictly increasing z order.
     #[must_use]
     pub fn operations(&self) -> &[BondRenderOpV1] {
         &self.operations
@@ -558,8 +621,11 @@ impl<'de> Deserialize<'de> for BondRenderBatchV1 {
     rename_all = "snake_case"
 )]
 pub enum RenderBatchContentV4 {
+    /// Atom-local label, mask, and optional decorations.
     Atom(Box<AtomRenderBatchV1>),
+    /// Atom-local paint for one compact group.
     CompactGroup(CompactGroupRenderBatchV1),
+    /// Scene-space structural attachment axis and clipped bond ink.
     Bond(BondRenderBatchV1),
 }
 
@@ -570,7 +636,10 @@ pub enum RenderBatchContentV4 {
 #[derive(Clone, Debug, PartialEq)]
 pub enum BatchSpace {
     /// Atom and compact-group content is translated from its local anchor.
-    AtomLocal { anchor: RenderPoint },
+    AtomLocal {
+        /// Scene point defining the local origin for this batch.
+        anchor: RenderPoint,
+    },
     /// Bond content is already in Ferrum scene coordinates.
     Scene,
 }
@@ -579,11 +648,15 @@ pub enum BatchSpace {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RenderDisplayLayerV1 {
+    /// Base display tier for ordinary target paint.
     Ordinary,
+    /// Raised display tier for a Haworth front-edge stroke.
     HaworthFrontStroke,
+    /// Highest display tier for a Haworth front-shoulder wedge.
     HaworthFrontWedge,
 }
 impl RenderDisplayLayerV1 {
+    /// Returns the visual stacking tier, with front wedges above front strokes and ordinary paint.
     #[must_use]
     pub const fn z_tier(self) -> i32 {
         match self {
@@ -604,70 +677,6 @@ pub struct RenderBatchV4 {
     content: RenderBatchContentV4,
 }
 impl RenderBatchV4 {
-    #[cfg(test)]
-    pub(crate) fn test_atom_label_from_facts(
-        mask: Option<MaskOp>,
-        facts: crate::AtomLabelFacts,
-        font: crate::AtomLabelFontProfile,
-        z: i32,
-    ) -> Result<AtomLabelRenderV1, RenderError> {
-        let environment = crate::FerrumFontEnvironment::load()?;
-        let metrics = crate::VerifiedMoleculeLabelGlyphMetrics::new(&environment)?;
-        let layout =
-            crate::glyph_metrics::GlyphMetrics::layout_atom_label(&metrics, &facts, &font)?;
-        let normalized = TextOp::new(
-            RenderPoint::new(0.0, 0.0)?,
-            layout.runs().to_vec(),
-            font.face().clone(),
-            font.size(),
-            font.paint().clone(),
-            z,
-        )?;
-        let core_index = layout.core_element_run_index();
-        let core = InkBoundsV1::from_glyph_bounds(
-            metrics.centered_core_run_ink_bounds(&normalized, core_index as usize)?,
-        );
-        let full = InkBoundsV1::from_glyph_bounds(
-            metrics.atom_label_ink_bounds(&normalized, core_index as usize)?,
-        );
-        let bond_ink_clearance =
-            crate::atom_bond::bond::NormalBondEndpointClipPolicy::label_clearance_for_font(
-                font.size(),
-            )
-            .map_err(|issue| {
-                RenderError::InvalidRequest(format!("test atom label clearance failed: {issue:?}"))
-            })?
-            .gap();
-        AtomLabelRenderV1::new(mask, normalized, core_index, bond_ink_clearance, full, core)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn test_atom_target(
-        target: RenderTarget,
-        paint_order: u32,
-        content: AtomRenderBatchV1,
-    ) -> Self {
-        Self {
-            target,
-            paint_order,
-            display_layer: RenderDisplayLayerV1::Ordinary,
-            content: RenderBatchContentV4::Atom(Box::new(content)),
-        }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn test_compact_group_target(
-        target: RenderTarget,
-        paint_order: u32,
-        content: CompactGroupRenderBatchV1,
-    ) -> Self {
-        Self {
-            target,
-            paint_order,
-            display_layer: RenderDisplayLayerV1::Ordinary,
-            content: RenderBatchContentV4::CompactGroup(content),
-        }
-    }
     pub(crate) fn atom(
         context: crate::render_target::RenderPlanEntryContextV1,
         content: AtomRenderBatchV1,
@@ -721,23 +730,28 @@ impl RenderBatchV4 {
             content,
         })
     }
+    /// Sets the display tier used to stack this batch against neighboring targets.
     #[must_use]
     pub fn with_display_layer(mut self, display_layer: RenderDisplayLayerV1) -> Self {
         self.display_layer = display_layer;
         self
     }
+    /// Returns the durable document target to which this paint belongs.
     #[must_use]
     pub fn target(&self) -> &RenderTarget {
         &self.target
     }
+    /// Returns the source-issued paint order for this target.
     #[must_use]
     pub const fn paint_order(&self) -> u32 {
         self.paint_order
     }
+    /// Returns the visual tier used when replaying this batch.
     #[must_use]
     pub const fn display_layer(&self) -> RenderDisplayLayerV1 {
         self.display_layer
     }
+    /// Returns the typed atom, compact-group, or bond content that owns this batch's paint.
     #[must_use]
     pub fn content(&self) -> &RenderBatchContentV4 {
         &self.content
@@ -859,74 +873,6 @@ impl<'de> Deserialize<'de> for RenderBatchV4 {
     }
 }
 
-/// A complete immutable V4 response from one document-projection revision.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct MoleculeRenderPlanV4 {
-    schema: RenderSchemaVersion,
-    provenance: RenderProvenance,
-    batches: Vec<RenderBatchV4>,
-    issues: Vec<RenderIssue>,
-}
-impl MoleculeRenderPlanV4 {
-    pub fn new(
-        provenance: RenderProvenance,
-        batches: Vec<RenderBatchV4>,
-        issues: Vec<RenderIssue>,
-    ) -> Result<Self, RenderError> {
-        validate_plan(&batches, &issues)?;
-        Ok(Self {
-            schema: RenderSchemaVersion::V4,
-            provenance,
-            batches,
-            issues,
-        })
-    }
-    #[must_use]
-    pub const fn schema(&self) -> RenderSchemaVersion {
-        self.schema
-    }
-    #[must_use]
-    pub const fn revision(&self) -> RenderRevision {
-        self.provenance.revision()
-    }
-    #[must_use]
-    pub const fn provenance(&self) -> RenderProvenance {
-        self.provenance
-    }
-    #[must_use]
-    pub fn batches(&self) -> &[RenderBatchV4] {
-        &self.batches
-    }
-    #[must_use]
-    pub fn issues(&self) -> &[RenderIssue] {
-        &self.issues
-    }
-    pub fn to_canonical_json(&self) -> Result<String, RenderError> {
-        serde_json::to_string(self).map_err(|error| RenderError::Serialization(error.to_string()))
-    }
-    pub fn from_json(input: &str) -> Result<Self, RenderError> {
-        serde_json::from_str(input).map_err(|error| RenderError::InvalidJson(error.to_string()))
-    }
-}
-impl<'de> Deserialize<'de> for MoleculeRenderPlanV4 {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(deny_unknown_fields)]
-        struct Wire {
-            schema: RenderSchemaVersion,
-            provenance: RenderProvenance,
-            batches: Vec<RenderBatchV4>,
-            issues: Vec<RenderIssue>,
-        }
-        let wire = Wire::deserialize(deserializer)?;
-        if wire.schema != RenderSchemaVersion::V4 {
-            return Err(serde::de::Error::custom("unsupported render-plan schema"));
-        }
-        Self::new(wire.provenance, wire.batches, wire.issues).map_err(serde::de::Error::custom)
-    }
-}
-
 fn validate_nonempty_z<T>(operations: &[T], z: impl Fn(&T) -> i32) -> Result<(), RenderError> {
     if operations.is_empty() {
         return Err(RenderError::InvalidRequest(
@@ -937,44 +883,6 @@ fn validate_nonempty_z<T>(operations: &[T], z: impl Fn(&T) -> i32) -> Result<(),
         return Err(RenderError::InvalidRequest(
             "render batch operations must have strictly increasing z".to_owned(),
         ));
-    }
-    Ok(())
-}
-fn validate_plan(batches: &[RenderBatchV4], issues: &[RenderIssue]) -> Result<(), RenderError> {
-    let mut targets = HashSet::new();
-    let mut orders = HashSet::new();
-    let mut previous = None;
-    for batch in batches {
-        if !targets.insert(batch.target().document_object_id().clone())
-            || !orders.insert(batch.paint_order())
-        {
-            return Err(RenderError::InvalidRequest(
-                "render plan has duplicate target or paint order".to_owned(),
-            ));
-        }
-        if previous.is_some_and(|value| batch.paint_order() <= value) {
-            return Err(RenderError::InvalidRequest(
-                "render plan batches must have strictly increasing paint order".to_owned(),
-            ));
-        }
-        previous = Some(batch.paint_order());
-    }
-    previous = None;
-    for issue in issues {
-        issue.validate()?;
-        if !targets.insert(issue.target().document_object_id().clone())
-            || !orders.insert(issue.paint_order())
-        {
-            return Err(RenderError::InvalidRequest(
-                "render plan has duplicate target or paint order".to_owned(),
-            ));
-        }
-        if previous.is_some_and(|value| issue.paint_order() <= value) {
-            return Err(RenderError::InvalidRequest(
-                "render plan issues must have strictly increasing paint order".to_owned(),
-            ));
-        }
-        previous = Some(issue.paint_order());
     }
     Ok(())
 }

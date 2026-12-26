@@ -23,12 +23,7 @@ const SELECTION_SHAPE_REASON: &str =
 const SELECTOR_TEXT_REASON: &str = "clipboard Copy selector must be valid UTF-8 text";
 
 /// One immutable selected-only CDML fragment from an exact document observation.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentClipboardFragmentV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentClipboardFragmentV1")]
 pub(crate) struct PyDocumentClipboardFragmentV1 {
     #[pyo3(get)]
     schema: String,

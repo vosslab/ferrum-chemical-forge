@@ -13,11 +13,20 @@ use crate::repair::{
 type AngleComponent = (Vec<RecordId>, Option<RecordId>);
 
 /// Calculate a sparse replacement patch without mutating the request graph.
+///
+/// # Errors
+///
+/// Returns the same validation and geometry errors as [`plan_repair_with_outcome`].
 pub fn plan_repair(request: &RepairRequest) -> Result<CoordinatePatch, RepairError> {
     plan_repair_with_outcome(request).map(RepairOutcome::into_patch)
 }
 
 /// Calculate a guarded sparse patch and any complete operation-specific result.
+///
+/// # Errors
+///
+/// Returns an error if the requested operation does not admit the graph's
+/// topology or the input parameters cannot produce finite replacement geometry.
 pub fn plan_repair_with_outcome(request: &RepairRequest) -> Result<RepairOutcome, RepairError> {
     match request.kind() {
         RepairKind::SnapToHexGrid { spacing, origin } => {

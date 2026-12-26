@@ -108,14 +108,17 @@ impl DoubleBondCarrierMarkOp {
         self.accent_end
     }
 
+    /// Returns the side of the carrier bond on which the mark is drawn.
     #[must_use]
     pub const fn direction(&self) -> DoubleBondCarrierMarkDirectionV1 {
         self.direction
     }
+    /// Returns the identity of the double bond whose configuration the mark represents.
     #[must_use]
     pub const fn central_double_bond(&self) -> &RecordId {
         &self.central_double_bond
     }
+    /// Returns the mark's paint position within the carrier bond batch.
     #[must_use]
     pub const fn z(&self) -> i32 {
         self.z

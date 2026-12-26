@@ -418,7 +418,10 @@ pub enum DocumentMoleculesSdfRequestErrorV2 {
     DuplicateMolecule,
     /// The selection exceeds the native adapter's bounded SDF request contract.
     #[error("batch SDF export selection exceeds the native record limit of {limit}")]
-    RecordLimit { limit: usize },
+    RecordLimit {
+        /// Maximum selected molecule count admitted for the batch SDF export.
+        limit: usize,
+    },
 }
 
 /// Failure while authenticating, preparing, or exporting a direct-root SDF batch.

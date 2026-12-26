@@ -26,7 +26,7 @@ use super::paper_properties_binding::PyPaperLayoutProjectionV1;
 use super::presentation_root_binding::PyPresentationRootProjectionV1;
 use super::render_binding::frozen_tuple;
 
-#[pyclass(frozen, name = "Point3V1", skip_from_py_object)]
+#[pyclass(frozen, name = "Point3V1")]
 #[derive(Clone)]
 pub(crate) struct PyPoint3V1 {
     #[pyo3(get)]
@@ -37,7 +37,7 @@ pub(crate) struct PyPoint3V1 {
     pub(crate) z: f64,
 }
 
-#[pyclass(frozen, name = "FontFactsV1", skip_from_py_object)]
+#[pyclass(frozen, name = "FontFactsV1")]
 #[derive(Clone)]
 pub(crate) struct PyFontFactsV1 {
     #[pyo3(get)]
@@ -58,7 +58,7 @@ impl From<&FontFactsV1> for PyFontFactsV1 {
     }
 }
 
-#[pyclass(frozen, name = "BondEndpointV1", skip_from_py_object)]
+#[pyclass(frozen, name = "BondEndpointV1")]
 #[derive(Clone)]
 pub(crate) struct PyBondEndpointV1 {
     #[pyo3(get)]
@@ -76,7 +76,7 @@ impl From<&BondEndpointV1> for PyBondEndpointV1 {
     }
 }
 
-#[pyclass(frozen, name = "AtomMarkProjectionV1", skip_from_py_object)]
+#[pyclass(frozen, name = "AtomMarkProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyAtomMarkProjectionV1 {
     #[pyo3(get)]
@@ -121,7 +121,7 @@ fn py_atom_mark_kind(value: AtomMarkKindV1) -> PyAtomMarkKindV1 {
     }
 }
 
-#[pyclass(frozen, name = "AtomProjectionV1", skip_from_py_object)]
+#[pyclass(frozen, name = "AtomProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyAtomProjectionV1 {
     #[pyo3(get)]
@@ -200,8 +200,7 @@ fn visibility(value: VisibilityV1) -> bool {
     hash,
     module = "ferrum_chem",
     name = "DocumentHaworthPositionV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyDocumentHaworthPositionV1 {
@@ -209,7 +208,7 @@ pub(crate) enum PyDocumentHaworthPositionV1 {
     Back,
 }
 
-#[pyclass(frozen, name = "BondProjectionV1", skip_from_py_object)]
+#[pyclass(frozen, name = "BondProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyBondProjectionV1 {
     #[pyo3(get)]
@@ -289,7 +288,7 @@ fn py_bond_presentation(
 }
 
 /// Frozen typed compact-group facts copied from one molecule projection.
-#[pyclass(frozen, name = "CompactGroupProjectionV1", skip_from_py_object)]
+#[pyclass(frozen, name = "CompactGroupProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyCompactGroupProjectionV1 {
     #[pyo3(get)]
@@ -324,7 +323,7 @@ impl From<&CompactGroupProjectionV1> for PyCompactGroupProjectionV1 {
     }
 }
 
-#[pyclass(frozen, name = "MoleculeProjectionV1", skip_from_py_object)]
+#[pyclass(frozen, name = "MoleculeProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyMoleculeProjectionV1 {
     #[pyo3(get)]
@@ -351,7 +350,7 @@ impl From<&MoleculeProjectionV1> for PyMoleculeProjectionV1 {
     }
 }
 
-#[pyclass(frozen, name = "ProjectionIssueV1", skip_from_py_object)]
+#[pyclass(frozen, name = "ProjectionIssueV1")]
 #[derive(Clone)]
 pub(crate) struct PyProjectionIssueV1 {
     #[pyo3(get)]
@@ -381,7 +380,7 @@ fn py_projection_issue_code(value: ProjectionIssueCodeV1) -> &'static str {
     }
 }
 
-#[pyclass(frozen, name = "DocumentProjectionV1", skip_from_py_object)]
+#[pyclass(frozen, name = "DocumentProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentProjectionV1 {
     #[pyo3(get)]
@@ -431,7 +430,7 @@ impl PyDocumentProjectionV1 {
 }
 
 /// Frozen direct-root presentation facts copied from one document observation.
-#[pyclass(frozen, name = "PresentationStackProjectionV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationStackProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationStackProjectionV1 {
     #[pyo3(get)]
@@ -474,7 +473,7 @@ impl PyPresentationStackProjectionV1 {
 }
 
 /// One durable direct root at its explicit document-wide paint position.
-#[pyclass(frozen, name = "DocumentDirectRootV1", skip_from_py_object)]
+#[pyclass(frozen, name = "DocumentDirectRootV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentDirectRootV1 {
     #[pyo3(get)]
@@ -496,7 +495,7 @@ impl From<&DocumentDirectRootV1> for PyDocumentDirectRootV1 {
 }
 
 /// Resolved font facts for one fixed-content presentation root.
-#[pyclass(frozen, name = "PresentationFontV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationFontV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationFontV1 {
     #[pyo3(get)]
@@ -528,7 +527,7 @@ impl From<&PresentationFontV1> for PyPresentationFontV1 {
 }
 
 /// One fixed-content plus before verified glyph layout.
-#[pyclass(frozen, name = "PlusProjectionV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PlusProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyPlusProjectionV1 {
     #[pyo3(get)]
@@ -557,7 +556,7 @@ impl From<&PlusProjectionV1> for PyPlusProjectionV1 {
 }
 
 /// One direct-root non-spline polyline projection.
-#[pyclass(frozen, name = "PolylineProjectionV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PolylineProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyPolylineProjectionV1 {
     #[pyo3(get)]
@@ -579,7 +578,7 @@ impl From<&PolylineProjectionV1> for PyPolylineProjectionV1 {
 }
 
 /// Durable-or-local target provenance for one presentation root.
-#[pyclass(frozen, name = "PresentationTargetV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationTargetV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationTargetV1 {
     #[pyo3(get)]
@@ -598,7 +597,7 @@ impl From<&PresentationTargetV1> for PyPresentationTargetV1 {
 }
 
 /// Every ordered point of a supported direct-root polyline.
-#[pyclass(frozen, name = "PolylinePathV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PolylinePathV1")]
 #[derive(Clone)]
 pub(crate) struct PyPolylinePathV1 {
     #[pyo3(get)]
@@ -622,7 +621,7 @@ impl From<&PolylinePathV1> for PyPolylinePathV1 {
 }
 
 /// Fully resolved display stroke values and their explicit selection sources.
-#[pyclass(frozen, name = "PresentationStrokeV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationStrokeV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationStrokeV1 {
     #[pyo3(get)]
@@ -647,7 +646,7 @@ impl From<&PresentationStrokeV1> for PyPresentationStrokeV1 {
 }
 
 /// Normalized finite scene bounds copied from a box-shape projection.
-#[pyclass(frozen, name = "PresentationBoundsV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationBoundsV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationBoundsV1 {
     #[pyo3(get)]
@@ -672,7 +671,7 @@ impl From<PresentationBoundsV1> for PyPresentationBoundsV1 {
 }
 
 /// Resolved optional shape fill and the source that supplied it.
-#[pyclass(frozen, name = "PresentationFillV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationFillV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationFillV1 {
     #[pyo3(get)]
@@ -691,7 +690,7 @@ impl From<&PresentationFillV1> for PyPresentationFillV1 {
 }
 
 /// One rectangle, square, oval, or circle payload.
-#[pyclass(frozen, name = "BoxShapeProjectionV1", skip_from_py_object)]
+#[pyclass(frozen, name = "BoxShapeProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyBoxShapeProjectionV1 {
     #[pyo3(get)]
@@ -716,7 +715,7 @@ impl From<&BoxShapeProjectionV1> for PyBoxShapeProjectionV1 {
 }
 
 /// Every ordered point of one closed direct-root polygon.
-#[pyclass(frozen, name = "PolygonPathV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PolygonPathV1")]
 #[derive(Clone)]
 pub(crate) struct PyPolygonPathV1 {
     #[pyo3(get)]
@@ -740,7 +739,7 @@ impl From<&PolygonPathV1> for PyPolygonPathV1 {
 }
 
 /// One direct-root polygon payload.
-#[pyclass(frozen, name = "PolygonProjectionV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PolygonProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyPolygonProjectionV1 {
     #[pyo3(get)]
@@ -765,7 +764,7 @@ impl From<&PolygonProjectionV1> for PyPolygonProjectionV1 {
 }
 
 /// A deterministic direct-root projection issue with its display-only target.
-#[pyclass(frozen, name = "PresentationProjectionIssueV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationProjectionIssueV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationProjectionIssueV1 {
     #[pyo3(get)]
@@ -841,7 +840,7 @@ fn hex_digest(digest: &[u8; 32]) -> String {
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-#[pyclass(frozen, name = "SessionDocumentObservationV1", skip_from_py_object)]
+#[pyclass(frozen, name = "SessionDocumentObservationV1")]
 #[derive(Clone)]
 pub(crate) struct PySessionDocumentObservationV1 {
     observation: SessionDocumentObservationV1,

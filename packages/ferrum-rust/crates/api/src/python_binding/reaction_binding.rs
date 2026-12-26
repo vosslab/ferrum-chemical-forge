@@ -25,8 +25,7 @@ mod reaction_binding_support;
     hash,
     module = "ferrum_chem",
     name = "ReactionCommandRefusalCategoryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyReactionCommandRefusalCategoryV1 {
@@ -45,8 +44,7 @@ enum PyReactionCommandRefusalCategoryV1 {
     hash,
     module = "ferrum_chem",
     name = "ReactionCommandRefusalRecoveryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyReactionCommandRefusalRecoveryV1 {

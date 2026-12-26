@@ -20,12 +20,7 @@ create_exception!(ferrum_chem, TemplateCatalogError, DocumentError);
 
 /// Immutable presentation copy of one native catalog entry.
 #[derive(Clone)]
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "TemplateCatalogEntryV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "TemplateCatalogEntryV1")]
 struct PyTemplateCatalogEntryV1 {
     #[pyo3(get)]
     key: String,
@@ -73,12 +68,7 @@ struct PyTemplateCatalogEntryV1 {
 
 /// Immutable presentation copy of one retained native refusal.
 #[derive(Clone)]
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "TemplateCatalogRefusalV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "TemplateCatalogRefusalV1")]
 struct PyTemplateCatalogRefusalV1 {
     #[pyo3(get)]
     category: String,
@@ -95,8 +85,7 @@ struct PyTemplateCatalogRefusalV1 {
     frozen,
     unsendable,
     module = "ferrum_chem",
-    name = "TemplateCatalogSnapshotV1",
-    skip_from_py_object
+    name = "TemplateCatalogSnapshotV1"
 )]
 struct PyTemplateCatalogSnapshotV1 {
     snapshot: TemplateCatalogSnapshotV1,
@@ -128,8 +117,7 @@ struct PyTemplateCatalogSnapshotV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "TemplateCatalogPlacementResultV1",
-    skip_from_py_object
+    name = "TemplateCatalogPlacementResultV1"
 )]
 struct PyTemplateCatalogPlacementResultV1 {
     #[pyo3(get)]

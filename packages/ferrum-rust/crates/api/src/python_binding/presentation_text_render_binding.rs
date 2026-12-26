@@ -9,7 +9,7 @@ use super::render_binding::{
     PyRenderTargetV1, paint_from,
 };
 
-#[pyclass(frozen, name = "PresentationTextSourceRunV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationTextSourceRunV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationTextSourceRunV1 {
     #[pyo3(get)]
@@ -18,7 +18,7 @@ pub(crate) struct PyPresentationTextSourceRunV1 {
     script: String,
 }
 
-#[pyclass(frozen, name = "PresentationGlyphRunV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationGlyphRunV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationGlyphRunV1 {
     #[pyo3(get)]
@@ -40,7 +40,7 @@ impl PyPresentationGlyphRunV1 {
     }
 }
 
-#[pyclass(frozen, name = "PresentationTextOpV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationTextOpV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationTextOpV1 {
     runs: Vec<PyPresentationGlyphRunV1>,
@@ -62,7 +62,7 @@ impl PyPresentationTextOpV1 {
     }
 }
 
-#[pyclass(frozen, name = "DocumentTextRenderV1", skip_from_py_object)]
+#[pyclass(frozen, name = "DocumentTextRenderV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentTextRenderV1 {
     #[pyo3(get)]

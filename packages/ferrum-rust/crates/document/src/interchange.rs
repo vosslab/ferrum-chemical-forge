@@ -200,54 +200,86 @@ fn push_attribute(output: &mut String, name: &str, value: &str) {
 /// A refused source, unsupported target projection, or chemistry codec failure.
 #[derive(Debug, Error)]
 pub enum InterchangeCodecErrorV1 {
+    /// A property is empty or contains a control character that cannot survive interchange.
     #[error("interchange property is empty or contains an unretainable control character")]
     InvalidInterchangeProperty,
+    /// The encoded input exceeds the byte budget.
     #[error("{format:?} input exceeds {limit} bytes (observed {observed_at_least})")]
     InputTooLarge {
+        /// Source interchange format.
         format: InterchangeFormatV1,
+        /// Inclusive maximum input length in bytes.
         limit: usize,
+        /// Lower bound on the input byte count at rejection.
         observed_at_least: usize,
     },
+    /// The encoder produced or would produce output beyond its byte budget.
     #[error("{format:?} output exceeds {limit} bytes (observed {observed_at_least})")]
     OutputTooLarge {
+        /// Requested output format.
         format: InterchangeFormatV1,
+        /// Inclusive maximum output length in bytes.
         limit: usize,
+        /// Lower bound on the output byte count at rejection.
         observed_at_least: usize,
     },
+    /// The requested format cannot represent the supplied number of molecules.
     #[error("{format:?} cannot represent {record_count} records")]
     MultiRecordUnsupported {
+        /// Requested output format.
         format: InterchangeFormatV1,
+        /// Number of molecular records passed to the encoder.
         record_count: usize,
     },
+    /// The decoded source contains no molecular records.
     #[error("interchange input contains no molecular records")]
     NoMolecularRecords,
+    /// The document-only source must be opened on its own.
     #[error("interchange source is available only for opening a new document")]
     DocumentImportOnly,
     #[error(
         "CDML interchange accepts only direct molecular roots with no opaque or presentation content"
     )]
+    /// CDML contains a direct root outside the admitted molecule-only subset.
     NonMolecularCdml,
+    /// A CDML molecule lacks the complete 2D coordinates required for interchange.
     #[error("CDML record {record_index} has no complete 2D coordinates")]
-    CdmlCoordinatesRequired { record_index: usize },
+    CdmlCoordinatesRequired {
+        /// Zero-based index of the rejected molecule record.
+        record_index: usize,
+    },
     #[error(
         "CDML record {record_index} bond {bond_index} is not representable by the direct chemistry projection"
     )]
+    /// A CDML bond cannot be lowered to the direct chemistry graph.
     CdmlUnsupportedBond {
+        /// Zero-based index of the molecule containing the rejected bond.
         record_index: usize,
+        /// Zero-based index of the rejected bond within the molecule.
         bond_index: usize,
     },
+    /// Converting the record to CDML would lose its ordered interchange properties.
     #[error("CDML record {record_index} cannot losslessly carry ordered interchange properties")]
-    CdmlInterchangePropertiesUnsupported { record_index: usize },
+    CdmlInterchangePropertiesUnsupported {
+        /// Zero-based index of the record with unrepresentable properties.
+        record_index: usize,
+    },
+    /// The graph could not be written as the supported CML format.
     #[error(transparent)]
     CmlEncoding(#[from] ferrum_chemistry::CmlEncoderErrorV1),
+    /// The chemistry engine failed to decode or encode the requested structure.
     #[error(transparent)]
     Chemistry(#[from] ChemistryError),
+    /// The SDF record failed codec validation.
     #[error(transparent)]
     SdfRecord(#[from] ferrum_chemistry::SdfError),
+    /// CDML could not be admitted as a typed document.
     #[error(transparent)]
     TypedDocument(#[from] crate::TypedDocumentError),
+    /// CDML could not be projected into Ferrum core molecule facts.
     #[error(transparent)]
     CdmlProjection(#[from] CoreProjectionError),
+    /// A projected molecule could not be lowered into a complete interchange graph.
     #[error(transparent)]
     DocumentGraph(#[from] DocumentMoleculeGraphError),
 }

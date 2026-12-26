@@ -10,6 +10,11 @@ use crate::haworth::{
 };
 
 /// Create a deterministic planar depiction from a validated, explicit cycle.
+///
+/// # Errors
+///
+/// Returns an error for a nonfinite or nonpositive scale or when scaling
+/// the ring geometry would produce nonfinite coordinates.
 pub fn layout_single_ring(
     request: &HaworthLayoutRequest,
 ) -> Result<HaworthDepiction, HaworthError> {

@@ -10,7 +10,7 @@ permissions:
 jobs:
   verify:
     name: macOS arm64 verification
-    runs-on: macos-14
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       PYTHONDONTWRITEBYTECODE: "1"
@@ -32,10 +32,13 @@ jobs:
           rustup_bin="$(brew --prefix rustup)/bin"
           echo "$rustup_bin" >> "$GITHUB_PATH"
           export PATH="$rustup_bin:$PATH"
-          rustup toolchain install 1.97.1 --profile minimal
-          rustup default 1.97.1
-          rustup component add rustfmt clippy
-          rustc --version | grep -F '1.97.1'
+          rust_version="$(sed -n 's/^rust-version = "\([^"]*\)"$/\1/p' packages/ferrum-rust/Cargo.toml)"
+          test -n "$rust_version"
+          rustup toolchain install "$rust_version" --profile minimal --component rustfmt --component clippy
+          export RUSTUP_TOOLCHAIN="$rust_version"
+          echo "RUSTUP_TOOLCHAIN=$RUSTUP_TOOLCHAIN" >> "$GITHUB_ENV"
+          echo "PYO3_PYTHON=$(command -v python3)" >> "$GITHUB_ENV"
+          rustc --version
           cargo --version
 
       - name: Install Python test dependencies
@@ -43,14 +46,10 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --upgrade pip
-          python3 -m pip install -r pip_requirements-dev.txt
+          python3 -m pip install -r pip_requirements.txt -r pip_requirements-dev.txt
 
       - name: Build local Ferrum runtime
-        shell: bash
-        run: |
-          set -euo pipefail
-          source source_me.sh
-          ./build.sh
+        run: bash ./build.sh
 
       - name: Local runtime and repository tests
         run: bash ./all_test.sh

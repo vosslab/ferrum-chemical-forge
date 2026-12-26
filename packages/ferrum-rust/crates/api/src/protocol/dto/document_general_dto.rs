@@ -51,7 +51,10 @@ pub struct InspectInterchangeGraphInputV1 {
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum SourceFactV1<T> {
     /// The source explicitly supplied this fact.
-    Known { value: T },
+    Known {
+        /// Explicitly supplied fact as interpreted by the inspection profile.
+        value: T,
+    },
     /// The profile can represent this fact but the source omitted it.
     Unknown,
     /// The profile does not inspect or preserve this fact.

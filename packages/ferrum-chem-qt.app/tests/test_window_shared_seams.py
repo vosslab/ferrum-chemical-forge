@@ -239,7 +239,7 @@ def test_structure_ribbon_allocator_restores_expanded_groups_from_live_hints(
 		qapp: PySide6.QtWidgets.QApplication,
 		theme_manager: ferrum_qt.themes.theme_manager.ThemeManager,
 		) -> None:
-	"""The page allocator reduces at 16:10 and restores at its measured wide surface."""
+	"""The page collapses one pixel below its measured full width and restores at it."""
 	window = ferrum_qt.main_window.MainWindow(theme_manager)
 	try:
 		window.resize(1440, 900)
@@ -250,14 +250,21 @@ def test_structure_ribbon_allocator_restores_expanded_groups_from_live_hints(
 		qapp.processEvents()
 		page = ribbon._pages.currentWidget()
 		assert page is not None
-		states = tuple(group.display_state for group in ribbon.groups_for_tab("structure"))
-		assert any(state.value != "expanded" for state in states)
-		expanded = type(states[0]).EXPANDED
-		full_width = page._required_width(tuple(expanded for _state in states))
-		window.resize(window.width() + full_width - page.width(), 900)
+		groups = ribbon.groups_for_tab("structure")
+		expanded = type(groups[0].display_state).EXPANDED
+		full_width = page._required_width(tuple(expanded for _group in groups))
+		window.resize(
+			window.width() + full_width - 1 - page.contentsRect().width(),
+			window.height(),
+		)
 		qapp.processEvents()
-		assert all(group.display_state is expanded
-			for group in ribbon.groups_for_tab("structure"))
+		assert any(group.display_state is not expanded for group in groups)
+		window.resize(
+			window.width() + full_width - page.contentsRect().width(),
+			window.height(),
+		)
+		qapp.processEvents()
+		assert all(group.display_state is expanded for group in groups)
 	finally:
 		window.close()
 

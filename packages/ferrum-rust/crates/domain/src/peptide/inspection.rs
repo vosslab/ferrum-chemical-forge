@@ -16,6 +16,11 @@ pub const PEPTIDE_SEQUENCE_INSPECTION_SCHEMA_V1: &str = "ferrum-peptide-sequence
 /// The result is owned and has no terminus, molecular, document, native, or
 /// source-normalization policy. Invalid positions are one-based Unicode scalar
 /// positions in the submitted string.
+///
+/// # Errors
+///
+/// Returns an error for empty input, the first unsupported residue, or failure
+/// to reserve parser storage.
 pub fn inspect_peptide_sequence_v1(
     sequence: &str,
 ) -> Result<PeptideSequenceInspectionV1, PeptideSequenceInspectionErrorV1> {

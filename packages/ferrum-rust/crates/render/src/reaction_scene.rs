@@ -1,0 +1,238 @@
+//! One transient reaction frame lowered through Ferrum's native document renderer.
+
+mod arrows;
+mod highlights;
+mod molecule;
+
+#[cfg(test)]
+mod tests;
+
+use thiserror::Error;
+
+use ferrum_document_projection::DocumentObjectIdV1;
+
+use crate::{
+    AtomMarkRenderFacts, DocumentContentBoundsErrorV1, DocumentMoleculeRenderContentV1,
+    DocumentRenderContentV1, DocumentRenderOutcomeV1, DocumentRenderPlanV1, DocumentRenderRootV1,
+    DocumentVectorOpV1, DocumentVectorRootV1, PathCommandV1, RenderError, RenderIssueKind,
+    RenderPaintV3, RenderPoint, RenderTarget, RenderViewportV1, Rgb24,
+    fit_document_render_plan_to_content_v1,
+};
+
+pub use crate::glyph_metrics::HydrogenLabelSide as ReactionHydrogenSide;
+pub use molecule::reaction_hydrogen_sides;
+
+/// Exact pixel coordinates and chemistry facts for one transient frame.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReactionScene {
+    /// Canvas width in pixels.
+    pub width: u32,
+    /// Canvas height in pixels.
+    pub height: u32,
+    /// Opaque canvas background.
+    pub background: Rgb24,
+    /// Visible atoms, in source order.
+    pub atoms: Vec<ReactionSceneAtom>,
+    /// Visible bonds, in source order.
+    pub bonds: Vec<ReactionSceneBond>,
+    /// Opaque highlights painted beneath the molecule.
+    pub highlights: Vec<ReactionSceneHighlight>,
+    /// Mechanism arrows painted above the molecule.
+    pub arrows: Vec<ReactionSceneArrow>,
+}
+
+/// One labeled atom in the active reaction frame.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReactionSceneAtom {
+    /// Stable, unique scene ID supplied by the reaction evaluator.
+    pub id: String,
+    /// Exact Ferrum element symbol.
+    pub element: String,
+    /// Hydrogen count printed next to the element label.
+    pub explicit_hydrogens: u8,
+    /// Formal charge printed using Ferrum's normal atom label.
+    pub formal_charge: i8,
+    /// Source mass number, when specified.
+    pub isotope_mass_number: Option<u16>,
+    /// Core element ink center in canvas pixels.
+    pub position: RenderPoint,
+    /// Native atom-local mark facts, in canvas pixel units.
+    pub marks: Vec<AtomMarkRenderFacts>,
+    /// Optional stable side for the hydrogen label during animation.
+    pub hydrogen_side: Option<ReactionHydrogenSide>,
+}
+
+/// One supported normal bond in a transient scene.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReactionSceneBond {
+    /// First scene atom ID.
+    pub first: String,
+    /// Second scene atom ID.
+    pub second: String,
+    /// Normal bond order, from 1 through 3.
+    pub order: u8,
+}
+
+/// A highlight anchored to measured atom or bond ink.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ReactionSceneHighlight {
+    /// Halo behind one atom label.
+    Atom {
+        /// Scene atom ID.
+        atom_id: String,
+        /// Opaque halo color.
+        color: Rgb24,
+    },
+    /// Halo behind the issued bond lines.
+    Bond {
+        /// First scene atom ID.
+        first: String,
+        /// Second scene atom ID.
+        second: String,
+        /// Opaque halo color.
+        color: Rgb24,
+    },
+}
+
+/// One electron-pair arrow with exact quadratic control geometry.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReactionSceneArrow {
+    /// Resolved source attachment before glyph clipping.
+    pub start: RenderPoint,
+    /// Authored quadratic control point.
+    pub control: RenderPoint,
+    /// Resolved destination attachment before glyph clipping.
+    pub end: RenderPoint,
+    /// Opaque shaft and head color.
+    pub color: Rgb24,
+}
+
+/// A frame could not be represented as a complete native render plan.
+#[derive(Debug, Error)]
+pub enum ReactionSceneError {
+    /// An input identity, bond order, or canvas extent is invalid.
+    #[error("invalid reaction scene: {0}")]
+    InvalidScene(String),
+    /// Native atom or bond lowering could not produce complete ink.
+    #[error("reaction target {target} cannot be rendered: {issue:?}")]
+    MoleculeIssue {
+        /// Atom ID or pair of endpoint IDs.
+        target: String,
+        /// Original native render diagnostic.
+        issue: RenderIssueKind,
+    },
+    /// Visible label runs for two atoms intersect.
+    #[error("reaction atom labels {first} and {second} overlap")]
+    AtomLabelOverlap {
+        /// First atom ID in source order.
+        first: String,
+        /// Second atom ID in source order.
+        second: String,
+    },
+    /// An arrow could not fit around atom-label ink.
+    #[error("reaction arrow {index} cannot be rendered: {reason}")]
+    ArrowGeometry {
+        /// Zero-based request index.
+        index: usize,
+        /// Reason visible arrow geometry cannot fit.
+        reason: String,
+    },
+    /// A complete scene cannot fit its fixed canvas.
+    #[error("reaction scene ink extends beyond the fixed {width}x{height} canvas")]
+    OutsideCanvas {
+        /// Fixed canvas width in pixels.
+        width: u32,
+        /// Fixed canvas height in pixels.
+        height: u32,
+    },
+    /// The native draw stream could not measure painted ink.
+    #[error(transparent)]
+    Bounds(#[from] DocumentContentBoundsErrorV1),
+    /// The native renderer could not construct a validated operation.
+    #[error(transparent)]
+    Render(#[from] RenderError),
+}
+
+/// Compose one complete scene for the ordinary Ferrum SVG and raster sinks.
+///
+/// Coordinates remain in canvas pixels. The background, highlights, native
+/// molecule, and arrows paint in that order. Invalid geometry returns a
+/// diagnostic before a sink can publish a partial frame.
+pub fn render_reaction_scene(
+    scene: &ReactionScene,
+) -> Result<DocumentRenderPlanV1, ReactionSceneError> {
+    let width = f64::from(scene.width);
+    let height = f64::from(scene.height);
+    let page = RenderViewportV1::new(0.0, 0.0, width, height)?;
+    let scale = scene_scale(scene);
+    let metrics = molecule::scene_glyph_metrics()?;
+    let depiction = molecule::DepictionProfile::new(scale)?;
+    let molecule = molecule::depict_molecule(scene, &depiction, metrics, None)?;
+
+    let highlights = highlights::lower_highlights(scene, &molecule, scale)?;
+    let arrows = arrows::lower_arrows(&scene.arrows, &molecule, metrics, scale)?;
+
+    let mut outcomes = vec![vector_root(0, background(scene, page)?)?];
+    if !highlights.is_empty() {
+        outcomes.push(vector_root(1, highlights)?);
+    }
+    outcomes.push(DocumentRenderOutcomeV1::Root(DocumentRenderRootV1::new(
+        RenderTarget::document_object(object_id(2)),
+        2,
+        DocumentRenderContentV1::Molecule(DocumentMoleculeRenderContentV1::new(
+            molecule,
+            Vec::new(),
+        )),
+    )));
+    if !arrows.is_empty() {
+        outcomes.push(vector_root(3, arrows)?);
+    }
+    let plan = DocumentRenderPlanV1::new(depiction.provenance, page, outcomes)?;
+    if fit_document_render_plan_to_content_v1(&plan)?.page() != page {
+        return Err(ReactionSceneError::OutsideCanvas {
+            width: scene.width,
+            height: scene.height,
+        });
+    }
+    Ok(plan)
+}
+
+fn scene_scale(scene: &ReactionScene) -> f64 {
+    (f64::from(scene.width) / 1280.0).min(f64::from(scene.height) / 640.0)
+}
+
+fn object_id(sequence: u128) -> DocumentObjectIdV1 {
+    DocumentObjectIdV1::from_entropy_bytes(sequence.to_be_bytes())
+}
+
+fn invalid_scene<T>(message: String) -> Result<T, ReactionSceneError> {
+    Err(ReactionSceneError::InvalidScene(message))
+}
+
+fn vector_root(
+    order: u32,
+    operations: Vec<DocumentVectorOpV1>,
+) -> Result<DocumentRenderOutcomeV1, RenderError> {
+    Ok(DocumentRenderOutcomeV1::Root(DocumentRenderRootV1::new(
+        RenderTarget::document_object(object_id(u128::from(order))),
+        order,
+        DocumentRenderContentV1::Vector(DocumentVectorRootV1::new(operations)?),
+    )))
+}
+
+fn background(
+    scene: &ReactionScene,
+    page: RenderViewportV1,
+) -> Result<Vec<DocumentVectorOpV1>, RenderError> {
+    Ok(vec![DocumentVectorOpV1::path(
+        vec![
+            PathCommandV1::MoveTo(RenderPoint::new(0.0, 0.0)?),
+            PathCommandV1::LineTo(RenderPoint::new(page.width(), 0.0)?),
+            PathCommandV1::LineTo(RenderPoint::new(page.width(), page.height())?),
+            PathCommandV1::LineTo(RenderPoint::new(0.0, page.height())?),
+            PathCommandV1::Close,
+        ],
+        None,
+        Some(RenderPaintV3::authored_rgb24(scene.background.clone())),
+    )?])
+}

@@ -61,7 +61,10 @@ pub enum TargetVisibility {
     /// The target is part of this visible render projection.
     Visible,
     /// The target must remain absent with an explanatory non-fatal diagnostic.
-    Hidden { reason: String },
+    Hidden {
+        /// Source explanation copied into the excluded target diagnostic when supplied.
+        reason: String,
+    },
 }
 
 impl TargetVisibility {

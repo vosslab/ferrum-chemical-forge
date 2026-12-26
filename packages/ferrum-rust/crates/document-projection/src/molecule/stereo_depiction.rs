@@ -32,22 +32,42 @@ pub struct DoubleBondCarrierMarkProjectionV1 {
 /// Failure while resolving one typed carrier fact to immutable projection identities.
 #[derive(Clone, Debug, Error, Eq, PartialEq)]
 pub enum DoubleBondCarrierMarkProjectionV1Error {
+    /// The supplied bond index falls outside the projected molecule's bond list.
     #[error("stereo depiction references missing {role} bond at source index {index}")]
-    MissingBond { role: &'static str, index: usize },
+    MissingBond {
+        /// Whether the missing bond was the carrier or central double bond.
+        role: &'static str,
+        /// Requested index in the projected bond list.
+        index: usize,
+    },
+    /// The resolved bond cannot be addressed by a durable document ID.
     #[error("stereo depiction {role} bond has no durable document identity")]
-    MissingBondIdentity { role: &'static str },
+    MissingBondIdentity {
+        /// Role of the bond lacking durable identity.
+        role: &'static str,
+    },
+    /// The carrier start or end lacks a resolved durable ID.
     #[error("stereo depiction carrier endpoint has no durable document identity")]
     MissingCarrierEndpointIdentity,
+    /// The carrier has an order other than single or no recognized order.
     #[error("stereo depiction carrier bond is not a single bond")]
     CarrierIsNotSingle,
+    /// The central bond has an order other than double or no recognized order.
     #[error("stereo depiction central bond is not a double bond")]
     CentralIsNotDouble,
+    /// The carrier does not share exactly one resolved endpoint with the central bond.
     #[error("stereo depiction carrier and central double bond do not share one endpoint")]
     InvalidCarrierAssociation,
 }
 
 impl DoubleBondCarrierMarkProjectionV1 {
     /// Resolve one admitted source-indexed depiction against projected molecule bonds.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for absent bond indexes, incompatible bond orders, missing
+    /// carrier endpoint IDs, or a carrier that does not share exactly one endpoint
+    /// with the central bond.
     pub fn from_bond_indexes(
         bonds: &[BondProjectionV1],
         double_bond_index: usize,
@@ -107,26 +127,32 @@ impl DoubleBondCarrierMarkProjectionV1 {
         })
     }
 
+    /// Return the durable ID of the single bond that carries the mark.
     #[must_use]
     pub const fn carrier_bond(&self) -> &DocumentObjectIdV1 {
         &self.carrier_bond
     }
+    /// Return the first endpoint used to orient the carrier mark.
     #[must_use]
     pub const fn carrier_start(&self) -> &DocumentObjectIdV1 {
         &self.carrier_start
     }
+    /// Return the second endpoint used to orient the carrier mark.
     #[must_use]
     pub const fn carrier_end(&self) -> &DocumentObjectIdV1 {
         &self.carrier_end
     }
+    /// Return the carrier endpoint also joined to the central double bond.
     #[must_use]
     pub const fn carrier_shared_endpoint(&self) -> &DocumentObjectIdV1 {
         &self.carrier_shared_endpoint
     }
+    /// Return the durable ID of the double bond whose depiction this mark serves.
     #[must_use]
     pub const fn central_double_bond(&self) -> &DocumentObjectIdV1 {
         &self.central_double_bond
     }
+    /// Return the direction relative to the stored carrier orientation.
     #[must_use]
     pub const fn mark(&self) -> DoubleBondCarrierMarkV1 {
         self.mark

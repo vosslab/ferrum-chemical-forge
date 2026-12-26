@@ -55,11 +55,9 @@ def _require_sourced_child_provenance(
 		result = subprocess.run(
 			(
 				"bash", shell_options,
-				"source \"$1\" && python3 -c "
-				"'import os, ferrum_chem, ferrum_qt; "
-				"print(os.environ[\"PYTHONPATH\"]); "
-				"print(ferrum_chem.__file__); print(ferrum_qt.__file__)'",
-				"bash", str(source_script),
+				'source "$1" && source "$1" && python3 "$2" --current-environment '
+				'&& printf "%s\\n" "$PYTHONPATH"',
+				"bash", str(source_script), str(Path(__file__).resolve()),
 			),
 			cwd=temporary_root, env=environment, check=False, capture_output=True, text=True,
 		)
@@ -67,10 +65,10 @@ def _require_sourced_child_provenance(
 			raise SourceMeLocalRuntimeE2eError(
 				f"sourcing source_me.sh failed: {result.stderr.strip()}"
 			)
-		module_lines = result.stdout.splitlines()
-		if len(module_lines) < 3:
-			raise SourceMeLocalRuntimeE2eError("sourced Python imports did not report module paths")
-		_require_ordered_provenance(repository, *module_lines[-3:])
+		entries = result.stdout.splitlines()[-1].split(":")
+		expected_tail = [caller_pythonpath] if caller_pythonpath else []
+		if entries[2:] != expected_tail:
+			raise SourceMeLocalRuntimeE2eError(f"repeated sourcing changed caller paths: {entries}")
 
 
 #============================================

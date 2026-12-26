@@ -88,5 +88,8 @@ pub enum WavyPropertiesPatchV1Error {
     TooManyChanges,
     /// One closed property appeared more than once in one patch.
     #[error("Wavy property change is duplicated: {property}")]
-    DuplicateChange { property: &'static str },
+    DuplicateChange {
+        /// Stable name of the repeated Wavy property.
+        property: &'static str,
+    },
 }

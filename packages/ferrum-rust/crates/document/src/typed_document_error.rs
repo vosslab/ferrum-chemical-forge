@@ -5,7 +5,7 @@ use thiserror::Error;
 
 use super::{AtomMarkKindV1, IndexedDocumentError, PersistentId};
 
-/// Parse or typed-projection failure.
+/// Failure while parsing, interpreting, or editing retained CDML.
 #[derive(Debug, Error)]
 pub enum TypedDocumentError {
     /// Typed projection rejected malformed persisted document facts.
@@ -13,25 +13,38 @@ pub enum TypedDocumentError {
     Projection(#[from] ProjectionError),
     /// An addressable typed record did not carry its required source identifier.
     #[error("addressable typed record has no source identifier at {location:?}")]
-    MissingStructuralSourceId { location: DocumentLocationV1 },
+    MissingStructuralSourceId {
+        /// Structural path of the record with the missing source identifier.
+        location: DocumentLocationV1,
+    },
     /// An addressable typed record carried a blank source identifier.
     #[error("addressable typed record has an invalid source identifier at {location:?}")]
-    InvalidStructuralSourceId { location: DocumentLocationV1 },
+    InvalidStructuralSourceId {
+        /// Structural path of the record with the rejected source identifier.
+        location: DocumentLocationV1,
+    },
     /// Two addressable typed records claimed one source identifier.
     #[error("duplicate source identifier at {first:?} and {duplicate:?}")]
     DuplicateStructuralSourceId {
+        /// Structural path of the first record claiming the source identifier.
         first: DocumentLocationV1,
+        /// Structural path of the later record claiming the same identifier.
         duplicate: DocumentLocationV1,
     },
     /// Persisted opaque metadata did not use the closed document-object grammar.
     #[error(
         "addressable typed record has invalid persisted document-object identity at {location:?}"
     )]
-    InvalidPersistedDocumentObjectId { location: DocumentLocationV1 },
+    InvalidPersistedDocumentObjectId {
+        /// Structural path of the record carrying the malformed identity.
+        location: DocumentLocationV1,
+    },
     /// Two addressable records claimed one persisted opaque document-object identity.
     #[error("duplicate persisted document-object identity at {first:?} and {duplicate:?}")]
     DuplicatePersistedDocumentObjectId {
+        /// Structural path of the first record carrying the persisted object identity.
         first: DocumentLocationV1,
+        /// Structural path of the later record carrying the same object identity.
         duplicate: DocumentLocationV1,
     },
     /// The OS entropy source could not allocate a document-object identity.
@@ -39,7 +52,10 @@ pub enum TypedDocumentError {
     DocumentObjectIdEntropy(#[source] getrandom::Error),
     /// Bounded allocation retries collided with already persisted identities.
     #[error("document-object identity allocation exhausted at {location:?}")]
-    DocumentObjectIdAllocationExhausted { location: DocumentLocationV1 },
+    DocumentObjectIdAllocationExhausted {
+        /// Structural path of the record still awaiting a unique object identity.
+        location: DocumentLocationV1,
+    },
     /// A direct Text or Plus requested a font outside the bundled closed face set.
     #[error(
         "unsupported_text_face for {root_id}: {family:?}; use Atkinson Hyperlegible Next Regular (bundled)"
@@ -206,7 +222,9 @@ pub enum TypedDocumentError {
     /// A rotation target did not resolve to one direct atom in its declared molecule.
     #[error("typed atom rotation target does not exist: molecule {molecule_id}, atom {atom_id}")]
     UnknownAtomRotationTarget {
+        /// Persistent identifier of the molecule that should contain the target.
         molecule_id: PersistentId,
+        /// Persistent identifier of the atom requested for rotation.
         atom_id: PersistentId,
     },
     /// A rotation target does not have one finite direct persistent point.
@@ -233,7 +251,9 @@ pub enum TypedDocumentError {
     /// The pure repair planner rejected the selected molecule.
     #[error("typed geometry-repair planning failed for {molecule_id}: {detail}")]
     GeometryRepairPlanning {
+        /// Persistent identifier of the molecule passed to the repair planner.
         molecule_id: PersistentId,
+        /// Detail reported by the repair planner.
         detail: String,
     },
     /// A planned atom coordinate no longer matches its source snapshot.
@@ -278,6 +298,7 @@ pub enum TypedDocumentError {
     /// A chemical atom-mark delta addressed a malformed integer scalar.
     #[error("typed atom {atom} has an invalid {field} value for a mark operation")]
     InvalidAtomMarkScalar {
+        /// Persistent atom identifier whose scalar value could not be read.
         atom: PersistentId,
         /// Addressed atom scalar.
         field: &'static str,
@@ -285,6 +306,7 @@ pub enum TypedDocumentError {
     /// A chemical atom-mark delta would leave the supported scalar range.
     #[error("typed atom {atom} mark operation would set {field} to {value}")]
     AtomMarkScalarOutOfRange {
+        /// Persistent atom identifier whose scalar would exceed its allowed range.
         atom: PersistentId,
         /// Addressed atom scalar.
         field: &'static str,

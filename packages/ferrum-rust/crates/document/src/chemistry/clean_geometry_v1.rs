@@ -116,10 +116,16 @@ pub enum CleanGeometryBuildError {
     CoreProjection(#[from] CoreProjectionError),
     /// A durable molecule selector was absent from this snapshot.
     #[error("document object is not a durable molecule in this snapshot: {object_id}")]
-    UnknownMolecule { object_id: String },
+    UnknownMolecule {
+        /// Document object ID supplied to the clean-geometry operation.
+        object_id: String,
+    },
     /// Clean geometry requires at least one typed bond per target.
     #[error("clean geometry requires a bonded molecule: {object_id}")]
-    UnbondedMolecule { object_id: String },
+    UnbondedMolecule {
+        /// Document object ID of the molecule without bonds.
+        object_id: String,
+    },
     /// Native chemistry returned a coordinate count that cannot match source atoms.
     #[error(
         "clean geometry for {object_id} expected {expected} generated points but received {actual}"
@@ -135,7 +141,9 @@ pub enum CleanGeometryBuildError {
     /// One selected molecule could not cross the exact chemistry boundary.
     #[error("cannot clean molecule {object_id}: {source}")]
     Target {
+        /// Document object ID of the selected molecule whose coordinates could not be built.
         object_id: String,
+        /// Underlying molecule graph or coordinate generation failure.
         #[source]
         source: MoleculeCoordinateBuildError,
     },

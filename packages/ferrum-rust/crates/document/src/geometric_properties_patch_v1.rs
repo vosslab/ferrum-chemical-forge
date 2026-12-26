@@ -118,5 +118,8 @@ pub enum GeometricPropertiesPatchV1Error {
     TooManyChanges,
     /// One closed property appeared more than once in one patch.
     #[error("geometric property change is duplicated: {property}")]
-    DuplicateChange { property: &'static str },
+    DuplicateChange {
+        /// Stable name of the geometric property set twice in the same patch.
+        property: &'static str,
+    },
 }

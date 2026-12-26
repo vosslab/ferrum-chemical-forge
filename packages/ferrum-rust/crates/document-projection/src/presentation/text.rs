@@ -66,6 +66,11 @@ impl<'de> Deserialize<'de> for PresentationTextFontV1 {
 
 impl PresentationTextFontV1 {
     /// Construct resolved text font facts with matching provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PresentationStackProjectionV1Error::InvalidFont`] when a size
+    /// or color marked as built-in differs from the corresponding text default.
     pub fn try_new(
         font_face: PresentationFontFaceV1,
         font_face_provenance: PresentationFactProvenanceV1,
@@ -138,6 +143,12 @@ impl<'de> Deserialize<'de> for PresentationTextRunV1 {
 }
 
 impl PresentationTextRunV1 {
+    /// Construct a nonempty text run with a canonical set of authored styles.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::InvalidTextRuns] for empty text,
+    /// duplicate or out-of-order styles, or simultaneous subscript and superscript.
     pub fn try_new(
         text: String,
         styles: Vec<PresentationTextStyleV1>,
@@ -198,6 +209,11 @@ impl<'de> Deserialize<'de> for TextProjectionV1 {
 
 impl TextProjectionV1 {
     /// Construct a text projection for a Text target with normalized visible runs.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the target is not a Text record or the runs fail
+    /// the normalized presentation text contract.
     pub fn try_new(
         target: PresentationTargetV1,
         anchor: Point3V1,
@@ -217,7 +233,7 @@ impl TextProjectionV1 {
             background,
         })
     }
-    /// Return durable-or-local identity and root source order.
+    /// Return the durable target of the text root.
     #[must_use]
     pub fn target(&self) -> &PresentationTargetV1 {
         &self.target

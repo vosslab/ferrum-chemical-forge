@@ -39,6 +39,7 @@ impl PlaceFreeCompactGroupV1 {
 /// Closed refusals before durable identity allocation or session mutation.
 #[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
 pub enum FreeCompactGroupErrorV1 {
+    /// The selected catalog entry is outside the supported free-placement family.
     #[error("free compact-group placement supports the Methyl catalog key only")]
     UnsupportedCatalogKey,
 }

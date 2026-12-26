@@ -40,8 +40,7 @@ pub(crate) struct PyPreparedWavyInsertion {
     hash,
     module = "ferrum_chem",
     name = "DocumentBondOrderV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyDocumentBondOrderV1 {
@@ -67,8 +66,7 @@ impl From<PyDocumentBondOrderV1> for DocumentBondOrderV1 {
     hash,
     module = "ferrum_chem",
     name = "DocumentBondPresentationV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyDocumentBondPresentationV1 {

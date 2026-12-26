@@ -11,9 +11,15 @@ use crate::render_target::RenderPlanEntryContextV1;
 #[serde(deny_unknown_fields, tag = "kind", rename_all = "snake_case")]
 pub enum RenderIssueKind {
     /// A valid document feature has no renderer implementation yet.
-    UnsupportedFeature { feature: String },
+    UnsupportedFeature {
+        /// Description of the source feature the renderer excludes.
+        feature: String,
+    },
     /// A target cannot form a complete, correct operation batch.
-    UnrenderableTarget { reason: String },
+    UnrenderableTarget {
+        /// Explanation of the geometry or presentation fact that prevents this batch.
+        reason: String,
+    },
 }
 
 impl RenderIssueKind {

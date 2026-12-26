@@ -180,8 +180,7 @@ def main() -> int:
 	if catalog["asset_count"] != asset_count:
 		raise RuntimeError("font catalog asset count differs from its family rows")
 	default_roles = require_object(catalog["default_roles"], "font catalog default roles")
-	if set(default_roles) != {"molecule_label"}:
-		raise RuntimeError("font catalog must declare only the current molecule-label default role")
+	require_exact_keys(default_roles, {"molecule_label", "fixed_width"}, "font catalog default roles")
 	if any(asset_id not in asset_ids for asset_id in default_roles.values()):
 		raise RuntimeError("font catalog default roles must reference declared asset IDs")
 	actual_files = {

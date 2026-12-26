@@ -18,10 +18,15 @@ impl OrdinaryAttachmentProfileV1 {
 /// Chemical order of one existing incident bond.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OrdinaryAttachmentBondOrderV1 {
+    /// An existing order-one bond occupies one unit of neutral capacity.
     Single,
+    /// An existing order-two bond occupies two units of neutral capacity.
     Double,
+    /// An existing order-three bond occupies three units of neutral capacity.
     Triple,
+    /// An aromatic bond requires a capacity model outside this profile.
     Aromatic,
+    /// A bond whose order cannot be used in ordinary capacity arithmetic.
     Unsupported,
 }
 
@@ -40,33 +45,51 @@ impl OrdinaryAttachmentBondOrderV1 {
 /// Source-format-free anchor facts for capacity arithmetic.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct OrdinaryAttachmentAnchorV1<'a> {
+    /// Case-sensitive canonical element symbol of the proposed anchor.
     pub element: &'a str,
+    /// Authored formal charge, with absence treated as neutral for this profile.
     pub formal_charge: Option<i32>,
+    /// Hydrogens specified on the atom, in addition to its incident bonds.
     pub explicit_hydrogens: Option<u16>,
+    /// An explicit valence override, whose presence excludes ordinary capacity.
     pub authored_valence: Option<u16>,
+    /// An authored spin multiplicity, whose presence excludes ordinary capacity.
     pub multiplicity: Option<u16>,
+    /// Authored free-site count, whose presence excludes ordinary capacity.
     pub free_sites: Option<u16>,
+    /// One order per existing incident bond counted toward demand.
     pub incident_bond_orders: &'a [OrdinaryAttachmentBondOrderV1],
 }
 
 /// Stable causes for an unavailable ordinary attachment.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OrdinaryAttachmentCapacityReasonV1 {
+    /// The proposed anchor is outside the neutral H, C, N, and O capacity table.
     ElementOutsideProfile,
+    /// The proposed anchor has a nonzero formal charge.
     ChargeOutsideProfile,
+    /// The atom carries an explicit valence or free-site fact.
     AuthoredCapacityOverride,
+    /// The atom carries an authored multiplicity fact.
     RadicalOrMultiplicity,
+    /// An existing bond has aromatic order.
     AromaticBond,
+    /// An existing bond lacks a usable ordinary order.
     UnsupportedBondOrder,
+    /// The cumulative bond demand and hydrogen count exceed the arithmetic range.
     DemandOverflow,
+    /// The added bond would raise total demand above the neutral element capacity.
     ExceedsCapacity,
 }
 
 /// Stable next action paired with an unavailable reason.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OrdinaryAttachmentCapacityRecoveryV1 {
+    /// Select an anchor with enough ordinary capacity.
     ChooseAnotherAtom,
+    /// Use a neutral anchor structure whose element and bonds fall within the profile.
     UseSupportedOrdinaryStructure,
+    /// Revise the authored valence, free-site, or multiplicity fact before trying again.
     RemoveOrChangeAuthoredCapacityFact,
 }
 
@@ -81,22 +104,27 @@ pub struct OrdinaryAttachmentCapacityAdmissionV1 {
 }
 
 impl OrdinaryAttachmentCapacityAdmissionV1 {
+    /// Return the exterior bond profile that was admitted.
     #[must_use]
     pub const fn profile(&self) -> OrdinaryAttachmentProfileV1 {
         self.profile
     }
+    /// Return the sum of incident bond orders and authored hydrogen count.
     #[must_use]
     pub const fn existing_demand(&self) -> u16 {
         self.existing_demand
     }
+    /// Return the order contribution from the proposed exterior bond.
     #[must_use]
     pub const fn added_demand(&self) -> u16 {
         self.added_demand
     }
+    /// Return the total demand if the proposed bond is added.
     #[must_use]
     pub const fn resulting_demand(&self) -> u16 {
         self.resulting_demand
     }
+    /// Return the fixed neutral capacity for the anchor's element.
     #[must_use]
     pub const fn capacity(&self) -> u16 {
         self.capacity
@@ -106,9 +134,13 @@ impl OrdinaryAttachmentCapacityAdmissionV1 {
 /// The complete result of neutral ordinary capacity admission.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OrdinaryAttachmentCapacityOutcomeV1 {
+    /// The proposed bond fits within the anchor's ordinary capacity.
     Admitted(OrdinaryAttachmentCapacityAdmissionV1),
+    /// The profile cannot admit this attachment.
     Unavailable {
+        /// Cause of the refusal.
         reason: OrdinaryAttachmentCapacityReasonV1,
+        /// Suggested action for the refusal category.
         recovery: OrdinaryAttachmentCapacityRecoveryV1,
     },
 }

@@ -29,12 +29,7 @@ const RESOURCE_REASON: &str =
     "document molecules SDF export could not reserve input or result storage";
 
 /// Immutable SDF receipt for one exact Rust-canonical source-ordered selection.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentMoleculesSdfV2",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentMoleculesSdfV2")]
 struct PyDocumentMoleculesSdfV2 {
     receipt: DocumentMoleculesSdfV2,
 }
@@ -43,8 +38,7 @@ struct PyDocumentMoleculesSdfV2 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentMoleculesSdfPublicationV2",
-    skip_from_py_object
+    name = "DocumentMoleculesSdfPublicationV2"
 )]
 struct PyDocumentMoleculesSdfPublicationV2 {
     #[pyo3(get)]

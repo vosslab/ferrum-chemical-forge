@@ -10,7 +10,7 @@ use super::projection_binding::{
 };
 
 /// One closed presentation root kind and its exact payload.
-#[pyclass(frozen, name = "PresentationRootProjectionV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationRootProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationRootProjectionV1 {
     #[pyo3(get)]

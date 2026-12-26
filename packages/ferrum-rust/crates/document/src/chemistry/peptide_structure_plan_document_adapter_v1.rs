@@ -257,22 +257,39 @@ const fn document_bond_order(order: BondOrder) -> Option<DocumentBondOrderV1> {
 pub enum PeptideStructurePlanDocumentPreparationErrorV1 {
     /// The immutable plan repeated a semantic atom identity.
     #[error("peptide structure plan repeats semantic atom {atom:?}")]
-    DuplicateAtom { atom: PeptideAtomIdV1 },
+    DuplicateAtom {
+        /// Semantic ID reused by more than one planned atom.
+        atom: PeptideAtomIdV1,
+    },
     /// A plan bond named an atom absent from its atom list.
     #[error("peptide structure plan bond {bond} names an absent atom")]
-    UnknownBondEndpoint { bond: usize },
+    UnknownBondEndpoint {
+        /// Zero-based index of the bond with the unresolved endpoint.
+        bond: usize,
+    },
     /// A chiral plan atom did not remain available during conversion.
     #[error("peptide structure plan stereo center {atom:?} is absent")]
-    MissingStereoCenter { atom: PeptideAtomIdV1 },
+    MissingStereoCenter {
+        /// Semantic atom ID named by the missing stereo center.
+        atom: PeptideAtomIdV1,
+    },
     /// The profile's stated tetrahedral fact did not have four durable ligands.
     #[error("peptide structure plan tetrahedral center {center} is not document-representable")]
-    UnrepresentableTetrahedral { center: usize },
+    UnrepresentableTetrahedral {
+        /// Prepared graph atom index of the unrepresentable tetrahedral center.
+        center: usize,
+    },
     /// The chemistry engine omitted the coordinates it was asked to generate.
     #[error("peptide structure plan coordinate generation omitted coordinates")]
     MissingGeneratedCoordinates,
     /// Chemistry returned a bond order with no exact document persistence mapping.
     #[error("peptide structure plan bond {bond} has unsupported {order:?} order after preparation")]
-    UnsupportedBondOrder { bond: usize, order: BondOrder },
+    UnsupportedBondOrder {
+        /// Zero-based index of the prepared graph bond.
+        bond: usize,
+        /// Prepared bond order outside the document insertion profile.
+        order: BondOrder,
+    },
     /// Typed chemistry graph construction rejected a mapped plan fact.
     #[error(transparent)]
     Graph(#[from] MolGraphError),

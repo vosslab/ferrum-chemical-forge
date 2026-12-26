@@ -77,7 +77,6 @@ impl AttachedCompactGroupChoiceV1 {
 }
 
 /// Return the supported closed choices for attached compact-group authoring.
-#[must_use]
 pub fn attached_compact_group_choices_v1()
 -> impl ExactSizeIterator<Item = AttachedCompactGroupChoiceV1> + Clone {
     attached_compact_group_authoring_keys_v1()
@@ -87,6 +86,11 @@ pub fn attached_compact_group_choices_v1()
 }
 
 impl AttachedCompactGroupReleaseV1 {
+    /// Record the release point that determines attachment direction.
+    ///
+    /// # Errors
+    ///
+    /// Returns `InvalidPose` if either scene coordinate is non-finite.
     pub fn new(x: f64, y: f64) -> Result<Self, AttachedCompactGroupErrorV1> {
         if !x.is_finite() || !y.is_finite() {
             return Err(AttachedCompactGroupErrorV1::InvalidPose);
@@ -110,8 +114,10 @@ impl AttachedCompactGroupReleaseV1 {
 /// Closed refusals before durable identity allocation or session mutation.
 #[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
 pub enum AttachedCompactGroupErrorV1 {
+    /// The release point cannot produce a valid attachment pose.
     #[error("compact-group attachment pose is invalid")]
     InvalidPose,
+    /// The selected catalog entry is outside the supported attachment family.
     #[error("compact-group attachment catalog key is not supported for attachment")]
     UnsupportedCatalogKey,
 }

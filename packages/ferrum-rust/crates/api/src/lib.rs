@@ -1,8 +1,36 @@
-//! Delivery boundary for Ferrum's command-line interface and frozen protocol.
+//! Ferrum's command-line, operation protocol, and reaction animation APIs.
 //!
-//! Owner crates expose chemistry, document, rendering, and geometry APIs
-//! directly. This crate owns only transport, CLI presentation, and the
-//! stateless operation protocol shared by the CLI and Python extension.
+//! Use [`execute_operation_v1`] to execute stateless JSON operations without
+//! loading a native chemistry adapter. The [`reaction`] module admits a
+//! reaction animation description, evaluates its timeline, and returns native
+//! frame or animation artifacts. The underlying chemistry, document, rendering,
+//! and geometry APIs are available from their respective crates.
+//!
+//! # Examples
+//!
+//! Inspect CDML and read the fence for a subsequent request.
+//!
+//! ```
+//! use ferrum_api::{OperationProtocolEnvelopeV1, OperationProtocolOutcomeV1, execute_operation_v1};
+//!
+//! let request = r#"{
+//!     "schema": "ferrum-operation-request-v1",
+//!     "request_id": "example",
+//!     "operation": {
+//!         "kind": "document.inspect",
+//!         "document": "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\"><atom id=\"a\" name=\"C\"><point x=\"10\" y=\"20\"/></atom></molecule></cdml>"
+//!     }
+//! }"#;
+//! let OperationProtocolEnvelopeV1::Success(response) = execute_operation_v1(request)? else {
+//!     panic!("inspection was refused");
+//! };
+//! let OperationProtocolOutcomeV1::Inspect { document_fence, .. } = response.outcome else {
+//!     panic!("expected an inspection result");
+//! };
+//! assert_eq!(response.request_id, "example");
+//! assert_eq!(document_fence.expected_revision, 0);
+//! # Ok::<(), ferrum_api::OperationProtocolInputErrorV1>(())
+//! ```
 
 mod cli;
 mod document_interchange_import_v1;
@@ -16,6 +44,7 @@ mod presentation_vector_gesture_v1;
 mod protocol;
 #[cfg(feature = "python-binding")]
 mod python_extension_binding_v1;
+pub mod reaction;
 // Render interaction capabilities are owned by ferrum-document-render.
 
 pub use ferrum_document::{
@@ -143,9 +172,10 @@ pub use protocol::{
     ProtocolPresentationPathKindV1, ProtocolPresentationVectorAppearancePolicyV1,
     ProtocolPresentationVectorKindV1, ProtocolReactionDefinitionDispositionV1,
     ProtocolRequestSchemaV1, ProtocolResourceLimitReasonV1, ProtocolResponseSchemaV1,
-    ProtocolValidationLevelV1, ReactionMemberSummaryV1, ReactionObservationRequestV1,
-    ReactionObservationSummaryV1, ReactionObserveRequestV1, SourceFactV1, execute_operation_v1,
-    generated_operation_protocol_schema_v1, operation_protocol_schema_v1,
+    ProtocolValidationLevelV1, ReactionAnimationRequestV1, ReactionMemberSummaryV1,
+    ReactionObservationRequestV1, ReactionObservationSummaryV1, ReactionObserveRequestV1,
+    SourceFactV1, execute_operation_v1, generated_operation_protocol_schema_v1,
+    operation_protocol_schema_v1,
 };
 #[cfg(feature = "python-binding")]
 pub use python_extension_binding_v1::initialize_python_extension_v1;

@@ -1,13 +1,13 @@
 [build-system]
-requires = ["maturin>=1.14.1,<2.0"]
+requires = ["maturin>=1.14.1"]
 build-backend = "maturin"
 
 [project]
 name = "ferrum-chem"
-version = "26.08"
+version = "26.09"
 description = "Ferrum-Chem CDML document services"
 requires-python = ">=3.12,<3.13"
-license = { text = "LGPL-3.0-only" }
+license = "LGPL-3.0-only"
 classifiers = [
 	"Programming Language :: Python :: 3.12",
 	"Programming Language :: Python :: Implementation :: CPython",

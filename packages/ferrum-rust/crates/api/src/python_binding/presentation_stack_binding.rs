@@ -18,8 +18,7 @@ use super::presentation_deletion_binding::PyDocumentPresentationRootKindV1;
     hash,
     module = "ferrum_chem",
     name = "DocumentPresentationStackOrderV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyDocumentPresentationStackOrderV1 {
@@ -42,8 +41,7 @@ impl From<PyDocumentPresentationStackOrderV1> for PresentationStackOrderV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentPresentationRootSelectorV1",
-    skip_from_py_object
+    name = "DocumentPresentationRootSelectorV1"
 )]
 #[derive(Clone)]
 pub(crate) struct PyDocumentPresentationRootSelectorV1 {

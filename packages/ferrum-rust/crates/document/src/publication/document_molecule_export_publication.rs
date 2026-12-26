@@ -32,7 +32,12 @@ pub enum DocumentMoleculeExportPublicationError {
     #[error(
         "document molecule export publication to {destination} could not reserve output storage"
     )]
-    ResourceAllocation { destination: PathBuf },
+    /// Allocation failed while preparing the encoded artifact for publication.
+    ResourceAllocation {
+        /// Requested artifact path.
+        destination: PathBuf,
+    },
+    /// The prepared bytes could not be published to the destination.
     #[error(transparent)]
     Publication(#[from] ArtifactPublicationErrorV1),
 }

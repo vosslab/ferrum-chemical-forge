@@ -34,6 +34,7 @@ impl SessionOperationResultV1 {
         &self.observation
     }
 
+    /// Borrow the operation-specific facts accompanying the authoritative observation.
     #[must_use]
     pub const fn outcome(&self) -> &SessionOperationOutcomeV1 {
         &self.outcome
@@ -80,6 +81,9 @@ pub struct CreateAtomV1 {
 }
 
 impl CreateAtomV1 {
+    /// Request a new atom at a finite document point in the selected molecule.
+    ///
+    /// The session resolves the molecule and validates the element during preparation.
     #[must_use]
     pub const fn new(molecule: DocumentObjectIdV1, element: String, position: Point3V1) -> Self {
         Self {
@@ -88,14 +92,17 @@ impl CreateAtomV1 {
             position,
         }
     }
+    /// Return the durable selector of the molecule receiving the atom.
     #[must_use]
     pub const fn molecule(&self) -> &DocumentObjectIdV1 {
         &self.molecule
     }
+    /// Return the requested element spelling before document admission.
     #[must_use]
     pub fn element(&self) -> &str {
         &self.element
     }
+    /// Return the proposed atom position in document coordinates.
     #[must_use]
     pub const fn position(&self) -> Point3V1 {
         self.position
@@ -111,6 +118,10 @@ pub struct CreateBondV1 {
 }
 
 impl CreateBondV1 {
+    /// Request an authored bond between two existing atom objects.
+    ///
+    /// Preparation checks that the endpoints belong to one molecule and can be
+    /// connected by a new bond.
     #[must_use]
     pub const fn new(
         start_atom: DocumentObjectIdV1,
@@ -123,14 +134,17 @@ impl CreateBondV1 {
             presentation,
         }
     }
+    /// Return the durable selector of the directed start atom.
     #[must_use]
     pub const fn start_atom(&self) -> &DocumentObjectIdV1 {
         &self.start_atom
     }
+    /// Return the durable selector of the directed end atom.
     #[must_use]
     pub const fn end_atom(&self) -> &DocumentObjectIdV1 {
         &self.end_atom
     }
+    /// Return the requested order and drawing style for the bond.
     #[must_use]
     pub const fn presentation(&self) -> DocumentBondPresentationV1 {
         self.presentation
@@ -146,6 +160,7 @@ impl AtomCreatedOutcomeV1 {
     pub(crate) const fn new(atom_identifier: PersistentId) -> Self {
         Self { atom_identifier }
     }
+    /// Return the new atom's persistent CDML identifier.
     #[must_use]
     pub const fn atom_identifier(&self) -> &PersistentId {
         &self.atom_identifier
@@ -161,6 +176,7 @@ impl BondCreatedOutcomeV1 {
     pub(crate) const fn new(bond_identifier: PersistentId) -> Self {
         Self { bond_identifier }
     }
+    /// Return the new bond's persistent CDML identifier.
     #[must_use]
     pub const fn bond_identifier(&self) -> &PersistentId {
         &self.bond_identifier
@@ -188,16 +204,19 @@ impl MoleculeInsertedOutcomeV1 {
         }
     }
 
+    /// Return the persistent CDML identifier of the inserted molecule root.
     #[must_use]
     pub const fn molecule_identifier(&self) -> &PersistentId {
         &self.molecule_identifier
     }
 
+    /// Return the persistent CDML identifiers assigned to the inserted atoms.
     #[must_use]
     pub fn atom_identifiers(&self) -> &[PersistentId] {
         &self.atom_identifiers
     }
 
+    /// Return the persistent CDML identifiers assigned to the inserted bonds.
     #[must_use]
     pub fn bond_identifiers(&self) -> &[PersistentId] {
         &self.bond_identifiers
@@ -215,6 +234,7 @@ impl InterchangeRecordBatchInsertedOutcomeV1 {
         Self { records }
     }
 
+    /// Return one molecule outcome for each imported record, in input order.
     #[must_use]
     pub fn records(&self) -> &[MoleculeInsertedOutcomeV1] {
         &self.records
@@ -234,6 +254,7 @@ impl ReactionCreatedOutcomeV1 {
         }
     }
 
+    /// Return the durable object identity of the newly authored reaction definition.
     #[must_use]
     pub const fn reaction_document_object_id(&self) -> &DocumentObjectIdV1 {
         &self.reaction_document_object_id
@@ -253,6 +274,7 @@ impl ReactionMembershipReplacedOutcomeV1 {
         }
     }
 
+    /// Return the reaction identity that remains addressable after replacement.
     #[must_use]
     pub const fn reaction_document_object_id(&self) -> &DocumentObjectIdV1 {
         &self.reaction_document_object_id
@@ -272,6 +294,7 @@ impl ReactionDefinitionDeletedOutcomeV1 {
         }
     }
 
+    /// Return the previous identity of the deleted definition for selection cleanup.
     #[must_use]
     pub const fn reaction_document_object_id(&self) -> &DocumentObjectIdV1 {
         &self.reaction_document_object_id
@@ -293,12 +316,19 @@ pub(crate) enum ReactionOperationOutcomeStagingV1 {
 /// Closed semantic class for a newly committed presentation root.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CreatedPresentationRootKindV1 {
+    /// A straight arrow with explicit endpoint heads.
     StraightNormalArrow,
+    /// A straight arrow with the standard equilibrium heads.
     StraightEquilibriumArrow,
+    /// A Plus using the document drawing standard.
     Plus,
+    /// A curved arrow with a terminal head.
     CurvedTerminalArrow,
+    /// A curved arrow with equilibrium heads.
     CurvedEquilibriumArrow,
+    /// A polygon or polyline drawn from an ordered path.
     Path,
+    /// A line or bounded shape drawn from two points.
     Vector,
 }
 
@@ -317,11 +347,13 @@ impl CreatedPresentationRootOutcomeV1 {
         Self { root, kind }
     }
 
+    /// Return the exact-kind selector for the persisted presentation root.
     #[must_use]
     pub const fn root(&self) -> &crate::PresentationRootSelectorV1 {
         &self.root
     }
 
+    /// Return the authoring family that produced the persisted root.
     #[must_use]
     pub const fn kind(&self) -> CreatedPresentationRootKindV1 {
         self.kind
@@ -333,6 +365,11 @@ impl CreatedPresentationRootOutcomeV1 {
 pub struct CatalogPlacementKeyV1(String);
 
 impl CatalogPlacementKeyV1 {
+    /// Retain the original spelling of the catalog key.
+    ///
+    /// # Errors
+    ///
+    /// Returns `InvalidCatalogPlacement` if the key is empty or whitespace-only.
     pub fn new(value: String) -> Result<Self, SessionOperationError> {
         if value.trim().is_empty() {
             return Err(SessionOperationError::InvalidCatalogPlacement(
@@ -342,6 +379,7 @@ impl CatalogPlacementKeyV1 {
         Ok(Self(value))
     }
 
+    /// Borrow the catalog key with its original spelling intact.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -351,7 +389,9 @@ impl CatalogPlacementKeyV1 {
 /// Closed catalog content lowered by the document session.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CatalogMoleculePlacementContentV1 {
+    /// Complete validated molecule insertion content from a catalog entry.
     Molecule(MoleculeInsertionV1),
+    /// A standalone D-glucose recipe lowered to Haworth molecule content.
     StandaloneHaworth(StandaloneDGlucoseHaworthRecipeV1),
 }
 
@@ -364,6 +404,7 @@ pub struct CatalogMoleculePlacementV1 {
 }
 
 impl CatalogMoleculePlacementV1 {
+    /// Combine a catalog key, document placement point, and closed molecule content.
     #[must_use]
     pub const fn new(
         catalog_key: CatalogPlacementKeyV1,
@@ -377,14 +418,17 @@ impl CatalogMoleculePlacementV1 {
         }
     }
 
+    /// Return the key naming the chosen catalog entry.
     #[must_use]
     pub const fn catalog_key(&self) -> &CatalogPlacementKeyV1 {
         &self.catalog_key
     }
+    /// Return the requested placement in document coordinates.
     #[must_use]
     pub const fn anchor(&self) -> super::super::PresentationGesturePoint2V1 {
         self.anchor
     }
+    /// Borrow the catalog content that the session will lower.
     #[must_use]
     pub const fn content(&self) -> &CatalogMoleculePlacementContentV1 {
         &self.content
@@ -411,14 +455,17 @@ impl CatalogMoleculePlacementOutcomeV1 {
             root_identifier,
         }
     }
+    /// Return the catalog key preserved by the committed placement.
     #[must_use]
     pub const fn catalog_key(&self) -> &CatalogPlacementKeyV1 {
         &self.catalog_key
     }
+    /// Return the resolved document anchor recorded by the placement.
     #[must_use]
     pub const fn anchor(&self) -> super::super::PresentationGesturePoint2V1 {
         self.anchor
     }
+    /// Return the persistent CDML identifier of the committed molecule root.
     #[must_use]
     pub const fn root_identifier(&self) -> &PersistentId {
         &self.root_identifier
@@ -452,22 +499,27 @@ impl DirectBondOperationOutcomeV1 {
         }
     }
 
+    /// Return the durable document identity of the committed bond.
     #[must_use]
     pub const fn bond_document_object_id(&self) -> &DocumentObjectIdV1 {
         &self.bond_document_object_id
     }
+    /// Return the durable identity of the resolved end atom, whether reused or created.
     #[must_use]
     pub const fn end_atom_document_object_id(&self) -> &DocumentObjectIdV1 {
         &self.end_atom_document_object_id
     }
+    /// Return the additional atom identity when both endpoints were newly created.
     #[must_use]
     pub fn second_created_atom_document_object_id(&self) -> Option<&DocumentObjectIdV1> {
         self.second_created_atom_document_object_id.as_ref()
     }
+    /// Report whether authoring the bond created any new atoms.
     #[must_use]
     pub const fn created_new_atom(&self) -> bool {
         self.created_new_atom
     }
+    /// Report whether authoring the bond created a new molecule root.
     #[must_use]
     pub const fn created_new_molecule(&self) -> bool {
         self.created_new_molecule
@@ -486,6 +538,11 @@ pub struct CreateDirectBondV1 {
 }
 
 impl CreateDirectBondV1 {
+    /// Assemble a fenced direct-bond intent for document-owned endpoint resolution.
+    ///
+    /// # Errors
+    ///
+    /// Returns `InvalidEndpointInput` if the spelling for newly created atoms is blank.
     pub fn new(
         fence: DocumentFenceV1,
         start: DirectBondEndpointIntent,
@@ -507,26 +564,32 @@ impl CreateDirectBondV1 {
         })
     }
 
+    /// Return the revision and digest to which the endpoint intent is bound.
     #[must_use]
     pub const fn fence(&self) -> DocumentFenceV1 {
         self.fence
     }
+    /// Borrow the start endpoint intent before the session resolves it.
     #[must_use]
     pub const fn start(&self) -> &DirectBondEndpointIntent {
         &self.start
     }
+    /// Borrow the end endpoint intent before the session resolves it.
     #[must_use]
     pub const fn end(&self) -> &DirectBondEndpointIntent {
         &self.end
     }
+    /// Return the requested order and presentation for the new bond.
     #[must_use]
     pub const fn presentation(&self) -> DocumentBondPresentationV1 {
         self.presentation
     }
+    /// Return the element spelling for any atom created to realize the endpoints.
     #[must_use]
     pub fn new_atom_element(&self) -> &str {
         &self.new_atom_element
     }
+    /// Return the policy used to snap newly authored endpoint geometry.
     #[must_use]
     pub const fn snap(&self) -> DirectBondSnapPolicyV1 {
         self.snap

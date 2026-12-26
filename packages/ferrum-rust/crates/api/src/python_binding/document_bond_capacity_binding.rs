@@ -18,12 +18,7 @@ const SELECTOR_SHAPE_REASON: &str = "molecule selectors must be an exact nonempt
 const RESOURCE_REASON: &str = "bond capacity could not reserve result storage";
 
 /// One immutable atom arithmetic result carried only by the private Qt seam.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentBondCapacityAtomV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentBondCapacityAtomV1")]
 struct PyDocumentBondCapacityAtomV1 {
     #[pyo3(get)]
     source_id: Option<String>,
@@ -45,8 +40,7 @@ struct PyDocumentBondCapacityAtomV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentBondCapacityExplicitHydrogensFactV1",
-    skip_from_py_object
+    name = "DocumentBondCapacityExplicitHydrogensFactV1"
 )]
 struct PyDocumentBondCapacityExplicitHydrogensFactV1 {
     #[pyo3(get)]
@@ -59,8 +53,7 @@ struct PyDocumentBondCapacityExplicitHydrogensFactV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentBondCapacityFormalChargeFactV1",
-    skip_from_py_object
+    name = "DocumentBondCapacityFormalChargeFactV1"
 )]
 struct PyDocumentBondCapacityFormalChargeFactV1 {
     #[pyo3(get)]
@@ -70,12 +63,7 @@ struct PyDocumentBondCapacityFormalChargeFactV1 {
 }
 
 /// One immutable root outcome with direct-root corroboration facts.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentBondCapacityRecordV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentBondCapacityRecordV1")]
 struct PyDocumentBondCapacityRecordV1 {
     #[pyo3(get)]
     molecule_id: String,
@@ -96,12 +84,7 @@ struct PyDocumentBondCapacityRecordV1 {
 }
 
 /// Complete immutable result tied to one exact source observation.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentBondCapacityV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentBondCapacityV1")]
 struct PyDocumentBondCapacityV1 {
     #[pyo3(get)]
     schema: String,

@@ -14,6 +14,11 @@ pub struct Point3V1 {
 
 impl Point3V1 {
     /// Construct a finite coordinate.
+    ///
+    /// # Errors
+    ///
+    /// Returns [ProjectionError::NonFiniteCoordinate] with the first axis containing
+    /// NaN or infinity.
     pub fn new(x: f64, y: f64, z: f64) -> Result<Self, ProjectionError> {
         for (axis, value) in [("x", x), ("y", y), ("z", z)] {
             if !value.is_finite() {
@@ -65,32 +70,49 @@ impl NonZeroFiniteV1 {
 pub enum ProjectionError {
     /// A retained projection record lacks its required persisted durable identity.
     #[error("{context}: required document object identity is absent")]
-    MissingDocumentObjectId { context: String },
+    MissingDocumentObjectId {
+        /// Source record description for locating the missing identity.
+        context: String,
+    },
     /// A renderable atom lacked its required point child.
     #[error("{context}: required point is absent")]
-    MissingPoint { context: String },
+    MissingPoint {
+        /// Source atom description for locating the missing point.
+        context: String,
+    },
     /// A source scalar could not be parsed for the named projection fact.
     #[error("{context}: {field} value {value:?} is invalid")]
     InvalidValue {
+        /// Source record description for locating the invalid scalar.
         context: String,
+        /// Name of the extracted fact whose source token failed validation.
         field: &'static str,
+        /// Original source token supplied for the fact.
         value: String,
     },
     /// A coordinate was not finite after CDML unit conversion.
     #[error("coordinate {axis} is not finite")]
-    NonFiniteCoordinate { axis: &'static str },
+    NonFiniteCoordinate {
+        /// Cartesian axis whose converted value was nonfinite.
+        axis: &'static str,
+    },
     /// A typed compact-group record has an invalid or unsupported V1 fact.
     #[error("compact-group at {path} is invalid: {source}")]
     CompactGroup {
+        /// Source path locating the compact-group record.
         path: String,
+        /// Catalog or geometry error reported while constructing the typed compact group.
         #[source]
         source: CompactGroupV1Error,
     },
     /// A required compact-group typed field is absent or malformed.
     #[error("compact-group at {path} has invalid {field}: {value:?}")]
     InvalidCompactGroupField {
+        /// Source path locating the compact-group record.
         path: String,
+        /// Name of the required compact-group fact.
         field: &'static str,
+        /// Rejected source text or a description of the missing value.
         value: String,
     },
 }

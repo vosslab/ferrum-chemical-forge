@@ -4,6 +4,11 @@ use ferrum_core::BondStyle;
 impl RenderInteractionSessionV1 {
     /// Validate that a root selection was issued by this live session and still
     /// refers to its current document fence. This exposes no selection facts.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a foreign selection, stale revision or digest, or an
+    /// unavailable current snapshot.
     pub fn validate_render_interaction_selection_v1(
         &self,
         selection: &RenderInteractionSelectionV1,
@@ -11,6 +16,7 @@ impl RenderInteractionSessionV1 {
         self.require_selection(selection)
     }
 
+    /// Take ownership of a document session and establish a fresh issuer for interaction handles.
     #[must_use]
     pub fn new(session: DocumentSession) -> Self {
         Self {
@@ -28,6 +34,11 @@ impl RenderInteractionSessionV1 {
 
     /// Begin a presentation gesture using the same Rust render facts that the
     /// committed Plus will expose. Arrow geometry remains document-owned.
+    ///
+    /// # Errors
+    ///
+    /// Propagates [PresentationGestureErrorV1] from the document session for rejected
+    /// gesture input or an unavailable or stale source snapshot.
     pub fn begin_presentation_creation_gesture_v1(
         &self,
         fence: DocumentFenceV1,
@@ -40,6 +51,12 @@ impl RenderInteractionSessionV1 {
             .begin_presentation_creation_gesture_v1(fence, kind, start, style, snap)
     }
 
+    /// Observe rendered root bounds, exclusions, and reaction member facts for a fence.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a stale fence or when a document, identity, or renderer
+    /// observation for that fence cannot be obtained.
     pub fn observe_render_interaction_v1(
         &self,
         fence: DocumentFenceV1,
@@ -60,6 +77,11 @@ impl RenderInteractionSessionV1 {
     /// The plan has no mutation authority. This boundary accepts it only when its
     /// immutable provenance matches the session observation exactly, so canvas and
     /// interaction consumers cannot combine roots from different document states.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for stale document or plan provenance or unavailable
+    /// render and identity observations.
     pub fn observe_render_interaction_with_presentation_plan_v1(
         &self,
         fence: DocumentFenceV1,
@@ -178,7 +200,12 @@ impl RenderInteractionSessionV1 {
         }
     }
 
-    /// Observe exact direct atom/bond target envelopes for structural selection.
+    /// Observe renderer-issued atom, bond, and compact-group targets for selection.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the fence is stale or a coherent render observation and
+    /// its molecule plans cannot be obtained.
     pub fn observe_structure_interaction_v1(
         &self,
         fence: DocumentFenceV1,
@@ -316,6 +343,11 @@ impl RenderInteractionSessionV1 {
     }
 
     /// Resolve one point, full-containment marquee, or clear request entirely in Rust.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for stale or foreign handles, invalid point or marquee
+    /// coordinates, or a resulting selection that spans multiple molecules.
     pub fn select_structure_interaction_v1(
         &self,
         observation: &StructureInteractionObservationV1,
@@ -415,6 +447,11 @@ impl RenderInteractionSessionV1 {
     }
 
     /// Commit the opaque direct-child selection as one fenced structural mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a stale or invalid selection, unsupported targets or
+    /// compact-group topology, renderer refusal, or a document session conflict.
     pub fn commit_structure_deletion_v1(
         &mut self,
         selection: &StructureInteractionSelectionV1,
@@ -485,6 +522,12 @@ impl RenderInteractionSessionV1 {
         })
     }
 
+    /// Resolve a root query using renderer evidence from this session's current snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid geometry or stale or foreign handles. A durable
+    /// root query can also fail if its target is excluded or absent.
     pub fn select_render_interaction_roots_v1(
         &self,
         observation: &RenderInteractionObservationV1,
@@ -557,15 +600,12 @@ impl RenderInteractionSessionV1 {
                         }
                     });
                 }
-                observation
+                let root = observation
                     .roots
                     .iter()
                     .find(|root| root.document_object_id() == document_object_id)
-                    .cloned()
-                    .map_or_else(
-                        || Err(RenderInteractionErrorV1::NoTarget),
-                        |root| Ok(vec![root]),
-                    )?
+                    .ok_or(RenderInteractionErrorV1::NoTarget)?;
+                vec![root.clone()]
             }
         };
         let toggle = matches!(
@@ -596,6 +636,12 @@ impl RenderInteractionSessionV1 {
         })
     }
 
+    /// Test a point against the padded render bounds of the selected roots.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a stale or foreign selection, an unavailable snapshot,
+    /// or a nonfinite pointer coordinate.
     pub fn render_interaction_selection_contains_point_v1(
         &self,
         selection: &RenderInteractionSelectionV1,
@@ -612,6 +658,12 @@ impl RenderInteractionSessionV1 {
             .any(|root| root.bounds.contains_point(x, y)))
     }
 
+    /// Capture a nonempty root selection, press location, and snap policy for dragging.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an empty, stale, or foreign selection, an unavailable
+    /// snapshot, or nonfinite press coordinates.
     pub fn begin_render_interaction_translation_v1(
         &self,
         selection: &RenderInteractionSelectionV1,
@@ -624,6 +676,12 @@ impl RenderInteractionSessionV1 {
         )
     }
 
+    /// Compute the displacement and translated bounds under the captured snap policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for stale or foreign gesture facts, nonfinite pointer
+    /// coordinates, or a failure resolving grid snapping.
     pub fn preview_render_interaction_translation_v1(
         &self,
         gesture: &RenderInteractionTranslationGestureV1,
@@ -635,6 +693,12 @@ impl RenderInteractionSessionV1 {
         )
     }
 
+    /// Resolve the final pointer position and submit one atomic root translation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the gesture fails preview validation or if document
+    /// preparation, renderer admission, or commit rejects the transition.
     pub fn commit_render_interaction_translation_v1(
         &mut self,
         gesture: RenderInteractionTranslationGestureV1,

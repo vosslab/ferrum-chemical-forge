@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-readonly REPO_ROOT="$(git rev-parse --show-toplevel)"
+readonly REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly PYPROJECT_ROOT="${REPO_ROOT}/packages/ferrum-rust/crates/api/python"
 readonly TEMP_ROOT="${TMPDIR:-/tmp}"
 readonly WHEEL_ROOT="$(mktemp -d "${TEMP_ROOT%/}/ferrum-python-wheel.XXXXXX")"
@@ -55,21 +55,5 @@ export PYTHONNOUSERSITE=1
 run_step "Install isolated Ferrum-Chem wheel" \
 	python3 -m pip install --disable-pip-version-check --no-deps "${WHEEL_PATH}"
 
-printf '\n=== Import isolated Ferrum-Chem wheel ===\n'
-python3 - "${WHEEL_VENV}" <<'PY'
-from pathlib import Path
-import sys
-
-import ferrum_chem
-import ferrum_chem.ferrum_chem as native
-
-
-expected_root = Path(sys.argv[1]).resolve()
-native_path = Path(native.__file__).resolve()
-if not native_path.is_relative_to(expected_root):
-	raise SystemExit(f"wheel verification imported outside isolated venv: {native_path}")
-session = ferrum_chem.DocumentSession.create_empty_document_v1()
-if session.snapshot().revision != 0:
-	raise SystemExit("wheel verification received an invalid empty-document revision")
-print(native_path)
-PY
+run_step "Import isolated Ferrum-Chem wheel" \
+	python3 -I -B "${REPO_ROOT}/devel/check_wheel_import.py" "${WHEEL_VENV}"

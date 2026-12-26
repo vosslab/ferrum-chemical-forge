@@ -61,8 +61,7 @@ pub(crate) struct PyLocalDocumentOpenDescriptorV2 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "LocalDocumentOpenRouteHandleV2",
-    skip_from_py_object
+    name = "LocalDocumentOpenRouteHandleV2"
 )]
 pub(crate) struct PyLocalDocumentOpenRouteHandleV2 {
     descriptor: LocalDocumentOpenDescriptorV2,
@@ -81,11 +80,7 @@ impl PyLocalDocumentOpenDescriptorV2 {
 /// The session is created entirely in Rust on the calling worker thread. Python
 /// cannot inspect or mutate it until `take_admission_v2` transfers the session
 /// and its authenticated observation exactly once.
-#[pyclass(
-    module = "ferrum_chem",
-    name = "PreparedLocalDocumentOpenV2",
-    skip_from_py_object
-)]
+#[pyclass(module = "ferrum_chem", name = "PreparedLocalDocumentOpenV2")]
 pub(crate) struct PyPreparedLocalDocumentOpenV2 {
     session: Option<DocumentSession>,
     observation: Option<super::render_binding::PyRenderObservationV2>,
@@ -96,12 +91,7 @@ pub(crate) struct PyPreparedLocalDocumentOpenV2 {
 }
 
 /// Opaque equality-only descriptor identity for one admitted local document source.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "LocalDocumentOriginTokenV2",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "LocalDocumentOriginTokenV2")]
 #[derive(Clone)]
 pub(crate) struct PyLocalDocumentOriginTokenV2 {
     source: Arc<RetainedSourceFileGuardV1>,
@@ -165,12 +155,7 @@ enum LocalDocumentOpenPreparationError {
 ///
 /// The extension selects no defaults. Every field is copied into Rust before a source is
 /// admitted, and the resulting value has no mutable Python alias.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "XmlInputBudgetV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "XmlInputBudgetV1")]
 #[derive(Clone, Copy)]
 pub(crate) struct PyXmlInputBudgetV1 {
     budget: XmlInputBudgetV1,

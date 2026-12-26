@@ -1,8 +1,22 @@
 //! Stable, owned chemistry values at Ferrum's engine boundary.
 //!
-//! This crate intentionally knows neither CDML nor a native toolkit.  An engine
-//! receives a validated [`MolGraph`] and returns a new one, keeping callers free
-//! of foreign handles, borrowed buffers, and toolkit-specific representations.
+//! The [`MolGraph`] model carries ordered atoms, bonds, and optional atom-aligned
+//! coordinates. Use [`ChemEngine`] for chemistry operations and the interchange
+//! codecs for owned molecular records. [`NativeChemEngine`] uses an explicitly
+//! selected native adapter and exposes ordinary Rust values to callers.
+//!
+//! Construct a graph without the native library:
+//!
+//! ```
+//! use ferrum_chemistry::{AtomicNumber, BondOrder, MolAtom, MolBond, MolGraph};
+//!
+//! let carbon = MolAtom::new(AtomicNumber::from_symbol("C")?, None, None, None, false)?;
+//! let oxygen = MolAtom::new(AtomicNumber::from_symbol("O")?, None, None, None, false)?;
+//! let bond = MolBond::new(0, 1, BondOrder::Double, false);
+//! let graph = MolGraph::new(vec![carbon, oxygen], vec![bond], None)?;
+//! assert_eq!(graph.bonds()[0].order(), BondOrder::Double);
+//! # Ok::<(), ferrum_chemistry::MolGraphError>(())
+//! ```
 
 mod adapter;
 mod adapter_contract;

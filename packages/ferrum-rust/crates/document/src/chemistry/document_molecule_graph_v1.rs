@@ -13,24 +13,37 @@ use ferrum_graph_lowering::{
 use std::collections::{HashMap, HashSet};
 use thiserror::Error;
 
+/// Lowered native molecule graph with source atom correspondence and edge order.
 pub struct DocumentMoleculeGraphV1 {
     graph: MolGraph,
     edges: Vec<(usize, usize)>,
     graph_position_to_record_id: Vec<RecordId>,
 }
 impl DocumentMoleculeGraphV1 {
+    /// Consume the result and return its graph plus zero-based endpoint pairs in source bond order.
     pub fn into_parts(self) -> (MolGraph, Vec<(usize, usize)>) {
         (self.graph, self.edges)
     }
+    /// Consume the result and return its graph, endpoint pairs, and source atom IDs in graph order.
     pub fn into_parts_with_atom_records(self) -> (MolGraph, Vec<(usize, usize)>, Vec<RecordId>) {
         (self.graph, self.edges, self.graph_position_to_record_id)
     }
 }
+/// Lower a core molecule for graph-based chemistry operations.
+///
+/// # Errors
+///
+/// Rejects an empty molecule and unsupported vertices, identities, atom facts, or bonds. Also reports graph validation and storage failures.
 pub fn document_molecule_graph_v1(
     molecule: &Molecule,
 ) -> Result<DocumentMoleculeGraphV1, DocumentMoleculeGraphError> {
     lower(molecule, false)
 }
+/// Lower a core molecule for coordinate-aware chemistry operations, preserving its authored positions.
+///
+/// # Errors
+///
+/// Rejects unsupported chemistry facts or coordinates and reports graph validation and storage failures.
 pub fn document_molecule_coordinate_graph_v1(
     molecule: &Molecule,
 ) -> Result<DocumentMoleculeGraphV1, DocumentMoleculeGraphError> {
@@ -164,36 +177,73 @@ fn map_error(error: MoleculeGraphLoweringError) -> DocumentMoleculeGraphError {
         }
     }
 }
+/// A core molecule could not be lowered into a supported native chemistry graph.
 #[derive(Debug, Error)]
 pub enum DocumentMoleculeGraphError {
+    /// Native graph lowering requires at least one atom.
     #[error("native chemistry requires a molecule with at least one atom")]
     EmptyMolecule,
+    /// The core molecule contains a non-atom vertex class outside the lowering profile.
     #[error("native chemistry does not yet support {count} {kind} vertices")]
-    UnsupportedVertex { kind: &'static str, count: usize },
+    UnsupportedVertex {
+        /// Name of the unsupported vertex class.
+        kind: &'static str,
+        /// Number of vertices in that class.
+        count: usize,
+    },
+    /// An atom repeats the source identity of an earlier atom.
     #[error("atom {atom_index} repeats an earlier durable identity")]
-    DuplicateAtomIdentity { atom_index: usize },
+    DuplicateAtomIdentity {
+        /// Zero-based index of the later atom.
+        atom_index: usize,
+    },
+    /// An atom lacks an authored element symbol.
     #[error("atom {atom_index} has no element for native chemistry")]
-    MissingElement { atom_index: usize },
+    MissingElement {
+        /// Zero-based index of the atom missing its symbol.
+        atom_index: usize,
+    },
+    /// The supplied element could not be represented by the chemistry graph.
     #[error("atom {atom_index} element {element:?} is not supported: {source}")]
     InvalidElement {
+        /// Zero-based index of the atom with the supplied element.
         atom_index: usize,
+        /// Literal element symbol from the core atom.
         element: String,
+        /// Element validation failure reported by graph construction.
         #[source]
         source: MolGraphError,
     },
+    /// An atom carries a fact outside the current lowering profile.
     #[error("atom {atom_index} has unsupported {fact}")]
     UnsupportedAtomFact {
+        /// Zero-based index of the atom carrying the fact.
         atom_index: usize,
+        /// Name of the unsupported atom fact.
         fact: &'static str,
     },
+    /// An endpoint is unresolved or identifies a non-atom vertex.
     #[error("bond {bond_index} has a non-atom or unresolved endpoint")]
-    UnsupportedBondEndpoint { bond_index: usize },
+    UnsupportedBondEndpoint {
+        /// Zero-based index of the bond with the unsupported endpoint.
+        bond_index: usize,
+    },
+    /// A source bond depiction cannot be represented by the graph lowerer.
     #[error("bond {bond_index} has a drawing style not supported by native chemistry")]
-    UnsupportedBondStyle { bond_index: usize },
+    UnsupportedBondStyle {
+        /// Zero-based index of the bond carrying the unsupported style.
+        bond_index: usize,
+    },
+    /// A source bond order is absent or outside the graph lowerer's profile.
     #[error("bond {bond_index} has an unsupported or absent bond order")]
-    UnsupportedBondOrder { bond_index: usize },
+    UnsupportedBondOrder {
+        /// Zero-based index of the bond carrying the rejected order.
+        bond_index: usize,
+    },
+    /// The resulting native graph failed validation.
     #[error(transparent)]
     Graph(#[from] MolGraphError),
+    /// Storage for the lowered graph or atom correspondence could not be reserved.
     #[error("native chemistry graph could not reserve owned storage")]
     ResourceAllocation,
 }

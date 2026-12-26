@@ -478,7 +478,8 @@ def _write_fake_repository(root: Path) -> Path:
 	(rust_root / "local_runtime_receipt.py").write_text(
 		"import argparse\nimport os\nfrom pathlib import Path\n"
 		"parser = argparse.ArgumentParser()\nparser.add_argument('command')\n"
-		"parser.add_argument('--runtime-root', type=Path, required=True)\nargs = parser.parse_args()\n"
+		"parser.add_argument('--runtime-root', type=Path)\nargs = parser.parse_args()\n"
+		"if args.command == 'check-python': raise SystemExit(0)\n"
 		"if args.command == 'extension-path': print(args.runtime_root / 'ferrum_chem.fake')\n"
 		"elif args.command == 'validate':\n"
 		"    mode = os.environ['FERRUM_FAKE_RECEIPT_MODE']\n"

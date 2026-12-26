@@ -5,7 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 documentation.workspace = true
 publish.workspace = true
 
@@ -18,7 +17,7 @@ workspace = true
 
 [dependencies]
 ferrum-api = { path = "../api", features = ["python-binding"] }
-pyo3 = { version = "*" }
+pyo3.workspace = true
 
 [build-dependencies]
-pyo3-build-config = { version = "*" }
+pyo3-build-config.workspace = true

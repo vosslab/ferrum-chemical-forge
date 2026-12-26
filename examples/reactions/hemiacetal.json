@@ -1,0 +1,167 @@
+{
+  "schema": "ferrum-reaction-v1",
+  "document": "<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.07\">\n  <molecule id=\"acetaldehyde\">\n    <atom id=\"methyl\" name=\"C\" explicit_hydrogens=\"3\"><point x=\"452\" y=\"332\"/></atom>\n    <atom id=\"carbonyl_carbon\" name=\"C\" explicit_hydrogens=\"0\"><point x=\"570\" y=\"332\"/></atom>\n    <atom id=\"aldehyde_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"629\" y=\"434\"/></atom>\n    <atom id=\"carbonyl_oxygen\" name=\"O\" explicit_hydrogens=\"0\"><point x=\"629\" y=\"230\"/></atom>\n    <bond id=\"acetaldehyde_b1\" start=\"methyl\" end=\"carbonyl_carbon\" type=\"n1\"/>\n    <bond id=\"acetaldehyde_b2\" start=\"carbonyl_carbon\" end=\"aldehyde_hydrogen\" type=\"n1\"/>\n    <bond id=\"acetaldehyde_b3\" start=\"carbonyl_carbon\" end=\"carbonyl_oxygen\" type=\"n2\"/>\n  </molecule>\n  <molecule id=\"methanol\">\n    <atom id=\"oxygen\" name=\"O\" explicit_hydrogens=\"0\"><point x=\"971\" y=\"361\"/></atom>\n    <atom id=\"transferred_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"1017\" y=\"247\"/></atom>\n    <atom id=\"alkoxy_methyl\" name=\"C\" explicit_hydrogens=\"3\"><point x=\"1084\" y=\"406\"/></atom>\n    <bond id=\"methanol_b1\" start=\"oxygen\" end=\"alkoxy_methyl\" type=\"n1\"/>\n    <bond id=\"methanol_b2\" start=\"oxygen\" end=\"transferred_hydrogen\" type=\"n1\"/>\n  </molecule>\n</cdml>",
+  "canvas": {
+    "width": 1280,
+    "height": 640,
+    "background": "#ffffff"
+  },
+  "timing": {
+    "fps": 25,
+    "end_hold_ms": 2000
+  },
+  "steps": [
+    {
+      "duration_ms": 1120
+    },
+    {
+      "duration_ms": 2400,
+      "motions": [
+        {
+          "kind": "translate_group",
+          "atoms": [
+            "methanol/oxygen",
+            "methanol/transferred_hydrogen",
+            "methanol/alkoxy_methyl"
+          ],
+          "by": {
+            "x": -277,
+            "y": 4
+          },
+          "control": {
+            "x": -112,
+            "y": -49
+          }
+        }
+      ]
+    },
+    {
+      "duration_ms": 1040,
+      "highlights": [
+        {
+          "kind": "bond",
+          "bond": {
+            "a": "acetaldehyde/carbonyl_oxygen",
+            "b": "acetaldehyde/carbonyl_carbon"
+          },
+          "color": "#a8d9ed"
+        },
+        {
+          "kind": "atom",
+          "atom": "methanol/oxygen",
+          "color": "#a8d9ed"
+        },
+        {
+          "kind": "bond",
+          "bond": {
+            "a": "methanol/oxygen",
+            "b": "methanol/transferred_hydrogen"
+          },
+          "color": "#f5c88d"
+        }
+      ],
+      "edits": [
+        {
+          "kind": "set_bond_order",
+          "bond": {
+            "a": "acetaldehyde/carbonyl_carbon",
+            "b": "acetaldehyde/carbonyl_oxygen"
+          },
+          "order": 1
+        },
+        {
+          "kind": "form_bond",
+          "bond": {
+            "a": "acetaldehyde/carbonyl_carbon",
+            "b": "methanol/oxygen"
+          },
+          "order": 1
+        },
+        {
+          "kind": "break_bond",
+          "bond": {
+            "a": "methanol/oxygen",
+            "b": "methanol/transferred_hydrogen"
+          }
+        },
+        {
+          "kind": "form_bond",
+          "bond": {
+            "a": "acetaldehyde/carbonyl_oxygen",
+            "b": "methanol/transferred_hydrogen"
+          },
+          "order": 1
+        }
+      ]
+    },
+    {
+      "duration_ms": 1240,
+      "motions": [
+        {
+          "kind": "move_atom",
+          "atom": "acetaldehyde/carbonyl_oxygen",
+          "to": {
+            "x": 573,
+            "y": 214
+          }
+        },
+        {
+          "kind": "rotate_group",
+          "atoms": [
+            "methanol/alkoxy_methyl"
+          ],
+          "center": {
+            "x": 694,
+            "y": 365
+          },
+          "degrees": 60
+        },
+        {
+          "kind": "move_atom",
+          "atom": "methanol/transferred_hydrogen",
+          "to": {
+            "x": 670,
+            "y": 152
+          },
+          "control": {
+            "x": 715,
+            "y": 184
+          }
+        },
+        {
+          "kind": "move_atom",
+          "atom": "acetaldehyde/aldehyde_hydrogen",
+          "to": {
+            "x": 532,
+            "y": 442
+          },
+          "control": {
+            "x": 581,
+            "y": 462
+          }
+        }
+      ],
+      "highlights": [
+        {
+          "kind": "bond",
+          "bond": {
+            "a": "acetaldehyde/carbonyl_carbon",
+            "b": "methanol/oxygen"
+          },
+          "color": "#a8d9ed"
+        },
+        {
+          "kind": "bond",
+          "bond": {
+            "a": "acetaldehyde/carbonyl_oxygen",
+            "b": "methanol/transferred_hydrogen"
+          },
+          "color": "#f5c88d"
+        }
+      ]
+    },
+    {
+      "duration_ms": 1200
+    }
+  ]
+}

@@ -63,6 +63,7 @@ def test_molecule_report_schema_exposes_closed_aggregate_outcomes() -> None:
 	report = definitions["DocumentMoleculeReportSummaryV1"]["properties"]
 	aggregate = definitions["DocumentMoleculeReportAggregateOutcomeSummaryV1"]
 	omission = definitions["DocumentMoleculeReportAggregateOmissionReasonSummaryV1"]
+	omission_alternatives = omission["oneOf"]
 	composition = definitions["DocumentMoleculeReportCompositionSummaryV1"]["properties"]
 	element = definitions["DocumentMoleculeReportCompositionElementSummaryV1"]["properties"]
 
@@ -76,7 +77,19 @@ def test_molecule_report_schema_exposes_closed_aggregate_outcomes() -> None:
 		and "aggregate_omission_reason" not in report
 		and '"complete"' in json.dumps(aggregate)
 		and '"omitted"' in json.dumps(aggregate)
-		and omission["enum"] == ["fewer_than_two_selected", "incomplete_record_composition"]
+		and len(omission_alternatives) == 2
+		and {
+			(alternative["const"], alternative["type"])
+			for alternative in omission_alternatives
+		} == {
+			("fewer_than_two_selected", "string"),
+			("incomplete_record_composition", "string"),
+		}
+		and all(
+			set(alternative) == {"const", "description", "type"}
+			and alternative["description"]
+			for alternative in omission_alternatives
+		)
 		and {"formula", "net_formal_charge", "average_molecular_weight_da", "monoisotopic_mass_da", "elements"}.issubset(composition)
 		and {"symbol", "isotope", "atom_count", "average_mass_contribution_da", "mass_percentage"}.issubset(element)
 	)

@@ -6,12 +6,7 @@ use pyo3::types::PyTuple;
 use super::PySmilesMoleculeV1;
 
 /// Immutable ordered SDF property prepared for native export.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "SdfPropertyV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "SdfPropertyV1")]
 #[derive(Clone)]
 pub(super) struct PySdfPropertyV1 {
     #[pyo3(get)]
@@ -24,12 +19,7 @@ pub(super) struct PySdfPropertyV1 {
 ///
 /// This is distinct from `SdfRecordV1` because authored SDF input may contain
 /// repeated property names, which import preserves in encounter order.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "ImportedSdfRecordV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "ImportedSdfRecordV1")]
 pub(super) struct PyImportedSdfRecordV1 {
     #[pyo3(get)]
     pub(super) molecule: Py<PySmilesMoleculeV1>,

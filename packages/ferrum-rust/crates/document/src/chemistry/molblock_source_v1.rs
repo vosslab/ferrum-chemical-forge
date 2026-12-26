@@ -67,27 +67,40 @@ pub enum MolblockSourceErrorV1 {
     /// The file could not be opened, inspected, or read.
     #[error("could not read molblock file {path}: {source}")]
     Read {
+        /// Path of the molfile whose metadata or contents could not be read.
         path: PathBuf,
+        /// Underlying file I/O error.
         #[source]
         source: io::Error,
     },
     /// The opened handle is not a regular file.
     #[error("molblock input is not a regular file: {path}")]
-    NonRegularFile { path: PathBuf },
+    NonRegularFile {
+        /// Path whose metadata did not describe a regular file.
+        path: PathBuf,
+    },
     /// The ABI operation limit cannot be represented with one sentinel byte.
     #[error("molblock byte limit {maximum_bytes} cannot represent a sentinel byte")]
-    LimitUnrepresentable { maximum_bytes: usize },
+    LimitUnrepresentable {
+        /// Caller-supplied byte limit for which the extra probe byte cannot be represented.
+        maximum_bytes: usize,
+    },
     /// The file exceeded the exact native operation byte ceiling.
     #[error("molblock file {path} exceeds {limit} bytes (observed at least {observed_at_least})")]
     ByteLimitExceeded {
+        /// Path of the oversized molfile.
         path: PathBuf,
+        /// Inclusive byte maximum for this read.
         limit: usize,
+        /// Lower bound on the number of bytes read before rejection.
         observed_at_least: usize,
     },
     /// The admitted bytes are not UTF-8 molblock text.
     #[error("molblock file is not UTF-8: {path}")]
     Utf8 {
+        /// Path of the file that contained invalid UTF-8.
         path: PathBuf,
+        /// Decoding failure for the bytes read from the file.
         #[source]
         source: std::string::FromUtf8Error,
     },

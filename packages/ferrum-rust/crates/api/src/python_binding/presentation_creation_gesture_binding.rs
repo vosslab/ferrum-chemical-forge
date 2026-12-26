@@ -26,8 +26,7 @@ create_exception!(
     hash,
     module = "ferrum_chem",
     name = "PresentationGestureKindV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyPresentationGestureKindV1 {
@@ -41,8 +40,7 @@ enum PyPresentationGestureKindV1 {
     hash,
     module = "ferrum_chem",
     name = "PresentationGestureCategoryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyPresentationGestureCategoryV1 {
@@ -65,8 +63,7 @@ enum PyPresentationGestureCategoryV1 {
     hash,
     module = "ferrum_chem",
     name = "PresentationGestureRecoveryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyPresentationGestureRecoveryV1 {
@@ -133,7 +130,7 @@ pub(crate) struct PyPresentationCreationPreviewV1 {
 }
 
 /// Identifier-free renderer content for one transient Plus preview root.
-#[pyclass(frozen, name = "PresentationPreviewPlusV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationPreviewPlusV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationPreviewPlusV1 {
     #[pyo3(get)]
@@ -155,7 +152,7 @@ pub(crate) struct PyPresentationPreviewPlusV1 {
 }
 
 /// Identifier-free renderer output for one transient presentation preview root.
-#[pyclass(frozen, name = "PresentationPreviewRenderRootV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationPreviewRenderRootV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationPreviewRenderRootV1 {
     #[pyo3(get)]
@@ -176,7 +173,7 @@ impl PyPresentationPreviewRenderRootV1 {
 }
 
 /// Immutable, identifier-free renderer plan for one transient presentation preview.
-#[pyclass(frozen, name = "PresentationPreviewRenderPlanV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationPreviewRenderPlanV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationPreviewRenderPlanV1 {
     #[pyo3(get)]

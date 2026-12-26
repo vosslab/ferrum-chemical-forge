@@ -43,6 +43,12 @@ impl PreparedDirectHaworthFromSmilesV1 {
 }
 
 /// Build a detached direct-Haworth receipt with the concrete native engine.
+///
+/// # Errors
+///
+/// Returns an error if the input or chemistry engine cannot produce a
+/// parsed graph, the graph falls outside the closed profile, or receipt
+/// construction or placement fails.
 pub fn build_direct_haworth_from_smiles_v1(
     engine: &NativeChemEngine,
     smiles: &str,
@@ -56,6 +62,12 @@ pub fn build_direct_haworth_from_smiles_v1(
 /// This intentionally admits only the atom and bond grammar that the closed
 /// direct-glycosidic profile can represent: uppercase C/O atoms, branches, and
 /// one-digit ring closures. It never consults an optional chemistry engine.
+///
+/// # Errors
+///
+/// Returns an error when the structural parser refuses the input, the parsed
+/// molecule falls outside the closed profile, or receipt construction or
+/// placement fails.
 pub fn build_direct_haworth_from_text_smiles_v1(
     smiles: &str,
     placement: MoleculePlacementV1,
@@ -534,26 +546,56 @@ fn placement_translation(
 /// Failures while building one closed direct-Haworth receipt off-session.
 #[derive(Debug, Error)]
 pub enum DirectHaworthFromSmilesBuildErrorV1 {
+    /// The chemistry engine could not parse the supplied SMILES.
     #[error(transparent)]
     Chemistry(#[from] ChemistryError),
+    /// The SMILES failed the input contract before parsing.
     #[error(transparent)]
     InvalidInput(ChemistryError),
+    /// The closed structural parser refused the SMILES syntax.
     #[error("structural SMILES syntax rejection: {reason}")]
-    SmilesSyntax { reason: &'static str },
+    SmilesSyntax {
+        /// The syntax requirement that was not met.
+        reason: &'static str,
+    },
+    /// A parsed atom carried an element or property outside the profile.
     #[error("SMILES atom {index} has unsupported {fact}")]
-    UnsupportedAtomFact { index: usize, fact: &'static str },
+    UnsupportedAtomFact {
+        /// Zero-based atom position in the parsed graph.
+        index: usize,
+        /// The element or authored property that caused the refusal.
+        fact: &'static str,
+    },
+    /// A parsed bond carried unsupported order, aromaticity, stereo, or direction.
     #[error("SMILES bond {index} has unsupported {fact}")]
-    UnsupportedBondFact { index: usize, fact: &'static str },
+    UnsupportedBondFact {
+        /// Zero-based bond position in the parsed graph.
+        index: usize,
+        /// The first bond property that caused the refusal.
+        fact: &'static str,
+    },
+    /// The molecule does not match the closed direct-glycosidic profile.
     #[error("direct Haworth SMILES profile rejection: {reason}")]
-    Profile { reason: &'static str },
+    Profile {
+        /// The structural requirement that was not met.
+        reason: &'static str,
+    },
+    /// The selected rings or their bridge failed explicit topology validation.
     #[error(transparent)]
     Topology(HaworthError),
+    /// The validated topology could not produce an authoring receipt.
     #[error(transparent)]
     Authoring(HaworthError),
+    /// Intermediate graph storage or finite placement geometry was unavailable.
     #[error("direct Haworth SMILES resource failure: {reason}")]
-    Resource { reason: &'static str },
+    Resource {
+        /// The resource or geometry requirement that was not met.
+        reason: &'static str,
+    },
+    /// Construction of the temporary Ferrum molecule violated a model invariant.
     #[error(transparent)]
     Core(#[from] ferrum_core::ModelError),
+    /// A temporary source-record identifier could not be constructed.
     #[error(transparent)]
     Identifier(#[from] ferrum_core::InvalidIdentifier),
 }

@@ -82,7 +82,7 @@ executable without supplying renderer geometry to the measurement process.
 `packages/ferrum-rust/crates/render/src/atom_bond/bond.rs`, and
 `packages/ferrum-rust/crates/render/src/atom_bond/final_ink_collision.rs`.
 
-### Molecule-label font selection belongs to one Rust role
+### Rust selects fonts by role
 
 **Decision.** Ferrum vendors all 92 official version 2.001 outputs in the
 Atkinson Hyperlegible Next and Atkinson Hyperlegible Mono families. Each family
@@ -91,23 +91,25 @@ WOFF2 faces, and two variable WOFF2 faces. The unversioned `FerrumFontEnvironmen
 selects proportional Atkinson Hyperlegible Next Regular for the
 `molecule_label()` role. PyO3 exposes that role as `molecule_label_font()` and
 transports immutable resource facts in the unversioned
-`VerifiedMoleculeLabelFont` value.
+`VerifiedMoleculeLabelFont` value. The `fixed_width()` role verifies and serves
+Atkinson Hyperlegible Mono Regular to the Molecule Report and Atom Oxidation
+State detail views. PyO3 exposes it as `fixed_width_font()` and transports its
+immutable resource facts in `VerifiedFixedWidthFont`.
 
 **Why.** Atom labels such as `Cl`, `Br`, and `13C` are compact chemical tokens,
 not tabular data. At 1000 units per em, proportional Regular measures `Cl` at
 907 units, `Br` at 962, and `13C` at 1628; Mono measures the same strings at
 1264, 1264, and 1896. Proportional Regular therefore preserves readable glyph
-distinction without imposing unrelated fixed-width spacing. Vendoring both
-complete families keeps later UI, code, and accessibility roles available
-without coupling those choices to the molecule renderer.
+distinction in compact labels. Mono gives the detail views equal advances for
+aligned text. Both roles use assets from the bundled catalog.
 
 **Consequence.** `assets/fonts/catalog.json` is the inventory and integrity
 authority for every face, both exact upstream revisions, both OFL-1.1 notices,
-and every byte length and SHA-256 digest. Rust embeds and verifies only the
-selected Regular face for current molecule rendering. Qt receives that exact
-resource from Rust and only replays Rust-issued glyph IDs and origins. A future
-role selection changes one owner and must regenerate native and Qt evidence;
-there are no font-generation aliases or compatibility schemas.
+and every byte length and SHA-256 digest. Qt replays Rust-issued chemical glyph
+IDs and origins with Next Regular. Qt registers Mono Regular for the two detail
+widgets and checks the resolved face against the verified resource. If that
+registration fails, the views use Qt's system fixed font. Changes to role
+selection require native and Qt evidence.
 
 **Owner.** `packages/ferrum-rust/crates/render/src/font_environment.rs`,
 `packages/ferrum-rust/crates/render/src/font/molecule_label.rs`,

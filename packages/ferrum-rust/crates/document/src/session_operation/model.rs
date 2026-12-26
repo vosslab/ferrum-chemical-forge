@@ -52,7 +52,12 @@ pub enum SessionOperationV1 {
     /// Delete one strict direct reaction definition while retaining its members.
     DeleteReactionV1(DeleteReactionV1),
     /// Replace the element spelling of an existing typed atom.
-    SetAtomElement { atom_id: String, element: String },
+    SetAtomElement {
+        /// Persistent source identifier of the atom to edit.
+        atom_id: String,
+        /// Replacement element spelling.
+        element: String,
+    },
     /// Apply one validated unique-field atom-properties patch atomically.
     SetAtomProperties {
         /// Complete validated source-ID-targeted property intent.
@@ -356,7 +361,12 @@ pub enum SessionOperationError {
     #[error(
         "molecule coordinates were prepared at revision {prepared}, current revision is {current}"
     )]
-    MoleculeCoordinateRevisionMismatch { prepared: u64, current: u64 },
+    MoleculeCoordinateRevisionMismatch {
+        /// Source session revision captured during coordinate preparation.
+        prepared: u64,
+        /// Revision of the live document at application.
+        current: u64,
+    },
     /// Prepared coordinate facts came from different document content.
     #[error("molecule coordinates were prepared from a different document digest")]
     MoleculeCoordinateDigestMismatch,
@@ -371,7 +381,12 @@ pub enum SessionOperationError {
     CreateBondAcrossMolecules,
     /// The requested undirected atom pair is already connected.
     #[error("a bond already connects {start} and {end}")]
-    CreateBondDuplicate { start: String, end: String },
+    CreateBondDuplicate {
+        /// Source identifier of the requested start atom.
+        start: String,
+        /// Source identifier of the requested end atom.
+        end: String,
+    },
     /// The session cannot issue another generated persistent atom identity.
     #[error("generated atom identifier space is exhausted")]
     AtomIdentifierExhausted,

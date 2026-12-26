@@ -10,15 +10,20 @@ const CDSVG_SUFFIXES_V2: [&str; 1] = [".svg"];
 /// File/Open placement policy owned by the catalog, rather than desktop code.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LocalDocumentOpenDispositionV2 {
+    /// May replace a pristine current tab or open in a new tab.
     ReplacePristineOrNewTab,
+    /// Open the imported result as a new document.
     NewDocumentOnly,
 }
 
 /// Closed decoding route selected by a catalog-issued handle.
 #[derive(Clone, Copy, Debug)]
 pub enum LocalDocumentOpenRouteV2 {
+    /// Admit native CDML directly.
     Cdml,
+    /// Extract embedded CDML from an SVG container and admit it.
     DecodedCdsvg,
+    /// Create a new native document through the registry-selected import profile.
     Interchange(&'static InterchangeFormatDescriptorV1),
 }
 
@@ -48,16 +53,19 @@ pub struct LocalDocumentOpenDescriptorV2 {
 }
 
 impl LocalDocumentOpenDescriptorV2 {
+    /// Return the human-readable name to use in File/Open filters.
     #[must_use]
     pub const fn display_name(self) -> &'static str {
         self.display_name
     }
 
+    /// Return the lower-case dotted suffixes recognized by this route.
     #[must_use]
     pub const fn suffixes(self) -> &'static [&'static str] {
         self.suffixes
     }
 
+    /// Return whether a pristine current tab can receive the open result.
     #[must_use]
     pub const fn allows_current_tab_replacement(self) -> bool {
         matches!(
@@ -92,7 +100,12 @@ impl LocalDocumentOpenDescriptorV2 {
 /// Catalog construction failure. A route conflict is never resolved by precedence.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LocalDocumentOpenCatalogErrorV2 {
-    DuplicateSuffix { suffix: &'static str },
+    /// Two open routes claim the same suffix.
+    DuplicateSuffix {
+        /// Dotted lower-case suffix claimed by more than one route.
+        suffix: &'static str,
+    },
+    /// A route descriptor has an invalid suffix or native route declaration.
     InvalidNativeDescriptor,
 }
 
@@ -101,6 +114,10 @@ pub struct LocalDocumentOpenCatalogV2;
 
 impl LocalDocumentOpenCatalogV2 {
     /// Build the deterministic native-plus-interchange File/Open snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Rejects invalid descriptor suffixes or duplicate suffix claims.
     pub fn snapshot() -> Result<Vec<LocalDocumentOpenDescriptorV2>, LocalDocumentOpenCatalogErrorV2>
     {
         let native = [

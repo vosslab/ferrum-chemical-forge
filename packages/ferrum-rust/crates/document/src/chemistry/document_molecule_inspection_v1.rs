@@ -230,6 +230,11 @@ pub fn inspect_document_molecule_v1(
     )
 }
 
+/// Verify that a frozen snapshot and its projection share provenance and match the caller's revision and digest.
+///
+/// # Errors
+///
+/// Returns a provenance mismatch, stale revision, or digest mismatch as applicable.
 pub fn verify_molecule_observation_v1(
     observation: &SessionDocumentObservationV1,
     expected_revision: u64,
@@ -252,6 +257,11 @@ pub fn verify_molecule_observation_v1(
     Ok(())
 }
 
+/// Resolve an opaque ID to exactly one projected direct-root molecule.
+///
+/// # Errors
+///
+/// Returns an unknown-molecule error if the selector is absent or ambiguous, or an allocation error if the diagnostic cannot be owned.
 pub fn direct_projection_molecule_v1<'a>(
     projection: &'a DocumentProjectionV1,
     molecule_id: &DocumentObjectIdV1,
@@ -270,6 +280,11 @@ pub fn direct_projection_molecule_v1<'a>(
     Ok(root)
 }
 
+/// Summarize authenticated source and core molecule facts for display and export selection.
+///
+/// # Errors
+///
+/// Rejects absent source identity, empty molecules, unsupported vertices, missing or invalid elements, and allocation failures.
 pub fn build_document_molecule_inspection_v1(
     source_revision: u64,
     source_digest: &[u8; 32],
@@ -403,7 +418,9 @@ pub enum DocumentMoleculeInspectionErrorV1 {
         "document changed from revision {expected_revision} to {actual_revision}; inspect again"
     )]
     StaleObservation {
+        /// Expected source revision supplied by the caller.
         expected_revision: u64,
+        /// Actual revision of the frozen observation.
         actual_revision: u64,
     },
     /// The caller supplied a different expected digest.
@@ -411,7 +428,10 @@ pub enum DocumentMoleculeInspectionErrorV1 {
     DigestMismatch,
     /// The selector was not exactly one durable direct-root projection molecule.
     #[error("document object is not one durable direct-root molecule: {object_id}")]
-    UnknownDirectMolecule { object_id: String },
+    UnknownDirectMolecule {
+        /// Serialized document object ID supplied for the direct-root lookup.
+        object_id: String,
+    },
     /// Projection and typed root identities could not corroborate each other.
     #[error("direct-root projection does not match the retained typed molecule")]
     ProjectionRootMismatch,
@@ -429,13 +449,26 @@ pub enum DocumentMoleculeInspectionErrorV1 {
     EmptyMolecule,
     /// A non-atom vertex falls outside the closed source-fact receipt.
     #[error("molecule contains unsupported {count} {kind} vertices")]
-    UnsupportedVertex { kind: &'static str, count: usize },
+    UnsupportedVertex {
+        /// Kind of non-atom vertex excluded from inspection.
+        kind: &'static str,
+        /// Number of vertices of that kind.
+        count: usize,
+    },
     /// An atom omitted its element fact.
     #[error("atom {atom_index} has no authored element")]
-    MissingElement { atom_index: usize },
+    MissingElement {
+        /// Zero-based index of the atom without an authored element.
+        atom_index: usize,
+    },
     /// An atom's element spelling is outside the native element vocabulary.
     #[error("atom {atom_index} has invalid element {element:?}")]
-    InvalidElement { atom_index: usize, element: String },
+    InvalidElement {
+        /// Zero-based index of the atom with the supplied invalid element.
+        atom_index: usize,
+        /// Literal element symbol rejected by chemistry validation.
+        element: String,
+    },
     /// Explicit charges exceeded the receipt's signed total.
     #[error("complete authored formal charge cannot be represented")]
     FormalChargeOverflow,

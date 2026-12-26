@@ -14,7 +14,7 @@ use super::projection_binding::PySessionDocumentObservationV1;
 /// Immutable result of one accepted document mutation or history transition.
 ///
 /// `observation` owns the one authoritative post-operation snapshot and projection.
-#[pyclass(frozen, name = "SessionOperationResultV1", skip_from_py_object)]
+#[pyclass(frozen, name = "SessionOperationResultV1")]
 #[derive(Clone)]
 pub(crate) struct PySessionOperationResultV1 {
     #[pyo3(get)]
@@ -33,7 +33,7 @@ impl From<SessionOperationResultV1> for PySessionOperationResultV1 {
 }
 
 /// Closed generic operation outcome with optional operation-specific facts.
-#[pyclass(frozen, name = "SessionOperationOutcomeV1", skip_from_py_object)]
+#[pyclass(frozen, name = "SessionOperationOutcomeV1")]
 #[derive(Clone)]
 pub(crate) struct PySessionOperationOutcomeV1 {
     #[pyo3(get)]
@@ -252,7 +252,7 @@ impl From<&SessionOperationOutcomeV1> for PySessionOperationOutcomeV1 {
 }
 
 /// Durable atom identity issued only after generic transition redemption.
-#[pyclass(frozen, name = "AtomCreatedOutcomeV1", skip_from_py_object)]
+#[pyclass(frozen, name = "AtomCreatedOutcomeV1")]
 #[derive(Clone)]
 pub(crate) struct PyAtomCreatedOutcomeV1 {
     #[pyo3(get)]
@@ -268,7 +268,7 @@ impl From<&AtomCreatedOutcomeV1> for PyAtomCreatedOutcomeV1 {
 }
 
 /// Durable bond identity issued only after generic transition redemption.
-#[pyclass(frozen, name = "BondCreatedOutcomeV1", skip_from_py_object)]
+#[pyclass(frozen, name = "BondCreatedOutcomeV1")]
 #[derive(Clone)]
 pub(crate) struct PyBondCreatedOutcomeV1 {
     #[pyo3(get)]
@@ -287,8 +287,7 @@ impl From<&BondCreatedOutcomeV1> for PyBondCreatedOutcomeV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "MoleculeHydrogensMaterializedOutcomeV1",
-    skip_from_py_object
+    name = "MoleculeHydrogensMaterializedOutcomeV1"
 )]
 #[derive(Clone)]
 pub(crate) struct PyMoleculeHydrogensMaterializedOutcomeV1 {
@@ -316,8 +315,7 @@ impl From<&DocumentMoleculeHydrogenMaterializationResultV1>
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "CompactGroupMaterializedOutcomeV1",
-    skip_from_py_object
+    name = "CompactGroupMaterializedOutcomeV1"
 )]
 #[derive(Clone)]
 pub(crate) struct PyCompactGroupMaterializedOutcomeV1 {
@@ -346,8 +344,7 @@ impl From<&DocumentCompactGroupMaterializationResultV1> for PyCompactGroupMateri
     hash,
     module = "ferrum_chem",
     name = "CreatedPresentationRootKindV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyCreatedPresentationRootKindV1 {
@@ -380,8 +377,7 @@ impl From<CreatedPresentationRootKindV1> for PyCreatedPresentationRootKindV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "CreatedPresentationRootOutcomeV1",
-    skip_from_py_object
+    name = "CreatedPresentationRootOutcomeV1"
 )]
 #[derive(Clone)]
 pub(crate) struct PyCreatedPresentationRootOutcomeV1 {
@@ -401,7 +397,7 @@ impl From<&CreatedPresentationRootOutcomeV1> for PyCreatedPresentationRootOutcom
 }
 
 /// Durable IDs created only by one committed complete molecule insertion.
-#[pyclass(frozen, name = "MoleculeInsertedOutcomeV1", skip_from_py_object)]
+#[pyclass(frozen, name = "MoleculeInsertedOutcomeV1")]
 #[derive(Clone)]
 pub(crate) struct PyMoleculeInsertedOutcomeV1 {
     molecule_identifier: String,
@@ -446,11 +442,7 @@ impl PyMoleculeInsertedOutcomeV1 {
 }
 
 /// Source-ordered committed identity facts for one interchange batch.
-#[pyclass(
-    frozen,
-    name = "InterchangeRecordBatchInsertedOutcomeV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, name = "InterchangeRecordBatchInsertedOutcomeV1")]
 #[derive(Clone)]
 pub(crate) struct PyInterchangeRecordBatchInsertedOutcomeV1 {
     records: Vec<PyMoleculeInsertedOutcomeV1>,
@@ -473,7 +465,7 @@ impl PyInterchangeRecordBatchInsertedOutcomeV1 {
 }
 
 /// Durable reaction identifier issued only after generic transition redemption.
-#[pyclass(frozen, name = "ReactionCreatedOutcomeV1", skip_from_py_object)]
+#[pyclass(frozen, name = "ReactionCreatedOutcomeV1")]
 #[derive(Clone)]
 pub(crate) struct PyReactionCreatedOutcomeV1 {
     #[pyo3(get)]
@@ -489,11 +481,7 @@ impl From<&ReactionCreatedOutcomeV1> for PyReactionCreatedOutcomeV1 {
 }
 
 /// Durable reaction identifier after generic membership replacement.
-#[pyclass(
-    frozen,
-    name = "ReactionMembershipReplacedOutcomeV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, name = "ReactionMembershipReplacedOutcomeV1")]
 #[derive(Clone)]
 pub(crate) struct PyReactionMembershipReplacedOutcomeV1 {
     #[pyo3(get)]
@@ -509,11 +497,7 @@ impl From<&ReactionMembershipReplacedOutcomeV1> for PyReactionMembershipReplaced
 }
 
 /// Durable reaction identifier after generic definition deletion.
-#[pyclass(
-    frozen,
-    name = "ReactionDefinitionDeletedOutcomeV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, name = "ReactionDefinitionDeletedOutcomeV1")]
 #[derive(Clone)]
 pub(crate) struct PyReactionDefinitionDeletedOutcomeV1 {
     #[pyo3(get)]
@@ -529,7 +513,7 @@ impl From<&ReactionDefinitionDeletedOutcomeV1> for PyReactionDefinitionDeletedOu
 }
 
 /// Authoritative post-commit facts for a generic direct-bond outcome.
-#[pyclass(frozen, name = "DirectBondOperationOutcomeV1", skip_from_py_object)]
+#[pyclass(frozen, name = "DirectBondOperationOutcomeV1")]
 #[derive(Clone)]
 pub(crate) struct PyDirectBondOperationOutcomeV1 {
     #[pyo3(get)]

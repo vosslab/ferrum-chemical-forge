@@ -9,7 +9,7 @@ use pyo3::types::PyTuple;
 
 use super::projection_binding::{PyPoint3V1, PyPresentationFillV1, PyPresentationTargetV1};
 
-#[pyclass(frozen, name = "PresentationTextRunV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationTextRunV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationTextRunV1 {
     #[pyo3(get)]
@@ -38,7 +38,7 @@ impl From<&PresentationTextRunV1> for PyPresentationTextRunV1 {
     }
 }
 
-#[pyclass(frozen, name = "PresentationTextFontV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationTextFontV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationTextFontV1 {
     #[pyo3(get)]
@@ -68,7 +68,7 @@ impl From<&PresentationTextFontV1> for PyPresentationTextFontV1 {
     }
 }
 
-#[pyclass(frozen, name = "TextProjectionV1", skip_from_py_object)]
+#[pyclass(frozen, name = "TextProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyTextProjectionV1 {
     #[pyo3(get)]

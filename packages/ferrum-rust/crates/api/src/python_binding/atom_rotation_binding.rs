@@ -9,12 +9,7 @@ use pyo3::types::{PyAny, PyBool, PyFloat, PyInt, PyTuple};
 use super::binding::operation_validation_error;
 use super::document_error_binding::document_object_id;
 
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentAtomRotationTargetV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentAtomRotationTargetV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentAtomRotationTargetV1 {
     target: AtomRotationTargetV1,

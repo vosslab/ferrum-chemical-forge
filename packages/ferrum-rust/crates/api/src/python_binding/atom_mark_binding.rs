@@ -10,8 +10,7 @@ use pyo3::prelude::*;
     hash,
     module = "ferrum_chem",
     name = "AtomMarkActionV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyAtomMarkActionV1 {
@@ -35,8 +34,7 @@ impl From<PyAtomMarkActionV1> for AtomMarkActionV1 {
     hash,
     module = "ferrum_chem",
     name = "AtomMarkKindV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyAtomMarkKindV1 {

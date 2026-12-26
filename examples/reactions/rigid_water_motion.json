@@ -1,0 +1,67 @@
+{
+  "schema": "ferrum-reaction-v1",
+  "document": "<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.07\">\n  <molecule id=\"water\">\n    <atom id=\"oxygen\" name=\"O\" explicit_hydrogens=\"0\"><point x=\"356\" y=\"312\"/></atom>\n    <atom id=\"left_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"245.3\" y=\"397.7\"/></atom>\n    <atom id=\"right_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"466.7\" y=\"397.7\"/></atom>\n    <bond id=\"water_b1\" start=\"oxygen\" end=\"left_hydrogen\" type=\"n1\"/>\n    <bond id=\"water_b2\" start=\"oxygen\" end=\"right_hydrogen\" type=\"n1\"/>\n  </molecule>\n</cdml>",
+  "canvas": {
+    "width": 1280,
+    "height": 640,
+    "background": "#ffffff"
+  },
+  "timing": {
+    "fps": 25,
+    "end_hold_ms": 1440
+  },
+  "steps": [
+    {
+      "duration_ms": 880
+    },
+    {
+      "duration_ms": 2240,
+      "motions": [
+        {
+          "kind": "translate_group",
+          "atoms": [
+            "water/oxygen",
+            "water/left_hydrogen",
+            "water/right_hydrogen"
+          ],
+          "by": {
+            "x": 527,
+            "y": -20
+          },
+          "control": {
+            "x": 254,
+            "y": -154
+          }
+        }
+      ]
+    },
+    {
+      "duration_ms": 560
+    },
+    {
+      "duration_ms": 1440,
+      "motions": [
+        {
+          "kind": "rotate_group",
+          "atoms": [
+            "water/oxygen",
+            "water/left_hydrogen",
+            "water/right_hydrogen"
+          ],
+          "center": {
+            "x": 883,
+            "y": 292
+          },
+          "degrees": -62
+        }
+      ]
+    }
+  ],
+  "highlights": [
+    {
+      "kind": "atom",
+      "atom": "water/oxygen",
+      "color": "#a8d9ed"
+    }
+  ]
+}

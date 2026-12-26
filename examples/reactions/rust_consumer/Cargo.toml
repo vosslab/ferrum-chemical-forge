@@ -1,0 +1,11 @@
+[package]
+name = "ferrum-reaction-consumer"
+version = "26.12.0"
+edition = "2024"
+rust-version = "1.101.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+ferrum-api = { path = "../../../packages/ferrum-rust/crates/api" }

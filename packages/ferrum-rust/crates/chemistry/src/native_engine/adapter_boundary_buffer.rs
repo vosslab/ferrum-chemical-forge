@@ -5,20 +5,20 @@ use std::ptr::NonNull;
 use super::{AdapterError, BufferFreeFn};
 use crate::FERRUM_CHEM_MAX_RESPONSE_BYTES;
 
-/// Layout-compatible representation of the ABI-4 `ferrum_chem_owned_buffer`.
+/// Layout-compatible representation of the current ABI's `ferrum_chem_owned_buffer`.
 ///
-/// This type stays crate-private so safe callers cannot manufacture a foreign
+/// This type stays inside the boundary so safe callers cannot manufacture a foreign
 /// allocation or bypass its matching adapter release function.
 #[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct FerrumChemOwnedBuffer {
-    pub(crate) data: *mut u8,
-    pub(crate) len: u64,
+#[derive(Debug)]
+pub(super) struct FerrumChemOwnedBuffer {
+    pub(super) data: *mut u8,
+    pub(super) len: u64,
 }
 
 /// Owns one adapter allocation until it is copied and released.
 #[derive(Debug)]
-pub(crate) struct OutputBuffer {
+pub(super) struct OutputBuffer {
     native: FerrumChemOwnedBuffer,
     pointer: Option<NonNull<u8>>,
     length: usize,
@@ -28,11 +28,11 @@ pub(crate) struct OutputBuffer {
 
 impl OutputBuffer {
     /// Validates an adapter-owned result before any foreign memory is read.
-    pub(crate) fn new(
+    pub(super) fn new(
         mut native: FerrumChemOwnedBuffer,
         buffer_free: BufferFreeFn,
     ) -> Result<Self, AdapterError> {
-        let (pointer, length) = match validate_native_buffer(native) {
+        let (pointer, length) = match validate_native_buffer(&native) {
             Ok(validated) => validated,
             Err(error) => {
                 release_native(&mut native, buffer_free)?;
@@ -49,18 +49,16 @@ impl OutputBuffer {
     }
 
     /// Copies validated foreign bytes into an owned Rust allocation and releases them.
-    pub(crate) fn into_vec(mut self) -> Result<Vec<u8>, AdapterError> {
+    fn into_vec(mut self) -> Result<Vec<u8>, AdapterError> {
         let Some(pointer) = self.pointer else {
             self.release()?;
             return Ok(Vec::new());
         };
-        // SAFETY: the adapter produced an allocation readable for exactly
-        // `length` bytes. `new` checked the byte limit, `usize` conversion, and
-        // non-null relationship before this slice is formed. This object holds
-        // the matching release callback and releases only after `to_vec` copies
-        // the bytes. The adapter is retained by `ChemistryAdapter`, so its
-        // function pointer and allocation contract remain live. The adapter is
-        // deliberately !Send/!Sync, so this call cannot move across threads.
+        // SAFETY: the trusted adapter transfers a single allocation containing
+        // `length` initialized bytes, with no concurrent writer. `new` checked
+        // the non-null pointer and bounded the length below `isize::MAX` on the
+        // supported targets. Alignment for `u8` is one. The slice ends with the
+        // copy while the allocation and its owning library are still live.
         let output = unsafe { std::slice::from_raw_parts(pointer.as_ptr(), self.length) }.to_vec();
         self.release()?;
         Ok(output)
@@ -82,7 +80,7 @@ impl Drop for OutputBuffer {
 }
 
 /// Turns a completed ABI call into owned Rust bytes.
-pub(crate) fn finish_call(
+pub(super) fn finish_call(
     status: u32,
     native: FerrumChemOwnedBuffer,
     buffer_free: BufferFreeFn,
@@ -96,7 +94,7 @@ pub(crate) fn finish_call(
 }
 
 fn validate_native_buffer(
-    native: FerrumChemOwnedBuffer,
+    native: &FerrumChemOwnedBuffer,
 ) -> Result<(Option<NonNull<u8>>, usize), AdapterError> {
     let pointer = NonNull::new(native.data);
     let length = checked_length(native.len)?;
@@ -110,12 +108,12 @@ fn release_native(
     native: &mut FerrumChemOwnedBuffer,
     buffer_free: BufferFreeFn,
 ) -> Result<(), AdapterError> {
-    // SAFETY: `native` has the exact `repr(C)` layout required by ABI-4 and was
-    // initialized by the matching adapter operation. Its allocation and its
-    // release callback come from the same still-loaded library. The callback
-    // receives an exclusive, valid pointer to this stack owner, is expected to
-    // free the allocation exactly once, and must clear both fields. Calls stay
-    // on the creating thread because `ChemistryAdapter` is !Send/!Sync.
+    // SAFETY: `native` is the exclusive writable `repr(C)` owner for a response
+    // from the still-loaded adapter. The release callback from that same
+    // adapter accepts an empty owner, or frees its allocation using the matching
+    // allocator, then clears both fields. No borrowed bytes survive this call.
+    // The rejection path releases once and `OutputBuffer` tracks release for all
+    // other paths, including drop.
     unsafe { buffer_free(native) };
     if native.data.is_null() && native.len == 0 {
         Ok(())
@@ -128,7 +126,7 @@ fn release_native(
     }
 }
 
-pub(crate) fn checked_length(length: u64) -> Result<usize, AdapterError> {
+pub(super) fn checked_length(length: u64) -> Result<usize, AdapterError> {
     let maximum = u64::try_from(FERRUM_CHEM_MAX_RESPONSE_BYTES)
         .expect("adapter response limit fits the foreign ABI length");
     if length > maximum {

@@ -13,8 +13,7 @@ use super::binding::operation_validation_error;
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentGeometricPropertyChangeV1",
-    skip_from_py_object
+    name = "DocumentGeometricPropertyChangeV1"
 )]
 #[derive(Clone)]
 pub(crate) struct PyDocumentGeometricPropertyChangeV1 {

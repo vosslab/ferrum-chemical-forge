@@ -334,6 +334,11 @@ impl HaworthFragment {
     /// The request supplies the validated molecular graph and the declared C-1 selection;
     /// a fragment wire alone cannot establish either fact. The wire must exactly match the
     /// deterministic fragment reconstructed from that authority.
+    ///
+    /// # Errors
+    ///
+    /// Returns a deserialization error for malformed wire facts, failure to
+    /// reconstruct the authoritative fragment, or a mismatch with that fragment.
     pub fn restore<'de, D>(request: &HaworthTreeRequest, deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
@@ -398,6 +403,11 @@ impl HaworthFragment {
 }
 
 /// Assemble explicit rings as a deterministic, rooted, collision-free tree.
+///
+/// # Errors
+///
+/// Returns an error if the scale, ring set, root, or links violate the bounded
+/// tree profile, or if finite, collision-free placements cannot be found.
 pub fn layout_tree(request: &HaworthTreeRequest) -> Result<HaworthFragment, HaworthError> {
     if !request.scale.is_finite() || request.scale <= 0.0 {
         return Err(HaworthError::InvalidSpec(

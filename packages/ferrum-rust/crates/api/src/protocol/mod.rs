@@ -89,8 +89,9 @@ pub use dto::{
     ProtocolPresentationPathKindV1, ProtocolPresentationVectorAppearancePolicyV1,
     ProtocolPresentationVectorKindV1, ProtocolReactionDefinitionDispositionV1,
     ProtocolRequestSchemaV1, ProtocolResourceLimitReasonV1, ProtocolResponseSchemaV1,
-    ProtocolValidationLevelV1, ReactionMemberSummaryV1, ReactionObservationRequestV1,
-    ReactionObservationSummaryV1, ReactionObserveRequestV1, SourceFactV1,
+    ProtocolValidationLevelV1, ReactionAnimationRequestV1, ReactionMemberSummaryV1,
+    ReactionObservationRequestV1, ReactionObservationSummaryV1, ReactionObserveRequestV1,
+    SourceFactV1,
 };
 #[cfg(feature = "python-binding")]
 pub(crate) use execution::execute_admitted_operation_v1;

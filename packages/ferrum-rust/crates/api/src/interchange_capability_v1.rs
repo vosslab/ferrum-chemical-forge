@@ -46,56 +46,67 @@ pub struct NativeConversionInputDescriptorV1 {
 }
 
 impl NativeConversionInputDescriptorV1 {
+    /// Return the primary lower-case name of this conversion input.
     #[must_use]
     pub const fn canonical_name(self) -> &'static str {
         self.canonical_name
     }
 
+    /// Return the human-readable name for format discovery.
     #[must_use]
     pub const fn display_name(self) -> &'static str {
         self.display_name
     }
 
+    /// Return the stable discovery identifier for the native input format.
     #[must_use]
     pub const fn format_id(self) -> &'static str {
         self.format_id
     }
 
+    /// Return the exact native execution-profile identifier.
     #[must_use]
     pub const fn profile_id(self) -> &'static str {
         self.profile_id
     }
 
+    /// Return the exact lower-case names accepted for explicit source selection.
     #[must_use]
     pub const fn aliases(self) -> &'static [&'static str] {
         self.aliases
     }
 
+    /// Return the dotted lower-case file extensions recognized for this source.
     #[must_use]
     pub const fn suffixes(self) -> &'static [&'static str] {
         self.suffixes
     }
 
+    /// Return the closed protocol format that selects this native input.
     #[must_use]
     pub const fn protocol_format(self) -> InterchangeFormatV1 {
         self.protocol_format
     }
 
+    /// Return the decoder's ingress bound and runtime requirement.
     #[must_use]
     pub const fn conversion_profile(self) -> ConversionInputProfileV1 {
         self.conversion_profile
     }
 
+    /// Return the supported operation set for this input format.
     #[must_use]
     pub const fn operations(self) -> &'static [InterchangeOperationV1] {
         self.operations
     }
 
+    /// Return the input compression rule the transport must apply.
     #[must_use]
     pub const fn compression_policy(self) -> InterchangeCompressionPolicyV1 {
         self.compression_policy
     }
 
+    /// Return how conversion admission handles facts outside the profile.
     #[must_use]
     pub const fn semantic_loss_policy(self) -> InterchangeSemanticLossPolicyV1 {
         self.semantic_loss_policy
@@ -216,13 +227,18 @@ const NATIVE_INPUT_DESCRIPTORS_V1: [NativeConversionInputDescriptorV1; 7] = [
 /// Borrowed input capability resolved by the API-owned conversion facade.
 #[derive(Clone, Copy, Debug)]
 pub enum ConversionInputCapabilityV1 {
+    /// Input admitted by the shared document interchange registry.
     Interchange(&'static InterchangeFormatDescriptorV1),
+    /// Input admitted by the native record conversion registry.
     Native(&'static NativeConversionInputDescriptorV1),
 }
 
+/// Closed profiles for reporting bounded decoded graph semantics.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum InterchangeGraphInspectionProfileV1 {
+    /// Inspect the supported CML/CML2 simple-molecule subset.
     CmlSimpleMolecule,
+    /// Inspect the normalized graph decoded from native SDF records.
     SdfNativeSemantic,
 }
 
@@ -232,7 +248,9 @@ pub enum InterchangeGraphInspectionProfileV1 {
 /// protocol executor; coverage and normalization remain descriptor facts.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum InterchangeGraphInspectionRouteV1 {
+    /// Use the runtime-free CML decoder.
     CmlSimpleMolecule,
+    /// Use the native chemistry runtime's SDF decoder.
     SdfNativeSemantic,
 }
 
@@ -243,16 +261,19 @@ impl InterchangeGraphInspectionProfileV1 {
     /// metadata projection without exposing a partial response.
     pub const MAX_RESPONSE_BYTES: usize = 1_048_576;
 
+    /// Return the byte limit for one complete inspection response.
     #[must_use]
     pub const fn max_response_bytes(self) -> usize {
         Self::MAX_RESPONSE_BYTES
     }
 
+    /// Return the maximum source bytes admitted for inspection.
     #[must_use]
     pub const fn max_source_bytes(self) -> usize {
         SDF_MAX_INPUT_BYTES
     }
 
+    /// Return the public source format identifier emitted in the inspection summary.
     #[must_use]
     pub const fn format_id(self) -> &'static str {
         match self {
@@ -261,6 +282,7 @@ impl InterchangeGraphInspectionProfileV1 {
         }
     }
 
+    /// Return the exact semantic inspection profile identifier emitted in the summary.
     #[must_use]
     pub const fn profile_id(self) -> &'static str {
         match self {
@@ -269,6 +291,7 @@ impl InterchangeGraphInspectionProfileV1 {
         }
     }
 
+    /// Return whether inspecting this source needs the native chemistry runtime.
     #[must_use]
     pub const fn runtime_requirement(self) -> InterchangeRuntimeRequirementV1 {
         match self {
@@ -277,6 +300,7 @@ impl InterchangeGraphInspectionProfileV1 {
         }
     }
 
+    /// Return the decoder route that supplies this profile's graph facts.
     #[must_use]
     pub const fn route(self) -> InterchangeGraphInspectionRouteV1 {
         match self {
@@ -362,6 +386,7 @@ impl InterchangeGraphInspectionProfileV1 {
 }
 
 impl ConversionInputCapabilityV1 {
+    /// Return the declared graph inspection profile when this input supports inspection.
     #[must_use]
     pub const fn graph_inspection_profile(self) -> Option<InterchangeGraphInspectionProfileV1> {
         match self {
@@ -369,6 +394,7 @@ impl ConversionInputCapabilityV1 {
             Self::Native(_) => None,
         }
     }
+    /// Return the closed interchange syntax that selects this input.
     #[must_use]
     pub const fn protocol_format(self) -> InterchangeFormatV1 {
         match self {
@@ -385,6 +411,7 @@ impl ConversionInputCapabilityV1 {
         }
     }
 
+    /// Return the conversion-facing aliases accepted for this source.
     #[must_use]
     pub const fn aliases(self) -> &'static [&'static str] {
         match self {
@@ -393,6 +420,7 @@ impl ConversionInputCapabilityV1 {
         }
     }
 
+    /// Return the dotted lower-case source extensions advertised by this capability.
     #[must_use]
     pub const fn suffixes(self) -> &'static [&'static str] {
         match self {
@@ -419,6 +447,7 @@ impl ConversionInputCapabilityV1 {
         }
     }
 
+    /// Return the ingress and runtime requirements when this source can be converted.
     #[must_use]
     pub const fn conversion_profile(self) -> Option<ConversionInputProfileV1> {
         match self {
@@ -485,6 +514,7 @@ impl ConversionInputCapabilityV1 {
         }
     }
 
+    /// Return the descriptor's primary lower-case input name.
     #[must_use]
     pub const fn canonical_name(self) -> &'static str {
         match self {
@@ -522,6 +552,7 @@ const fn interchange_capability_aliases(
 pub struct InterchangeCapabilityResolverV1;
 
 impl InterchangeCapabilityResolverV1 {
+    /// Borrow the native record input descriptors in deterministic API order.
     #[must_use]
     pub const fn native_input_descriptors() -> &'static [NativeConversionInputDescriptorV1] {
         &NATIVE_INPUT_DESCRIPTORS_V1
@@ -546,6 +577,10 @@ impl InterchangeCapabilityResolverV1 {
     }
 
     /// Resolve one exact lower-case public conversion input alias.
+    ///
+    /// # Errors
+    ///
+    /// Returns `FormatAliasUnsupported` when the alias is absent from the resolver.
     pub fn lookup_input_alias(
         alias: &str,
     ) -> Result<ConversionInputCapabilityV1, InterchangeImportRefusalV1> {
@@ -559,6 +594,10 @@ impl InterchangeCapabilityResolverV1 {
     }
 
     /// Resolve one exact lower-case filename suffix.
+    ///
+    /// # Errors
+    ///
+    /// Returns `FormatAliasUnsupported` when no input descriptor lists the suffix.
     pub fn lookup_input_suffix(
         suffix: &str,
     ) -> Result<ConversionInputCapabilityV1, InterchangeImportRefusalV1> {
@@ -583,6 +622,14 @@ impl InterchangeCapabilityResolverV1 {
     }
 
     /// Resolve a known input only when it explicitly admits the requested operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns the requested operation and the supported alternatives on refusal.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the requested format lacks a registered input descriptor.
     pub fn lookup_input_for_operation(
         format: InterchangeFormatV1,
         operation: InterchangeOperationV1,
@@ -617,6 +664,10 @@ impl InterchangeCapabilityResolverV1 {
     }
 
     /// Join an admitted input and output into the execution policy used by CLI transport.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `input` lacks a conversion profile, as with import-only CDXML.
     #[must_use]
     pub const fn resolve_execution_profile(
         input: ConversionInputCapabilityV1,
@@ -631,6 +682,10 @@ impl InterchangeCapabilityResolverV1 {
     }
 
     /// Validate that every public conversion spelling reaches one descriptor and policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns `InternalFailure` for missing, conflicting, or inconsistent descriptor facts.
     pub fn validate_exact_join() -> Result<(), InterchangeImportRefusalV1> {
         InterchangeFormatRegistryV1::validate_exact_join()?;
         ConversionOutputRegistryV1::validate_exact_join().map_err(|_| {
@@ -705,239 +760,5 @@ impl InterchangeCapabilityResolverV1 {
 }
 
 #[cfg(test)]
-mod tests {
-    use ferrum_chemistry::InterchangeFormatV1;
-
-    use super::{ConversionInputCapabilityV1, InterchangeCapabilityResolverV1};
-    use crate::InterchangeOperationV1;
-
-    #[test]
-    fn every_current_public_input_and_output_route_has_one_descriptor_and_policy() {
-        assert_eq!(
-            InterchangeCapabilityResolverV1::validate_exact_join(),
-            Ok(())
-        );
-        for input in InterchangeCapabilityResolverV1::input_capabilities() {
-            for alias in input.aliases() {
-                assert_eq!(
-                    InterchangeCapabilityResolverV1::input_capabilities()
-                        .filter(|candidate| candidate.aliases().contains(alias))
-                        .count(),
-                    1,
-                    "{alias} is advertised by one input capability"
-                );
-                assert_eq!(
-                    InterchangeCapabilityResolverV1::lookup_input_alias(alias)
-                        .expect("current public input alias")
-                        .protocol_format(),
-                    input.protocol_format()
-                );
-            }
-            for suffix in input.suffixes() {
-                assert_eq!(
-                    InterchangeCapabilityResolverV1::input_capabilities()
-                        .filter(|candidate| candidate.suffixes().contains(suffix))
-                        .count(),
-                    1,
-                    "{suffix} is advertised by one input capability"
-                );
-                assert_eq!(
-                    InterchangeCapabilityResolverV1::lookup_input_suffix(suffix)
-                        .expect("current public input suffix")
-                        .protocol_format(),
-                    input.protocol_format()
-                );
-            }
-        }
-        for output in InterchangeCapabilityResolverV1::output_descriptors() {
-            for alias in output.aliases() {
-                assert_eq!(
-                    InterchangeCapabilityResolverV1::lookup_output_alias(alias)
-                        .expect("current public output alias")
-                        .format_id(),
-                    output.format_id()
-                );
-            }
-        }
-        let sdf = InterchangeCapabilityResolverV1::lookup_input_alias("sdf_v2000")
-            .expect("SDF V2000 capability");
-        assert_eq!(sdf.protocol_format(), InterchangeFormatV1::SdfV2000);
-        assert!(sdf.aliases().contains(&"sdf_v2000"));
-    }
-
-    #[test]
-    fn operation_eligibility_keeps_cdxml_out_of_conversion_without_narrowing_cml_or_sdf() {
-        for format in [
-            InterchangeFormatV1::CmlSimpleMolecule,
-            InterchangeFormatV1::SdfV2000,
-        ] {
-            assert!(
-                InterchangeCapabilityResolverV1::lookup_input_for_operation(
-                    format,
-                    InterchangeOperationV1::ChemistryConvert,
-                )
-                .is_ok()
-            );
-        }
-        let refusal = InterchangeCapabilityResolverV1::lookup_input_for_operation(
-            InterchangeFormatV1::CdxmlSimpleMolecule,
-            InterchangeOperationV1::ChemistryConvert,
-        )
-        .expect_err("CDXML is document-import-only");
-        assert_eq!(
-            refusal.requested_operation(),
-            InterchangeOperationV1::ChemistryConvert
-        );
-        assert_eq!(
-            refusal.supported_operations(),
-            &[InterchangeOperationV1::DocumentImportNew]
-        );
-    }
-
-    #[test]
-    fn native_and_cml_suffixes_share_the_resolver() {
-        assert_eq!(
-            InterchangeCapabilityResolverV1::lookup_input_suffix(".smi")
-                .expect("SMILES suffix")
-                .protocol_format(),
-            InterchangeFormatV1::Smiles
-        );
-        assert_eq!(
-            InterchangeCapabilityResolverV1::lookup_input_suffix(".cml")
-                .expect("CML suffix")
-                .protocol_format(),
-            InterchangeFormatV1::CmlSimpleMolecule
-        );
-    }
-
-    #[test]
-    fn cdxml_is_a_document_import_only_capability() {
-        let from_alias = InterchangeCapabilityResolverV1::lookup_input_alias("cdxml")
-            .expect("CDXML alias resolves through the shared resolver");
-        let cdxml = InterchangeCapabilityResolverV1::lookup_input_suffix(".cdxml")
-            .expect("CDXML suffix resolves through the shared resolver");
-        assert_eq!(
-            cdxml.protocol_format(),
-            InterchangeFormatV1::CdxmlSimpleMolecule
-        );
-        assert_eq!(from_alias.protocol_format(), cdxml.protocol_format());
-        assert_eq!(cdxml.conversion_profile(), None);
-        assert!(
-            InterchangeCapabilityResolverV1::lookup_output_format(cdxml.protocol_format())
-                .is_none()
-        );
-    }
-
-    #[test]
-    fn every_input_capability_exposes_a_complete_and_valid_discovery_contract() {
-        for capability in InterchangeCapabilityResolverV1::input_capabilities() {
-            assert!(
-                !capability.format_id().is_empty(),
-                "every capability has a stable format identity"
-            );
-            assert!(
-                !capability.profile_id().is_empty(),
-                "every capability has a versioned profile identity"
-            );
-            assert_eq!(
-                InterchangeCapabilityResolverV1::input_capabilities()
-                    .filter(|candidate| {
-                        candidate.format_id() == capability.format_id()
-                            && candidate.profile_id() == capability.profile_id()
-                    })
-                    .count(),
-                1,
-                "{} has a unique identity/profile pair",
-                capability.canonical_name()
-            );
-            assert!(
-                !capability.canonical_name().is_empty(),
-                "every capability has a canonical name"
-            );
-            assert!(
-                !capability.aliases().is_empty(),
-                "{} has at least one public alias",
-                capability.canonical_name()
-            );
-            assert!(
-                !capability.operations().is_empty(),
-                "{} declares an admitted operation",
-                capability.canonical_name()
-            );
-            assert!(
-                capability.max_source_bytes() > 0,
-                "{} has a usable source limit",
-                capability.canonical_name()
-            );
-            assert!(
-                capability.aliases().iter().all(|alias| !alias.is_empty()),
-                "{} has valid aliases",
-                capability.canonical_name()
-            );
-            assert!(
-                capability
-                    .suffixes()
-                    .iter()
-                    .all(|suffix| suffix.starts_with('.')),
-                "{} has valid suffixes",
-                capability.canonical_name()
-            );
-            match capability {
-                ConversionInputCapabilityV1::Interchange(descriptor) => {
-                    assert_eq!(
-                        capability.max_response_bytes(),
-                        Some(descriptor.limits().max_response_bytes()),
-                        "{} preserves its input response policy",
-                        capability.canonical_name()
-                    );
-                }
-                ConversionInputCapabilityV1::Native(_) => {
-                    assert_eq!(
-                        capability.max_response_bytes(),
-                        None,
-                        "{} explicitly has no input-owned response envelope",
-                        capability.canonical_name()
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn resolver_declares_runtime_free_cml_and_runtime_backed_sdf_inspection_profiles() {
-        let cml = InterchangeCapabilityResolverV1::lookup_input_alias("cml2")
-            .expect("CML2 resolves through the shared resolver");
-        let sdf = InterchangeCapabilityResolverV1::lookup_input_alias("sdf")
-            .expect("SDF resolves through the shared resolver");
-        assert_eq!(
-            cml.graph_inspection_profile(),
-            Some(super::InterchangeGraphInspectionProfileV1::CmlSimpleMolecule)
-        );
-        assert_eq!(
-            sdf.graph_inspection_profile(),
-            Some(super::InterchangeGraphInspectionProfileV1::SdfNativeSemantic)
-        );
-        let cml_profile = cml.graph_inspection_profile().expect("CML profile");
-        let sdf_profile = sdf.graph_inspection_profile().expect("SDF profile");
-        assert_eq!(
-            cml_profile.runtime_requirement(),
-            super::InterchangeRuntimeRequirementV1::RuntimeFree
-        );
-        assert_eq!(
-            sdf_profile.runtime_requirement(),
-            super::InterchangeRuntimeRequirementV1::RuntimeRequired
-        );
-        assert_eq!(
-            sdf_profile.fact_coverage().record_source_id,
-            crate::protocol::InspectGraphFactCoverageStatusV1::Unsupported
-        );
-        assert_eq!(
-            sdf_profile.fact_coverage().formal_charge,
-            crate::protocol::InspectGraphFactCoverageStatusV1::Known
-        );
-        assert_eq!(
-            sdf_profile.fact_coverage().isotope,
-            crate::protocol::InspectGraphFactCoverageStatusV1::UnknownWhenOmitted
-        );
-    }
-}
+#[path = "interchange_capability_tests.rs"]
+mod tests;

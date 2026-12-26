@@ -17,7 +17,7 @@ use super::render_binding::{
 use super::session_publication_binding::hex_digest;
 
 /// Renderer-calculated finite painted scene bounds for one presentation root.
-#[pyclass(frozen, name = "PresentationRenderBoundsV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationRenderBoundsV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationRenderBoundsV1 {
     #[pyo3(get)]
@@ -42,7 +42,7 @@ impl From<PresentationRenderBoundsV1> for PyPresentationRenderBoundsV1 {
 }
 
 /// One command in a renderer-issued presentation path.
-#[pyclass(frozen, name = "PresentationPathCommandV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationPathCommandV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationPathCommandV1 {
     #[pyo3(get)]
@@ -91,7 +91,7 @@ impl From<&PathCommandV1> for PyPresentationPathCommandV1 {
 }
 
 /// One explicit renderer-issued stroke.
-#[pyclass(frozen, name = "PresentationRenderStrokeV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationRenderStrokeV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationRenderStrokeV1 {
     #[pyo3(get)]
@@ -107,7 +107,7 @@ pub(crate) struct PyPresentationRenderStrokeV1 {
 }
 
 /// One exact renderer-issued vector operation.
-#[pyclass(frozen, name = "PresentationVectorOperationV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationVectorOperationV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationVectorOperationV1 {
     #[pyo3(get)]
@@ -134,7 +134,7 @@ impl PyPresentationVectorOperationV1 {
 }
 
 /// One renderer-owned root in source order.
-#[pyclass(frozen, name = "PresentationRenderRootV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationRenderRootV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationRenderRootV1 {
     #[pyo3(get)]
@@ -159,7 +159,7 @@ impl PyPresentationRenderRootV1 {
 }
 
 /// Immutable pure renderer plan for one fenced document presentation stack.
-#[pyclass(frozen, name = "PresentationRenderPlanV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationRenderPlanV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationRenderPlanV1 {
     #[pyo3(get)]

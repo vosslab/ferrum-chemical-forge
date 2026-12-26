@@ -11,12 +11,7 @@ use super::binding::operation_validation_error;
 use super::document_error_binding::document_object_id;
 
 /// One exact Wavy presentation property change accepted by a Rust patch.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentWavyPropertyChangeV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentWavyPropertyChangeV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentWavyPropertyChangeV1 {
     change: WavyPropertyChangeV1,

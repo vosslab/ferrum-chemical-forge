@@ -144,16 +144,19 @@ pub struct ResolvedAttachedCompactGroupPoseV1 {
 }
 
 impl ResolvedAttachedCompactGroupPoseV1 {
+    /// Returns the admitted scene position of the compact group.
     #[must_use]
     pub const fn anchor(self) -> RenderPoint {
         self.anchor
     }
 
+    /// Returns the angle of the placement ray from the positive scene x axis, in degrees.
     #[must_use]
     pub const fn orientation_degrees(self) -> f64 {
         self.orientation_degrees
     }
 
+    /// Reports whether admission moved the supplied release point outward for clearance.
     #[must_use]
     pub const fn disposition(self) -> AttachedCompactGroupPlacementDispositionV1 {
         self.disposition
@@ -165,12 +168,18 @@ impl ResolvedAttachedCompactGroupPoseV1 {
 pub enum AttachedCompactGroupPoseErrorV2 {
     /// The projection/profile could not issue required depiction facts.
     #[error("attached compact-group depiction facts could not be resolved: {detail}")]
-    Depiction { detail: String },
+    Depiction {
+        /// Explanation of the unresolved drawing standard or projection fact.
+        detail: String,
+    },
     /// The verified Ferrum Atkinson Hyperlegible Next resource could not be opened.
     #[error(
         "attached compact-group Atkinson Hyperlegible Next resource could not be resolved: {detail}"
     )]
-    FontResource { detail: String },
+    FontResource {
+        /// Failure detail from loading or verifying the bundled molecule-label face.
+        detail: String,
+    },
     /// The raw release cannot identify a finite, nonzero placement ray.
     #[error("attached compact-group release requires a finite nonzero direction")]
     InvalidReleaseDirection,

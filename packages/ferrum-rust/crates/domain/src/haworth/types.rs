@@ -112,6 +112,11 @@ impl HaworthTopologyBuilder {
     }
 
     /// Validate this cycle in `molecule` and produce immutable topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the selected cycle does not match the molecule,
+    /// including unsupported ring membership, bonds, or attachment facts.
     pub fn build(self, molecule: &ferrum_core::Molecule) -> Result<HaworthTopology, HaworthError> {
         crate::haworth::validate::validate_topology(
             self.ring_form,
@@ -155,10 +160,15 @@ pub enum Face {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum BondDepiction {
     /// An ordinary back-face ring edge.
-    Back { face: Face },
+    Back {
+        /// Stored face marker for the ordinary ring edge.
+        face: Face,
+    },
     /// One of the uniquely named edges of the visible Haworth face.
     HaworthFront {
+        /// Center or shoulder role in canonical ring order.
         edge_role: WedgeEdgeRole,
+        /// Stored face marker for the front ring edge.
         face: Face,
     },
 }

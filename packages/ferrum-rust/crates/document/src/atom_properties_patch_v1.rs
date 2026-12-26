@@ -148,5 +148,8 @@ pub enum AtomPropertiesPatchV1Error {
     ZeroMultiplicity,
     /// One closed property appeared more than once in a single patch.
     #[error("atom property change is duplicated: {property}")]
-    DuplicateChange { property: &'static str },
+    DuplicateChange {
+        /// Stable name of the atom property set twice in the same patch.
+        property: &'static str,
+    },
 }

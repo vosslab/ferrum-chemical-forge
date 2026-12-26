@@ -40,14 +40,18 @@ pub struct CompactGroupRecipeBondV1 {
 /// Bond orders admitted in immutable compact-materialization recipes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CompactGroupRecipeBondOrderV1 {
+    /// One covalent bond.
     Single,
+    /// A double covalent bond.
     Double,
+    /// A triple covalent bond.
     Triple,
 }
 
 /// Bond presentations admitted in immutable compact-materialization recipes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CompactGroupRecipeBondPresentationV1 {
+    /// Ordinary stroke presentation for the given order, without wedge or hash styling.
     Normal,
 }
 
@@ -429,14 +433,23 @@ const NITRO_RECIPE: CompactGroupMaterializationRecipeV1 = CompactGroupMaterializ
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CompactGroupCatalogKeyV1 {
+    /// Methyl (`Me`), attached through carbon.
     Methyl,
+    /// Ethyl (`Et`), attached through its methylene carbon.
     Ethyl,
+    /// Phenyl (`Ph`), attached through a benzene ring carbon.
     Phenyl,
+    /// Methoxy (`OMe`), attached through oxygen.
     Methoxy,
+    /// Nitro (`NO2`), attached through nitrogen.
     Nitro,
+    /// Cyano (`CN`), attached through carbon.
     Cyano,
+    /// Carboxyl (`COOH`), attached through the carbonyl carbon.
     Carboxyl,
+    /// Acyl chloride (`COCl`), attached through the carbonyl carbon.
     AcylChloride,
+    /// Hydroxymethyl (`CH2OH`), attached through carbon.
     Hydroxymethyl,
 }
 

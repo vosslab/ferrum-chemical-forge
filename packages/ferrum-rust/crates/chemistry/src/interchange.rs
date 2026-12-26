@@ -37,20 +37,28 @@ pub const CDXML_SIMPLE_MOLECULE_IMPORT_PROFILE_ID_V1: &str =
 /// that dispatch CDML composition outside this crate.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 pub enum InterchangeFormatV1 {
+    /// One molecule in SMILES syntax.
     #[serde(rename = "smiles")]
     Smiles,
+    /// Standard InChI serialization, identified by the InChI=1S/ prefix.
     #[serde(rename = "inchi_standard")]
     InchiStandard,
+    /// Fixed-hydrogen InChI serialization in the non-standard InChI=1 profile.
     #[serde(rename = "inchi_fixed_h")]
     InchiFixedHydrogen,
+    /// A single molecule in MDL V2000 molfile syntax.
     #[serde(rename = "molblock_v2000")]
     MolblockV2000,
+    /// A single molecule in MDL V3000 molfile syntax.
     #[serde(rename = "molblock_v3000")]
     MolblockV3000,
+    /// Ordered SDF records with V2000 molblocks on export.
     #[serde(rename = "sdf_v2000")]
     SdfV2000,
+    /// Ordered SDF records with V3000 molblocks on export.
     #[serde(rename = "sdf_v3000")]
     SdfV3000,
+    /// Ferrum document syntax dispatched by the document composition layer.
     #[serde(rename = "cdml")]
     Cdml,
     /// Closed CML/CML2 simple-molecule profile.
@@ -61,6 +69,7 @@ pub enum InterchangeFormatV1 {
     CdxmlSimpleMolecule,
 }
 impl InterchangeFormatV1 {
+    /// Return the exact serialized format identifier.
     #[must_use]
     pub const fn wire_name(self) -> &'static str {
         match self {
@@ -101,6 +110,12 @@ pub struct InterchangePropertyV1 {
     value: String,
 }
 impl InterchangePropertyV1 {
+    /// Create a property while preserving its literal name and text.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InterchangeCodecErrorV1::InvalidInterchangeProperty`] if the
+    /// name is empty, the name contains NUL, CR, or LF, or the text contains NUL.
     pub fn new(
         name: impl Into<String>,
         value: impl Into<String>,
@@ -112,10 +127,12 @@ impl InterchangePropertyV1 {
         }
         Ok(Self { name, value })
     }
+    /// Return the property name with its original case and whitespace.
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
+    /// Return the literal property text, which may contain line breaks.
     #[must_use]
     pub fn value(&self) -> &str {
         &self.value
@@ -129,6 +146,9 @@ pub struct InterchangeRecordV1 {
     properties: Vec<InterchangePropertyV1>,
 }
 impl InterchangeRecordV1 {
+    /// Create a record that owns a graph, optional title, and properties in caller order.
+    ///
+    /// Format-specific validation occurs when encoding the record.
     #[must_use]
     pub fn new(
         molecule: MolGraph,
@@ -141,20 +161,31 @@ impl InterchangeRecordV1 {
             properties,
         }
     }
+    /// Return the atom-ordered chemistry graph, including any depiction.
     #[must_use]
     pub fn molecule(&self) -> &MolGraph {
         &self.molecule
     }
+    /// Return the record title when one was supplied.
     #[must_use]
     pub fn title(&self) -> Option<&str> {
         self.title.as_deref()
     }
+    /// Return property entries in source order, including repeated names.
     #[must_use]
     pub fn properties(&self) -> &[InterchangePropertyV1] {
         &self.properties
     }
 }
-/// Decode any native syntax into complete, owned chemistry records.
+/// Decode SMILES, InChI, a molblock, or SDF into complete, owned chemistry records.
+///
+/// SDF retains source record order, titles, and properties. The other formats
+/// produce one record, with a source title when reading a molblock.
+///
+/// # Errors
+///
+/// Returns [`InterchangeCodecErrorV1`] for formats owned by document import,
+/// oversized or empty input, or invalid molecular facts rejected by the engine.
 pub fn decode_non_cdml_interchange_v1(
     engine: &dyn ChemEngine,
     format: InterchangeFormatV1,
@@ -200,7 +231,15 @@ pub fn decode_non_cdml_interchange_v1(
     }
     Ok(records)
 }
-/// Encode owned chemistry records into any native syntax.
+/// Encode owned chemistry records as SMILES, InChI, a molblock, SDF, or canonical CML2.
+///
+/// A record sequence can be encoded as SDF or CML2. Titles and properties are
+/// carried through SDF records. Molblock supports one title.
+///
+/// # Errors
+///
+/// Returns [`InterchangeCodecErrorV1`] if the format is unsupported, the record
+/// count is incompatible, the writer refuses the input, or the text is too large.
 pub fn encode_non_cdml_interchange_v1(
     engine: &dyn ChemEngine,
     format: InterchangeFormatV1,
@@ -304,35 +343,53 @@ fn enforce_output_limit(
 /// A refused native source or target codec operation.
 #[derive(Debug, Error)]
 pub enum InterchangeCodecErrorV1 {
+    /// A name or value contains unsupported control characters, or the name is empty.
     #[error("interchange property is empty or contains an unretainable control character")]
     InvalidInterchangeProperty,
+    /// The source text exceeds the input limit for its format.
     #[error("{format:?} input exceeds {limit} bytes (observed {observed_at_least})")]
     InputTooLarge {
+        /// Syntax requested for input decoding.
         format: InterchangeFormatV1,
+        /// Maximum accepted input size in bytes.
         limit: usize,
+        /// Lower bound on the source size in bytes.
         observed_at_least: usize,
     },
+    /// The encoded text exceeds the interchange output limit.
     #[error("{format:?} output exceeds {limit} bytes (observed {observed_at_least})")]
     OutputTooLarge {
+        /// Syntax requested for output encoding.
         format: InterchangeFormatV1,
+        /// Maximum permitted output size in bytes.
         limit: usize,
+        /// Lower bound on the encoded size in bytes.
         observed_at_least: usize,
     },
+    /// A single-molecule format received several records.
     #[error("{format:?} cannot represent {record_count} records")]
     MultiRecordUnsupported {
+        /// Selected single-molecule syntax.
         format: InterchangeFormatV1,
+        /// Number of records the caller requested to encode.
         record_count: usize,
     },
+    /// The operation requires at least one molecular record.
     #[error("interchange input contains no molecular records")]
     NoMolecularRecords,
+    /// The format must be read or written by the owning document codec.
     #[error("CDML interchange requires document composition")]
     CdmlRequiresDocumentComposition,
+    /// The selected format is available only when opening a new document.
     #[error("interchange source is available only for opening a new document")]
     DocumentImportOnly,
+    /// Canonical CML2 encoding refused a chemistry record or its output.
     #[error(transparent)]
     CmlEncoding(#[from] crate::CmlEncoderErrorV1),
+    /// The native engine refused the input, graph, or operation.
     #[error(transparent)]
     Chemistry(#[from] ChemistryError),
+    /// An SDF title, property, or record violates the format contract.
     #[error(transparent)]
     SdfRecord(#[from] SdfError),
 }

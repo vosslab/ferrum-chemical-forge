@@ -1,4 +1,4 @@
-//! Explicit ABI-4 SMILES inspection.
+//! SMILES inspection with an explicit native adapter.
 
 use std::path::Path;
 
@@ -13,7 +13,14 @@ use crate::{
 /// The machine-readable schema emitted by SMILES inspection.
 pub const SMILES_INSPECTION_SCHEMA_V1: &str = "ferrum-smiles-inspection-v1";
 
-/// Inspect SMILES using one caller-selected, regular ABI-4 adapter library.
+/// Inspect one SMILES and return its canonical string, atom and bond facts, and depiction.
+///
+/// Supply the path to a trusted adapter as described in [`load_explicit_adapter`].
+///
+/// # Errors
+///
+/// Returns an error if the adapter cannot load, the SMILES cannot be parsed,
+/// or the imported graph lacks atom-aligned coordinates.
 pub fn inspect_smiles(
     adapter_path: &Path,
     smiles: &str,
@@ -32,6 +39,10 @@ pub fn inspect_smiles(
 }
 
 /// Extract owned atom-aligned inspection facts from one imported molecule.
+///
+/// # Errors
+///
+/// Returns [`SmilesInspectionError::MissingCoordinates`] if the graph lacks a depiction.
 pub fn molecule_inspection_facts(
     molecule: &SmilesMolecule,
 ) -> Result<MoleculeInspectionFactsV1, SmilesInspectionError> {
@@ -80,14 +91,20 @@ pub fn molecule_inspection_facts(
     })
 }
 
+/// Portable facts shared by the versioned molecule inspection results.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct MoleculeInspectionFactsV1 {
+    /// Canonical isomeric SMILES produced by the selected adapter.
     pub canonical_smiles: String,
+    /// Atom chemistry in the decoded graph's atom order.
     pub atoms: Vec<SmilesAtomInspectionV1>,
+    /// Bonds with endpoints indexed into the atom list.
     pub bonds: Vec<SmilesBondInspectionV1>,
+    /// One 2D coordinate for each atom in atom order.
     pub coordinates: Vec<SmilesPointInspectionV1>,
 }
+/// Versioned serialization of one SMILES input's canonical string, graph, and depiction.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SmilesInspectionV1 {
@@ -98,6 +115,7 @@ pub struct SmilesInspectionV1 {
     bonds: Vec<SmilesBondInspectionV1>,
     coordinates: Vec<SmilesPointInspectionV1>,
 }
+/// Atom facts including element, charge, isotope, and retained SMILES stereochemistry.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SmilesAtomInspectionV1 {
@@ -111,6 +129,7 @@ pub struct SmilesAtomInspectionV1 {
     no_implicit: bool,
     atom_map_number: Option<u32>,
 }
+/// Bond facts with zero-based endpoint and stereo references into the inspected atom list.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SmilesBondInspectionV1 {
@@ -122,18 +141,23 @@ pub struct SmilesBondInspectionV1 {
     direction: &'static str,
     stereo_atoms: Option<(usize, usize)>,
 }
+/// One 2D depiction coordinate pair in the numeric space returned by the adapter.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SmilesPointInspectionV1 {
     x: f64,
     y: f64,
 }
+/// A SMILES molecule or related imported graph could not be inspected.
 #[derive(Debug, Error)]
 pub enum SmilesInspectionError {
+    /// The selected adapter failed to load or establish ABI compatibility.
     #[error(transparent)]
     Adapter(#[from] ExplicitAdapterError),
-    #[error("ABI-4 adapter returned a SMILES molecule without atom-aligned coordinates")]
+    /// The imported graph omitted its 2D atom-aligned depiction.
+    #[error("imported molecule omitted atom-aligned coordinates")]
     MissingCoordinates,
+    /// The adapter rejected the SMILES or its response failed validation.
     #[error(transparent)]
     Chemistry(#[from] ChemistryError),
 }

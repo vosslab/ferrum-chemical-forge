@@ -19,14 +19,39 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "26.9.0"
+version = "26.12.0"
 edition = "2024"
-rust-version = "1.97.1"
+rust-version = "1.101.0"
 license = "LGPL-3.0-only"
 repository = "https://github.com/vosslab/ferrum-chemical-forge"
-homepage = "https://github.com/vosslab/ferrum-chemical-forge"
 documentation = "https://github.com/vosslab/ferrum-chemical-forge"
 publish = false
+
+[workspace.dependencies]
+base64 = { version = "*" }
+clap = { version = "*" }
+getrandom = { version = "*" }
+jsonschema = { version = "*" }
+libc = { version = "*" }
+libloading = { version = "*" }
+pdf-writer = { version = "*" }
+petgraph = { version = "*" }
+png = { version = "*" }
+proptest = { version = "*" }
+pyo3 = { version = "*" }
+pyo3-build-config = { version = "*" }
+resvg = { version = "*" }
+rustix = { version = "*" }
+schemars = { version = "*" }
+serde = { version = "*" }
+serde_json = { version = "*" }
+sha2 = { version = "*" }
+thiserror = { version = "*" }
+tiny-skia = { version = "*" }
+ttf-parser = { version = "*" }
+webp-animation = { version = "*" }
+xmlparser = { version = "*" }
+xot = { version = "*" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

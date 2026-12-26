@@ -56,21 +56,25 @@ impl PresentationTextBoundsV1 {
         }
     }
 
+    /// Returns the minimum x coordinate relative to the plus anchor.
     #[must_use]
     pub const fn left(self) -> f64 {
         self.left
     }
 
+    /// Returns the minimum y coordinate relative to the plus anchor.
     #[must_use]
     pub const fn top(self) -> f64 {
         self.top
     }
 
+    /// Returns the maximum x coordinate relative to the plus anchor.
     #[must_use]
     pub const fn right(self) -> f64 {
         self.right
     }
 
+    /// Returns the maximum y coordinate relative to the plus anchor.
     #[must_use]
     pub const fn bottom(self) -> f64 {
         self.bottom
@@ -162,26 +166,31 @@ impl DocumentPlusRenderV1 {
         })
     }
 
+    /// Returns the durable identity of the plus root in the presentation stack.
     #[must_use]
     pub fn target(&self) -> &PresentationTargetV1 {
         &self.target
     }
 
+    /// Returns the scene point from which the plus glyph and bounds are measured.
     #[must_use]
     pub const fn anchor(&self) -> RenderPoint {
         self.anchor
     }
 
+    /// Returns the verified Atkinson Hyperlegible Next plus glyph operation.
     #[must_use]
     pub fn operation(&self) -> &TextOp {
         &self.operation
     }
 
+    /// Returns the verified glyph bounds relative to the plus anchor.
     #[must_use]
     pub const fn bounds(&self) -> PresentationTextBoundsV1 {
         self.bounds
     }
 
+    /// Returns the optional authored paint beneath the glyph bounds.
     #[must_use]
     pub fn background(&self) -> Option<&RenderPaintV3> {
         self.background.as_ref()

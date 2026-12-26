@@ -1,8 +1,17 @@
-//! Higher-level chemistry-domain utilities.
+//! Pure chemistry plans, diagnostics, and authored reference catalogs for Ferrum.
 //!
-//! This crate owns pure domain plans.  It accepts explicit, already-selected
-//! chemistry facts and never guesses a ring, carbohydrate numbering, or
-//! stereochemistry from a drawing format.
+//! Depiction and repair planners take explicit chemistry or topology facts.
+//! Document adapters supply the selected source records and own application of
+//! the resulting plans.
+//!
+//! ```
+//! use ferrum_domain::inspect_peptide_sequence_v1;
+//!
+//! let receipt = inspect_peptide_sequence_v1("ACG")?;
+//! assert_eq!(receipt.residue_count(), 3);
+//! assert_eq!(receipt.residues()[1].three_letter(), "Cys");
+//! # Ok::<(), ferrum_domain::PeptideSequenceInspectionErrorV1>(())
+//! ```
 
 pub mod catalog;
 pub mod haworth;

@@ -10,12 +10,7 @@ use pyo3::types::{PyAny, PyBool, PyFloat, PyInt, PyTuple};
 use super::binding::operation_validation_error;
 
 /// One exact direct-root Arrow property change accepted by a Rust patch.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentArrowPropertyChangeV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentArrowPropertyChangeV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentArrowPropertyChangeV1 {
     change: ArrowPropertyChangeV1,

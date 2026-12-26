@@ -21,7 +21,7 @@ use super::render_primitive_binding::{
     frozen_tuple, line_from, paint_from, path_from, text_from,
 };
 
-#[pyclass(frozen, name = "RenderBatchV4", skip_from_py_object)]
+#[pyclass(frozen, name = "RenderBatchV4")]
 #[derive(Clone)]
 pub(crate) struct PyRenderBatchV4 {
     #[pyo3(get)]
@@ -56,7 +56,7 @@ impl PyRenderBatchV4 {
     }
 }
 
-#[pyclass(frozen, name = "RenderIssueV1", skip_from_py_object)]
+#[pyclass(frozen, name = "RenderIssueV1")]
 #[derive(Clone)]
 pub(crate) struct PyRenderIssueV1 {
     #[pyo3(get)]
@@ -69,7 +69,7 @@ pub(crate) struct PyRenderIssueV1 {
     pub(crate) detail: String,
 }
 
-#[pyclass(frozen, name = "RenderPlanV4", skip_from_py_object)]
+#[pyclass(frozen, name = "RenderPlanV4")]
 #[derive(Clone)]
 pub(crate) struct PyRenderPlanV4 {
     #[pyo3(get)]
@@ -80,7 +80,7 @@ pub(crate) struct PyRenderPlanV4 {
     issues: Vec<PyRenderIssueV1>,
 }
 
-#[pyclass(frozen, name = "RenderProvenanceV1", skip_from_py_object)]
+#[pyclass(frozen, name = "RenderProvenanceV1")]
 #[derive(Clone)]
 pub(crate) struct PyRenderProvenanceV1 {
     #[pyo3(get)]
@@ -89,14 +89,14 @@ pub(crate) struct PyRenderProvenanceV1 {
     pub(crate) digest: String,
 }
 
-#[pyclass(frozen, name = "MoleculeRenderRootV1", skip_from_py_object)]
+#[pyclass(frozen, name = "MoleculeRenderRootV1")]
 #[derive(Clone)]
 pub(crate) struct PyMoleculeRenderRootV1 {
     #[pyo3(get)]
     pub(crate) document_object_id: String,
 }
 
-#[pyclass(frozen, name = "DocumentMoleculeRenderPlanV4", skip_from_py_object)]
+#[pyclass(frozen, name = "DocumentMoleculeRenderPlanV4")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentMoleculeRenderPlanV4 {
     #[pyo3(get)]
@@ -128,7 +128,7 @@ impl PyDocumentMoleculeRenderPlanV4 {
     }
 }
 
-#[pyclass(frozen, name = "MoleculeMemberDepictionIssueV1", skip_from_py_object)]
+#[pyclass(frozen, name = "MoleculeMemberDepictionIssueV1")]
 #[derive(Clone)]
 pub(crate) struct PyMoleculeMemberDepictionIssueV1 {
     #[pyo3(get)]
@@ -139,7 +139,7 @@ pub(crate) struct PyMoleculeMemberDepictionIssueV1 {
     pub(crate) detail: String,
 }
 
-#[pyclass(frozen, name = "MoleculeContentBoundsV1", skip_from_py_object)]
+#[pyclass(frozen, name = "MoleculeContentBoundsV1")]
 #[derive(Clone)]
 pub(crate) struct PyMoleculeContentBoundsV1 {
     #[pyo3(get)]
@@ -163,7 +163,7 @@ impl From<MoleculeContentBoundsV1> for PyMoleculeContentBoundsV1 {
     }
 }
 
-#[pyclass(frozen, name = "PresentationTextBoundsV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationTextBoundsV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationTextBoundsV1 {
     #[pyo3(get)]
@@ -176,7 +176,7 @@ pub(crate) struct PyPresentationTextBoundsV1 {
     pub(crate) bottom: f64,
 }
 
-#[pyclass(frozen, name = "DocumentPlusRenderV1", skip_from_py_object)]
+#[pyclass(frozen, name = "DocumentPlusRenderV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentPlusRenderV1 {
     #[pyo3(get)]
@@ -191,7 +191,7 @@ pub(crate) struct PyDocumentPlusRenderV1 {
     pub(crate) background: Option<super::render_primitive_binding::PyRenderPaintV3>,
 }
 
-#[pyclass(frozen, name = "RenderObservationV2", skip_from_py_object)]
+#[pyclass(frozen, name = "RenderObservationV2")]
 #[derive(Clone)]
 pub(crate) struct PyRenderObservationV2 {
     #[pyo3(get)]

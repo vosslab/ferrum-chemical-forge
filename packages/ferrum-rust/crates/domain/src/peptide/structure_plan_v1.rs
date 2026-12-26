@@ -78,25 +78,35 @@ impl PeptideAtomIdV1 {
 /// Closed atom elements used by the native-17 peptide profile.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PeptideAtomElementV1 {
+    /// Carbon (`C`), used in the backbone and side-chain skeletons.
     Carbon,
+    /// Nitrogen (`N`), used at backbone amino sites and selected side-chain sites.
     Nitrogen,
+    /// Oxygen (`O`), used at carbonyl, carboxylate, and selected side-chain sites.
     Oxygen,
+    /// Sulfur (`S`), used in sulfur-containing side chains.
     Sulfur,
 }
 
 /// Formal-charge facts, independent from terminal presentation or layout.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PeptideFormalChargeV1 {
+    /// Formal charge zero.
     Neutral,
+    /// Formal charge +1.
     PositiveOne,
+    /// Formal charge -1.
     NegativeOne,
 }
 
 /// Tetrahedral facts owned by an atom's residue recipe.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PeptideAtomStereochemistryV1 {
+    /// The recipe does not assign a configuration at this site.
     Unspecified,
+    /// The recipe assigns the `S` absolute configuration.
     TetrahedralS,
+    /// The recipe assigns the `R` absolute configuration.
     TetrahedralR,
 }
 
@@ -125,21 +135,25 @@ impl PeptideStructureAtomV1 {
         }
     }
 
+    /// Return the atom's source residue and recipe-local site.
     #[must_use]
     pub const fn id(self) -> PeptideAtomIdV1 {
         self.id
     }
 
+    /// Return the element selected by the residue recipe.
     #[must_use]
     pub const fn element(self) -> PeptideAtomElementV1 {
         self.element
     }
 
+    /// Return the atom's formal charge in the selected profile.
     #[must_use]
     pub const fn formal_charge(self) -> PeptideFormalChargeV1 {
         self.formal_charge
     }
 
+    /// Return the residue recipe's tetrahedral configuration fact.
     #[must_use]
     pub const fn stereochemistry(self) -> PeptideAtomStereochemistryV1 {
         self.stereochemistry
@@ -151,6 +165,7 @@ impl PeptideStructureAtomV1 {
 pub struct PeptideBondIdV1(usize);
 
 impl PeptideBondIdV1 {
+    /// Return the index of this bond in the plan's bond sequence.
     #[must_use]
     pub const fn zero_based(self) -> usize {
         self.0
@@ -160,16 +175,22 @@ impl PeptideBondIdV1 {
 /// A closed covalent bond order for a native peptide graph.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PeptideBondOrderV1 {
+    /// Single covalent bond.
     Single,
+    /// Double covalent bond.
     Double,
+    /// Aromatic covalent bond in the source recipe.
     Aromatic,
 }
 
 /// Semantic ownership of one native peptide bond.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PeptideBondRoleV1 {
+    /// Bond within one residue's peptide backbone.
     Backbone,
+    /// Amide bond connecting adjacent residue backbones.
     PeptideLink,
+    /// Bond formed by a residue's side-chain recipe.
     SideChain,
 }
 
@@ -201,26 +222,31 @@ impl PeptideBondV1 {
         }
     }
 
+    /// Return the deterministic identity of the bond within this plan.
     #[must_use]
     pub const fn id(self) -> PeptideBondIdV1 {
         self.id
     }
 
+    /// Return the semantic atom at the recipe's start endpoint.
     #[must_use]
     pub const fn start(self) -> PeptideAtomIdV1 {
         self.start
     }
 
+    /// Return the semantic atom at the recipe's end endpoint.
     #[must_use]
     pub const fn end(self) -> PeptideAtomIdV1 {
         self.end
     }
 
+    /// Return the covalent order selected by the recipe.
     #[must_use]
     pub const fn order(self) -> PeptideBondOrderV1 {
         self.order
     }
 
+    /// Return the backbone, peptide link, or side-chain role of the bond.
     #[must_use]
     pub const fn role(self) -> PeptideBondRoleV1 {
         self.role
@@ -249,16 +275,19 @@ impl PeptideStructurePlanV1 {
         }
     }
 
+    /// Return the profile used to choose residue and terminal chemistry.
     #[must_use]
     pub const fn profile(&self) -> FerrumPeptideProfileV1 {
         self.profile
     }
 
+    /// Borrow the atom facts in deterministic plan order.
     #[must_use]
     pub fn atoms(&self) -> &[PeptideStructureAtomV1] {
         &self.atoms
     }
 
+    /// Borrow the connectivity facts in deterministic plan order.
     #[must_use]
     pub fn bonds(&self) -> &[PeptideBondV1] {
         &self.bonds
@@ -272,16 +301,26 @@ pub enum PeptideStructurePlanErrorV1 {
         "residue {residue} at position {position} is unsupported by native peptide structure \
          profile {profile}"
     )]
+    /// The sequence includes a residue that has no recipe in the selected profile.
     UnsupportedResidue {
+        /// One-based N-to-C sequence position of the unsupported residue.
         position: usize,
+        /// Residue code present at that position.
         residue: ResidueCode,
+        /// Stable name of the profile that refused the residue.
         profile: &'static str,
     },
+    /// The builder could not reserve storage for the plan.
     #[error("native peptide structure planning could not reserve graph storage")]
     AllocationFailed,
 }
 
 /// Build direct molecular semantics for a prevalidated N-to-C peptide sequence.
+///
+/// # Errors
+///
+/// Returns the one-based sequence position of the first residue outside the
+/// selected profile, or an error if storage for the plan cannot be reserved.
 pub fn build_peptide_structure_plan_v1(
     sequence: &PeptideSequence,
     profile: FerrumPeptideProfileV1,

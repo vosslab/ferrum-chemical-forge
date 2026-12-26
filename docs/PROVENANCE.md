@@ -52,6 +52,12 @@ The two components have deliberately different licenses:
   family `Atkinson Hyperlegible Next`, and PostScript name
   `AtkinsonHyperlegibleNext-Regular`. Rust loads this exact resource by bytes;
   Qt has no system-family discovery or font substitution route.
+- Ferrum selects
+  `atkinson_hyperlegible_mono/ttf/atkinson_hyperlegible_mono_regular.ttf` for
+  fixed-width detail views. Rust verifies its length of 52,020 bytes, SHA-256
+  `2c9a7b9fabebd5c746a808d8a1ef2f52e618850caad6ec4fd9f5c48f56e1c1af`,
+  family `Atkinson Hyperlegible Mono`, and PostScript name
+  `AtkinsonHyperlegibleMono-Regular` before issuing the bytes to Qt.
 - M13's in-memory PNG and PDF sinks use locked pure-Rust source dependencies:
   [`tiny-skia` 0.12.0](https://crates.io/crates/tiny-skia/0.12.0) and its
   [`tiny-skia-path` 0.12.0](https://crates.io/crates/tiny-skia-path/0.12.0)

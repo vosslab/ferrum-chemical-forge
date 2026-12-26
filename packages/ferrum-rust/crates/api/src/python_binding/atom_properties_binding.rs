@@ -6,12 +6,7 @@ use pyo3::prelude::*;
 use super::binding::operation_validation_error;
 
 /// One exact atom-property change accepted by a complete Rust patch.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentAtomPropertyChangeV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentAtomPropertyChangeV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentAtomPropertyChangeV1 {
     pub(crate) change: AtomPropertyChangeV1,

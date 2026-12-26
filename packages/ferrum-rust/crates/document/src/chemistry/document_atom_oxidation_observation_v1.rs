@@ -37,18 +37,22 @@ impl DocumentAtomOxidationObservationRequestV1 {
             atom_id,
         }
     }
+    /// Revision of the frozen document selected for calculation.
     #[must_use]
     pub const fn expected_revision(&self) -> u64 {
         self.expected_revision
     }
+    /// Digest of the frozen CDML selected for calculation.
     #[must_use]
     pub const fn expected_digest(&self) -> &[u8; 32] {
         &self.expected_digest
     }
+    /// Durable identity of the selected direct-root molecule.
     #[must_use]
     pub const fn molecule_id(&self) -> &DocumentObjectIdV1 {
         &self.molecule_id
     }
+    /// Durable identity of the authored atom to report.
     #[must_use]
     pub const fn atom_id(&self) -> &DocumentObjectIdV1 {
         &self.atom_id
@@ -58,26 +62,41 @@ impl DocumentAtomOxidationObservationRequestV1 {
 /// Closed unavailability vocabulary for a complete selected root.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DocumentAtomOxidationUnavailableReasonV1 {
+    /// The selected graph uses an element outside the calculation's admitted set.
     ElementOutsideProfile,
+    /// A required formal charge could not be determined.
     FormalChargeUnavailable,
+    /// The hydrogen count or topology cannot be interpreted by this profile.
     HydrogenTopologyUnsupported,
+    /// The graph carries aromaticity facts outside the supported oxidation model.
     AromaticityUnsupported,
+    /// The graph carries radical facts outside the supported oxidation model.
     RadicalUnsupported,
+    /// A required bond order was absent.
     BondOrderUnavailable,
+    /// A bond order fell outside the admitted oxidation model.
     BondOrderUnsupported,
+    /// The graph contains a non-atom vertex such as an authored group or query.
     NonAtomVertexUnsupported,
+    /// The graph uses an unsupported coordination or delocalization pattern.
     CoordinationOrDelocalizationUnsupported,
+    /// A connected component failed the oxidation accounting invariant.
     ComponentInvariantFailed,
+    /// The calculation exceeded the supported integer range.
     ArithmeticOverflow,
 }
 
 /// One read-only selected-atom oxidation observation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DocumentAtomOxidationObservationV1 {
+    /// Oxidation calculation succeeded for the selected atom.
     Accepted {
+        /// Signed oxidation number for the selected atom.
         oxidation_number: i16,
     },
+    /// An admitted observation lacked the facts required for a supported calculation.
     Unavailable {
+        /// Reason no oxidation number is available for the selected atom.
         reason: DocumentAtomOxidationUnavailableReasonV1,
     },
 }
@@ -85,28 +104,39 @@ pub enum DocumentAtomOxidationObservationV1 {
 /// One chemistry-owned resource bound reported at the document boundary.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DocumentAtomOxidationResourceV1 {
+    /// The number of atoms in the selected graph.
     Atoms,
+    /// The number of bonds in the selected graph.
     Bonds,
+    /// The number of connected components in the selected graph.
     Components,
 }
 
 /// Typed refusal before the selected root can be assessed.
 #[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
 pub enum DocumentAtomOxidationRefusalV1 {
+    /// The observed revision differs from the requested revision.
     #[error("document revision is stale")]
     StaleObservation,
+    /// The observed CDML digest differs from the requested digest.
     #[error("document digest is stale")]
     DigestMismatch,
+    /// The molecule selector does not identify a durable direct root.
     #[error("selected molecule is not one durable direct root")]
     UnknownDirectMolecule,
+    /// The atom selector does not identify a durable authored atom.
     #[error("selected atom is not a durable authored atom")]
     UnknownAtom,
+    /// The selected atom belongs to another molecule.
     #[error("selected atom does not belong to the selected direct root")]
     AtomNotInSelectedRoot,
+    /// The projected root and retained tree disagree about source provenance.
     #[error("direct-root provenance cannot be corroborated")]
     DirectRootMismatch,
+    /// The document carries facts beyond the closed graph-lowering profile.
     #[error("document facts cannot be lowered into the closed oxidation-state profile")]
     UnsupportedDocument,
+    /// The oxidation calculation rejected a graph that had passed source authentication.
     #[error("oxidation-state computation rejected the authenticated graph")]
     InvalidAuthenticatedGraph,
 }
@@ -114,10 +144,15 @@ pub enum DocumentAtomOxidationRefusalV1 {
 /// The public result of a selected-root oxidation assessment.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DocumentAtomOxidationResultV1 {
+    /// The completed supported or unavailable atom observation.
     Observation(DocumentAtomOxidationObservationV1),
+    /// The calculation was refused because the graph exceeds a profile resource bound.
     ResourceLimit {
+        /// The counted graph resource whose limit was exceeded.
         resource: DocumentAtomOxidationResourceV1,
+        /// Maximum admitted count for the resource.
         maximum: usize,
+        /// Actual count for the selected graph.
         actual: usize,
     },
 }

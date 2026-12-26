@@ -19,7 +19,7 @@ mod adapter_boundary_buffer_tests;
 #[path = "adapter_boundary_contract_tests.rs"]
 mod adapter_boundary_contract_tests;
 
-use self::adapter_boundary_buffer::{finish_call, FerrumChemOwnedBuffer};
+use self::adapter_boundary_buffer::{FerrumChemOwnedBuffer, finish_call};
 use crate::{
     FERRUM_CHEM_ALL_KNOWN_CAPABILITIES, FERRUM_CHEM_CAPABILITY_COMPOSITION,
     FERRUM_CHEM_CAPABILITY_GENERATE_2D, FERRUM_CHEM_CAPABILITY_INCHI,
@@ -93,21 +93,16 @@ pub(super) struct ChemistryAdapter {
 impl ChemistryAdapter {
     /// Opens `library_path` and verifies the caller-selected ABI version.
     ///
-    /// The explicit path prevents accidental loading through a dynamic-loader
-    /// search path. On success this object owns the library for the lifetime of
-    /// every resolved function pointer and returned native allocation.
+    /// On success this object owns the library for the lifetime of every
+    /// resolved function pointer and returned native allocation.
     pub(super) fn load(library_path: &Path, expected_abi: u32) -> Result<Self, AdapterError> {
-        // SAFETY: `library_path` is selected explicitly by the caller. The
-        // resulting `Library` is stored in this value, which outlives all copied
-        // symbols and every adapter call made through them.
+        // SAFETY: the documented loader contract selects a trusted adapter and
+        // its dependencies, including initialization and finalization routines.
         let library = unsafe { Library::new(library_path) }?;
         let abi_version: AbiVersionFn = load_symbol(&library, b"ferrum_chem_abi_version\0")?;
-        let capabilities: CapabilitiesFn = load_symbol(&library, b"ferrum_chem_capabilities_v1\0")?;
-        let buffer_free: BufferFreeFn =
-            load_symbol(&library, b"ferrum_chem_owned_buffer_free_v1\0")?;
 
-        // SAFETY: the symbol was resolved from `library` with ABI-6's exact C
-        // function type. The library remains retained after construction.
+        // SAFETY: this is the adapter's stable no-argument C version probe,
+        // resolved with the header's return type from the still-live library.
         let actual_abi = unsafe { abi_version() };
         if actual_abi != expected_abi {
             return Err(AdapterError::AbiMismatch {
@@ -115,8 +110,11 @@ impl ChemistryAdapter {
                 actual: actual_abi,
             });
         }
-        // SAFETY: construction resolved the exact ABI-6 function type and
-        // `library` remains alive throughout this validation call.
+        let capabilities: CapabilitiesFn = load_symbol(&library, b"ferrum_chem_capabilities_v1\0")?;
+        let buffer_free: BufferFreeFn =
+            load_symbol(&library, b"ferrum_chem_owned_buffer_free_v1\0")?;
+        // SAFETY: the version probe matched ABI-6, this no-argument function
+        // uses the C header's return type, and the library remains loaded.
         let capability_bits = unsafe { capabilities() };
         let unknown = capability_bits & !FERRUM_CHEM_ALL_KNOWN_CAPABILITIES;
         if unknown != 0 {
@@ -206,9 +204,7 @@ impl ChemistryAdapter {
             FERRUM_CHEM_CAPABILITY_COMPOSITION,
             b"ferrum_chem_molecule_composition_v1\0",
         )?;
-        // ABI-6 reserves this transport for the API-owned FCQ1/FQM1 core.
-        // Resolve its exact symbol when advertised, but do not retain or expose
-        // a raw-byte call before that private consumer exists.
+        // The API-owned FCQ1/FQM1 transport has its own capability bit.
         let smarts_match = load_operation(
             &library,
             capability_bits,
@@ -416,11 +412,11 @@ impl ChemistryAdapter {
             len: 0,
         };
 
-        // SAFETY: `input` remains borrowed for the duration of the call; its
-        // pointer/length pair accurately describes that slice. `output` is a
-        // writable `repr(C)` stack slot, and the validated operation comes from
-        // `self._library`, retained for `self`'s lifetime. The adapter does not
-        // retain input, and `self` is !Send/!Sync, so no cross-thread call occurs.
+        // SAFETY: `operation` is the ABI-6 entry point from the retained library.
+        // The request slice supplies its readable bytes for this call. The
+        // adapter borrows that memory only for the call, writes to an exclusive
+        // `repr(C)` slot, and transfers any response to the matching free routine.
+        // This adapter instance remains on the loading thread.
         let status = unsafe { operation(input.as_ptr(), input_length, &mut output) };
         finish_call(status, output, self.buffer_free)
     }
@@ -437,8 +433,10 @@ impl ChemistryAdapter {
             data: std::ptr::null_mut(),
             len: 0,
         };
-        // SAFETY: as for `call`, with the explicit nonzero text budget copied
-        // into ABI-6 before native text-writer allocation can occur.
+        // SAFETY: the retained adapter supplies this ABI-6 text entry point.
+        // As in `call`, the request borrow and exclusive `repr(C)` output slot
+        // live through the call. The byte budget is passed by value and the
+        // adapter validates it before running the text writer.
         let status = unsafe {
             operation(
                 input.as_ptr(),

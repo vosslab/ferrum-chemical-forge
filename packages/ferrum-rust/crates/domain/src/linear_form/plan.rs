@@ -9,6 +9,11 @@ use crate::linear_form::{
 };
 
 /// Plan the fixed-point native `linear-form-direction-v1` mutation.
+///
+/// # Errors
+///
+/// Returns an error for empty, invalid, or non-path selections, ambiguous
+/// exterior anchors, nonfinite geometry, or failure to reserve planner storage.
 pub fn plan_linear_form_v1(
     request: &LinearFormRequestV1,
 ) -> Result<LinearFormPlanV1, LinearFormPlanErrorV1> {

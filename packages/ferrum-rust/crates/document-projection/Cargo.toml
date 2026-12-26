@@ -5,7 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 documentation.workspace = true
 publish.workspace = true
 
@@ -15,8 +14,8 @@ workspace = true
 [dependencies]
 ferrum-core = { path = "../core" }
 ferrum-document-model = { path = "../document-model" }
-serde = { version = "*", features = ["derive"] }
-thiserror = { version = "*" }
+serde = { workspace = true, features = ["derive"] }
+thiserror.workspace = true
 
 [dev-dependencies]
-serde_json = { version = "*" }
+serde_json.workspace = true

@@ -5,7 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 documentation.workspace = true
 publish.workspace = true
 
@@ -20,33 +19,37 @@ crate-type = ["rlib"]
 workspace = true
 
 [dependencies]
-clap = { version = "*", features = ["derive"] }
+clap = { workspace = true, features = ["derive"] }
 ferrum-document = { path = "../document" }
+ferrum-document-model = { path = "../document-model" }
 ferrum-document-projection = { path = "../document-projection" }
 ferrum-graph-lowering = { path = "../graph-lowering" }
 ferrum-document-render = { path = "../document-render" }
 ferrum-catalog-placement = { path = "../catalog-placement" }
-ferrum-template-catalog = { path = "../template-catalog" }
+ferrum-template-catalog = { path = "../template-catalog", optional = true }
 ferrum-domain = { path = "../domain" }
 ferrum-chemistry = { path = "../chemistry" }
 ferrum-core = { path = "../core" }
 ferrum-render = { path = "../render" }
+ferrum-render-contract = { path = "../render-contract" }
 ferrum-geometry = { path = "../geometry" }
-serde = { version = "*", features = ["derive"] }
-serde_json = { version = "*" }
-schemars = { version = "*" }
-base64 = { version = "*" }
-sha2 = { version = "*" }
-libc = { version = "*" }
-rustix = { version = "*", features = ["fs"] }
-thiserror = { version = "*" }
-pyo3 = { version = "*", features = ["multiple-pymethods"], optional = true }
-getrandom = { version = "*", optional = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+schemars.workspace = true
+base64.workspace = true
+sha2.workspace = true
+libc.workspace = true
+rustix = { workspace = true, features = ["fs"] }
+thiserror.workspace = true
+pyo3 = { workspace = true, features = ["multiple-pymethods"], optional = true }
+getrandom = { workspace = true, optional = true }
+webp-animation = { workspace = true, features = ["static"] }
 
 [features]
 # PyO3 transport is compiled inside this crate so Rust visibility, rather than
 # a cross-crate convention, seals the installed-wheel runtime capability.
-python-binding = ["dep:pyo3", "dep:getrandom"]
+python-binding = ["dep:ferrum-template-catalog", "dep:pyo3", "dep:getrandom"]
 
 [dev-dependencies]
-jsonschema = "0.33"
+jsonschema = { workspace = true, default-features = false }
+resvg = { workspace = true, default-features = false }

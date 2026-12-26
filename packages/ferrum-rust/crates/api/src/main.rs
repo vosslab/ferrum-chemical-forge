@@ -1,3 +1,5 @@
+//! Standard-stream entry point for the Ferrum command-line interface.
+
 use std::io;
 use std::process::ExitCode;
 

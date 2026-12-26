@@ -1,8 +1,20 @@
-//! Immutable typed vocabulary shared by document projection and rendering.
+//! Immutable CDML snapshot facts for document and renderer consumers.
 //!
-//! This crate carries values only. Retained CDML traversal, session state,
-//! history, fences, generated IDs, and renderer planning remain in their
-//! owning crates.
+//! [`DocumentProjectionV1`] combines molecule, paper, and presentation facts
+//! with source revision and digest. [`DocumentObjectIdV1`] identifies a durable
+//! record. [`ProjectionLocalObjectKeyV1`] identifies a layout or preview object
+//! within a projection. The owning document issues these facts and the renderer
+//! uses them to build display geometry.
+//!
+//! To capture an authored box shape, normalize its corners in scene points.
+//!
+//! ```
+//! use ferrum_document_projection::PresentationBoundsV1;
+//!
+//! let bounds = PresentationBoundsV1::from_corners(12.0, 30.0, 4.0, 10.0)?;
+//! assert_eq!((bounds.left(), bounds.top()), (4.0, 10.0));
+//! # Ok::<(), ferrum_document_projection::PresentationStackProjectionV1Error>(())
+//! ```
 
 mod document;
 mod geometry;

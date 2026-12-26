@@ -27,8 +27,7 @@ create_exception!(
     hash,
     module = "ferrum_chem",
     name = "ElementDisplayCategoryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyElementDisplayCategoryV1 {
@@ -43,12 +42,7 @@ enum PyElementDisplayCategoryV1 {
 }
 
 /// Immutable display facts copied from Ferrum's periodic-picker catalog.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "ElementDisplayFactsV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "ElementDisplayFactsV1")]
 struct PyElementDisplayFactsV1 {
     #[pyo3(get)]
     symbol: String,
@@ -68,8 +62,7 @@ struct PyElementDisplayFactsV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "PeriodicDisplayCatalogProvenanceV1",
-    skip_from_py_object
+    name = "PeriodicDisplayCatalogProvenanceV1"
 )]
 struct PyPeriodicDisplayCatalogProvenanceV1 {
     #[pyo3(get)]

@@ -5,9 +5,13 @@ use super::TextPropertiesPatchV1Error;
 /// One closed authored formatting style independent of its UI source.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum AuthoredTextStyleV1 {
+    /// Draw the run with a bold font weight.
     Bold,
+    /// Draw the run with an italic font face.
     Italic,
+    /// Draw the run as a subscript.
     Subscript,
+    /// Draw the run as a superscript.
     Superscript,
 }
 
@@ -18,6 +22,11 @@ pub struct AuthoredTextRunV1 {
     styles: Vec<AuthoredTextStyleV1>,
 }
 impl AuthoredTextRunV1 {
+    /// Validate a character-data run and store its styles in canonical order.
+    ///
+    /// # Errors
+    ///
+    /// Rejects empty runs, control characters other than newlines, repeated styles, and combined subscript and superscript.
     pub fn new(
         text: impl Into<String>,
         mut styles: Vec<AuthoredTextStyleV1>,
@@ -43,10 +52,12 @@ impl AuthoredTextRunV1 {
         }
         Ok(Self { text, styles })
     }
+    /// Character data carried by this run.
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
     }
+    /// Unique styles in canonical order.
     #[must_use]
     pub fn styles(&self) -> &[AuthoredTextStyleV1] {
         &self.styles
@@ -57,6 +68,10 @@ impl AuthoredTextRunV1 {
 }
 
 /// Validate the complete authored value and coalesce adjacent equal-style runs.
+///
+/// # Errors
+///
+/// Returns `BlankText` if there are no runs or all runs contain only whitespace.
 pub fn normalize_authored_text_runs_v1(
     runs: &mut Vec<AuthoredTextRunV1>,
 ) -> Result<(), TextPropertiesPatchV1Error> {

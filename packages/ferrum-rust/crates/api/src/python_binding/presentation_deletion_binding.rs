@@ -17,8 +17,7 @@ use super::document_error_binding::document_object_id as parse_document_object_i
     hash,
     module = "ferrum_chem",
     name = "DocumentPresentationRootKindV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyDocumentPresentationRootKindV1 {

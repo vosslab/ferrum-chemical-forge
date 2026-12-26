@@ -5,9 +5,13 @@ use crate::{Identifier, ModelError, RecordId, RecordKind};
 /// A typed molecule-local endpoint reference.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize)]
 pub enum VertexRef {
+    /// Chemistry atom identified by an atom record.
     Atom(RecordId),
+    /// Group vertex identified by a group record.
     Group(RecordId),
+    /// Molecule-local text vertex identified by a text record.
     Text(RecordId),
+    /// Query vertex identified by a query record.
     Query(RecordId),
 }
 #[derive(Deserialize)]
@@ -66,6 +70,11 @@ pub struct NonAtomVertex {
 }
 impl NonAtomVertex {
     /// Construct a source-identified non-atom vertex.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ModelError`] if the kind is neither group, text, nor query, or
+    /// the source identifier cannot be used to construct its record identity.
     pub fn new(kind: RecordKind, source_id: Identifier) -> Result<Self, ModelError> {
         if !matches!(
             kind,

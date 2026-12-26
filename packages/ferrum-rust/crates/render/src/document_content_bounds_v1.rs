@@ -25,18 +25,22 @@ pub struct MoleculeContentBoundsV1 {
 }
 
 impl MoleculeContentBoundsV1 {
+    /// Returns the minimum painted x coordinate in scene units.
     #[must_use]
     pub const fn left(self) -> f64 {
         self.left
     }
+    /// Returns the minimum painted y coordinate in scene units.
     #[must_use]
     pub const fn top(self) -> f64 {
         self.top
     }
+    /// Returns the maximum painted x coordinate in scene units.
     #[must_use]
     pub const fn right(self) -> f64 {
         self.right
     }
+    /// Returns the maximum painted y coordinate in scene units.
     #[must_use]
     pub const fn bottom(self) -> f64 {
         self.bottom
@@ -44,6 +48,11 @@ impl MoleculeContentBoundsV1 {
 }
 
 /// Measure every painted primitive in one molecule plan.
+///
+/// # Errors
+///
+/// Returns an error for empty paint, unrepresentable geometry, missing verified
+/// outlines, or a failure to reserve storage during measurement.
 pub fn measure_molecule_render_plan_bounds_v1(
     plan: &MoleculeRenderPlanV4,
 ) -> Result<MoleculeContentBoundsV1, DocumentContentBoundsErrorV1> {
@@ -68,6 +77,11 @@ pub fn measure_molecule_render_plan_bounds_v1(
 /// ellipses as every artifact backend. Curve control points and stroke profiles
 /// form a conservative enclosure, so a fitted viewport may contain breathing
 /// room but cannot clip verified content merely to make an exact-looking crop.
+///
+/// # Errors
+///
+/// Returns an error if the plan has no paint, outlines or geometry cannot be
+/// lowered, or the measured bounds cannot form a finite positive viewport.
 pub fn fit_document_render_plan_to_content_v1(
     plan: &DocumentRenderPlanV1,
 ) -> Result<DocumentRenderPlanV1, DocumentContentBoundsErrorV1> {
@@ -101,7 +115,10 @@ pub enum DocumentContentBoundsErrorV1 {
     Font(String),
     /// A required verified glyph had no usable outline.
     #[error("document content measurement found no outline for glyph {glyph_index}")]
-    MissingGlyphOutline { glyph_index: u32 },
+    MissingGlyphOutline {
+        /// Glyph index in the verified molecule-label face.
+        glyph_index: u32,
+    },
     /// The fitted plan could not satisfy the checked render model.
     #[error(transparent)]
     Plan(#[from] RenderError),

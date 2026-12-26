@@ -1,8 +1,11 @@
-"""Receipt authentication coverage for the native Molecule Report client."""
+"""Receipt authentication and fixed-width detail rendering in Ferrum Qt."""
 
 import pytest
+import PySide6.QtGui
+import PySide6.QtWidgets
 
 # local repo modules
+import ferrum_qt.ferrum.atom_oxidation
 import ferrum_qt.ferrum.engine
 import ferrum_qt.ferrum.molecule_inspection
 import ferrum_qt.ferrum.molecule_report
@@ -88,6 +91,40 @@ def _authenticated_report(intent: object, response: object) -> dict | None:
 	return ferrum_qt.ferrum.molecule_report.FerrumNativeMoleculeReportMixin._report_from_current_intent(
 		object(), intent, response,
 	)
+
+
+#============================================
+def test_report_and_oxidation_details_render_with_bundled_mono(
+		qapp: PySide6.QtWidgets.QApplication) -> None:
+	"""Both detail documents render with the verified fixed-width face."""
+	parent = PySide6.QtWidgets.QWidget()
+	molecule_id, _ = _durable_molecule_ids()
+	receipt = _authenticated_report(_intent(molecule_id), _response([_record(molecule_id, 0)]))
+	assert receipt is not None
+	report = ferrum_qt.ferrum.molecule_report.FerrumNativeMoleculeReportDialog(
+		receipt, object(), parent,
+	)
+	oxidation = ferrum_qt.ferrum.atom_oxidation.FerrumNativeAtomOxidationDialog(
+		object(), "atom", 7, "digest", "Oxidation state: -2", "Current", parent,
+	)
+
+	extension = ferrum_qt.ferrum.engine.extension_module()
+	bundled = PySide6.QtGui.QRawFont()
+	bundled.loadFromData(
+		extension.fixed_width_font().data, 12.0,
+		PySide6.QtGui.QFont.HintingPreference.PreferNoHinting,
+	)
+	assert bundled.isValid()
+	for dialog, name in ((report, "molecule-report-details"), (oxidation, "atom-oxidation-details")):
+		details = dialog.findChild(PySide6.QtWidgets.QPlainTextEdit, name)
+		font = details.document().defaultFont()
+		font_info = PySide6.QtGui.QFontInfo(font)
+		assert font_info.family() == "Atkinson Hyperlegible Mono"
+		assert font_info.fixedPitch()
+		resolved = PySide6.QtGui.QRawFont.fromFont(font)
+		assert resolved.fontTable("head") == bundled.fontTable("head")
+		metrics = PySide6.QtGui.QFontMetricsF(font)
+		assert len({metrics.horizontalAdvance(sample) for sample in ("IIII", "WWWW", "0123")}) == 1
 
 
 #============================================

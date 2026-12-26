@@ -26,18 +26,22 @@ pub struct PeriodicDisplayCatalogProvenanceV1 {
 }
 
 impl PeriodicDisplayCatalogProvenanceV1 {
+    /// Return the stable identifier of the element-picker catalog.
     pub const fn catalog_id(&self) -> &'static str {
         self.catalog_id
     }
 
+    /// Return the revision date of the authored display data.
     pub const fn revision(&self) -> &'static str {
         self.revision
     }
 
+    /// Return the attribution for this display catalog.
     pub const fn source(&self) -> &'static str {
         self.source
     }
 
+    /// Return the description of the symbols covered by this catalog.
     pub const fn scope(&self) -> &'static str {
         self.scope
     }
@@ -46,13 +50,21 @@ impl PeriodicDisplayCatalogProvenanceV1 {
 /// Closed V1 palette categories for Ferrum's periodic-table popup.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ElementDisplayCategoryV1 {
+    /// Palette category for nonmetals such as hydrogen, carbon, and oxygen.
     Nonmetal,
+    /// Dedicated palette category for halogens such as fluorine and chlorine.
     Halogen,
+    /// Dedicated palette category for noble gases such as helium and neon.
     NobleGas,
+    /// Palette category for elements such as boron and silicon.
     Metalloid,
+    /// General metal palette used for alkali, alkaline-earth, and selected other metals.
     Metal,
+    /// Palette category for transition metals such as iron and copper.
     TransitionMetal,
+    /// Palette category for the lanthanide row.
     Lanthanide,
+    /// Palette category for the actinide row.
     Actinide,
 }
 
@@ -83,6 +95,7 @@ pub struct ElementDisplayFactsV1 {
 }
 
 impl ElementDisplayFactsV1 {
+    /// Return the exact symbol selected by the picker entry.
     pub const fn symbol(&self) -> &'static str {
         self.symbol
     }
@@ -102,10 +115,12 @@ impl ElementDisplayFactsV1 {
         self.grid_column
     }
 
+    /// Return the category that determines this entry's palette color.
     pub const fn category(&self) -> ElementDisplayCategoryV1 {
         self.category
     }
 
+    /// Return the exact lowercase CSS color for this entry's category.
     pub const fn color(&self) -> &'static str {
         self.category.color()
     }
@@ -118,6 +133,7 @@ pub struct UnknownElementSymbolError {
 }
 
 impl UnknownElementSymbolError {
+    /// Borrow the unsupported input symbol as supplied by the caller.
     pub fn symbol(&self) -> &str {
         &self.symbol
     }
@@ -280,6 +296,11 @@ pub const fn periodic_display_elements_v1() -> &'static [ElementDisplayFactsV1] 
 }
 
 /// Return immutable display facts for one exact supported element symbol.
+///
+/// # Errors
+///
+/// Returns the supplied symbol in an error if it is outside the case-sensitive
+/// picker catalog.
 pub fn periodic_display_facts_v1(
     symbol: &str,
 ) -> Result<&'static ElementDisplayFactsV1, UnknownElementSymbolError> {

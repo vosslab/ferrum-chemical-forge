@@ -116,7 +116,10 @@ pub enum DocumentUserTemplateErrorV1 {
     MarkGeometry,
     /// A recognized molecule-local reference did not resolve inside that molecule.
     #[error("user template {field} reference must resolve inside its molecule")]
-    ExternalReference { field: &'static str },
+    ExternalReference {
+        /// Name of the reference field whose target must belong to the template molecule.
+        field: &'static str,
+    },
     /// A finite centroid could not be represented after bounded aggregation.
     #[error("user template atom centroid is not representable")]
     CentroidUnrepresentable,

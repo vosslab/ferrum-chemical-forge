@@ -7,8 +7,7 @@ use pyo3::prelude::*;
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "InterchangeRecordBatchInsertionV1",
-    skip_from_py_object
+    name = "InterchangeRecordBatchInsertionV1"
 )]
 pub(crate) struct PyInterchangeRecordBatchInsertionV1 {
     batch: InterchangeRecordBatchInsertionV1,

@@ -12,7 +12,9 @@ use super::{
     catalog_reaction_dto::*, document_compact_group_attachment_v1::*, document_general_dto::*,
     document_interchange_dto::*, document_molecule_diagnostics_dto::*, document_observation_dto::*,
     document_report_dto::*, dto_errors::*, presentation_author_dto::*,
+    reaction_animation_dto::ReactionAnimationRequestV1,
 };
+use crate::reaction::ReactionInspection;
 
 /// Exact schema identifier accepted for V1 requests.
 pub const OPERATION_PROTOCOL_REQUEST_SCHEMA_V1: &str = "ferrum-operation-request-v1";
@@ -98,6 +100,7 @@ pub enum OperationProtocolOperationV1 {
     /// Convert bounded molecular interchange through an injected chemistry runtime.
     #[serde(rename = "chemistry.convert")]
     ChemistryConvert(ChemistryConvertRequestV1),
+    /// Report decoded graph facts for a declared interchange inspection profile.
     #[serde(rename = "interchange.inspect_graph.v1")]
     InspectInterchangeGraph(InspectInterchangeGraphRequestV1),
     /// Regenerate all direct typed molecule coordinates as one document transition.
@@ -115,16 +118,27 @@ pub enum OperationProtocolOperationV1 {
     /// Create one canonical durable reaction aggregate from direct-root IDs.
     #[serde(rename = "reaction.create.v1")]
     ReactionCreate(ReactionCreateRequestV1),
+    /// List durable reaction definitions and available member facts.
     #[serde(rename = "reaction.list.v1")]
     ReactionList(ReactionObservationRequestV1),
+    /// Observe one admitted reaction and its durable member facts.
     #[serde(rename = "reaction.observe.v1")]
     ReactionObserve(ReactionObserveRequestV1),
+    /// Select one reaction's renderer-backed members in the request-local session.
     #[serde(rename = "reaction.select.v1")]
     ReactionSelect(ReactionObserveRequestV1),
+    /// Replace the complete member set of one durable reaction.
     #[serde(rename = "reaction.patch-membership.v1")]
     ReactionPatchMembership(ReactionPatchMembershipRequestV1),
+    /// Remove the durable definition while retaining its member objects.
     #[serde(rename = "reaction.delete-definition.v1")]
     ReactionDeleteDefinition(ReactionObserveRequestV1),
+    /// Validate one authored reaction animation document.
+    #[serde(rename = "reaction.validate.v1")]
+    ReactionValidate(ReactionAnimationRequestV1),
+    /// Inspect one authored reaction animation timeline.
+    #[serde(rename = "reaction.inspect.v1")]
+    ReactionInspect(ReactionAnimationRequestV1),
     /// Read bounded composition and authored-fact reports for direct molecule roots.
     #[serde(rename = "document.molecule.report.v1")]
     DocumentMoleculeReport(DocumentMoleculeReportRequestV1),
@@ -149,6 +163,7 @@ pub enum OperationProtocolOperationV1 {
     /// Import one explicitly selected interchange format into a new request-owned document.
     #[serde(rename = "document.molecule.interchange.import.v1")]
     DocumentMoleculeInterchangeImport(DocumentMoleculeInterchangeImportRequestV1),
+    /// Serialize a direct molecule from a fenced snapshot to a closed format.
     #[serde(rename = "document.molecule.export.v1")]
     DocumentMoleculeExport(DocumentMoleculeExportRequestV1),
 }
@@ -179,7 +194,9 @@ pub enum OperationProtocolOutcomeV1 {
     /// Semantic CDML inspection facts.
     #[serde(rename = "document.inspect")]
     Inspect {
+        /// Document inspection report for the admitted CDML.
         report: CdmlInspection,
+        /// Portable fence for subsequent requests using the inspected CDML.
         document_fence: DocumentRequestFenceV1,
     },
     /// Validation facts plus the caller-selected protocol level.
@@ -218,12 +235,16 @@ pub enum OperationProtocolOutcomeV1 {
         /// Number of preserved molecular records.
         record_count: usize,
     },
+    /// Complete serialized molecule authenticated by its source fence.
     #[serde(rename = "document.molecule.export.v1")]
     DocumentMoleculeExport {
+        /// Serialized text, format, molecule identity, and source fence.
         export: DocumentMoleculeExportResultV1,
     },
+    /// Decoded semantic graph counts and profile coverage for the inspected source.
     #[serde(rename = "interchange.inspect_graph.v1")]
     InspectInterchangeGraph {
+        /// Bounded record counts, fact coverage, and normalization disclosures.
         summary: InspectInterchangeGraphSummaryV1,
     },
     /// Structural CDML after atomic coordinate regeneration.
@@ -256,103 +277,168 @@ pub enum OperationProtocolOutcomeV1 {
     /// Immutable shipped catalog facts, without recipe or CDML payloads.
     #[serde(rename = "catalog.list.v1")]
     CatalogList {
+        /// Versioned identifier of the published catalog schema.
         catalog_schema: String,
+        /// Version of the shipped catalog from which the entries were drawn.
         catalog_version: String,
+        /// Shipped catalog entries that match the requested filters.
         entries: Vec<CatalogEntrySummaryV1>,
     },
     /// Canonical document after one renderer-preflighted catalog insertion.
     #[serde(rename = "catalog.insert.v1")]
     CatalogInsert {
+        /// Complete canonical CDML after inserting the template.
         document: String,
+        /// Durable identifier assigned to the inserted direct root.
         identifier: String,
+        /// Revision of the request-local template insertion commit.
         committed_revision: u64,
         /// Portable request fence for submitting this exact changed document.
         document_fence: DocumentRequestFenceV1,
     },
+    /// Committed document and the newly created reaction definition.
     #[serde(rename = "reaction.create.v1")]
     ReactionCreate {
+        /// Complete CDML after creating the definition.
         document: String,
+        /// Durable ID assigned to the new definition.
         reaction_document_object_id: String,
+        /// Revision of the admitted input snapshot.
         input_revision: u64,
+        /// Revision at which the definition was committed.
         committed_revision: u64,
+        /// Revision reported for continuation after creation.
         next_input_expected_revision: u64,
+        /// Lowercase hexadecimal digest of the committed snapshot.
         digest_hex: String,
     },
+    /// Read-only list of durable reactions at one input fence.
     #[serde(rename = "reaction.list.v1")]
     ReactionList {
+        /// Revision of the admitted input snapshot.
         input_revision: u64,
+        /// Input revision carried forward by the read-only request.
         next_input_expected_revision: u64,
+        /// Lowercase hexadecimal digest of the observed snapshot.
         digest_hex: String,
+        /// Reported reaction definitions and their member summaries.
         reactions: Vec<ReactionObservationSummaryV1>,
     },
+    /// Read-only reaction and source fence for one observed definition.
     #[serde(rename = "reaction.observe.v1")]
     ReactionObserve {
+        /// Revision of the admitted input snapshot.
         input_revision: u64,
+        /// Input revision carried forward by the read-only request.
         next_input_expected_revision: u64,
+        /// Lowercase hexadecimal digest of the observed snapshot.
         digest_hex: String,
+        /// Definition and admitted member facts for the requested reaction.
         reaction: ReactionObservationSummaryV1,
     },
+    /// Receipt for selection in the temporary renderer-backed session.
     #[serde(rename = "reaction.select.v1")]
     ReactionSelect {
+        /// Revision from which the members were selected.
         input_revision: u64,
+        /// Input revision carried forward because selection leaves CDML unchanged.
         next_input_expected_revision: u64,
+        /// Lowercase hexadecimal digest of the selected source snapshot.
         digest_hex: String,
+        /// Durable ID of the reaction whose members were selected.
         reaction_document_object_id: String,
     },
+    /// Committed document and reaction ID after membership replacement.
     #[serde(rename = "reaction.patch-membership.v1")]
     ReactionPatchMembership {
+        /// Complete CDML with the replacement members.
         document: String,
+        /// Durable ID of the definition whose membership changed.
         reaction_document_object_id: String,
+        /// Revision of the admitted input snapshot.
         input_revision: u64,
+        /// Revision at which membership replacement committed.
         committed_revision: u64,
+        /// Revision reported for continuation after replacement.
         next_input_expected_revision: u64,
+        /// Lowercase hexadecimal digest of the committed snapshot.
         digest_hex: String,
     },
+    /// Committed document after deleting the designated definition.
     #[serde(rename = "reaction.delete-definition.v1")]
     ReactionDeleteDefinition {
+        /// Complete CDML with the definition removed and member objects retained.
         document: String,
+        /// Former durable ID of the deleted reaction definition.
         reaction_document_object_id: String,
+        /// Revision of the admitted input snapshot.
         input_revision: u64,
+        /// Revision at which definition deletion committed.
         committed_revision: u64,
+        /// Revision reported for continuation after deletion.
         next_input_expected_revision: u64,
+        /// Lowercase hexadecimal digest of the committed snapshot.
         digest_hex: String,
+    },
+    /// Confirmation that the authored reaction and its scheduled frames passed validation.
+    #[serde(rename = "reaction.validate.v1")]
+    ReactionValidate {
+        /// True when every scheduled frame has an admitted native render plan.
+        #[schemars(extend("const" = true))]
+        valid: bool,
+    },
+    /// Admitted reaction states and observed step changes.
+    #[serde(rename = "reaction.inspect.v1")]
+    ReactionInspect {
+        /// Timeline facts derived by Ferrum.
+        inspection: ReactionInspection,
     },
     /// Read-only molecule-report facts.  No CDML, graph, engine, or path crosses this boundary.
     #[serde(rename = "document.molecule.report.v1")]
     DocumentMoleculeReport {
+        /// Individual report records and the complete aggregate or omission.
         report: DocumentMoleculeReportSummaryV1,
     },
     /// Deterministic, runtime-free findings for selected direct molecule roots.
     #[serde(rename = "document.molecule.diagnostics.v1")]
     DocumentMoleculeDiagnostics {
+        /// Authenticated findings for the selected roots.
         diagnostics: DocumentMoleculeDiagnosticsSummaryV1,
     },
     /// Bounded non-redeemable SMARTS query facts.
     #[serde(rename = "document.molecule.smarts.query.v1")]
-    DocumentSmartsQuery { query: DocumentSmartsQuerySummaryV1 },
+    DocumentSmartsQuery {
+        /// Traversal status and match counts by document root.
+        query: DocumentSmartsQuerySummaryV1,
+    },
     /// One typed selected-atom oxidation observation.
     #[serde(rename = "document.atom.oxidation.observe.v1")]
     DocumentAtomOxidationObserve {
+        /// Selected atom and either its number or the reason it is unavailable.
         observation: DocumentAtomOxidationObservationV1,
     },
     /// One renderer-safe explicit-hydrogen materialization result.
     #[serde(rename = "document.molecule.hydrogen.materialize.v1")]
     DocumentMoleculeHydrogenMaterialize {
+        /// Outcome for the selected molecule root and anchor atom.
         materialization: DocumentMoleculeHydrogenMaterializationResultV1,
     },
     /// One committed renderer-admitted compact-group replacement.
     #[serde(rename = "document.compact-group.materialize.v1")]
     DocumentCompactGroupMaterialize {
+        /// Committed replacement and continuation fence for the next request.
         materialization: DocumentCompactGroupMaterializationResultV1,
     },
     /// One committed renderer-admitted compact-group attachment.
     #[serde(rename = "document.compact-group.attach.v1")]
     DocumentCompactGroupAttach {
+        /// Committed attachment and continuation fence for the next request.
         attachment: DocumentCompactGroupAttachmentResultV1,
     },
     /// Bounded interchange import summary without a document artifact or identifiers.
     #[serde(rename = "document.molecule.interchange.import.v1")]
     DocumentMoleculeInterchangeImport {
+        /// Import counts, provenance, and source loss disclosures.
         summary: DocumentInterchangeImportSummaryV1,
     },
 }
@@ -430,6 +516,8 @@ impl OperationProtocolOperationV1 {
             Self::ReactionSelect(_) => ProtocolOperationKindV1::ReactionSelect,
             Self::ReactionPatchMembership(_) => ProtocolOperationKindV1::ReactionPatchMembership,
             Self::ReactionDeleteDefinition(_) => ProtocolOperationKindV1::ReactionDeleteDefinition,
+            Self::ReactionValidate(_) => ProtocolOperationKindV1::ReactionValidate,
+            Self::ReactionInspect(_) => ProtocolOperationKindV1::ReactionInspect,
             Self::DocumentMoleculeReport(_) => ProtocolOperationKindV1::DocumentMoleculeReport,
             Self::DocumentMoleculeDiagnostics(_) => {
                 ProtocolOperationKindV1::DocumentMoleculeDiagnostics

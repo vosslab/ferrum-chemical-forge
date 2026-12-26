@@ -28,6 +28,7 @@ pub enum ConversionOutputTargetV1 {
 }
 
 impl ConversionOutputTargetV1 {
+    /// Return the closed format identifier recognized by the operation protocol.
     #[must_use]
     pub const fn protocol_format(self) -> InterchangeFormatV1 {
         match self {
@@ -51,41 +52,49 @@ pub struct ConversionOutputDescriptorV1 {
 }
 
 impl ConversionOutputDescriptorV1 {
+    /// Return the primary lower-case name for this conversion target.
     #[must_use]
     pub const fn canonical_name(self) -> &'static str {
         self.canonical_name
     }
 
+    /// Return the human-readable target name for format discovery.
     #[must_use]
     pub const fn display_name(self) -> &'static str {
         self.display_name
     }
 
+    /// Return the stable public format identifier for this target.
     #[must_use]
     pub const fn format_id(self) -> &'static str {
         self.format_id
     }
 
+    /// Return the exact encoding profile identifier for this output.
     #[must_use]
     pub const fn profile_id(self) -> &'static str {
         self.profile_id
     }
 
+    /// Return the exact lower-case names that select this output format.
     #[must_use]
     pub const fn aliases(self) -> &'static [&'static str] {
         self.aliases
     }
 
+    /// Return the dotted extension recommended for the completed output.
     #[must_use]
     pub const fn output_suffix(self) -> &'static str {
         self.output_suffix
     }
 
+    /// Return the encoding route and its closed format identity.
     #[must_use]
     pub const fn target(self) -> ConversionOutputTargetV1 {
         self.target
     }
 
+    /// Return whether this output encoder needs the native chemistry runtime.
     #[must_use]
     pub const fn runtime_requirement(self) -> InterchangeRuntimeRequirementV1 {
         self.runtime_requirement
@@ -215,6 +224,7 @@ const CONVERSION_OUTPUT_DESCRIPTORS_V1: [ConversionOutputDescriptorV1; 9] = [
 pub struct ConversionOutputRegistryV1;
 
 impl ConversionOutputRegistryV1 {
+    /// Borrow the supported conversion targets in deterministic registry order.
     #[must_use]
     pub const fn descriptors() -> &'static [ConversionOutputDescriptorV1] {
         &CONVERSION_OUTPUT_DESCRIPTORS_V1
@@ -263,6 +273,11 @@ impl ConversionOutputRegistryV1 {
     }
 
     /// Verify that public names and codec keys form one collision-free join.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if required descriptor facts are missing or aliases,
+    /// names, and codec keys do not select a unique target.
     pub fn validate_exact_join() -> Result<(), ConversionOutputRegistryRefusalV1> {
         for descriptor in Self::descriptors() {
             if descriptor.format_id().is_empty()

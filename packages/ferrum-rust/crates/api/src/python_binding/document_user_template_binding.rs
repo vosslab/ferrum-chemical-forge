@@ -24,12 +24,7 @@ const SOURCE_REASON: &str = "user template source must be an exact built-in stri
 const SOURCE_TEXT_REASON: &str = "user template source must be valid UTF-8 text";
 
 /// One immutable handle-free plan safe to deliver from a Qt worker.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentUserTemplatePlanV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentUserTemplatePlanV1")]
 pub(crate) struct PyDocumentUserTemplatePlanV1 {
     plan: DocumentUserTemplatePlanV1,
     #[pyo3(get)]
@@ -45,12 +40,7 @@ pub(crate) struct PyDocumentUserTemplatePlanV1 {
 }
 
 /// One committed observation plus the inserted durable molecule identity.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentUserTemplateResultV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentUserTemplateResultV1")]
 pub(crate) struct PyDocumentUserTemplateResultV1 {
     #[pyo3(get)]
     operation: PySessionOperationResultV1,

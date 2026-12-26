@@ -128,26 +128,32 @@ pub struct DocumentReactionListReactionV1 {
 }
 
 impl DocumentReactionListReactionV1 {
+    /// Return the durable document identity of the reaction definition.
     #[must_use]
     pub fn reaction_object_id(&self) -> &DocumentObjectIdV1 {
         &self.reaction_object_id
     }
 
+    /// Return the reaction's strictness and member-selection status.
     #[must_use]
     pub const fn disposition(&self) -> DocumentReactionListDispositionV1 {
         self.disposition
     }
 
+    /// Return the retained definition diagnostics associated with the reaction.
     #[must_use]
     pub fn diagnostics(&self) -> &[ReactionDefinitionDiagnosticV1] {
         &self.diagnostics
     }
 
+    /// Return the resolved member roots in reaction order. Display-only reactions
+    /// have an empty member list.
     #[must_use]
     pub fn members(&self) -> &[DocumentReactionListMemberV1] {
         &self.members
     }
 
+    /// Return a selection observation when the reaction's members support admitted selection.
     #[must_use]
     pub fn selection_observation(&self) -> Option<&DocumentReactionSelectionObservationV1> {
         self.selection_observation.as_ref()
@@ -161,6 +167,7 @@ pub struct DocumentReactionListObservationV1 {
 }
 
 impl DocumentReactionListObservationV1 {
+    /// Return all direct reaction definitions in document order.
     #[must_use]
     pub fn reactions(&self) -> &[DocumentReactionListReactionV1] {
         &self.reactions

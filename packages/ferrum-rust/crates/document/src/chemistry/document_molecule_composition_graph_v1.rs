@@ -8,6 +8,11 @@ use ferrum_chemistry::{
 use ferrum_core::{BondOrder, BondStyle, Molecule, RecordId, VertexRef};
 use thiserror::Error;
 
+/// Lower an ordinary authored molecule to a graph for composition calculations.
+///
+/// # Errors
+///
+/// Rejects empty or non-atom graphs, unsupported atom or bond facts, inconsistent aromaticity, and graph construction failures.
 pub fn document_molecule_composition_graph_v1(
     molecule: &Molecule,
 ) -> Result<MolGraph, DocumentMoleculeCompositionGraphErrorV1> {
@@ -156,38 +161,65 @@ pub enum DocumentMoleculeCompositionGraphErrorV1 {
     EmptyMolecule,
     /// A typed non-atom vertex cannot be silently discarded.
     #[error("molecule composition does not support {count} {kind} vertices")]
-    UnsupportedVertex { kind: &'static str, count: usize },
+    UnsupportedVertex {
+        /// Kind of unsupported non-atom vertex.
+        kind: &'static str,
+        /// Number of vertices of that kind.
+        count: usize,
+    },
     /// The retained core graph unexpectedly repeated an atom identity.
     #[error("atom {atom_index} repeats an earlier durable identity")]
-    DuplicateAtomIdentity { atom_index: usize },
+    DuplicateAtomIdentity {
+        /// Zero-based index of the later atom sharing an identity.
+        atom_index: usize,
+    },
     /// An atom omitted its required chemical element.
     #[error("atom {atom_index} has no element for molecule composition")]
-    MissingElement { atom_index: usize },
+    MissingElement {
+        /// Zero-based index of the atom missing its element.
+        atom_index: usize,
+    },
     /// An element spelling is outside the native engine's exact element domain.
     #[error("atom {atom_index} has an unsupported element: {source}")]
     InvalidElement {
+        /// Zero-based index of the atom with an invalid symbol.
         atom_index: usize,
+        /// Element validation failure from graph construction.
         #[source]
         source: MolGraphError,
     },
     /// An authored atom fact has no exact native graph representation.
     #[error("atom {atom_index} has unsupported {fact}")]
     UnsupportedAtomFact {
+        /// Zero-based index of the atom carrying an unsupported fact.
         atom_index: usize,
+        /// Name of the fact outside the composition profile.
         fact: &'static str,
     },
     /// A bond endpoint is not an ordinary atom in this molecule.
     #[error("bond {bond_index} has a non-atom or unresolved endpoint")]
-    UnsupportedBondEndpoint { bond_index: usize },
+    UnsupportedBondEndpoint {
+        /// Zero-based index of the bond with an unsupported endpoint.
+        bond_index: usize,
+    },
     /// A bond style is absent or outside the closed composition whitelist.
     #[error("bond {bond_index} has an unsupported or absent drawing style")]
-    UnsupportedBondStyle { bond_index: usize },
+    UnsupportedBondStyle {
+        /// Zero-based index of the bond carrying missing or unsupported style.
+        bond_index: usize,
+    },
     /// A bond order is absent or outside the composition graph vocabulary.
     #[error("bond {bond_index} has an unsupported or absent bond order")]
-    UnsupportedBondOrder { bond_index: usize },
+    UnsupportedBondOrder {
+        /// Zero-based index of the bond carrying missing or unsupported order.
+        bond_index: usize,
+    },
     /// Aromatic order and the retained aromatic flag disagree.
     #[error("bond {bond_index} has inconsistent aromatic order and flag facts")]
-    InconsistentAromaticity { bond_index: usize },
+    InconsistentAromaticity {
+        /// Zero-based index of the bond whose order and aromatic flag disagree.
+        bond_index: usize,
+    },
     /// The resulting native graph violates an engine-independent invariant.
     #[error(transparent)]
     Graph(#[from] MolGraphError),

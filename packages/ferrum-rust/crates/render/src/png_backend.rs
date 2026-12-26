@@ -1,4 +1,4 @@
-//! Bounded, in-memory PNG lowering for the private V1 draw stream.
+//! Bounded, in-memory raster lowering for the private V1 draw stream.
 //!
 //! The raw-RGBA budget is a pre-allocation admission limit for the dominant
 //! raster buffer. It is deliberately not described as a whole-process memory
@@ -33,10 +33,12 @@ impl PngPixelSizeV1 {
     pub const fn new(width: NonZeroU32, height: NonZeroU32) -> Self {
         Self { width, height }
     }
+    /// Returns the exact raster width in pixels.
     #[must_use]
     pub const fn width(self) -> NonZeroU32 {
         self.width
     }
+    /// Returns the exact raster height in pixels.
     #[must_use]
     pub const fn height(self) -> NonZeroU32 {
         self.height
@@ -46,22 +48,29 @@ impl PngPixelSizeV1 {
 /// Explicit canvas clear policy; the document page has no implicit background.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PngBackgroundV1 {
+    /// Clears the canvas to alpha zero before painting.
     Transparent,
+    /// Clears the entire canvas to the supplied RGB color at full opacity.
     Opaque(Rgb24),
 }
 
 /// Caller-owned logical output limits. There is intentionally no default.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PngOutputBudgetV1 {
+    /// Maximum raster storage, measured as four bytes per output pixel.
     pub max_raw_rgba_bytes: usize,
+    /// Maximum completed PNG size, enforced while writing encoded bytes.
     pub max_encoded_bytes: usize,
 }
 
 /// One self-contained PNG render request.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PngRenderRequestV1 {
+    /// Exact output dimensions. The page is scaled uniformly and centered in this raster.
     pub pixels: PngPixelSizeV1,
+    /// Canvas clear policy, applied before any document paint.
     pub background: PngBackgroundV1,
+    /// Caller-selected raster and encoded output limits.
     pub budget: PngOutputBudgetV1,
 }
 
@@ -70,10 +79,12 @@ pub struct PngRenderRequestV1 {
 pub struct PngDocumentV1(Vec<u8>);
 
 impl PngDocumentV1 {
+    /// Borrows the complete PNG file bytes.
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         &self.0
     }
+    /// Consumes the document into its complete PNG file bytes.
     #[must_use]
     pub fn into_bytes(self) -> Vec<u8> {
         self.0
@@ -83,33 +94,100 @@ impl PngDocumentV1 {
 /// Typed failures before a PNG artifact can be published.
 #[derive(Debug, Error)]
 pub enum PngRenderError {
+    /// The dimensions exceed the supported row stride or raster height.
     #[error("PNG dimensions exceed tiny-skia's supported raster domain")]
     RasterDimensionsUnsupported,
+    /// The requested RGBA buffer size is outside the representable byte count.
     #[error("PNG RGBA byte count overflowed for {width} by {height} pixels")]
-    RasterByteCountOverflow { width: u32, height: u32 },
+    RasterByteCountOverflow {
+        /// Requested raster width in pixels.
+        width: u32,
+        /// Requested raster height in pixels.
+        height: u32,
+    },
+    /// The requested raster would exceed the caller's budget before allocation.
     #[error("PNG raster requires {required} bytes but the caller allowed {limit}")]
-    RasterAllocationLimit { required: usize, limit: usize },
+    RasterAllocationLimit {
+        /// Requested raster storage in bytes.
+        required: usize,
+        /// Caller-selected raster cap in bytes.
+        limit: usize,
+    },
+    /// The renderer could not reserve storage for the raster or its draw data.
     #[error("PNG raster allocation failed")]
     RasterAllocationFailed,
+    /// The PNG encoder attempted to write beyond the caller's cap.
     #[error("PNG encoded artifact exceeded the caller limit of {limit} bytes")]
-    EncodedOutputLimit { limit: usize },
+    EncodedOutputLimit {
+        /// Caller-selected cap on the encoded file size in bytes.
+        limit: usize,
+    },
+    /// The PNG encoder rejected input or failed to write a completed file.
     #[error("PNG encoder failed: {0}")]
     Encoder(String),
+    /// A draw primitive or page transform cannot be represented in the raster coordinate space.
     #[error("render geometry cannot be represented as a finite f32")]
     NonFiniteGeometry,
+    /// The verified molecule-label face could not be parsed for raster outline lowering.
     #[error("could not parse verified Atkinson Hyperlegible Next outline face: {0}")]
     Font(String),
+    /// A required visible glyph has no usable outline.
     #[error("required Atkinson Hyperlegible Next glyph {glyph_index} has no usable outline")]
-    MissingGlyphOutline { glyph_index: u32 },
+    MissingGlyphOutline {
+        /// Glyph index in the verified molecule-label face.
+        glyph_index: u32,
+    },
 }
 
 /// Lower a complete validated page to caller-bounded owned PNG bytes.
+///
+/// # Errors
+///
+/// Returns an error for unsupported raster dimensions, exhausted raster or encoded
+/// output budgets, unrepresentable geometry, failed glyph lowering, or PNG encoding
+/// failure.
 pub fn render_document_plan_to_png_v1(
     plan: &DocumentRenderPlanV1,
     request: PngRenderRequestV1,
 ) -> Result<DocumentRenderArtifactV1<PngDocumentV1>, PngRenderError> {
-    let width = request.pixels.width.get();
-    let height = request.pixels.height.get();
+    let pixmap = rasterize(
+        plan,
+        request.pixels,
+        request.background,
+        request.budget.max_raw_rgba_bytes,
+    )?;
+    let document = encode_png(pixmap, request.budget.max_encoded_bytes)?;
+    Ok(DocumentRenderArtifactV1::from_plan(document, plan))
+}
+
+/// Lower a validated page to tightly packed, top-down, straight RGBA8 pixels.
+///
+/// # Errors
+///
+/// Returns an error if the dimensions or byte count are unsupported, the raster
+/// exceeds its allocation cap, the buffer cannot be allocated, or geometry or glyphs
+/// cannot be rasterized.
+pub fn render_document_plan_to_rgba_v1(
+    plan: &DocumentRenderPlanV1,
+    pixels: PngPixelSizeV1,
+    background: PngBackgroundV1,
+    max_raw_rgba_bytes: usize,
+) -> Result<DocumentRenderArtifactV1<Vec<u8>>, PngRenderError> {
+    let pixmap = rasterize(plan, pixels, background, max_raw_rgba_bytes)?;
+    Ok(DocumentRenderArtifactV1::from_plan(
+        pixmap.take_demultiplied(),
+        plan,
+    ))
+}
+
+fn rasterize(
+    plan: &DocumentRenderPlanV1,
+    pixels: PngPixelSizeV1,
+    background: PngBackgroundV1,
+    max_raw_rgba_bytes: usize,
+) -> Result<tiny_skia::Pixmap, PngRenderError> {
+    let width = pixels.width.get();
+    let height = pixels.height.get();
     if width > i32::MAX as u32 / 4 || height > i32::MAX as u32 {
         return Err(PngRenderError::RasterDimensionsUnsupported);
     }
@@ -119,16 +197,15 @@ pub fn render_document_plan_to_png_v1(
         .ok_or(PngRenderError::RasterByteCountOverflow { width, height })?;
     let required = usize::try_from(required)
         .map_err(|_| PngRenderError::RasterByteCountOverflow { width, height })?;
-    if required > request.budget.max_raw_rgba_bytes {
+    if required > max_raw_rgba_bytes {
         return Err(PngRenderError::RasterAllocationLimit {
             required,
-            limit: request.budget.max_raw_rgba_bytes,
+            limit: max_raw_rgba_bytes,
         });
     }
-    let mut sink = PngSinkV1::new(request, plan.page())?;
+    let mut sink = PngSinkV1::new(pixels, background, plan.page())?;
     lower_document_plan_to_sink_v1(plan, &mut sink).map_err(map_draw_error)?;
-    let document = sink.encode()?;
-    Ok(DocumentRenderArtifactV1::from_plan(document, plan))
+    Ok(sink.pixmap)
 }
 
 fn map_draw_error(error: DrawStreamErrorV1<PngRenderError>) -> PngRenderError {
@@ -149,13 +226,16 @@ struct PngSinkV1 {
     page_transform: tiny_skia::Transform,
     translations: Vec<(f64, f64)>,
     current_translation: (f64, f64),
-    encoded_limit: usize,
 }
 
 impl PngSinkV1 {
-    fn new(request: PngRenderRequestV1, page: RenderViewportV1) -> Result<Self, PngRenderError> {
-        let width = request.pixels.width.get();
-        let height = request.pixels.height.get();
+    fn new(
+        pixels: PngPixelSizeV1,
+        background: PngBackgroundV1,
+        page: RenderViewportV1,
+    ) -> Result<Self, PngRenderError> {
+        let width = pixels.width.get();
+        let height = pixels.height.get();
         let sx = f64::from(width) / page.width();
         let sy = f64::from(height) / page.height();
         let scale = sx.min(sy);
@@ -164,7 +244,7 @@ impl PngSinkV1 {
         let transform = finite_transform(scale, 0.0, 0.0, scale, tx, ty)?;
         let mut pixmap =
             tiny_skia::Pixmap::new(width, height).ok_or(PngRenderError::RasterAllocationFailed)?;
-        if let PngBackgroundV1::Opaque(color) = request.background {
+        if let PngBackgroundV1::Opaque(color) = background {
             pixmap.fill(to_color(&color)?);
         }
         Ok(Self {
@@ -172,7 +252,6 @@ impl PngSinkV1 {
             page_transform: transform,
             translations: Vec::new(),
             current_translation: (0.0, 0.0),
-            encoded_limit: request.budget.max_encoded_bytes,
         })
     }
 
@@ -255,49 +334,33 @@ impl PngSinkV1 {
         }
         Ok(())
     }
+}
 
-    fn encode(self) -> Result<PngDocumentV1, PngRenderError> {
-        let width = self.pixmap.width();
-        let output = BoundedOutput::new(self.encoded_limit);
-        let encode_result = (|| -> Result<(), png::EncodingError> {
-            let mut encoder = png::Encoder::new(output.writer(), width, self.pixmap.height());
-            encoder.set_color(png::ColorType::Rgba);
-            encoder.set_depth(png::BitDepth::Eight);
-            let mut writer = encoder.write_header()?;
-            {
-                let mut stream = writer.stream_writer()?;
-                let row_len = usize::try_from(width)
-                    .unwrap_or(usize::MAX)
-                    .saturating_mul(4);
-                let mut row = vec![0; row_len];
-                for pixels in self
-                    .pixmap
-                    .pixels()
-                    .chunks_exact(usize::try_from(width).unwrap_or(0))
-                {
-                    for (target, pixel) in row.as_chunks_mut::<4>().0.iter_mut().zip(pixels) {
-                        let color = pixel.demultiply();
-                        target.copy_from_slice(&[
-                            color.red(),
-                            color.green(),
-                            color.blue(),
-                            color.alpha(),
-                        ]);
-                    }
-                    stream.write_all(&row)?;
-                }
-                stream.finish()?;
-            }
-            writer.finish()
-        })();
-        if output.exceeded() {
-            return Err(PngRenderError::EncodedOutputLimit {
-                limit: self.encoded_limit,
-            });
+fn encode_png(
+    pixmap: tiny_skia::Pixmap,
+    encoded_limit: usize,
+) -> Result<PngDocumentV1, PngRenderError> {
+    let output = BoundedOutput::new(encoded_limit);
+    let mut encoder = png::Encoder::new(output.writer(), pixmap.width(), pixmap.height());
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let rgba = pixmap.take_demultiplied();
+    let encode_result = (|| -> Result<(), png::EncodingError> {
+        let mut writer = encoder.write_header()?;
+        {
+            let mut stream = writer.stream_writer()?;
+            stream.write_all(&rgba)?;
+            stream.finish()?;
         }
-        encode_result.map_err(|error| PngRenderError::Encoder(error.to_string()))?;
-        Ok(PngDocumentV1(output.into_bytes()))
+        writer.finish()
+    })();
+    if output.exceeded() {
+        return Err(PngRenderError::EncodedOutputLimit {
+            limit: encoded_limit,
+        });
     }
+    encode_result.map_err(|error| PngRenderError::Encoder(error.to_string()))?;
+    Ok(PngDocumentV1(output.into_bytes()))
 }
 
 impl DrawSinkV1 for PngSinkV1 {
@@ -706,6 +769,33 @@ mod tests {
             pixels[untransformed_center + 3],
             0,
             "page is not stretched to the canvas"
+        );
+    }
+
+    #[test]
+    fn straight_rgba_matches_decoded_png_including_antialiased_edges() {
+        let plan = painted_plan();
+        let request = request(20, 20, PngBackgroundV1::Transparent, 1600, 4096);
+        let rgba = render_document_plan_to_rgba_v1(
+            &plan,
+            request.pixels,
+            request.background.clone(),
+            request.budget.max_raw_rgba_bytes,
+        )
+        .expect("RGBA renders");
+        let png = render_document_plan_to_png_v1(&plan, request).expect("PNG renders");
+        let mut reader = png::Decoder::new(std::io::Cursor::new(png.artifact().as_bytes()))
+            .read_info()
+            .expect("PNG parses");
+        let mut pixels = vec![0; reader.output_buffer_size().expect("bounded test frame")];
+        reader.next_frame(&mut pixels).expect("PNG frame decodes");
+        assert_eq!(rgba.artifact(), &pixels);
+        assert_eq!(rgba.report(), png.report());
+        let (rgba_pixels, _) = pixels.as_chunks::<4>();
+        assert!(
+            rgba_pixels
+                .iter()
+                .any(|&[_, _, blue, alpha]| alpha > 0 && alpha < 32 && blue > alpha)
         );
     }
 

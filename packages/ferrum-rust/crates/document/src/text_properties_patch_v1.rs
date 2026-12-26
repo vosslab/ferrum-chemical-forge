@@ -17,6 +17,7 @@ pub const MAX_TEXT_FONT_SIZE_V1: u16 = 144;
 /// Compatibility aliases for the pre-existing Text-properties Python surface.
 /// New document contracts use the source-neutral AuthoredText names directly.
 pub type TextEditStyleV1 = AuthoredTextStyleV1;
+/// Compatibility name for one authored text run used by Text property patches.
 pub type TextEditRunV1 = AuthoredTextRunV1;
 
 /// One supported durable direct-root Text property change.
@@ -144,5 +145,8 @@ pub enum TextPropertiesPatchV1Error {
     FontSizeOutOfRange,
     /// One closed property appeared more than once in one patch.
     #[error("Text property change is duplicated: {property}")]
-    DuplicateChange { property: &'static str },
+    DuplicateChange {
+        /// Stable name of the repeated Text property.
+        property: &'static str,
+    },
 }

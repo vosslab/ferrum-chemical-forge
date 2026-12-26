@@ -9,6 +9,7 @@ import PySide6.QtGui
 import PySide6.QtWidgets
 from ferrum_qt.dialogs.accessibility import FerrumAccessibleDialog
 import ferrum_qt.ferrum.document_tab_errors as native_document_tab_errors
+import ferrum_qt.ferrum.fixed_width_font
 
 #============================================
 _OPERATION_KIND = "document.atom.oxidation.observe.v1"
@@ -119,9 +120,7 @@ class FerrumNativeAtomOxidationDialog(FerrumAccessibleDialog):
 		self._details.setObjectName("atom-oxidation-details")
 		self._details.setReadOnly(True)
 		self._details.setPlainText(details)
-		self._details.setFont(PySide6.QtGui.QFontDatabase.systemFont(
-			PySide6.QtGui.QFontDatabase.SystemFont.FixedFont,
-		))
+		self._details.setFont(ferrum_qt.ferrum.fixed_width_font.fixed_width_font())
 		self._details.setAccessibleName(self.tr("Atom oxidation state details"))
 		layout.addWidget(self._details, 1)
 		self._copy = PySide6.QtWidgets.QPushButton(self.tr("Copy result"), self)

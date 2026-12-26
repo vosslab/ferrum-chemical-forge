@@ -5,24 +5,24 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 documentation.workspace = true
 publish.workspace = true
 
 [lints.rust]
-# The private native-engine adapter boundary owns the only FFI operations in
-# this crate. Public chemistry types remain safe Rust values.
-unsafe_code = "allow"
+# The private native-engine adapter grants the local exemption.
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"
 
 [dependencies]
-libloading = { version = "*" }
-thiserror = { version = "*" }
-serde = { version = "*", features = ["derive"] }
-schemars = { version = "*" }
-xmlparser = { version = "*" }
+libloading.workspace = true
+thiserror.workspace = true
+serde = { workspace = true, features = ["derive"] }
+schemars.workspace = true
+xmlparser.workspace = true
 
 [dev-dependencies]
-serde_json = { version = "*" }
+serde_json.workspace = true

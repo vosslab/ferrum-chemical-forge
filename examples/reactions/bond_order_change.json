@@ -1,0 +1,171 @@
+{
+  "schema": "ferrum-reaction-v1",
+  "document": "<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.07\">\n  <molecule id=\"ethene\">\n    <atom id=\"left_carbon\" name=\"C\" explicit_hydrogens=\"0\"><point x=\"541\" y=\"295\"/></atom>\n    <atom id=\"right_carbon\" name=\"C\" explicit_hydrogens=\"0\"><point x=\"665\" y=\"295\"/></atom>\n    <atom id=\"left_top_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"484\" y=\"196\"/></atom>\n    <atom id=\"left_bottom_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"484\" y=\"394\"/></atom>\n    <atom id=\"right_top_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"722\" y=\"196\"/></atom>\n    <atom id=\"right_bottom_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"722\" y=\"394\"/></atom>\n    <bond id=\"ethene_b1\" start=\"left_carbon\" end=\"right_carbon\" type=\"n2\"/>\n    <bond id=\"ethene_b2\" start=\"left_carbon\" end=\"left_top_hydrogen\" type=\"n1\"/>\n    <bond id=\"ethene_b3\" start=\"left_carbon\" end=\"left_bottom_hydrogen\" type=\"n1\"/>\n    <bond id=\"ethene_b4\" start=\"right_carbon\" end=\"right_top_hydrogen\" type=\"n1\"/>\n    <bond id=\"ethene_b5\" start=\"right_carbon\" end=\"right_bottom_hydrogen\" type=\"n1\"/>\n  </molecule>\n  <molecule id=\"hydrogen\">\n    <atom id=\"left_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"931\" y=\"389\"/></atom>\n    <atom id=\"right_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"1055\" y=\"389\"/></atom>\n    <bond id=\"hydrogen_b1\" start=\"left_hydrogen\" end=\"right_hydrogen\" type=\"n1\"/>\n  </molecule>\n</cdml>",
+  "canvas": {
+    "width": 1280,
+    "height": 640,
+    "background": "#ffffff"
+  },
+  "timing": {
+    "fps": 25,
+    "end_hold_ms": 1480
+  },
+  "steps": [
+    {
+      "duration_ms": 1000
+    },
+    {
+      "duration_ms": 2080,
+      "motions": [
+        {
+          "kind": "translate_group",
+          "atoms": [
+            "hydrogen/left_hydrogen",
+            "hydrogen/right_hydrogen"
+          ],
+          "by": {
+            "x": -390,
+            "y": 41
+          },
+          "control": {
+            "x": -190,
+            "y": 190
+          }
+        }
+      ]
+    },
+    {
+      "duration_ms": 1240,
+      "highlights": [
+        {
+          "kind": "bond",
+          "bond": {
+            "a": "ethene/left_carbon",
+            "b": "ethene/right_carbon"
+          },
+          "color": "#a8d9ed"
+        },
+        {
+          "kind": "bond",
+          "bond": {
+            "a": "hydrogen/left_hydrogen",
+            "b": "hydrogen/right_hydrogen"
+          },
+          "color": "#f5c88d"
+        }
+      ],
+      "edits": [
+        {
+          "kind": "set_bond_order",
+          "bond": {
+            "a": "ethene/left_carbon",
+            "b": "ethene/right_carbon"
+          },
+          "order": 1
+        },
+        {
+          "kind": "break_bond",
+          "bond": {
+            "a": "hydrogen/left_hydrogen",
+            "b": "hydrogen/right_hydrogen"
+          }
+        },
+        {
+          "kind": "form_bond",
+          "bond": {
+            "a": "ethene/left_carbon",
+            "b": "hydrogen/left_hydrogen"
+          },
+          "order": 1
+        },
+        {
+          "kind": "form_bond",
+          "bond": {
+            "a": "ethene/right_carbon",
+            "b": "hydrogen/right_hydrogen"
+          },
+          "order": 1
+        }
+      ]
+    },
+    {
+      "duration_ms": 1240,
+      "motions": [
+        {
+          "kind": "move_atom",
+          "atom": "ethene/left_top_hydrogen",
+          "to": {
+            "x": 541,
+            "y": 177
+          }
+        },
+        {
+          "kind": "move_atom",
+          "atom": "ethene/left_bottom_hydrogen",
+          "to": {
+            "x": 423,
+            "y": 295
+          }
+        },
+        {
+          "kind": "move_atom",
+          "atom": "ethene/right_top_hydrogen",
+          "to": {
+            "x": 665,
+            "y": 177
+          }
+        },
+        {
+          "kind": "move_atom",
+          "atom": "ethene/right_bottom_hydrogen",
+          "to": {
+            "x": 783,
+            "y": 295
+          }
+        },
+        {
+          "kind": "move_atom",
+          "atom": "hydrogen/left_hydrogen",
+          "to": {
+            "x": 541,
+            "y": 413
+          }
+        },
+        {
+          "kind": "move_atom",
+          "atom": "hydrogen/right_hydrogen",
+          "to": {
+            "x": 665,
+            "y": 413
+          }
+        }
+      ],
+      "highlights": [
+        {
+          "kind": "bond",
+          "bond": {
+            "a": "ethene/left_carbon",
+            "b": "ethene/right_carbon"
+          },
+          "color": "#a8d9ed"
+        },
+        {
+          "kind": "bond",
+          "bond": {
+            "a": "ethene/left_carbon",
+            "b": "hydrogen/left_hydrogen"
+          },
+          "color": "#f5c88d"
+        },
+        {
+          "kind": "bond",
+          "bond": {
+            "a": "ethene/right_carbon",
+            "b": "hydrogen/right_hydrogen"
+          },
+          "color": "#f5c88d"
+        }
+      ]
+    }
+  ]
+}

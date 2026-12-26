@@ -9,7 +9,7 @@ use super::render_primitive_binding::{
     line_operation, mask_operation, path_operation, text_operation,
 };
 
-#[pyclass(frozen, name = "InkBoundsV1", skip_from_py_object)]
+#[pyclass(frozen, name = "InkBoundsV1")]
 #[derive(Clone)]
 pub(crate) struct PyInkBoundsV1 {
     #[pyo3(get)]
@@ -22,7 +22,7 @@ pub(crate) struct PyInkBoundsV1 {
     pub(crate) max_y: f64,
 }
 
-#[pyclass(frozen, name = "AtomLabelRenderV1", skip_from_py_object)]
+#[pyclass(frozen, name = "AtomLabelRenderV1")]
 #[derive(Clone)]
 pub(crate) struct PyAtomLabelRenderV1 {
     pub(crate) mask: Option<PyMaskOpV1>,
@@ -54,7 +54,7 @@ macro_rules! closed_operation {
         #[derive(Clone)]
         enum $payload { $($variant($type)),+ }
 
-        #[pyclass(frozen, name = $python_name, skip_from_py_object)]
+        #[pyclass(frozen, name = $python_name)]
         #[derive(Clone)]
         pub(crate) struct $name {
             #[pyo3(get)]
@@ -121,7 +121,7 @@ closed_operation!(
 );
 
 /// Frozen structural attachment geometry for one clipped bond batch.
-#[pyclass(frozen, name = "BondAttachmentAxisV1", skip_from_py_object)]
+#[pyclass(frozen, name = "BondAttachmentAxisV1")]
 #[derive(Clone)]
 pub(crate) struct PyBondAttachmentAxisV1 {
     #[pyo3(get)]
@@ -130,7 +130,7 @@ pub(crate) struct PyBondAttachmentAxisV1 {
     pub(crate) end: PyRenderPointV1,
 }
 
-#[pyclass(frozen, name = "AtomRenderBatchV1", skip_from_py_object)]
+#[pyclass(frozen, name = "AtomRenderBatchV1")]
 #[derive(Clone)]
 pub(crate) struct PyAtomRenderBatchV1 {
     #[pyo3(get)]
@@ -164,7 +164,7 @@ impl PyAtomRenderBatchV1 {
     }
 }
 
-#[pyclass(frozen, name = "CompactGroupRenderBatchV1", skip_from_py_object)]
+#[pyclass(frozen, name = "CompactGroupRenderBatchV1")]
 #[derive(Clone)]
 pub(crate) struct PyCompactGroupRenderBatchV1 {
     #[pyo3(get)]
@@ -191,7 +191,7 @@ impl PyCompactGroupRenderBatchV1 {
     }
 }
 
-#[pyclass(frozen, name = "BondRenderBatchV1", skip_from_py_object)]
+#[pyclass(frozen, name = "BondRenderBatchV1")]
 #[derive(Clone)]
 pub(crate) struct PyBondRenderBatchV1 {
     #[pyo3(get)]

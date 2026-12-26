@@ -169,11 +169,13 @@ pub struct AuthoredDirectGlycosidicHaworthCanonicalBondV1 {
     authored_child_order: u32,
 }
 
+/// One checked Haworth ring with its durable bonds in canonical cycle order.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AuthoredDirectGlycosidicHaworthRingV1 {
     ring_form: crate::haworth::RingForm,
     bonds_in_canonical_cycle_order: Vec<RecordId>,
 }
+/// One durable ring-cycle bond with its authored Haworth presentation.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AuthoredDirectGlycosidicHaworthRingBondV1 {
     bond: RecordId,
@@ -182,6 +184,7 @@ pub struct AuthoredDirectGlycosidicHaworthRingBondV1 {
     haworth_position: DirectGlycosidicHaworthPositionV1,
     authored_child_order: u32,
 }
+/// An ordinary durable bond connecting a ring to the exterior bridge oxygen.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AuthoredDirectGlycosidicHaworthBridgeBondV1 {
     bond: RecordId,
@@ -270,20 +273,24 @@ impl AuthoredDirectGlycosidicHaworthDepictionV1 {
         })
     }
 
+    /// Borrow the two ring receipts in canonical depiction order.
     #[must_use]
     pub const fn rings(&self) -> &[AuthoredDirectGlycosidicHaworthRingV1; 2] {
         &self.rings
     }
+    /// Borrow the authored coordinates keyed by durable atom identity.
     #[must_use]
     pub fn coordinates(&self) -> &std::collections::BTreeMap<RecordId, HaworthPoint> {
         &self.coordinates
     }
+    /// Borrow the ring-cycle bonds keyed by durable bond identity.
     #[must_use]
     pub fn ring_bonds(
         &self,
     ) -> &std::collections::BTreeMap<RecordId, AuthoredDirectGlycosidicHaworthRingBondV1> {
         &self.ring_bonds
     }
+    /// Borrow the two exterior oxygen bridge bonds keyed by durable bond identity.
     #[must_use]
     pub fn bridge_bonds(
         &self,
@@ -306,6 +313,7 @@ impl AuthoredDirectGlycosidicHaworthDepictionV1 {
     pub fn canonical_bonds(&self) -> &[AuthoredDirectGlycosidicHaworthCanonicalBondV1] {
         &self.canonical_bonds
     }
+    /// Return the authored bounding box as the componentwise minimum and maximum.
     #[must_use]
     pub const fn bounds(&self) -> [HaworthPoint; 2] {
         self.bounds
@@ -356,46 +364,56 @@ impl AuthoredDirectGlycosidicHaworthCanonicalBondV1 {
     }
 }
 impl AuthoredDirectGlycosidicHaworthRingV1 {
+    /// Return the chemical ring form of this depicted cycle.
     #[must_use]
     pub const fn ring_form(&self) -> crate::haworth::RingForm {
         self.ring_form
     }
+    /// Borrow the durable ring bond IDs in checked cycle order.
     #[must_use]
     pub fn bonds_in_canonical_cycle_order(&self) -> &[RecordId] {
         &self.bonds_in_canonical_cycle_order
     }
 }
 impl AuthoredDirectGlycosidicHaworthRingBondV1 {
+    /// Borrow this ring bond's durable identity.
     #[must_use]
     pub const fn bond(&self) -> &RecordId {
         &self.bond
     }
+    /// Borrow the durable endpoints in authored start-to-end order.
     #[must_use]
     pub const fn endpoints(&self) -> &[RecordId; 2] {
         &self.endpoints
     }
+    /// Return the exact bond presentation required for this ring edge.
     #[must_use]
     pub const fn style(&self) -> DirectGlycosidicHaworthBondStyleV1 {
         self.style
     }
+    /// Return the front or back position of the edge in the depiction.
     #[must_use]
     pub const fn haworth_position(&self) -> DirectGlycosidicHaworthPositionV1 {
         self.haworth_position
     }
+    /// Return this bond's position among the authored molecule children.
     #[must_use]
     pub const fn authored_child_order(&self) -> u32 {
         self.authored_child_order
     }
 }
 impl AuthoredDirectGlycosidicHaworthBridgeBondV1 {
+    /// Borrow this bridge bond's durable identity.
     #[must_use]
     pub const fn bond(&self) -> &RecordId {
         &self.bond
     }
+    /// Borrow the durable endpoints in authored start-to-end order.
     #[must_use]
     pub const fn endpoints(&self) -> &[RecordId; 2] {
         &self.endpoints
     }
+    /// Return this bridge bond's position among the authored molecule children.
     #[must_use]
     pub const fn authored_child_order(&self) -> u32 {
         self.authored_child_order
@@ -409,7 +427,13 @@ impl DirectGlycosidicHaworthAuthoringReceiptV1 {
         &self.source_spec
     }
 
-    /// Rebind this checked A1 receipt to exactly parallel durable document identities.
+    /// Rebind checked facts to durable IDs in the receipt's atom and bond order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when ID arrays do not match the receipt's lengths,
+    /// kinds, or uniqueness requirements, or when translation or reconstructed
+    /// depiction facts fail validation.
     pub fn authored_depiction_for_durable_commit_v1(
         &self,
         atoms: &[RecordId],

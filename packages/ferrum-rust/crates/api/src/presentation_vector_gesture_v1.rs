@@ -13,19 +13,27 @@ pub use ferrum_document_render::{
 };
 use ferrum_document_render::{PresentationVectorGestureV1, PresentationVectorPreviewV1};
 
+/// Session-fenced line or shape gesture with a fixed start and appearance.
 #[derive(Debug)]
 pub struct ApiPresentationVectorGestureV1(PresentationVectorGestureV1);
 
+/// Renderer-issued preview with the resolved endpoint and overlay geometry.
 #[derive(Clone, Debug)]
 pub struct ApiPresentationVectorPreviewV1(PresentationVectorPreviewV1);
 
 impl ApiPresentationVectorPreviewV1 {
+    /// Borrow the line or shape overlay to draw during the gesture.
     #[must_use]
     pub fn overlay(&self) -> &PresentationVectorOverlayV1 {
         self.0.overlay()
     }
 }
 
+/// Start a vector gesture from one scene point and the effective drawing standard.
+///
+/// # Errors
+///
+/// Rejects a stale fence or a drawing standard with no renderable appearance.
 pub fn begin_api_presentation_vector_gesture_v1(
     session: &DocumentSession,
     fence: DocumentFenceV1,
@@ -36,6 +44,11 @@ pub fn begin_api_presentation_vector_gesture_v1(
         .map(ApiPresentationVectorGestureV1)
 }
 
+/// Preview the vector at the supplied scene point using its shape constraints.
+///
+/// # Errors
+///
+/// Rejects a stale fence or degenerate, oversized, or otherwise invalid geometry.
 pub fn preview_api_presentation_vector_gesture_v1(
     session: &DocumentSession,
     gesture: &ApiPresentationVectorGestureV1,
@@ -45,6 +58,12 @@ pub fn preview_api_presentation_vector_gesture_v1(
         .map(ApiPresentationVectorPreviewV1)
 }
 
+/// Consume a gesture and its preview to issue a document transition request.
+/// The caller prepares and commits that request through the session.
+///
+/// # Errors
+///
+/// Rejects a stale fence or a preview that disagrees with the gesture.
 pub fn resolve_api_presentation_vector_gesture_v1(
     session: &DocumentSession,
     gesture: ApiPresentationVectorGestureV1,

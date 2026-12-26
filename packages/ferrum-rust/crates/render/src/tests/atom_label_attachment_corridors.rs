@@ -117,3 +117,76 @@ fn decorated_endpoint_admits_every_supported_style_under_eight_rotations() {
         }
     }
 }
+
+#[test]
+fn materialized_and_displayed_hydrogen_use_the_same_full_size_baseline_glyph() {
+    let environment = FerrumFontEnvironment::load().expect("Next Regular is verified");
+    let metrics = VerifiedMoleculeLabelGlyphMetrics::new(&environment).expect("verified metrics");
+    let nitrogen = atom(
+        0x11,
+        "nitrogen",
+        1,
+        (0.0, 0.0),
+        AtomLabelFacts::new("N", None, 1, 3).expect("ammonium label"),
+    );
+    let hydrogen = atom(
+        0x12,
+        "hydrogen",
+        3,
+        (40.0, 0.0),
+        AtomLabelFacts::new("H", None, 0, 0).expect("materialized hydrogen label"),
+    );
+    let bond = BondRenderTarget::new(
+        context(0x13, RecordKind::Bond, "bond", 2),
+        record_id(RecordKind::Atom, "nitrogen"),
+        record_id(RecordKind::Atom, "hydrogen"),
+        BondStyle::NormalSingle,
+        TargetVisibility::Visible,
+    )
+    .expect("test bond");
+    let request = AtomBondRenderRequest::new(
+        RenderProvenance::new(RenderRevision::new(1).expect("revision"), [7; 32]),
+        vec![nitrogen, hydrogen],
+        vec![bond],
+        AtomLabelFontProfile::new(FontFace::molecule_label(), size(12.0), paint()),
+        size(1.0),
+        size(6.0),
+        BondInkClearance::new(size(1.25)),
+        paint(),
+    )
+    .expect("test request");
+    let plan = build_atom_bond_plan(&request, &metrics).expect("test plan");
+    assert!(plan.issues().is_empty(), "{:?}", plan.issues());
+    let [nitrogen, bond, hydrogen] = plan.batches() else {
+        panic!("expected both labels and a bond batch");
+    };
+    assert!(matches!(bond.content(), RenderBatchContentV4::Bond(_)));
+    let (RenderBatchContentV4::Atom(nitrogen), RenderBatchContentV4::Atom(hydrogen)) =
+        (nitrogen.content(), hydrogen.content())
+    else {
+        panic!("expected atom batches at the bond endpoints");
+    };
+    let nitrogen = nitrogen.label().text();
+    let hydrogen = hydrogen.label().text();
+    let [element, displayed_h, count, charge] = nitrogen.runs() else {
+        panic!("expected N, H, hydrogen count and charge");
+    };
+    let [materialized_h] = hydrogen.runs() else {
+        panic!("expected a bare H");
+    };
+    assert_eq!(element.text(), "N");
+    for run in [materialized_h, displayed_h] {
+        assert_eq!(run.text(), "H");
+        assert_eq!(run.script(), TextScript::Baseline);
+        assert_eq!(run.scale(), size(1.0));
+    }
+    assert_eq!(displayed_h.glyphs(), materialized_h.glyphs());
+    assert_eq!(displayed_h.origin().y(), element.origin().y());
+    assert_eq!(nitrogen.size(), hydrogen.size());
+    assert_eq!(count.text(), "3");
+    assert_eq!(count.script(), TextScript::Subscript);
+    assert!(count.scale().get() < displayed_h.scale().get());
+    assert!(count.origin().y() > displayed_h.origin().y());
+    assert_eq!(charge.text(), "+");
+    assert_eq!(charge.script(), TextScript::Superscript);
+}

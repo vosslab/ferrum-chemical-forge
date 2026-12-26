@@ -22,12 +22,7 @@ const SELECTION_SHAPE_REASON: &str =
 const SELECTOR_TEXT_REASON: &str = "selected SVG selector must be valid UTF-8 text";
 
 /// One retained direct render root in the completed selected SVG.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentSelectionSvgRootV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentSelectionSvgRootV1")]
 struct PyDocumentSelectionSvgRootV1 {
     #[pyo3(get)]
     target: String,
@@ -39,8 +34,7 @@ struct PyDocumentSelectionSvgRootV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentSelectionSvgViewportV1",
-    skip_from_py_object
+    name = "DocumentSelectionSvgViewportV1"
 )]
 struct PyDocumentSelectionSvgViewportV1 {
     #[pyo3(get)]
@@ -54,12 +48,7 @@ struct PyDocumentSelectionSvgViewportV1 {
 }
 
 /// One immutable selected-root SVG and its durable receipt corroborators.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentSelectionSvgV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentSelectionSvgV1")]
 struct PyDocumentSelectionSvgV1 {
     #[pyo3(get)]
     schema: String,

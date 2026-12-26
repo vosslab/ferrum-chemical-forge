@@ -26,8 +26,7 @@ create_exception!(
     hash,
     module = "ferrum_chem",
     name = "AttachedCyclohexaneCategoryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyAttachedCyclohexaneCategoryV1 {
@@ -53,12 +52,7 @@ pub(crate) struct PyPendingAttachedCyclohexaneV1 {
 }
 
 /// Immutable renderer-issued C6 overlay for native-tab paint-only replay.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "AttachedCyclohexanePreviewV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "AttachedCyclohexanePreviewV1")]
 pub(crate) struct PyAttachedCyclohexanePreviewV1 {
     #[pyo3(get)]
     overlay: PyDocumentPrecommitOverlayV1,
@@ -68,8 +62,7 @@ pub(crate) struct PyAttachedCyclohexanePreviewV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "AttachedCyclohexaneCommitFactsV1",
-    skip_from_py_object
+    name = "AttachedCyclohexaneCommitFactsV1"
 )]
 pub(crate) struct PyAttachedCyclohexaneCommitFactsV1 {
     #[pyo3(get)]

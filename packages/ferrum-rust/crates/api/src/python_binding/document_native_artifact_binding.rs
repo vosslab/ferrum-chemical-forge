@@ -33,11 +33,7 @@ const CATEGORY_UNSUPPORTED_COMPLETE_DOCUMENT: &str = "unsupported_complete_docum
 const CATEGORY_PREPARATION_FAILED: &str = "preparation_failed";
 
 /// One opaque, one-use prepared artifact receipt for the ordinary Qt export flow.
-#[pyclass(
-    module = "ferrum_chem",
-    name = "PreparedDocumentNativeArtifactV1",
-    skip_from_py_object
-)]
+#[pyclass(module = "ferrum_chem", name = "PreparedDocumentNativeArtifactV1")]
 struct PyPreparedDocumentNativeArtifactV1 {
     receipt: Option<PreparedDocumentNativeArtifactV1>,
 }
@@ -89,8 +85,7 @@ impl PyPreparedDocumentNativeArtifactV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentNativeArtifactPublicationV1",
-    skip_from_py_object
+    name = "DocumentNativeArtifactPublicationV1"
 )]
 struct PyDocumentNativeArtifactPublicationV1 {
     #[pyo3(get)]

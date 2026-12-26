@@ -48,9 +48,19 @@ pub struct NeutralBondCapacityBondV1 {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NeutralBondCapacityAtomOutcomeV1 {
     /// Total explicit-H plus incident bond-order demand fits the V1 table.
-    WithinCapacity { demand: u16, capacity: u16 },
+    WithinCapacity {
+        /// Sum of authored explicit hydrogens and incident bond orders.
+        demand: u16,
+        /// Maximum demand from the closed neutral capacity table.
+        capacity: u16,
+    },
     /// Total explicit-H plus incident bond-order demand exceeds the V1 table.
-    ExceedsCapacity { demand: u16, capacity: u16 },
+    ExceedsCapacity {
+        /// Sum of authored explicit hydrogens and incident bond orders.
+        demand: u16,
+        /// Table limit that the calculated demand exceeds.
+        capacity: u16,
+    },
 }
 
 /// One source-order atom result.
@@ -86,6 +96,15 @@ pub enum NeutralBondCapacityErrorV1 {
 }
 
 /// Evaluate already-admitted neutral ordinary atoms without mutating source facts.
+///
+/// The result follows atom input order. The caller admits formal charges and
+/// bond semantics before evaluation. The calculation retains charge facts and
+/// computes demand from the explicit-hydrogen counts and incident bond orders.
+///
+/// # Errors
+///
+/// Returns an error for an unknown element, invalid bond order or endpoint,
+/// demand overflow, or failure to reserve working storage.
 pub fn evaluate_neutral_bond_capacity_v1(
     atoms: &[NeutralBondCapacityAtomV1],
     bonds: &[NeutralBondCapacityBondV1],

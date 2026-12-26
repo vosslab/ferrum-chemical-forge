@@ -3,21 +3,28 @@ use serde::Serialize;
 
 use crate::haworth::StandaloneDGlucoseHaworthRecipeV1;
 
+/// Wire schema identifier used by the shipped template catalog.
 pub const CATALOG_MANIFEST_SCHEMA_V1: &str = "ferrum-template-catalog-v1";
 
+/// Top-level grouping of native authored entries.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CatalogFamilyV1 {
+    /// General-purpose ring and heterocycle recipes.
     System,
+    /// Native biomolecule depictions such as standalone D-glucose.
     Biomolecule,
 }
+/// Exact key issued by a shipped catalog entry.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub struct CatalogKeyV1(&'static str);
 impl CatalogKeyV1 {
+    /// Return the stable key spelling used for exact lookup.
     pub const fn as_str(self) -> &'static str {
         self.0
     }
 }
+/// Grouping and sort rank within a catalog family.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub struct CatalogCategoryV1 {
     key: &'static str,
@@ -25,16 +32,20 @@ pub struct CatalogCategoryV1 {
     order: u16,
 }
 impl CatalogCategoryV1 {
+    /// Return the stable category key used for filtering.
     pub const fn key(self) -> &'static str {
         self.key
     }
+    /// Return the display label of this category.
     pub const fn label(self) -> &'static str {
         self.label
     }
+    /// Return the intended sort rank of the category within its family.
     pub const fn order(self) -> u16 {
         self.order
     }
 }
+/// Source, license, and review facts for one authored entry.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub struct CatalogProvenanceV1 {
     source_kind: &'static str,
@@ -44,18 +55,23 @@ pub struct CatalogProvenanceV1 {
     chemistry_scope: &'static str,
 }
 impl CatalogProvenanceV1 {
+    /// Return the provenance category assigned by the manifest.
     pub const fn source_kind(self) -> &'static str {
         self.source_kind
     }
+    /// Return the manifest's identifier for the authored source.
     pub const fn source_id(self) -> &'static str {
         self.source_id
     }
+    /// Return the SPDX identifier of the recipe license.
     pub const fn license_spdx(self) -> &'static str {
         self.license_spdx
     }
+    /// Return the recorded chemistry review date.
     pub const fn reviewed_on(self) -> &'static str {
         self.reviewed_on
     }
+    /// Return the scope of chemistry represented by the entry.
     pub const fn chemistry_scope(self) -> &'static str {
         self.chemistry_scope
     }
@@ -63,15 +79,25 @@ impl CatalogProvenanceV1 {
 /// Closed native compiler selector. It is never emitted over public transports.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CatalogRecipeKindV1 {
+    /// Six-carbon aromatic benzene ring.
     Benzene,
+    /// Three-carbon saturated ring.
     Cyclopropane,
+    /// Four-carbon saturated ring.
     Cyclobutane,
+    /// Five-carbon saturated ring.
     Cyclopentane,
+    /// Six-carbon saturated ring.
     Cyclohexane,
+    /// Five-membered aromatic ring containing sulfur.
     Thiophene,
+    /// Five-membered aromatic ring containing oxygen.
     Furan,
+    /// Five-membered aromatic ring containing nitrogen.
     Pyrrole,
+    /// Fused aromatic imidazole and pyrimidine rings.
     Purine,
+    /// Literal standalone depiction for the selected D-glucose anomer and ring form.
     HaworthBiomolecule(StandaloneDGlucoseHaworthRecipeV1),
 }
 impl CatalogRecipeKindV1 {
@@ -103,6 +129,7 @@ impl CatalogRecipeKindV1 {
         }
     }
 }
+/// Public catalog metadata with an in-process compiler selector.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub struct CatalogEntrySummaryV1 {
     key: CatalogKeyV1,
@@ -115,15 +142,19 @@ pub struct CatalogEntrySummaryV1 {
     recipe: CatalogRecipeKindV1,
 }
 impl CatalogEntrySummaryV1 {
+    /// Return the exact key used to select this entry.
     pub const fn key(self) -> CatalogKeyV1 {
         self.key
     }
+    /// Return the top-level family that owns this entry.
     pub const fn family(self) -> CatalogFamilyV1 {
         self.family
     }
+    /// Return the entry's category within its family.
     pub const fn category(self) -> CatalogCategoryV1 {
         self.category
     }
+    /// Return the display name of the authored recipe.
     pub const fn label(self) -> &'static str {
         self.label
     }
@@ -132,9 +163,11 @@ impl CatalogEntrySummaryV1 {
     pub const fn terms(self) -> &'static [&'static str] {
         self.terms
     }
+    /// Return the retained attribution, license, and review facts.
     pub const fn provenance(self) -> CatalogProvenanceV1 {
         self.provenance
     }
+    /// Return the native compiler selector omitted from serialized summaries.
     pub const fn recipe(self) -> CatalogRecipeKindV1 {
         self.recipe
     }
@@ -150,6 +183,7 @@ impl CatalogEntrySummaryV1 {
         .any(|value| value.to_ascii_lowercase().contains(needle))
     }
 }
+/// Versioned view of Ferrum's complete shipped recipe catalog.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub struct CatalogManifestV1 {
     schema: &'static str,
@@ -157,12 +191,15 @@ pub struct CatalogManifestV1 {
     entries: &'static [CatalogEntrySummaryV1],
 }
 impl CatalogManifestV1 {
+    /// Return the manifest's wire schema identifier.
     pub const fn schema(self) -> &'static str {
         self.schema
     }
+    /// Return the revision identifier of the shipped entries.
     pub const fn catalog_version(self) -> &'static str {
         self.catalog_version
     }
+    /// Return the shipped entries in authored order.
     pub const fn entries(self) -> &'static [CatalogEntrySummaryV1] {
         self.entries
     }
@@ -352,15 +389,22 @@ const MANIFEST: CatalogManifestV1 = CatalogManifestV1 {
     catalog_version: "2026.08.1",
     entries: ENTRIES,
 };
+/// Return the complete immutable manifest of shipped native recipes.
 pub const fn catalog_manifest_v1() -> CatalogManifestV1 {
     MANIFEST
 }
+/// Look up an entry by its exact, case-sensitive key.
 pub fn catalog_entry_v1(key: &str) -> Option<CatalogEntrySummaryV1> {
     ENTRIES
         .iter()
         .copied()
         .find(|entry| entry.key.as_str() == key)
 }
+/// Return matching entries in manifest order.
+///
+/// Family and category filters match exactly. The trimmed query is matched as an
+/// ASCII case-insensitive substring of the label, keys, category label, or search
+/// terms. An empty query imposes no text filter.
 pub fn search_catalog_v1(
     family: Option<CatalogFamilyV1>,
     category: Option<&str>,

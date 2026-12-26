@@ -7,18 +7,25 @@ use thiserror::Error;
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProjectionIssueCodeV1 {
+    /// A required endpoint attribute is absent from the bond record.
     MissingBondEndpoint,
+    /// The endpoint resolves to a known record kind unsupported for this bond.
     UnsupportedBondEndpoint,
+    /// The authored endpoint token has no matching retained record.
     UnknownBondEndpoint,
+    /// The authored bond type has no supported order and style mapping.
     UnsupportedBondType,
+    /// A presentation field failed validation during projection.
     InvalidPresentationFact,
 }
 
 /// Failure while constructing a general projection diagnostic.
 #[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
 pub enum ProjectionIssueV1Error {
+    /// The diagnostic has no source location.
     #[error("projection issue path must not be empty")]
     EmptyPath,
+    /// The diagnostic has no explanatory text.
     #[error("projection issue detail must not be empty")]
     EmptyDetail,
 }
@@ -33,6 +40,10 @@ pub struct ProjectionIssueV1 {
 
 impl ProjectionIssueV1 {
     /// Construct one actionable source diagnostic from immutable primitive values.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the source path or detail is an empty string.
     pub fn try_new(
         code: ProjectionIssueCodeV1,
         path: String,
@@ -47,16 +58,19 @@ impl ProjectionIssueV1 {
         Ok(Self { code, path, detail })
     }
 
+    /// Return the stable classification for programmatic handling.
     #[must_use]
     pub const fn code(&self) -> ProjectionIssueCodeV1 {
         self.code
     }
 
+    /// Return the location of the source record associated with this issue.
     #[must_use]
     pub fn path(&self) -> &str {
         &self.path
     }
 
+    /// Return the diagnostic text explaining the source problem.
     #[must_use]
     pub fn detail(&self) -> &str {
         &self.detail

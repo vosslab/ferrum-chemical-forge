@@ -14,7 +14,7 @@ use super::document_session_binding::PyDocumentSession;
 create_exception!(ferrum_chem, UserTemplatePublicationError, FerrumError);
 
 /// Immutable Python-owned copy of one authoritative document revision.
-#[pyclass(frozen, name = "DocumentSnapshot", skip_from_py_object)]
+#[pyclass(frozen, name = "DocumentSnapshot")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentSnapshot {
     #[pyo3(get)]
@@ -51,7 +51,7 @@ impl PyDocumentSnapshot {
 }
 
 /// Closed outcome of one save-like publication.
-#[pyclass(frozen, name = "SaveOutcome", skip_from_py_object)]
+#[pyclass(frozen, name = "SaveOutcome")]
 #[derive(Clone)]
 pub(crate) struct PySaveOutcome {
     outcome: SaveOutcome,
@@ -98,8 +98,7 @@ impl From<Publication> for PyPublication {
     unsendable,
     frozen,
     module = "ferrum_chem",
-    name = "PreparedUserTemplatePublicationV1",
-    skip_from_py_object
+    name = "PreparedUserTemplatePublicationV1"
 )]
 pub(crate) struct PyPreparedUserTemplatePublicationV1 {
     prepared: PreparedDocumentUserTemplatePublicationV1,

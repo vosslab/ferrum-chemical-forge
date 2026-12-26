@@ -94,7 +94,10 @@ pub enum BracketPropertiesPatchV1Error {
     TooManyChanges,
     /// One closed property appeared more than once in one patch.
     #[error("bracket property change is duplicated: {property}")]
-    DuplicateChange { property: &'static str },
+    DuplicateChange {
+        /// Stable name of the bracket property set twice in the same patch.
+        property: &'static str,
+    },
 }
 
 #[cfg(test)]

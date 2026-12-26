@@ -475,34 +475,54 @@ pub enum DocumentMoleculePreparationErrorV2 {
     AromaticityResolutionFailed,
     /// A source stereo reference is missing, out of range, or not adjacent as required.
     #[error("stereo references for bond {bond_index} are invalid")]
-    InvalidStereoReference { bond_index: usize },
+    InvalidStereoReference {
+        /// Zero-based position of the bond with invalid stereo references.
+        bond_index: usize,
+    },
     /// A prepared descriptor does not match the resulting document graph.
     #[error("prepared stereo semantics do not match the document graph")]
     InvalidStereoSemantics,
     /// A tetrahedral source fact cannot be represented exactly.
     #[error("tetrahedral stereo at atom {center} cannot be represented")]
-    UnrepresentableTetrahedral { center: usize },
+    UnrepresentableTetrahedral {
+        /// Zero-based graph atom index of the tetrahedral center.
+        center: usize,
+    },
     /// An E/Z source fact lacks an exact durable double-bond descriptor.
     #[error("double-bond stereo at bond {bond_index} cannot be represented")]
-    UnrepresentableDoubleBondStereo { bond_index: usize },
+    UnrepresentableDoubleBondStereo {
+        /// Zero-based graph bond index of the unrepresentable stereochemical relationship.
+        bond_index: usize,
+    },
     /// An E/Z source fact lacks a native directional single-bond carrier for drawing.
     #[error("double-bond depiction at bond {bond_index} cannot be represented")]
-    UnrepresentableDoubleBondDepiction { bond_index: usize },
+    UnrepresentableDoubleBondDepiction {
+        /// Zero-based graph bond index of the unrepresentable drawing.
+        bond_index: usize,
+    },
     /// The source requests a stereo class outside the approved P0 slice.
     #[error("stereo class on bond {bond_index} is unsupported")]
-    UnsupportedStereoClass { bond_index: usize },
+    UnsupportedStereoClass {
+        /// Zero-based index of the bond carrying the unsupported stereo class.
+        bond_index: usize,
+    },
     /// The graph omitted the complete 2D coordinate set required for placement.
     #[error("complete molecule has no complete 2D coordinate set")]
     MissingCoordinates,
     /// The graph coordinate list no longer aligns with its atom list.
     #[error("complete molecule has {coordinate_count} coordinates for {atom_count} atoms")]
     CoordinateCountMismatch {
+        /// Number of atoms in the complete graph.
         atom_count: usize,
+        /// Number of supplied coordinate records.
         coordinate_count: usize,
     },
     /// A source coordinate is not finite at the document conversion boundary.
     #[error("complete molecule coordinate for atom {atom_index} is not finite")]
-    NonFiniteCoordinate { atom_index: usize },
+    NonFiniteCoordinate {
+        /// Zero-based index of the graph atom with a non-finite coordinate.
+        atom_index: usize,
+    },
     /// Placement could not produce finite, nondegenerate document geometry.
     #[error(transparent)]
     Geometry(#[from] GeometryError),
@@ -515,14 +535,19 @@ pub enum DocumentMoleculePreparationErrorV2 {
     /// One atom carries a fact without a proven document encoding.
     #[error("complete molecule atom {atom_index} has unsupported {fact}")]
     UnsupportedAtomFact {
+        /// Zero-based index of the graph atom carrying the unsupported fact.
         atom_index: usize,
+        /// Name of the atom property outside the document insertion profile.
         fact: &'static str,
     },
     /// This document writer has not established an exact encoding for the bond order.
     #[error("complete molecule bond {start}-{end} has unsupported {order:?} order")]
     UnsupportedBondOrder {
+        /// Graph index of the start atom.
         start: usize,
+        /// Graph index of the end atom.
         end: usize,
+        /// Bond order supplied by the complete graph.
         order: BondOrder,
     },
 }

@@ -16,6 +16,13 @@ use crate::direct_bond_pointer::{
 };
 use crate::direct_bond_probe_resolution::resolve_probe;
 
+/// Resolve the press, then capture it with the bond appearance, new-atom
+/// element, and snapping policy for the gesture.
+///
+/// # Errors
+///
+/// Returns a pointer-probe error for stale or invalid evidence. Document
+/// admission can also refuse the starting endpoint or bond presentation.
 pub fn begin_direct_bond_gesture(
     session: &DocumentSession,
     fence: DocumentFenceV1,
@@ -73,6 +80,13 @@ fn begin_direct_bond_error(error: DirectBondGestureErrorV1) -> DirectBondAdmissi
     }
 }
 
+/// Consume the gesture and resolve release evidence into a transition request.
+/// The document session owns subsequent preparation and commit.
+///
+/// # Errors
+///
+/// Returns an error for stale or ambiguous release evidence or a resolved
+/// endpoint that cannot be admitted by the gesture's document rules.
 pub fn resolve_direct_bond_end(
     session: &DocumentSession,
     gesture: DirectBondGesture,

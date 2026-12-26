@@ -23,12 +23,7 @@ const SOURCE_REASON: &str = "clipboard Paste source must be an exact built-in st
 const SOURCE_TEXT_REASON: &str = "clipboard Paste source must be valid UTF-8 text";
 
 /// One immutable handle-free plan safe to deliver from a Qt worker.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentClipboardPastePlanV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentClipboardPastePlanV1")]
 pub(crate) struct PyDocumentClipboardPastePlanV1 {
     plan: DocumentClipboardPastePlanV1,
     #[pyo3(get)]
@@ -45,8 +40,7 @@ pub(crate) struct PyDocumentClipboardPastePlanV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentClipboardPasteResultV1",
-    skip_from_py_object
+    name = "DocumentClipboardPasteResultV1"
 )]
 pub(crate) struct PyDocumentClipboardPasteResultV1 {
     #[pyo3(get)]

@@ -35,16 +35,19 @@ impl PresentationAppearanceV1 {
         }
     }
 
+    /// Return the RGB color of the outline.
     #[must_use]
     pub const fn stroke_color(&self) -> &Rgb24V1 {
         &self.stroke_color
     }
 
+    /// Return the authored outline width.
     #[must_use]
     pub const fn stroke_width(&self) -> GeometricLineWidthV1 {
         self.stroke_width
     }
 
+    /// Return the optional fill color for closed shapes.
     #[must_use]
     pub const fn fill_color(&self) -> Option<&Rgb24V1> {
         self.fill_color.as_ref()
@@ -56,37 +59,63 @@ impl PresentationAppearanceV1 {
 /// The caller supplies validated geometry and closed appearance facts, never an identifier.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PresentationCreateRequestV1 {
+    /// Create a straight arrow with independently specified endpoint heads.
     StraightNormalArrow {
+        /// Start position in document coordinates.
         start: PresentationGesturePoint2V1,
+        /// End position in document coordinates.
         end: PresentationGesturePoint2V1,
+        /// Explicit head choices for the start and end.
         style: crate::ArrowGestureStyleV1,
     },
+    /// Create a straight equilibrium arrow with the standard paired heads.
     StraightEquilibriumArrow {
+        /// Start of the equilibrium axis in document coordinates.
         start: PresentationGesturePoint2V1,
+        /// End of the equilibrium axis in document coordinates.
         end: PresentationGesturePoint2V1,
     },
+    /// Create a Plus using the document's active drawing standard.
     StandardPlus {
+        /// Center of the Plus in document coordinates.
         anchor: PresentationGesturePoint2V1,
     },
+    /// Create a two-point line or bounded geometric shape.
     Vector {
+        /// Determine the durable record family for the geometry.
         kind: PresentationVectorCreateKindV1,
+        /// First line endpoint or first shape corner in document coordinates.
         start: PresentationGesturePoint2V1,
+        /// Second line endpoint or opposite shape corner in document coordinates.
         end: PresentationGesturePoint2V1,
+        /// Stroke and optional fill colors and stroke width.
         appearance: PresentationAppearanceV1,
     },
+    /// Create a curved arrow with a terminal head of the requested kind.
     CurvedTerminalArrow {
+        /// Select an electron, retrosynthetic, or normal arrow.
         kind: CurvedTerminalArrowKindV1,
+        /// Curve start in document coordinates.
         start: PresentationGesturePoint2V1,
+        /// Curve control point in document coordinates.
         control: PresentationGesturePoint2V1,
+        /// Curve end and terminal head position in document coordinates.
         end: PresentationGesturePoint2V1,
     },
+    /// Create an equilibrium arrow using a curved axis.
     CurvedEquilibriumArrow {
+        /// Curve start in document coordinates.
         start: PresentationGesturePoint2V1,
+        /// Curve control point in document coordinates.
         control: PresentationGesturePoint2V1,
+        /// Curve end in document coordinates.
         end: PresentationGesturePoint2V1,
     },
+    /// Create a polyline or polygon from an ordered path.
     Path {
+        /// Validated path kind and ordered document points.
         path: PresentationPathGestureV1,
+        /// Stroke appearance and optional polygon fill.
         appearance: PresentationAppearanceV1,
     },
 }
@@ -257,10 +286,15 @@ impl PresentationCreateRequestV1 {
 /// Closed durable presentation-vector element vocabulary.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PresentationVectorCreateKindV1 {
+    /// A line stored as a two-point polyline.
     Line,
+    /// A rectangle defined by opposite corners.
     Rectangle,
+    /// A square defined by its bounding geometry.
     Square,
+    /// An oval defined by its bounding geometry.
     Oval,
+    /// A circle defined by its bounding geometry.
     Circle,
 }
 

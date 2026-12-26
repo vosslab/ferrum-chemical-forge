@@ -5,7 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 documentation.workspace = true
 publish.workspace = true
 
@@ -13,10 +12,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-petgraph = { version = "*" }
-serde = { version = "*", features = ["derive"] }
-thiserror = { version = "*" }
+petgraph.workspace = true
+serde = { workspace = true, features = ["derive"] }
+thiserror.workspace = true
 
 [dev-dependencies]
-proptest = { version = "*" }
-serde_json = { version = "*" }
+proptest.workspace = true
+serde_json.workspace = true

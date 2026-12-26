@@ -1,0 +1,11 @@
+<cdml xmlns="urn:ferrum:cdml" version="26.07">
+  <molecule id="methanol">
+    <atom id="c1" name="C" explicit_hydrogens="3">
+      <point x="45" y="70"/>
+    </atom>
+    <atom id="o1" name="O" explicit_hydrogens="1">
+      <point x="85" y="70"/>
+    </atom>
+    <bond id="b1" type="n1" start="c1" end="o1"/>
+  </molecule>
+</cdml>

@@ -20,14 +20,17 @@ pub struct StructureDeletionComponentV1 {
 }
 
 impl StructureDeletionComponentV1 {
+    /// Return this component's retained or newly allocated molecule source identifier.
     #[must_use]
     pub fn molecule_id(&self) -> &PersistentId {
         &self.molecule_id
     }
+    /// Return the surviving atoms in original source order.
     #[must_use]
     pub fn atom_ids(&self) -> &[PersistentId] {
         &self.atom_ids
     }
+    /// Return the surviving bonds in original source order.
     #[must_use]
     pub fn bond_ids(&self) -> &[PersistentId] {
         &self.bond_ids
@@ -43,14 +46,17 @@ pub struct StructureDeletionReceiptV1 {
 }
 
 impl StructureDeletionReceiptV1 {
+    /// Return explicitly deleted atoms in original source order.
     #[must_use]
     pub fn removed_atom_ids(&self) -> &[PersistentId] {
         &self.removed_atom_ids
     }
+    /// Return explicitly deleted bonds and bonds removed with an endpoint, in source order.
     #[must_use]
     pub fn removed_bond_ids(&self) -> &[PersistentId] {
         &self.removed_bond_ids
     }
+    /// Return the retained components. The first, when present, keeps the original molecule ID.
     #[must_use]
     pub fn components(&self) -> &[StructureDeletionComponentV1] {
         &self.components

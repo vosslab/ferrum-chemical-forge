@@ -31,8 +31,7 @@ create_exception!(
     hash,
     module = "ferrum_chem",
     name = "PresentationPathKindV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyPresentationPathKindV1 {
@@ -53,8 +52,7 @@ impl From<PyPresentationPathKindV1> for PresentationPathKindV1 {
     hash,
     module = "ferrum_chem",
     name = "PresentationPathGestureCategoryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyPresentationPathGestureCategoryV1 {
@@ -74,8 +72,7 @@ enum PyPresentationPathGestureCategoryV1 {
     hash,
     module = "ferrum_chem",
     name = "PresentationPathGestureRecoveryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyPresentationPathGestureRecoveryV1 {

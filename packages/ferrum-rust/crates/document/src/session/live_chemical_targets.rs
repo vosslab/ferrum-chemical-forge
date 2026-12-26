@@ -165,7 +165,9 @@ impl DocumentSession {
 /// The exact durable root family accepted by one chemical property adapter.
 #[derive(Clone, Copy)]
 pub enum LiveChemicalPresentationTargetV1 {
+    /// A supported geometric root, such as a rectangle, ellipse, or ordinary polyline.
     Geometric,
+    /// A polyline with the retained wavy presentation style.
     Wavy,
 }
 

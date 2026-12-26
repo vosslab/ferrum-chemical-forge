@@ -19,6 +19,12 @@ use crate::{DepictionSuppressionV1, ResolvedDocumentRenderV2};
 ///
 /// This in-process boundary owns the merge of direct document roots. It never reads
 /// CDML, re-lays out text, or infers a visual replacement for an excluded root.
+///
+/// # Errors
+///
+/// Returns an error if the observation suppresses rendering, if payloads and roots
+/// cannot be matched uniquely, if the page or assembled plan is invalid, or if
+/// composition cannot reserve storage.
 pub fn compose_document_render_plan_v1(
     observation: &ResolvedDocumentRenderV2,
 ) -> Result<DocumentRenderPlanV1, DocumentRenderPlanCompositionError> {
@@ -211,7 +217,10 @@ pub fn compose_document_render_plan_v1(
 pub enum DocumentRenderPlanCompositionError {
     /// The observation intentionally contains no render payload because presentation facts are invalid.
     #[error("document render composition was suppressed: {suppression:?}")]
-    Suppressed { suppression: DepictionSuppressionV1 },
+    Suppressed {
+        /// Source-issued reason for suppressing the document render observation.
+        suppression: DepictionSuppressionV1,
+    },
     /// Observation facts or checked render-model construction were inconsistent.
     #[error(transparent)]
     Render(#[from] RenderError),

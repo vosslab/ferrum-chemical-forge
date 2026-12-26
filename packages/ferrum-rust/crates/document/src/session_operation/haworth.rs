@@ -17,7 +17,9 @@ pub enum CreateHaworthMoleculeV1 {
     DirectGlycosidic(Box<DirectGlycosidicHaworthPayloadV1>),
     /// One supported standalone D-glucose Haworth recipe.
     StandaloneDGlucose {
+        /// Validated stereochemical recipe for the standalone ring.
         recipe: StandaloneDGlucoseHaworthRecipeV1,
+        /// Document position of the placed Haworth drawing.
         anchor: Point3V1,
     },
 }
@@ -43,6 +45,7 @@ impl DirectGlycosidicHaworthPayloadV1 {
 }
 
 impl CreateHaworthMoleculeV1 {
+    /// Create an intent using the validated direct-glycosidic receipt and document anchor.
     #[must_use]
     pub fn direct_glycosidic(
         receipt: DirectGlycosidicHaworthAuthoringReceiptV1,
@@ -53,6 +56,7 @@ impl CreateHaworthMoleculeV1 {
         )))
     }
 
+    /// Create an intent for one D-glucose Haworth drawing at the resolved anchor.
     #[must_use]
     pub const fn standalone_d_glucose(
         recipe: StandaloneDGlucoseHaworthRecipeV1,

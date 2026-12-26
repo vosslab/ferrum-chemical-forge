@@ -118,42 +118,70 @@ pub enum MoleculeCoordinateBuildError {
     CoreProjection(#[from] CoreProjectionError),
     /// The durable selector was not a molecule in this snapshot.
     #[error("document object is not a durable molecule in this snapshot: {object_id}")]
-    UnknownMolecule { object_id: String },
+    UnknownMolecule {
+        /// Document object ID that failed durable molecule lookup.
+        object_id: String,
+    },
     /// Coordinate generation requires at least one atom.
     #[error("coordinate generation requires a molecule with at least one atom")]
     EmptyMolecule,
     /// The chemistry graph cannot silently discard a typed non-atom vertex.
     #[error("coordinate generation does not yet support {count} {kind} vertices")]
-    UnsupportedVertex { kind: &'static str, count: usize },
+    UnsupportedVertex {
+        /// Kind of non-atom vertex outside the coordinate generation profile.
+        kind: &'static str,
+        /// Number of vertices in that class.
+        count: usize,
+    },
     /// The retained graph unexpectedly repeated an atom identity.
     #[error("atom {atom_index} repeats an earlier durable identity")]
-    DuplicateAtomIdentity { atom_index: usize },
+    DuplicateAtomIdentity {
+        /// Zero-based index of the later atom with the repeated identity.
+        atom_index: usize,
+    },
     /// An atom omitted its required chemical element.
     #[error("atom {atom_index} has no element for coordinate generation")]
-    MissingElement { atom_index: usize },
+    MissingElement {
+        /// Zero-based index of the atom lacking an authored element.
+        atom_index: usize,
+    },
     /// An element spelling is outside the native engine's exact element domain.
     #[error("atom {atom_index} element {element:?} is not supported: {source}")]
     InvalidElement {
+        /// Zero-based index of the atom whose element was rejected.
         atom_index: usize,
+        /// Element token supplied by the authored atom.
         element: String,
+        /// Underlying graph element validation error.
         #[source]
         source: MolGraphError,
     },
     /// An authored atom fact has no exact coordinate-generation mapping yet.
     #[error("atom {atom_index} has unsupported {fact}")]
     UnsupportedAtomFact {
+        /// Zero-based index of the atom with an unsupported fact.
         atom_index: usize,
+        /// Name of the atom fact outside the generation profile.
         fact: &'static str,
     },
     /// A bond endpoint is not an ordinary atom in the selected molecule.
     #[error("bond {bond_index} has a non-atom or unresolved endpoint")]
-    UnsupportedBondEndpoint { bond_index: usize },
+    UnsupportedBondEndpoint {
+        /// Zero-based index of the bond with an unsupported endpoint.
+        bond_index: usize,
+    },
     /// A drawing-specific bond style cannot be regenerated without losing meaning.
     #[error("bond {bond_index} has a drawing style not supported by coordinate regeneration")]
-    UnsupportedBondStyle { bond_index: usize },
+    UnsupportedBondStyle {
+        /// Zero-based index of the bond carrying the inadmissible depiction.
+        bond_index: usize,
+    },
     /// A bond order has no exact V1 coordinate-generation mapping.
     #[error("bond {bond_index} has an unsupported or absent bond order")]
-    UnsupportedBondOrder { bond_index: usize },
+    UnsupportedBondOrder {
+        /// Zero-based index of the bond with a missing or unsupported order.
+        bond_index: usize,
+    },
     /// The selected graph facts violated chemistry invariants.
     #[error(transparent)]
     Graph(#[from] MolGraphError),

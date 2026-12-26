@@ -10,9 +10,13 @@ use crate::haworth::HaworthPoint;
 /// The four supported, named D-glucose Haworth drawings.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StandaloneDGlucoseHaworthRecipeV1 {
+    /// Alpha anomer drawn with a six-membered ring.
     AlphaDGlucopyranose,
+    /// Beta anomer drawn with a six-membered ring.
     BetaDGlucopyranose,
+    /// Alpha anomer drawn with a five-membered ring.
     AlphaDGlucofuranose,
+    /// Beta anomer drawn with a five-membered ring.
     BetaDGlucofuranose,
 }
 
@@ -24,14 +28,17 @@ pub struct StandaloneHaworthAtomV1 {
     local: HaworthPoint,
 }
 impl StandaloneHaworthAtomV1 {
+    /// Return the recipe-local atom label, such as `C1` for the anomeric carbon.
     #[must_use]
     pub const fn role(self) -> &'static str {
         self.role
     }
+    /// Return the canonical element symbol for this recipe atom.
     #[must_use]
     pub const fn element(self) -> &'static str {
         self.element
     }
+    /// Return the position in drawing units before placement translation.
     #[must_use]
     pub const fn local(self) -> HaworthPoint {
         self.local
@@ -41,15 +48,22 @@ impl StandaloneHaworthAtomV1 {
 /// Persisted presentation fact for one single chemical edge.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StandaloneHaworthBondTokenV1 {
+    /// Ordinary single-bond presentation, persisted as `n1`.
     N1,
+    /// Bold single-bond presentation, persisted as `q1`.
     Q1,
+    /// Wedge single-bond presentation, persisted as `w1`.
     W1,
 }
+/// Front or back depth of a ring edge in the standalone depiction.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StandaloneHaworthPositionV1 {
+    /// Ring edge on the visually nearer side.
     Front,
+    /// Ring edge on the visually farther side.
     Back,
 }
+/// One single bond between recipe atoms with its authored presentation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct StandaloneHaworthBondV1 {
     start: usize,
@@ -58,18 +72,22 @@ pub struct StandaloneHaworthBondV1 {
     position: Option<StandaloneHaworthPositionV1>,
 }
 impl StandaloneHaworthBondV1 {
+    /// Return the zero-based recipe atom index at the start of the bond.
     #[must_use]
     pub const fn start(self) -> usize {
         self.start
     }
+    /// Return the zero-based recipe atom index at the end of the bond.
     #[must_use]
     pub const fn end(self) -> usize {
         self.end
     }
+    /// Return the CDML presentation token for this edge.
     #[must_use]
     pub const fn token(self) -> StandaloneHaworthBondTokenV1 {
         self.token
     }
+    /// Return the ring depth, or `None` for a bond outside the ring.
     #[must_use]
     pub const fn position(self) -> Option<StandaloneHaworthPositionV1> {
         self.position
@@ -84,27 +102,37 @@ pub struct StandaloneDGlucoseHaworthReceiptV1 {
     bonds: Vec<StandaloneHaworthBondV1>,
 }
 impl StandaloneDGlucoseHaworthReceiptV1 {
+    /// Return the anomer and ring form that produced this receipt.
     #[must_use]
     pub const fn recipe(&self) -> StandaloneDGlucoseHaworthRecipeV1 {
         self.recipe
     }
+    /// Borrow the canonical atom sequence addressed by the recipe bond indices.
     #[must_use]
     pub fn atoms(&self) -> &[StandaloneHaworthAtomV1] {
         &self.atoms
     }
+    /// Borrow recipe bonds with their authored orientation and presentation.
     #[must_use]
     pub fn bonds(&self) -> &[StandaloneHaworthBondV1] {
         &self.bonds
     }
 }
 
+/// Failure to construct finite local geometry for a closed D-glucose recipe.
 #[derive(Clone, Debug, Error, Eq, PartialEq)]
 pub enum StandaloneDGlucoseHaworthErrorV1 {
+    /// One or more constructed drawing coordinates were not finite.
     #[error("standalone Haworth geometry must remain finite")]
     Geometry,
 }
 
 /// Build a literal 40-point normal-orientation D-glucose Haworth recipe.
+///
+/// # Errors
+///
+/// Returns [`StandaloneDGlucoseHaworthErrorV1::Geometry`] if any authored
+/// coordinate fails the finite-geometry invariant.
 pub fn standalone_d_glucose_haworth_recipe_v1(
     recipe: StandaloneDGlucoseHaworthRecipeV1,
 ) -> Result<StandaloneDGlucoseHaworthReceiptV1, StandaloneDGlucoseHaworthErrorV1> {

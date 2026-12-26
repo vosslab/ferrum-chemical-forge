@@ -31,24 +31,38 @@ pub enum OxidationStateObservationV1 {
 /// Closed reasons that a valid molecular graph is outside the V1 profile.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OxidationStateUnavailableReasonV1 {
+    /// An atom is outside the H, C, N, and O assignment convention.
     ElementOutsideProfile,
+    /// An atom lacks explicit formal charge or its charge is outside −4 through +4.
     FormalChargeUnavailable,
+    /// An atom's hydrogen facts do not establish that all hydrogens are materialized vertices.
     HydrogenTopologyUnsupported,
+    /// An atom is flagged as aromatic.
     AromaticityUnsupported,
+    /// An atom has one or more radical electrons.
     RadicalUnsupported,
+    /// A bond is aromatic and lacks an admitted localized bond order.
     BondOrderUnavailable,
+    /// A bond order is outside the supported single, double, and triple set.
     BondOrderUnsupported,
+    /// The source topology contains an endpoint that cannot lower to an atom.
     NonAtomVertexUnsupported,
+    /// The source represents a coordination or delocalized bond outside the localized assignment convention.
     CoordinationOrDelocalizationUnsupported,
+    /// A connected component's oxidation numbers do not sum to its formal charge.
     ComponentInvariantFailed,
+    /// The formal-electron assignment exceeded the supported integer range.
     ArithmeticOverflow,
 }
 
 /// A bounded request resource exceeded by the complete direct-root graph.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OxidationStateResourceV1 {
+    /// Number of atoms in the direct-root graph.
     Atoms,
+    /// Number of bonds in the direct-root graph.
     Bonds,
+    /// Number of connected components in the reduced graph.
     Components,
 }
 
@@ -70,7 +84,9 @@ pub enum OxidationStateErrorV1 {
     /// The caller did not select an atom in the supplied graph.
     #[error("selected atom position {selected_atom} is outside {atom_count} atoms")]
     SelectedAtomOutOfRange {
+        /// Zero-based atom position requested by the caller.
         selected_atom: usize,
+        /// Number of atoms in the supplied graph.
         atom_count: usize,
     },
     /// A graph fact contradicts the `MolGraph` structural contract.
@@ -79,8 +95,11 @@ pub enum OxidationStateErrorV1 {
     /// The direct root exceeds a V1 resource bound.
     #[error("oxidation-state V1 {resource:?} limit of {maximum} exceeded by {actual}")]
     ResourceLimit {
+        /// Quantity whose bound was exceeded.
         resource: OxidationStateResourceV1,
+        /// Inclusive limit for the named resource.
         maximum: usize,
+        /// Count observed for the named resource.
         actual: usize,
     },
 }
@@ -90,6 +109,10 @@ pub enum OxidationStateErrorV1 {
 /// This is the sole authority for the V1 atom and bond resource bounds. The
 /// returned capability is intentionally bound to these exact counts, not to a
 /// durable root identity. The document caller retains that provenance.
+///
+/// # Errors
+///
+/// Returns [`OxidationStateErrorV1::ResourceLimit`] above the atom or bond limit.
 pub fn admit_oxidation_state_root_v1(
     atom_count: usize,
     bond_count: usize,
@@ -106,6 +129,12 @@ pub fn admit_oxidation_state_root_v1(
 ///
 /// The reducer validates and computes the complete graph before returning the
 /// selected scalar. It has no document, serialization, or native-engine role.
+///
+/// # Errors
+///
+/// Returns [`OxidationStateErrorV1`] for out-of-bounds selection, invalid graph
+/// structure, or a resource limit. A graph outside the chemistry profile
+/// yields [`OxidationStateObservationV1::Unavailable`].
 pub fn observe_oxidation_state_v1(
     graph: &MolGraph,
     selected_atom: usize,
@@ -119,6 +148,11 @@ pub fn observe_oxidation_state_v1(
 /// The count check happens before adjacency allocation and rejects impossible
 /// resource-profile wiring between the admission and lowered graph. A document
 /// session separately authenticates root provenance before calling this API.
+///
+/// # Errors
+///
+/// Returns [`OxidationStateErrorV1`] for mismatched admitted counts, an invalid
+/// endpoint, out-of-bounds selection, or too many connected components.
 pub fn observe_admitted_oxidation_state_v1(
     admission: &OxidationStateRootAdmissionV1,
     graph: &MolGraph,

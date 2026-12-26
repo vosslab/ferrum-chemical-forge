@@ -25,12 +25,43 @@ pub enum MoleculeLabelScalarCapability {
 /// Closed source-independent reason a text segment is ineligible.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MoleculeLabelTextExclusion {
+    /// A segment is empty or the label contains no visible scalar.
     BlankText,
-    ForbiddenControlScalar { run_index: u32, scalar_index: u32 },
-    UnsupportedScalar { run_index: u32, scalar_index: u32 },
-    VisibleScalarWithoutOutline { run_index: u32, scalar_index: u32 },
-    InvalidWhitespaceGlyph { run_index: u32, scalar_index: u32 },
-    MissingAdvance { run_index: u32, scalar_index: u32 },
+    /// The segment contains a control scalar other than a line feed.
+    ForbiddenControlScalar {
+        /// Zero-based segment index in the supplied label.
+        run_index: u32,
+        /// Zero-based Unicode scalar index within the segment.
+        scalar_index: u32,
+    },
+    /// The scalar is outside the closed molecule-label repertoire.
+    UnsupportedScalar {
+        /// Zero-based segment index in the supplied label.
+        run_index: u32,
+        /// Zero-based Unicode scalar index within the segment.
+        scalar_index: u32,
+    },
+    /// The resolved glyph for a visible scalar lacks an outline.
+    VisibleScalarWithoutOutline {
+        /// Zero-based segment index in the supplied label.
+        run_index: u32,
+        /// Zero-based Unicode scalar index within the segment.
+        scalar_index: u32,
+    },
+    /// The resolved glyph fails the advance-only whitespace contract.
+    InvalidWhitespaceGlyph {
+        /// Zero-based segment index in the supplied label.
+        run_index: u32,
+        /// Zero-based Unicode scalar index within the segment.
+        scalar_index: u32,
+    },
+    /// The resolved glyph lacks a positive advance.
+    MissingAdvance {
+        /// Zero-based segment index in the supplied label.
+        run_index: u32,
+        /// Zero-based Unicode scalar index within the segment.
+        scalar_index: u32,
+    },
 }
 
 /// Classify a Unicode scalar against the closed molecule-label contract.
@@ -44,7 +75,17 @@ pub const fn classify_molecule_label_scalar(scalar: char) -> Option<MoleculeLabe
     }
 }
 
-/// Validate ordered text segments without retaining a second representation.
+/// Check the scalar repertoire and require at least one visible scalar across the segments.
+///
+/// # Errors
+///
+/// Returns the first forbidden control or unsupported scalar in input order. An empty
+/// segment or a label composed entirely of line feeds and whitespace yields
+/// [`MoleculeLabelTextExclusion::BlankText`].
+///
+/// # Panics
+///
+/// Panics if a segment index or a scalar index within a segment exceeds `u32::MAX`.
 pub fn validate_molecule_label_text_segments<'a>(
     segments: impl IntoIterator<Item = &'a str>,
 ) -> Result<(), MoleculeLabelTextExclusion> {

@@ -117,5 +117,8 @@ impl ArrowPropertiesPatchV1 {
 pub enum ArrowPropertiesPatchV1Error {
     /// One closed property appeared more than once in one patch.
     #[error("Arrow property change is duplicated: {property}")]
-    DuplicateChange { property: &'static str },
+    DuplicateChange {
+        /// Stable name of the arrow property set twice in the same patch.
+        property: &'static str,
+    },
 }

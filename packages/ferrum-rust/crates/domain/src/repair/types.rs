@@ -15,6 +15,10 @@ pub struct DepictionVertex {
 
 impl DepictionVertex {
     /// Create a coordinate record for an atom identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RepairError::InvalidGraph`] if the identity is not an atom ID.
     pub fn new(atom_id: RecordId, coordinate: Point2) -> Result<Self, RepairError> {
         if atom_id.kind() != RecordKind::Atom {
             return Err(RepairError::InvalidGraph(
@@ -50,6 +54,11 @@ pub struct DepictionBond {
 
 impl DepictionBond {
     /// Create a bond record. Endpoint membership is checked by [`DepictionGraph::new`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RepairError::InvalidGraph`] if the IDs have the wrong record
+    /// kinds or the endpoint IDs are identical.
     pub fn new(bond_id: RecordId, start: RecordId, end: RecordId) -> Result<Self, RepairError> {
         if bond_id.kind() != RecordKind::Bond {
             return Err(RepairError::InvalidGraph(
@@ -103,6 +112,11 @@ pub struct DepictionGraph {
 
 impl DepictionGraph {
     /// Create a graph with unique durable identities and validated endpoints.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RepairError::InvalidGraph`] when an identity is repeated, an
+    /// endpoint is missing, or more than one bond joins the same atom pair.
     pub fn new(
         vertices: Vec<DepictionVertex>,
         bonds: Vec<DepictionBond>,
@@ -155,13 +169,11 @@ impl DepictionGraph {
     }
 
     /// Return vertices in durable-identity order.
-    #[must_use]
     pub fn vertices(&self) -> impl ExactSizeIterator<Item = (&RecordId, Point2)> {
         self.vertices.iter().map(|(id, point)| (id, *point))
     }
 
     /// Return bonds in durable-identity order.
-    #[must_use]
     pub fn bonds(&self) -> impl ExactSizeIterator<Item = (&RecordId, &RecordId, &RecordId)> {
         self.bonds
             .iter()
@@ -383,7 +395,6 @@ impl CoordinatePatch {
     ///
     /// Before applying any returned replacement, validate the entire patch
     /// with [`Self::validate_preconditions`] against one current snapshot.
-    #[must_use]
     pub fn replacements(
         &self,
     ) -> impl ExactSizeIterator<Item = (&RecordId, CoordinateReplacement)> {
@@ -398,6 +409,11 @@ impl CoordinatePatch {
     /// validates this method once, then applies every replacement atomically.
     /// Extra current coordinates are accepted; missing or changed patched atoms
     /// fail closed and leave application to the caller's transaction policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first stale atom ID in patch order if a patched atom is
+    /// missing or its coordinates differ from the planned source snapshot.
     pub fn validate_preconditions(
         &self,
         current_coordinates: impl IntoIterator<Item = (RecordId, Point2)>,

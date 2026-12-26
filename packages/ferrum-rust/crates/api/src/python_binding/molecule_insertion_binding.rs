@@ -4,12 +4,7 @@ use ferrum_document::{MoleculeInsertionRequestV1, PreparedDocumentMoleculeV2};
 use pyo3::prelude::*;
 
 /// One immutable, native-handle-free molecule ready for a session transaction.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "MoleculeInsertionV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "MoleculeInsertionV1")]
 pub(crate) struct PyMoleculeInsertionV1 {
     request: MoleculeInsertionRequestV1,
 }

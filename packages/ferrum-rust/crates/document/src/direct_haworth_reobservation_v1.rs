@@ -49,26 +49,32 @@ pub struct ReobservedDirectHaworthV1 {
 }
 
 impl ReobservedDirectHaworthV1 {
+    /// Current frozen document observation used to verify the receipt.
     #[must_use]
     pub fn observation(&self) -> &SessionDocumentObservationV1 {
         &self.observation
     }
+    /// Durable object ID of the directly authored Haworth molecule.
     #[must_use]
     pub fn molecule(&self) -> &DocumentObjectIdV1 {
         &self.molecule
     }
+    /// Document-wide paint position of the molecule root.
     #[must_use]
     pub const fn root_order(&self) -> u32 {
         self.root_order
     }
+    /// Persistent atom IDs in canonical source order.
     #[must_use]
     pub fn atom_identifiers(&self) -> &[PersistentId] {
         &self.atom_identifiers
     }
+    /// Canonical bond facts in source order.
     #[must_use]
     pub fn bond_facts(&self) -> &[ReobservedDirectHaworthBondFactV1] {
         &self.bond_facts
     }
+    /// Authenticated domain depiction reconstructed from the retained molecule.
     #[must_use]
     pub fn authored_depiction(&self) -> &AuthoredDirectGlycosidicHaworthDepictionV1 {
         &self.authored_depiction
@@ -86,22 +92,27 @@ pub struct ReobservedDirectHaworthBondFactV1 {
 }
 
 impl ReobservedDirectHaworthBondFactV1 {
+    /// Persistent identifier of the source bond.
     #[must_use]
     pub fn bond_identifier(&self) -> &PersistentId {
         &self.bond_identifier
     }
+    /// Persistent endpoint IDs in retained start-to-end order.
     #[must_use]
     pub fn endpoints(&self) -> &[PersistentId; 2] {
         &self.endpoints
     }
+    /// Closed CDML depiction token recognized for the bond.
     #[must_use]
     pub const fn token(&self) -> DocumentDirectHaworthBondTokenV1 {
         self.token
     }
+    /// Recognized front or back position when the source bond declares one.
     #[must_use]
     pub const fn haworth_position(&self) -> Option<DocumentHaworthPositionV1> {
         self.haworth_position
     }
+    /// The edge's ring or bridge role in the reconstructed depiction.
     #[must_use]
     pub const fn role(&self) -> DocumentDirectHaworthBondRoleV1 {
         self.role

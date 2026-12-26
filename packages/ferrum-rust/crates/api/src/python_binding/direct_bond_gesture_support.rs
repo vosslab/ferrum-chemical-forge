@@ -41,8 +41,7 @@ create_exception!(
     hash,
     module = "ferrum_chem",
     name = "DirectBondPointerProbeCategory",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(super) enum PyDirectBondPointerProbeCategory {
@@ -61,8 +60,7 @@ pub(super) enum PyDirectBondPointerProbeCategory {
     hash,
     module = "ferrum_chem",
     name = "DirectBondPointerProbeRecovery",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(super) enum PyDirectBondPointerProbeRecovery {
@@ -77,8 +75,7 @@ pub(super) enum PyDirectBondPointerProbeRecovery {
     hash,
     module = "ferrum_chem",
     name = "DirectBondAdmissionCategory",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(super) enum PyDirectBondAdmissionCategory {
@@ -105,8 +102,7 @@ pub(super) enum PyDirectBondAdmissionCategory {
     hash,
     module = "ferrum_chem",
     name = "DirectBondAdmissionRecovery",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(super) enum PyDirectBondAdmissionRecovery {
@@ -121,8 +117,7 @@ pub(super) enum PyDirectBondAdmissionRecovery {
     hash,
     module = "ferrum_chem",
     name = "DirectBondPointerHitState",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(super) enum PyDirectBondPointerHitState {

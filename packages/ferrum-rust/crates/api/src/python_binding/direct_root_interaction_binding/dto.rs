@@ -9,12 +9,7 @@ use crate::{
 use ferrum_document::DocumentObjectIdV1;
 use pyo3::{PyClass, prelude::*, types::PyTuple};
 
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "RenderInteractionBoundsV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "RenderInteractionBoundsV1")]
 #[derive(Clone)]
 pub(super) struct PyBounds {
     #[pyo3(get)]
@@ -26,12 +21,7 @@ pub(super) struct PyBounds {
     #[pyo3(get)]
     pub(super) bottom: f64,
 }
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "RenderInteractionRootV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "RenderInteractionRootV1")]
 pub(super) struct PyRoot {
     #[pyo3(get)]
     pub(super) document_object_id: String,
@@ -42,24 +32,14 @@ pub(super) struct PyRoot {
     #[pyo3(get)]
     pub(super) bounds: PyBounds,
 }
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "RenderInteractionExclusionV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "RenderInteractionExclusionV1")]
 pub(super) struct PyExclusion {
     #[pyo3(get)]
     pub(super) document_object_id: String,
     #[pyo3(get)]
     pub(super) reason: PyExclusionReason,
 }
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "ReactionAuthoringChoiceV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "ReactionAuthoringChoiceV1")]
 pub(super) struct PyReactionChoice {
     #[pyo3(get)]
     pub(super) document_object_id: String,
@@ -74,12 +54,7 @@ pub(super) struct PyReactionChoice {
     #[pyo3(get)]
     pub(super) bounds: PyBounds,
 }
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "ReactionAuthoringExclusionV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "ReactionAuthoringExclusionV1")]
 pub(super) struct PyReactionExclusion {
     #[pyo3(get)]
     pub(super) diagnostic_key: String,
@@ -93,8 +68,7 @@ pub(super) struct PyReactionExclusion {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "ReactionAuthoringObservationV1",
-    skip_from_py_object
+    name = "ReactionAuthoringObservationV1"
 )]
 pub(super) struct PyReactionAuthoringObservation {
     pub(super) choices: Vec<Py<PyReactionChoice>>,
@@ -111,12 +85,7 @@ impl PyReactionAuthoringObservation {
         tuple(py, &self.exclusions)
     }
 }
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "StructureInteractionTargetV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "StructureInteractionTargetV1")]
 pub(super) struct PyStructureTarget {
     #[pyo3(get)]
     pub(super) molecule_object_id: String,
@@ -286,8 +255,7 @@ impl PyPreview {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "RenderInteractionSelectionFactsV1",
-    skip_from_py_object
+    name = "RenderInteractionSelectionFactsV1"
 )]
 pub(super) struct PySelectionFacts {
     pub(super) roots: Vec<Py<PyRoot>>,

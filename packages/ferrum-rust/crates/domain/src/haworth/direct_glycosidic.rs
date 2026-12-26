@@ -77,6 +77,11 @@ impl DirectGlycosidicHaworthTopologyV1 {
     /// The molecule is borrowed only while validation runs. The returned value
     /// owns every selected fact, so it remains an immutable receipt for that
     /// exact graph snapshot rather than a live view of document state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the supplied rings are not disjoint validated rings of
+    /// the current molecule, or the chosen oxygen and bonds do not form the closed bridge.
     pub fn classify(
         molecule: &Molecule,
         rings: [HaworthTopology; 2],

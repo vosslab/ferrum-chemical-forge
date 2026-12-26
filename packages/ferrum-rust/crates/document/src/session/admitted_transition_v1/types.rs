@@ -31,11 +31,13 @@ pub enum TransitionAuthorizationV1 {
 }
 
 impl TransitionAuthorizationV1 {
+    /// Authorize an operation whose contract requires no authoring capability.
     #[must_use]
     pub const fn none() -> Self {
         Self::None
     }
 
+    /// Transfer the one-use capability required by a semantic operation.
     #[must_use]
     pub fn authoring_capability(capability: AuthoringCapabilityV1) -> Self {
         Self::AuthoringCapability(capability)

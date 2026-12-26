@@ -1,15 +1,154 @@
 {
   "$defs": {
+    "ArrowSource": {
+      "description": "Starting anchor of a curved electron arrow.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Start at an atom or an electron-pair mark on it.",
+          "properties": {
+            "atom": {
+              "$ref": "#/$defs/AtomId",
+              "description": "Atom bearing the source."
+            },
+            "kind": {
+              "const": "atom",
+              "type": "string"
+            },
+            "mark": {
+              "description": "Local electron-pair mark ID, when the arrow starts at a specific mark.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "atom"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Start at an existing bond.",
+          "properties": {
+            "bond": {
+              "$ref": "#/$defs/BondRef",
+              "description": "Bond supplying the electron pair."
+            },
+            "kind": {
+              "const": "bond",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "bond"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ArrowTarget": {
+      "description": "Ending anchor of a curved electron arrow.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "End at an atom.",
+          "properties": {
+            "atom": {
+              "$ref": "#/$defs/AtomId",
+              "description": "Atom receiving the electron pair."
+            },
+            "kind": {
+              "const": "atom",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "atom"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "End at an existing bond.",
+          "properties": {
+            "bond": {
+              "$ref": "#/$defs/BondRef",
+              "description": "Bond receiving the electron pair."
+            },
+            "kind": {
+              "const": "bond",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "bond"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "End between two atoms whose bond forms during this step.",
+          "properties": {
+            "bond": {
+              "$ref": "#/$defs/BondRef",
+              "description": "Atom pair that receives the electron pair."
+            },
+            "kind": {
+              "const": "forming_bond",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "bond"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AtomId": {
+      "description": "Stable atom identity in the form `molecule_id/atom_id`.",
+      "type": "string"
+    },
+    "BondRef": {
+      "additionalProperties": false,
+      "description": "The two atom identities of an undirected bond. Selectors accept either order.",
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/AtomId",
+          "description": "One atom of the bond."
+        },
+        "b": {
+          "$ref": "#/$defs/AtomId",
+          "description": "The other atom of the bond."
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "type": "object"
+    },
     "CatalogCategorySummaryV1": {
       "additionalProperties": false,
+      "description": "Stable grouping and ordering facts for one catalog category.",
       "properties": {
         "id": {
+          "description": "Stable category identifier usable in a catalog filter.",
           "type": "string"
         },
         "name": {
+          "description": "Catalog-authored display name of the category.",
           "type": "string"
         },
         "order": {
+          "description": "Catalog-authored ordering key for display.",
           "format": "uint16",
           "maximum": 65535,
           "minimum": 0,
@@ -28,19 +167,24 @@
       "description": "Immutable, provenance-safe catalog entry facts. This DTO deliberately has\nno template source, CDML, filesystem location, or presentation asset.",
       "properties": {
         "category": {
-          "$ref": "#/$defs/CatalogCategorySummaryV1"
+          "$ref": "#/$defs/CatalogCategorySummaryV1",
+          "description": "Category that groups this entry in the catalog."
         },
         "family": {
-          "$ref": "#/$defs/ProtocolCatalogFamilyV1"
+          "$ref": "#/$defs/ProtocolCatalogFamilyV1",
+          "description": "Catalog family that owns this entry."
         },
         "id": {
+          "description": "Stable identifier to supply to a catalog insertion request.",
           "type": "string"
         },
         "name": {
+          "description": "Catalog-authored display label for the entry.",
           "type": "string"
         },
         "provenance": {
-          "$ref": "#/$defs/CatalogProvenanceSummaryV1"
+          "$ref": "#/$defs/CatalogProvenanceSummaryV1",
+          "description": "Source and license facts safe to publish with the entry."
         }
       },
       "required": [
@@ -57,10 +201,12 @@
       "description": "Typed refusal facts for `catalog.insert.v1`.",
       "properties": {
         "category": {
-          "$ref": "#/$defs/ProtocolCatalogPlacementCategoryV1"
+          "$ref": "#/$defs/ProtocolCatalogPlacementCategoryV1",
+          "description": "Reason the template could not be placed."
         },
         "recovery": {
-          "$ref": "#/$defs/ProtocolCatalogPlacementRecoveryV1"
+          "$ref": "#/$defs/ProtocolCatalogPlacementRecoveryV1",
+          "description": "Protocol-defined response to the placement refusal."
         }
       },
       "required": [
@@ -71,14 +217,18 @@
     },
     "CatalogProvenanceSummaryV1": {
       "additionalProperties": false,
+      "description": "Published source and licensing facts for a shipped template entry.",
       "properties": {
         "license_spdx": {
+          "description": "SPDX expression for the source license.",
           "type": "string"
         },
         "source_id": {
+          "description": "Catalog-owned identifier for the published source.",
           "type": "string"
         },
         "source_kind": {
+          "description": "Classification of the source from which the entry was authored.",
           "type": "string"
         }
       },
@@ -223,10 +373,12 @@
       "description": "Closed public recovery facts for compact-group attachment refusals.",
       "properties": {
         "category": {
-          "$ref": "#/$defs/ProtocolCompactGroupAttachmentCategoryV1"
+          "$ref": "#/$defs/ProtocolCompactGroupAttachmentCategoryV1",
+          "description": "Reason the attempted attachment did not commit."
         },
         "recovery": {
-          "$ref": "#/$defs/ProtocolCompactGroupAttachmentRecoveryV1"
+          "$ref": "#/$defs/ProtocolCompactGroupAttachmentRecoveryV1",
+          "description": "Protocol-defined response to the refusal."
         }
       },
       "required": [
@@ -240,10 +392,12 @@
       "description": "Closed public recovery facts for compact-group materialization refusals.",
       "properties": {
         "category": {
-          "$ref": "#/$defs/ProtocolCompactGroupMaterializationCategoryV1"
+          "$ref": "#/$defs/ProtocolCompactGroupMaterializationCategoryV1",
+          "description": "Reason the group replacement did not commit."
         },
         "recovery": {
-          "$ref": "#/$defs/ProtocolCompactGroupMaterializationRecoveryV1"
+          "$ref": "#/$defs/ProtocolCompactGroupMaterializationRecoveryV1",
+          "description": "Action the caller can take in response to that reason."
         }
       },
       "required": [
@@ -256,8 +410,10 @@
       "description": "Completed V1 oxidation observation for one fenced durable atom selection.",
       "oneOf": [
         {
+          "description": "The selected atom has an oxidation number under the stated convention.",
           "properties": {
             "oxidation_number": {
+              "description": "Signed oxidation number calculated for the selected atom.",
               "format": "int16",
               "maximum": 32767,
               "minimum": -32768,
@@ -275,13 +431,15 @@
           "type": "object"
         },
         {
+          "description": "The root could not produce a supported oxidation observation.",
           "properties": {
             "status": {
               "const": "unavailable",
               "type": "string"
             },
             "unavailable_reason": {
-              "$ref": "#/$defs/DocumentAtomOxidationUnavailableReasonV1"
+              "$ref": "#/$defs/DocumentAtomOxidationUnavailableReasonV1",
+              "description": "Profile or invariant that prevents reporting an oxidation number."
             }
           },
           "required": [
@@ -293,26 +451,33 @@
       ],
       "properties": {
         "atom_id": {
+          "description": "Durable ID of the observed atom.",
           "type": "string"
         },
         "convention": {
+          "description": "Identifier of the convention used to assign oxidation state.",
           "type": "string"
         },
         "document_paint_order": {
+          "description": "Position of the owning root in the document's paint order.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
         },
         "molecule_id": {
+          "description": "Durable ID of the root molecule that owns the observed atom.",
           "type": "string"
         },
         "schema": {
+          "description": "Versioned identifier for the oxidation observation.",
           "type": "string"
         },
         "source_digest_hex": {
+          "description": "Verified lowercase hexadecimal digest of the observed snapshot.",
           "type": "string"
         },
         "source_revision": {
+          "description": "Revision of the snapshot used to observe the atom.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -335,12 +500,15 @@
       "description": "Stateless selected-atom oxidation observation over one fenced document snapshot.",
       "properties": {
         "atom_id": {
+          "description": "Durable ID of the atom within the selected root.",
           "type": "string"
         },
         "document": {
-          "$ref": "#/$defs/DocumentSnapshotRequestV1"
+          "$ref": "#/$defs/DocumentSnapshotRequestV1",
+          "description": "Fenced source snapshot containing the requested atom."
         },
         "molecule_id": {
+          "description": "Durable ID of the direct molecule that owns the atom.",
           "type": "string"
         }
       },
@@ -353,30 +521,75 @@
     },
     "DocumentAtomOxidationUnavailableReasonV1": {
       "description": "Closed root-profile reasons for a completed unavailable observation.",
-      "enum": [
-        "element_outside_profile",
-        "formal_charge_unavailable",
-        "hydrogen_topology_unsupported",
-        "aromaticity_unsupported",
-        "radical_unsupported",
-        "bond_order_unavailable",
-        "bond_order_unsupported",
-        "non_atom_vertex_unsupported",
-        "coordination_or_delocalization_unsupported",
-        "component_invariant_failed",
-        "arithmetic_overflow"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "element_outside_profile",
+          "description": "An element in the root is outside the oxidation profile.",
+          "type": "string"
+        },
+        {
+          "const": "formal_charge_unavailable",
+          "description": "A required atom formal charge could not be established.",
+          "type": "string"
+        },
+        {
+          "const": "hydrogen_topology_unsupported",
+          "description": "Hydrogen representation does not meet the oxidation profile.",
+          "type": "string"
+        },
+        {
+          "const": "aromaticity_unsupported",
+          "description": "The root has aromatic topology outside the profile.",
+          "type": "string"
+        },
+        {
+          "const": "radical_unsupported",
+          "description": "The profile excludes the root's radical representation.",
+          "type": "string"
+        },
+        {
+          "const": "bond_order_unavailable",
+          "description": "A required bond order could not be established.",
+          "type": "string"
+        },
+        {
+          "const": "bond_order_unsupported",
+          "description": "The root contains an order outside the supported bond vocabulary.",
+          "type": "string"
+        },
+        {
+          "const": "non_atom_vertex_unsupported",
+          "description": "The root contains a vertex without supported atom semantics.",
+          "type": "string"
+        },
+        {
+          "const": "coordination_or_delocalization_unsupported",
+          "description": "The profile excludes the root's coordination or delocalized bonding.",
+          "type": "string"
+        },
+        {
+          "const": "component_invariant_failed",
+          "description": "The calculated component failed an oxidation invariant.",
+          "type": "string"
+        },
+        {
+          "const": "arithmetic_overflow",
+          "description": "The calculation exceeded its integer range.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentCompactGroupAttachmentReleaseV1": {
       "additionalProperties": false,
       "description": "Finite pointer-release direction supplied to the document-owned attachment authority.",
       "properties": {
         "x": {
+          "description": "Horizontal release position in document coordinates.",
           "format": "double",
           "type": "number"
         },
         "y": {
+          "description": "Vertical release position in document coordinates.",
           "format": "double",
           "type": "number"
         }
@@ -392,30 +605,39 @@
       "description": "Committed attachment facts. Candidate geometry and release intent remain private.",
       "properties": {
         "anchor_atom_id": {
+          "description": "Durable ID of the atom bonded to the group.",
           "type": "string"
         },
         "catalog_key": {
-          "$ref": "#/$defs/ProtocolCompactGroupCatalogKeyV1"
+          "$ref": "#/$defs/ProtocolCompactGroupCatalogKeyV1",
+          "description": "Catalog identity of the attached group."
         },
         "compact_group_id": {
+          "description": "Durable ID assigned to the attached group.",
           "type": "string"
         },
         "document": {
+          "description": "Complete committed CDML after attachment.",
           "type": "string"
         },
         "document_fence": {
-          "$ref": "#/$defs/DocumentRequestFenceV1"
+          "$ref": "#/$defs/DocumentRequestFenceV1",
+          "description": "Portable fence for subsequent requests using the committed CDML."
         },
         "molecule_id": {
+          "description": "Durable ID of the molecule that received the group.",
           "type": "string"
         },
         "schema": {
+          "description": "Versioned identifier for this attachment receipt.",
           "type": "string"
         },
         "source_digest_hex": {
+          "description": "Verified lowercase hexadecimal digest of the input document.",
           "type": "string"
         },
         "source_revision": {
+          "description": "Revision of the input document before attachment.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -439,12 +661,15 @@
       "description": "Stateless request to materialize one attached compact group from a fenced snapshot.",
       "properties": {
         "compact_group_id": {
+          "description": "Durable ID of the group to replace with explicit atoms and bonds.",
           "type": "string"
         },
         "document": {
-          "$ref": "#/$defs/DocumentSnapshotRequestV1"
+          "$ref": "#/$defs/DocumentSnapshotRequestV1",
+          "description": "Fenced source snapshot containing the attached group."
         },
         "molecule_id": {
+          "description": "Durable ID of the root molecule that owns the attachment.",
           "type": "string"
         }
       },
@@ -460,27 +685,35 @@
       "description": "Committed compact-group replacement facts. Preparation state remains session-private.",
       "properties": {
         "compact_group_id": {
+          "description": "Former durable ID of the group that was replaced.",
           "type": "string"
         },
         "document": {
+          "description": "Complete committed CDML after replacement.",
           "type": "string"
         },
         "document_fence": {
-          "$ref": "#/$defs/DocumentRequestFenceV1"
+          "$ref": "#/$defs/DocumentRequestFenceV1",
+          "description": "Portable fence for the returned committed CDML."
         },
         "molecule_id": {
+          "description": "Durable ID of the direct molecule root changed by replacement.",
           "type": "string"
         },
         "replacement_focus_atom_id": {
+          "description": "Durable ID of the replacement atom offered as the focus target.",
           "type": "string"
         },
         "schema": {
+          "description": "Versioned identifier for the materialization receipt.",
           "type": "string"
         },
         "source_digest_hex": {
+          "description": "Verified lowercase hexadecimal digest of the input document.",
           "type": "string"
         },
         "source_revision": {
+          "description": "Revision of the input document before replacement.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -503,12 +736,14 @@
       "description": "Closed loss facts for the public interchange-import summary.",
       "properties": {
         "dropped_categories": {
+          "description": "Source information classes intentionally dropped by the import profile.",
           "items": {
             "$ref": "#/$defs/DocumentInterchangeLossCategoryV1"
           },
           "type": "array"
         },
         "source_identifiers_reallocated": {
+          "description": "Whether the new document allocated durable IDs for imported objects.",
           "type": "boolean"
         }
       },
@@ -523,39 +758,48 @@
       "description": "Bounded protocol-owned facts for one fixed-target interchange import.",
       "properties": {
         "atom_count": {
+          "description": "Total atoms across all imported molecular roots.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
         },
         "bond_count": {
+          "description": "Total bonds across all imported molecular roots.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
         },
         "document_digest_hex": {
+          "description": "Lowercase hexadecimal digest of the resulting document snapshot.",
           "type": "string"
         },
         "document_revision": {
+          "description": "Revision of the newly created document.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "format_id": {
+          "description": "Canonical interchange format selected by the resolver.",
           "type": "string"
         },
         "imported_record_count": {
+          "description": "Number of source records imported as molecular roots.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
         },
         "loss_report": {
-          "$ref": "#/$defs/DocumentInterchangeImportLossReportV1"
+          "$ref": "#/$defs/DocumentInterchangeImportLossReportV1",
+          "description": "Disclosed identity reallocation and categories omitted by the profile."
         },
         "profile_id": {
+          "description": "Exact profile used to import the source records.",
           "type": "string"
         },
         "provenance": {
-          "$ref": "#/$defs/DocumentInterchangeProvenanceV1"
+          "$ref": "#/$defs/DocumentInterchangeProvenanceV1",
+          "description": "Safe format, profile, and source-transport facts."
         }
       },
       "required": [
@@ -573,24 +817,34 @@
     },
     "DocumentInterchangeLossCategoryV1": {
       "description": "A semantic category intentionally not retained by an import profile.",
-      "enum": [
-        "lexical_syntax",
-        "document_view_metadata"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "lexical_syntax",
+          "description": "Original syntax and lexical presentation of the interchange text.",
+          "type": "string"
+        },
+        {
+          "const": "document_view_metadata",
+          "description": "Source display or document-level view settings.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentInterchangeProvenanceV1": {
       "additionalProperties": false,
       "description": "Provenance facts that cannot disclose a path, source identifier, title, property, or bytes.",
       "properties": {
         "format_id": {
+          "description": "Canonical interchange format selected by the resolver.",
           "type": "string"
         },
         "profile_id": {
+          "description": "Exact import profile used to admit the source.",
           "type": "string"
         },
         "source_kind": {
-          "$ref": "#/$defs/DocumentInterchangeSourceKindV1"
+          "$ref": "#/$defs/DocumentInterchangeSourceKindV1",
+          "description": "Transport class through which the source arrived."
         }
       },
       "required": [
@@ -602,18 +856,30 @@
     },
     "DocumentInterchangeSourceKindV1": {
       "description": "Provenance-safe origin class for one interchange source.",
-      "enum": [
-        "request_text",
-        "regular_file",
-        "standard_input"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "request_text",
+          "description": "UTF-8 provided in an operation request.",
+          "type": "string"
+        },
+        {
+          "const": "regular_file",
+          "description": "Source read through the local regular-file transport.",
+          "type": "string"
+        },
+        {
+          "const": "standard_input",
+          "description": "Source read from the invoking process's standard input.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentMoleculeDiagnosticRecordSummaryV1": {
       "additionalProperties": false,
       "description": "One authenticated selected direct root and its bounded findings.",
       "properties": {
         "document_paint_order": {
+          "description": "Position of the root in the document's paint order.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -626,6 +892,7 @@
           "type": "array"
         },
         "molecule_id": {
+          "description": "Durable identifier of the checked direct molecule root.",
           "type": "string"
         }
       },
@@ -641,12 +908,15 @@
       "description": "One request-owned source snapshot for structure diagnostics.\n\n`revision` is preserved as the initiating document's source fence. The\ndetached executor verifies `digest_hex` against `cdml` before it evaluates\nany selected root.",
       "properties": {
         "cdml": {
+          "description": "Complete CDML captured from the initiating document.",
           "type": "string"
         },
         "digest_hex": {
+          "description": "Expected lowercase hexadecimal digest of the captured CDML.",
           "type": "string"
         },
         "revision": {
+          "description": "Source revision echoed for delivery to the initiating document.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -671,12 +941,15 @@
           "type": "array"
         },
         "schema": {
+          "description": "Versioned identifier of this diagnostic receipt.",
           "type": "string"
         },
         "source_digest_hex": {
+          "description": "Verified lowercase hexadecimal digest of the checked source.",
           "type": "string"
         },
         "source_revision": {
+          "description": "Revision of the initiating snapshot supplied by the caller.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -691,26 +964,56 @@
       "type": "object"
     },
     "DocumentMoleculeExportFormatV1": {
-      "enum": [
-        "molfile_v2000",
-        "molfile_v3000",
-        "sdf_v2000",
-        "sdf_v3000",
-        "canonical_smiles",
-        "inchi_standard",
-        "inchi_fixed_hydrogen"
-      ],
-      "type": "string"
+      "description": "Closed serialized output formats for an individually selected molecule.",
+      "oneOf": [
+        {
+          "const": "molfile_v2000",
+          "description": "MDL Molfile with a V2000 connection table.",
+          "type": "string"
+        },
+        {
+          "const": "molfile_v3000",
+          "description": "MDL Molfile with a V3000 connection table.",
+          "type": "string"
+        },
+        {
+          "const": "sdf_v2000",
+          "description": "Single SDF record with a V2000 connection table.",
+          "type": "string"
+        },
+        {
+          "const": "sdf_v3000",
+          "description": "Single SDF record with a V3000 connection table.",
+          "type": "string"
+        },
+        {
+          "const": "canonical_smiles",
+          "description": "Canonical SMILES generated by the chemistry runtime.",
+          "type": "string"
+        },
+        {
+          "const": "inchi_standard",
+          "description": "Standard InChI generated from the selected molecule.",
+          "type": "string"
+        },
+        {
+          "const": "inchi_fixed_hydrogen",
+          "description": "InChI using the fixed-hydrogen option.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentMoleculeExportRefusalV1": {
       "additionalProperties": false,
       "description": "Typed refusal facts for `document.molecule.export.v1`.\n\nConsumers must branch on this closed fact rather than the diagnostic\nmessage or an implementation-specific document/chemistry error.",
       "properties": {
         "category": {
-          "$ref": "#/$defs/ProtocolDocumentMoleculeExportCategoryV1"
+          "$ref": "#/$defs/ProtocolDocumentMoleculeExportCategoryV1",
+          "description": "Closed reason that the requested molecule export failed."
         },
         "recovery": {
-          "$ref": "#/$defs/ProtocolDocumentMoleculeExportRecoveryV1"
+          "$ref": "#/$defs/ProtocolDocumentMoleculeExportRecoveryV1",
+          "description": "Protocol-defined action available to the caller."
         }
       },
       "required": [
@@ -721,14 +1024,18 @@
     },
     "DocumentMoleculeExportRequestV1": {
       "additionalProperties": false,
+      "description": "Read-only export of one direct molecule from a fenced CDML snapshot.",
       "properties": {
         "document": {
-          "$ref": "#/$defs/DocumentSnapshotRequestV1"
+          "$ref": "#/$defs/DocumentSnapshotRequestV1",
+          "description": "Fenced source document containing the export target."
         },
         "format": {
-          "$ref": "#/$defs/DocumentMoleculeExportFormatV1"
+          "$ref": "#/$defs/DocumentMoleculeExportFormatV1",
+          "description": "Serialization profile for the exported text."
         },
         "molecule_id": {
+          "description": "Durable ID of the direct molecule root to export.",
           "type": "string"
         }
       },
@@ -741,22 +1048,28 @@
     },
     "DocumentMoleculeExportResultV1": {
       "additionalProperties": false,
+      "description": "Complete serialized molecule and the source fence that authenticates it.",
       "properties": {
         "format": {
-          "$ref": "#/$defs/DocumentMoleculeExportFormatV1"
+          "$ref": "#/$defs/DocumentMoleculeExportFormatV1",
+          "description": "Serialization profile used for the output."
         },
         "molecule_id": {
+          "description": "Durable ID of the exported direct molecule.",
           "type": "string"
         },
         "source_digest_hex": {
+          "description": "Verified lowercase hexadecimal digest of the export source.",
           "type": "string"
         },
         "source_revision": {
+          "description": "Revision of the source snapshot admitted for export.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "text": {
+          "description": "Complete text of the requested molecule export.",
           "type": "string"
         }
       },
@@ -774,12 +1087,15 @@
       "description": "Stateless renderer-safe hydrogen materialization request over one fenced root.",
       "properties": {
         "anchor_atom_id": {
+          "description": "Durable atom ID used to anchor the operation within that root.",
           "type": "string"
         },
         "document": {
-          "$ref": "#/$defs/DocumentSnapshotRequestV1"
+          "$ref": "#/$defs/DocumentSnapshotRequestV1",
+          "description": "Fenced source snapshot to materialize."
         },
         "molecule_id": {
+          "description": "Durable ID of the direct molecule root to materialize.",
           "type": "string"
         }
       },
@@ -794,17 +1110,21 @@
       "description": "Completed V1 materialization for one fenced durable root and anchor.",
       "oneOf": [
         {
+          "description": "Hydrogen atoms were added and the resulting document was committed.",
           "properties": {
             "added_hydrogen_count": {
+              "description": "Number of explicit hydrogen atoms created by the operation.",
               "format": "uint32",
               "minimum": 0,
               "type": "integer"
             },
             "document": {
+              "description": "Complete committed CDML with the added atoms and bonds.",
               "type": "string"
             },
             "document_fence": {
-              "$ref": "#/$defs/DocumentRequestFenceV1"
+              "$ref": "#/$defs/DocumentRequestFenceV1",
+              "description": "Portable fence for the committed CDML."
             },
             "status": {
               "const": "applied",
@@ -820,17 +1140,21 @@
           "type": "object"
         },
         {
+          "description": "The root required no hydrogen additions and the document was unchanged.",
           "properties": {
             "added_hydrogen_count": {
+              "description": "Zero for an unchanged root.",
               "format": "uint32",
               "minimum": 0,
               "type": "integer"
             },
             "document": {
+              "description": "Complete unchanged CDML from the admitted snapshot.",
               "type": "string"
             },
             "document_fence": {
-              "$ref": "#/$defs/DocumentRequestFenceV1"
+              "$ref": "#/$defs/DocumentRequestFenceV1",
+              "description": "Portable fence for the unchanged CDML."
             },
             "status": {
               "const": "no_op",
@@ -846,13 +1170,15 @@
           "type": "object"
         },
         {
+          "description": "Materialization was declined before commit.",
           "properties": {
             "status": {
               "const": "unavailable",
               "type": "string"
             },
             "unavailable_reason": {
-              "$ref": "#/$defs/DocumentMoleculeHydrogenMaterializationUnavailableReasonV1"
+              "$ref": "#/$defs/DocumentMoleculeHydrogenMaterializationUnavailableReasonV1",
+              "description": "Profile, resource, or preparation condition that prevented materialization."
             }
           },
           "required": [
@@ -864,18 +1190,23 @@
       ],
       "properties": {
         "anchor_atom_id": {
+          "description": "Durable ID of the atom used to anchor the operation.",
           "type": "string"
         },
         "molecule_id": {
+          "description": "Durable ID of the direct molecule selected for materialization.",
           "type": "string"
         },
         "schema": {
+          "description": "Versioned identifier for the hydrogen materialization receipt.",
           "type": "string"
         },
         "source_digest_hex": {
+          "description": "Verified lowercase hexadecimal digest of the submitted snapshot.",
           "type": "string"
         },
         "source_revision": {
+          "description": "Revision of the submitted snapshot before materialization.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -893,37 +1224,89 @@
     },
     "DocumentMoleculeHydrogenMaterializationUnavailableReasonV1": {
       "description": "Closed source-profile reasons for a completed unavailable materialization.",
-      "enum": [
-        "element_outside_profile",
-        "nonzero_formal_charge",
-        "nonzero_explicit_hydrogens",
-        "unsupported_bond_or_radical",
-        "existing_hydrogen_topology",
-        "valence_exceeded",
-        "unsupported_document",
-        "resource_limit",
-        "unrenderable_candidate",
-        "oxidation_postcondition",
-        "render_preparation"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "element_outside_profile",
+          "description": "The root contains an element outside the materialization profile.",
+          "type": "string"
+        },
+        {
+          "const": "nonzero_formal_charge",
+          "description": "The materialization profile excludes charged atoms.",
+          "type": "string"
+        },
+        {
+          "const": "nonzero_explicit_hydrogens",
+          "description": "An atom already carries a nonzero authored explicit-hydrogen count.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported_bond_or_radical",
+          "description": "A bond or radical fact lies outside the materialization profile.",
+          "type": "string"
+        },
+        {
+          "const": "existing_hydrogen_topology",
+          "description": "The source root already contains hydrogen topology that this operation cannot extend.",
+          "type": "string"
+        },
+        {
+          "const": "valence_exceeded",
+          "description": "The supported neutral valence is exceeded by existing bonds.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported_document",
+          "description": "The source document is outside the materialization profile.",
+          "type": "string"
+        },
+        {
+          "const": "resource_limit",
+          "description": "The requested operation would exceed a bounded resource budget.",
+          "type": "string"
+        },
+        {
+          "const": "unrenderable_candidate",
+          "description": "Ferrum could not produce renderable document geometry for the candidate.",
+          "type": "string"
+        },
+        {
+          "const": "oxidation_postcondition",
+          "description": "The candidate could not preserve the required oxidation facts.",
+          "type": "string"
+        },
+        {
+          "const": "render_preparation",
+          "description": "The renderer declined the prepared document transition.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentMoleculeReportAggregateOmissionReasonSummaryV1": {
       "description": "Closed reasons that a molecule-report aggregate is unavailable.",
-      "enum": [
-        "fewer_than_two_selected",
-        "incomplete_record_composition"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "fewer_than_two_selected",
+          "description": "The selection does not include two or more roots.",
+          "type": "string"
+        },
+        {
+          "const": "incomplete_record_composition",
+          "description": "At least one selected root lacks complete composition facts.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentMoleculeReportAggregateOutcomeSummaryV1": {
       "description": "The all-or-none aggregate result for one molecule report.\n\nThis tagged DTO makes a complete composition and an omission reason mutually\nexclusive at both the Rust and JSON protocol boundaries.",
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "All selected roots contributed to a single complete composition.",
           "properties": {
             "composition": {
-              "$ref": "#/$defs/DocumentMoleculeReportCompositionSummaryV1"
+              "$ref": "#/$defs/DocumentMoleculeReportCompositionSummaryV1",
+              "description": "Aggregate composition of the entire selection."
             },
             "kind": {
               "const": "complete",
@@ -938,16 +1321,19 @@
         },
         {
           "additionalProperties": false,
+          "description": "A complete aggregate cannot be published for this selection.",
           "properties": {
             "kind": {
               "const": "omitted",
               "type": "string"
             },
             "reason": {
-              "$ref": "#/$defs/DocumentMoleculeReportAggregateOmissionReasonSummaryV1"
+              "$ref": "#/$defs/DocumentMoleculeReportAggregateOmissionReasonSummaryV1",
+              "description": "Condition that prevented a complete aggregate."
             },
             "recovery": {
-              "$ref": "#/$defs/DocumentMoleculeReportFindingRecoverySummaryV1"
+              "$ref": "#/$defs/DocumentMoleculeReportFindingRecoverySummaryV1",
+              "description": "Stable action the caller can take in response to the omission."
             }
           },
           "required": [
@@ -964,15 +1350,18 @@
       "description": "One isotope-aware elemental contribution to a complete composition receipt.",
       "properties": {
         "atom_count": {
+          "description": "Number of atoms of this element and isotope class.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "average_mass_contribution_da": {
+          "description": "Contribution of this entry to average molecular weight in daltons.",
           "format": "double",
           "type": "number"
         },
         "isotope": {
+          "description": "Mass number of an explicitly identified isotope, if present.",
           "format": "uint16",
           "maximum": 65535,
           "minimum": 0,
@@ -982,10 +1371,12 @@
           ]
         },
         "mass_percentage": {
+          "description": "Percentage of the complete average molecular weight contributed by this entry.",
           "format": "double",
           "type": "number"
         },
         "symbol": {
+          "description": "Chemical symbol of this element.",
           "type": "string"
         }
       },
@@ -1002,6 +1393,7 @@
       "description": "One all-or-none, finite composition receipt mapped from an authenticated\nchemistry result. No graph, CDML, toolkit, or runtime capability is exposed.",
       "properties": {
         "average_molecular_weight_da": {
+          "description": "Average molecular weight in daltons.",
           "format": "double",
           "type": "number"
         },
@@ -1013,13 +1405,16 @@
           "type": "array"
         },
         "formula": {
+          "description": "Canonical molecular formula, including isotope distinctions.",
           "type": "string"
         },
         "monoisotopic_mass_da": {
+          "description": "Monoisotopic mass in daltons.",
           "format": "double",
           "type": "number"
         },
         "net_formal_charge": {
+          "description": "Sum of formal charges in elementary-charge units.",
           "format": "int64",
           "type": "integer"
         }
@@ -1038,19 +1433,23 @@
       "description": "One tetrahedral wedge/hash drawing fact with its authored endpoint direction.",
       "properties": {
         "bond_index": {
+          "description": "Source graph index of the depicted bond.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         },
         "end": {
+          "description": "Source atom index at the authored end of the directed bond.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         },
         "presentation": {
-          "$ref": "#/$defs/DocumentMoleculeReportDirectedBondPresentationSummaryV1"
+          "$ref": "#/$defs/DocumentMoleculeReportDirectedBondPresentationSummaryV1",
+          "description": "Wedge or hash style of the directed bond."
         },
         "start": {
+          "description": "Source atom index at the authored start of the directed bond.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
@@ -1066,36 +1465,53 @@
     },
     "DocumentMoleculeReportDirectedBondPresentationSummaryV1": {
       "description": "Closed wedge/hash drawing vocabulary.",
-      "enum": [
-        "solid_wedge",
-        "hashed_wedge"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "solid_wedge",
+          "description": "Solid wedge depiction.",
+          "type": "string"
+        },
+        {
+          "const": "hashed_wedge",
+          "description": "Hashed wedge depiction.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentMoleculeReportDoubleBondCarrierMarkKindSummaryV1": {
       "description": "Closed E/Z carrier-mark vocabulary.",
-      "enum": [
-        "up",
-        "down"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "up",
+          "description": "Up directional mark in source bond orientation.",
+          "type": "string"
+        },
+        {
+          "const": "down",
+          "description": "Down directional mark in source bond orientation.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentMoleculeReportDoubleBondCarrierMarkSummaryV1": {
       "additionalProperties": false,
       "description": "One E/Z directional carrier drawing fact.",
       "properties": {
         "carrier_bond_index": {
+          "description": "Source graph index of the adjacent bond carrying the directional mark.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         },
         "double_bond_index": {
+          "description": "Source graph index of the double bond whose configuration is depicted.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         },
         "mark": {
-          "$ref": "#/$defs/DocumentMoleculeReportDoubleBondCarrierMarkKindSummaryV1"
+          "$ref": "#/$defs/DocumentMoleculeReportDoubleBondCarrierMarkKindSummaryV1",
+          "description": "Direction of the authored carrier mark."
         }
       },
       "required": [
@@ -1107,30 +1523,41 @@
     },
     "DocumentMoleculeReportDoubleBondConfigurationSummaryV1": {
       "description": "Closed E/Z configuration vocabulary.",
-      "enum": [
-        "e",
-        "z"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "e",
+          "description": "Opposite-side (E) configuration.",
+          "type": "string"
+        },
+        {
+          "const": "z",
+          "description": "Same-side (Z) configuration.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentMoleculeReportDoubleBondStereoSummaryV1": {
       "additionalProperties": false,
       "description": "One E/Z double-bond source descriptor.",
       "properties": {
         "bond_index": {
+          "description": "Source graph index of the configured double bond.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         },
         "configuration": {
-          "$ref": "#/$defs/DocumentMoleculeReportDoubleBondConfigurationSummaryV1"
+          "$ref": "#/$defs/DocumentMoleculeReportDoubleBondConfigurationSummaryV1",
+          "description": "E or Z configuration relative to the cited ligands."
         },
         "end_ligand": {
+          "description": "Source graph atom index of the ligand at the bond's end.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         },
         "start_ligand": {
+          "description": "Source graph atom index of the ligand at the bond's start.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
@@ -1146,13 +1573,16 @@
     },
     "DocumentMoleculeReportElementCountSummaryV1": {
       "additionalProperties": false,
+      "description": "Count of one element as authored in a document molecule.",
       "properties": {
         "atom_count": {
+          "description": "Number of authored atoms with that symbol.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         },
         "symbol": {
+          "description": "Chemical symbol in the authored element tally.",
           "type": "string"
         }
       },
@@ -1164,30 +1594,90 @@
     },
     "DocumentMoleculeReportFindingCodeSummaryV1": {
       "description": "Closed code vocabulary for one molecule-report finding.",
-      "enum": [
-        "text_atom_present",
-        "unexpanded_group_present",
-        "zero_order_bond",
-        "composition_unavailable",
-        "unsupported_vertex",
-        "missing_element",
-        "invalid_element",
-        "unsupported_atom_fact",
-        "unsupported_bond_endpoint",
-        "unsupported_bond_style",
-        "unsupported_bond_order",
-        "inconsistent_aromaticity",
-        "neutral_capacity_not_checked",
-        "neutral_capacity_exceeded",
-        "identifier_unavailable"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "text_atom_present",
+          "description": "A vertex is authored as a text atom.",
+          "type": "string"
+        },
+        {
+          "const": "unexpanded_group_present",
+          "description": "A compact group has yet to be materialized.",
+          "type": "string"
+        },
+        {
+          "const": "zero_order_bond",
+          "description": "The authored root includes a zero-order bond.",
+          "type": "string"
+        },
+        {
+          "const": "composition_unavailable",
+          "description": "The selected root cannot publish a complete composition.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported_vertex",
+          "description": "The authored vertex kind is outside the analyzed profile.",
+          "type": "string"
+        },
+        {
+          "const": "missing_element",
+          "description": "The report requires an element at a vertex that lacks one.",
+          "type": "string"
+        },
+        {
+          "const": "invalid_element",
+          "description": "The supplied element fact is invalid for the report.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported_atom_fact",
+          "description": "An atom property is outside the analyzed profile.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported_bond_endpoint",
+          "description": "A bond endpoint cannot be represented in the analyzed profile.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported_bond_style",
+          "description": "An authored bond presentation is outside the analyzed profile.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported_bond_order",
+          "description": "An authored bond order is outside the analyzed profile.",
+          "type": "string"
+        },
+        {
+          "const": "inconsistent_aromaticity",
+          "description": "The source's aromatic atom and bond facts are inconsistent.",
+          "type": "string"
+        },
+        {
+          "const": "neutral_capacity_not_checked",
+          "description": "The source representation prevented a neutral bond-capacity check.",
+          "type": "string"
+        },
+        {
+          "const": "neutral_capacity_exceeded",
+          "description": "The checked bonding exceeds an atom's neutral bond capacity.",
+          "type": "string"
+        },
+        {
+          "const": "identifier_unavailable",
+          "description": "The selected root cannot publish a complete canonical identifier bundle.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentMoleculeReportFindingLocationSummaryV1": {
       "description": "Closed location vocabulary for one authenticated molecule-report finding.",
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "Finding attached to the selected molecule root as a whole.",
           "properties": {
             "kind": {
               "const": "root",
@@ -1201,8 +1691,10 @@
         },
         {
           "additionalProperties": false,
+          "description": "Finding attached to a durable atom ID.",
           "properties": {
             "identifier": {
+              "description": "Durable ID of the cited atom within the selected root.",
               "type": "string"
             },
             "kind": {
@@ -1218,8 +1710,10 @@
         },
         {
           "additionalProperties": false,
+          "description": "Finding attached to a durable vertex ID.",
           "properties": {
             "identifier": {
+              "description": "Durable ID of the cited vertex within the selected root.",
               "type": "string"
             },
             "kind": {
@@ -1235,8 +1729,10 @@
         },
         {
           "additionalProperties": false,
+          "description": "Finding attached to a durable bond ID.",
           "properties": {
             "identifier": {
+              "description": "Durable ID of the cited bond within the selected root.",
               "type": "string"
             },
             "kind": {
@@ -1252,13 +1748,15 @@
         },
         {
           "additionalProperties": false,
+          "description": "The subject has no durable ID that can be reported.",
           "properties": {
             "kind": {
               "const": "unaddressable",
               "type": "string"
             },
             "subject": {
-              "$ref": "#/$defs/DocumentMoleculeReportFindingSubjectSummaryV1"
+              "$ref": "#/$defs/DocumentMoleculeReportFindingSubjectSummaryV1",
+              "description": "Kind of source object that triggered the finding."
             }
           },
           "required": [
@@ -1271,56 +1769,110 @@
     },
     "DocumentMoleculeReportFindingRecoverySummaryV1": {
       "description": "Closed recovery vocabulary for one molecule-report finding.",
-      "enum": [
-        "none",
-        "inspect_structure",
-        "correct_chemical_facts",
-        "choose_supported_representation",
-        "materialize_compact_group",
-        "reduce_selection",
-        "retry_with_chemistry_runtime"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "none",
+          "description": "The finding has no recommended corrective action.",
+          "type": "string"
+        },
+        {
+          "const": "inspect_structure",
+          "description": "Inspect the cited structure or graphical object.",
+          "type": "string"
+        },
+        {
+          "const": "correct_chemical_facts",
+          "description": "Correct the cited atom, bond, or other chemical facts.",
+          "type": "string"
+        },
+        {
+          "const": "choose_supported_representation",
+          "description": "Use a structure representation supported by the report profile.",
+          "type": "string"
+        },
+        {
+          "const": "materialize_compact_group",
+          "description": "Replace the cited compact group with explicit chemistry.",
+          "type": "string"
+        },
+        {
+          "const": "reduce_selection",
+          "description": "Choose a smaller set of molecule roots.",
+          "type": "string"
+        },
+        {
+          "const": "retry_with_chemistry_runtime",
+          "description": "Repeat the report with a functioning chemistry runtime.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentMoleculeReportFindingSeveritySummaryV1": {
       "description": "Closed severity vocabulary for one molecule-report finding.",
-      "enum": [
-        "info",
-        "warning",
-        "error"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "info",
+          "description": "Informational finding about the source or report.",
+          "type": "string"
+        },
+        {
+          "const": "warning",
+          "description": "Finding indicating a limitation or issue worth reviewing.",
+          "type": "string"
+        },
+        {
+          "const": "error",
+          "description": "Finding indicating a failed check or unsupported source fact.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentMoleculeReportFindingSubjectSummaryV1": {
       "description": "Closed semantic subject vocabulary for an idless finding location.",
-      "enum": [
-        "atom",
-        "vertex",
-        "bond"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "atom",
+          "description": "The finding concerns an atom.",
+          "type": "string"
+        },
+        {
+          "const": "vertex",
+          "description": "The finding concerns a vertex without a specific atom identity.",
+          "type": "string"
+        },
+        {
+          "const": "bond",
+          "description": "The finding concerns a bond.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentMoleculeReportFindingSummaryV1": {
       "additionalProperties": false,
       "description": "One bounded report diagnostic with closed facts and an authenticated location.",
       "properties": {
         "code": {
-          "$ref": "#/$defs/DocumentMoleculeReportFindingCodeSummaryV1"
+          "$ref": "#/$defs/DocumentMoleculeReportFindingCodeSummaryV1",
+          "description": "Stable diagnostic identity."
         },
         "detail": {
+          "description": "Optional bounded text supplementing the closed diagnostic code.",
           "type": [
             "string",
             "null"
           ]
         },
         "location": {
-          "$ref": "#/$defs/DocumentMoleculeReportFindingLocationSummaryV1"
+          "$ref": "#/$defs/DocumentMoleculeReportFindingLocationSummaryV1",
+          "description": "Authenticated source object or unaddressable semantic subject."
         },
         "recovery": {
-          "$ref": "#/$defs/DocumentMoleculeReportFindingRecoverySummaryV1"
+          "$ref": "#/$defs/DocumentMoleculeReportFindingRecoverySummaryV1",
+          "description": "Suggested action when the caller can address the issue."
         },
         "severity": {
-          "$ref": "#/$defs/DocumentMoleculeReportFindingSeveritySummaryV1"
+          "$ref": "#/$defs/DocumentMoleculeReportFindingSeveritySummaryV1",
+          "description": "Level at which to surface the finding."
         }
       },
       "required": [
@@ -1333,19 +1885,28 @@
     },
     "DocumentMoleculeReportIdentifierUnavailableReasonSummaryV1": {
       "description": "Closed reasons a running chemistry engine could not publish identifiers.",
-      "enum": [
-        "unsupported_molecule",
-        "chemistry_unavailable"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "unsupported_molecule",
+          "description": "The selected molecule is outside the identifier generation profile.",
+          "type": "string"
+        },
+        {
+          "const": "chemistry_unavailable",
+          "description": "The chemistry runtime could not provide the complete bundle.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentMoleculeReportIdentifiersSummaryV1": {
       "description": "The all-or-nothing canonical identifier facet for one selected root.\n\nFerrum publishes the complete bundle in dependency order, or one bounded\nreason. It never represents unavailable identifiers with nullable fields or\na partial export.",
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "The chemistry runtime derived every canonical identifier in the bundle.",
           "properties": {
             "canonical_smiles": {
+              "description": "Canonical SMILES for the selected root.",
               "type": "string"
             },
             "kind": {
@@ -1353,9 +1914,11 @@
               "type": "string"
             },
             "standard_inchi": {
+              "description": "Standard InChI for the selected root.",
               "type": "string"
             },
             "standard_inchi_key": {
+              "description": "InChIKey derived from the standard InChI.",
               "type": "string"
             }
           },
@@ -1369,13 +1932,15 @@
         },
         {
           "additionalProperties": false,
+          "description": "The selected root does not have a complete identifier bundle.",
           "properties": {
             "kind": {
               "const": "unavailable",
               "type": "string"
             },
             "reason": {
-              "$ref": "#/$defs/DocumentMoleculeReportIdentifierUnavailableReasonSummaryV1"
+              "$ref": "#/$defs/DocumentMoleculeReportIdentifierUnavailableReasonSummaryV1",
+              "description": "Closed explanation for the missing identifier bundle."
             }
           },
           "required": [
@@ -1388,13 +1953,16 @@
     },
     "DocumentMoleculeReportRecordSummaryV1": {
       "additionalProperties": false,
+      "description": "Report facts for one selected direct molecule from the authenticated snapshot.",
       "properties": {
         "atom_count": {
+          "description": "Atom count reported from the authored document root.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         },
         "authored_charge": {
+          "description": "Root's authored formal charge when it can be reported.",
           "format": "int64",
           "type": [
             "integer",
@@ -1402,18 +1970,21 @@
           ]
         },
         "authored_elements": {
+          "description": "Element counts from the authored structure.",
           "items": {
             "$ref": "#/$defs/DocumentMoleculeReportElementCountSummaryV1"
           },
           "type": "array"
         },
         "authored_name": {
+          "description": "Name stored on the source molecule when one was supplied.",
           "type": [
             "string",
             "null"
           ]
         },
         "bond_count": {
+          "description": "Bond count reported from the authored document root.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
@@ -1430,6 +2001,7 @@
           "description": "Complete engine-derived facts, or `None` when this root cannot produce a\nsupported composition. `findings` explains that absence."
         },
         "document_paint_order": {
+          "description": "Position of the root in the document's paint order.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -1446,9 +2018,11 @@
           "description": "Complete canonical identifiers, or one closed reason that this root\ncannot publish an identity bundle. Individual identifiers never leak\nthrough when the complete bundle cannot be derived."
         },
         "molecule_id": {
+          "description": "Durable ID of the reported direct molecule root.",
           "type": "string"
         },
         "neutral_bond_capacity": {
+          "description": "Stable status string for the neutral bond-capacity check.",
           "type": "string"
         },
         "stereo_depiction": {
@@ -1491,12 +2065,15 @@
       "description": "Frozen source provenance for a detached molecule-report calculation.\n\n`revision` fences delivery at the initiating live session. A detached\nexecutor re-admits `cdml` into its own temporary session and authenticates\nthat session with `digest_hex`; it never attempts to recreate this revision.",
       "properties": {
         "cdml": {
+          "description": "Complete CDML captured from the initiating document.",
           "type": "string"
         },
         "digest_hex": {
+          "description": "Expected lowercase hexadecimal digest of the captured CDML.",
           "type": "string"
         },
         "revision": {
+          "description": "Source revision echoed for delivery to the initiating document.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -1514,12 +2091,14 @@
       "description": "Canonical source-indexed drawing facts retained by one direct molecule.",
       "properties": {
         "directed_bonds": {
+          "description": "Authored directed wedge or hash presentations.",
           "items": {
             "$ref": "#/$defs/DocumentMoleculeReportDirectedBondDepictionSummaryV1"
           },
           "type": "array"
         },
         "double_bond_carrier_marks": {
+          "description": "Authored directional marks that carry E/Z depiction.",
           "items": {
             "$ref": "#/$defs/DocumentMoleculeReportDoubleBondCarrierMarkSummaryV1"
           },
@@ -1537,8 +2116,10 @@
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "Ligand identified by a source graph atom index.",
           "properties": {
             "index": {
+              "description": "Source graph index of the ligand atom.",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -1556,6 +2137,7 @@
         },
         {
           "additionalProperties": false,
+          "description": "Explicit-hydrogen ligand without its own indexed atom entry.",
           "properties": {
             "kind": {
               "const": "explicit_hydrogen",
@@ -1574,12 +2156,14 @@
       "description": "Canonical graph-source-indexed stereo facts retained by one direct molecule.",
       "properties": {
         "double_bonds": {
+          "description": "Double bonds with source E/Z configurations.",
           "items": {
             "$ref": "#/$defs/DocumentMoleculeReportDoubleBondStereoSummaryV1"
           },
           "type": "array"
         },
         "tetrahedral": {
+          "description": "Tetrahedral centers with source ligand order and parity.",
           "items": {
             "$ref": "#/$defs/DocumentMoleculeReportTetrahedralStereoSummaryV1"
           },
@@ -1594,24 +2178,29 @@
     },
     "DocumentMoleculeReportSummaryV1": {
       "additionalProperties": false,
+      "description": "Authenticated read-only report for one frozen selection of direct molecules.",
       "properties": {
         "aggregate": {
           "$ref": "#/$defs/DocumentMoleculeReportAggregateOutcomeSummaryV1",
           "description": "The one complete aggregate composition or its closed omission reason.\nFerrum never emits a subset aggregate."
         },
         "records": {
+          "description": "Individual selected roots in durable document paint order.",
           "items": {
             "$ref": "#/$defs/DocumentMoleculeReportRecordSummaryV1"
           },
           "type": "array"
         },
         "schema": {
+          "description": "Versioned identifier for this report receipt.",
           "type": "string"
         },
         "source_digest_hex": {
+          "description": "Verified lowercase hexadecimal digest of the reported source.",
           "type": "string"
         },
         "source_revision": {
+          "description": "Revision of the initiating snapshot supplied by the caller.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -1628,22 +2217,31 @@
     },
     "DocumentMoleculeReportTetrahedralParitySummaryV1": {
       "description": "Closed tetrahedral parity vocabulary.",
-      "enum": [
-        "clockwise",
-        "counter_clockwise"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "clockwise",
+          "description": "Clockwise parity in the supplied ligand order.",
+          "type": "string"
+        },
+        {
+          "const": "counter_clockwise",
+          "description": "Counterclockwise parity in the supplied ligand order.",
+          "type": "string"
+        }
+      ]
     },
     "DocumentMoleculeReportTetrahedralStereoSummaryV1": {
       "additionalProperties": false,
       "description": "One tetrahedral descriptor with exactly four atom positions or an explicit-H sentinel.",
       "properties": {
         "center": {
+          "description": "Source graph atom index of the stereocenter.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         },
         "ligands": {
+          "description": "Exactly four entries in the source-defined ligand order.",
           "items": {
             "$ref": "#/$defs/DocumentMoleculeReportStereoLigandSummaryV1"
           },
@@ -1652,7 +2250,8 @@
           "type": "array"
         },
         "parity": {
-          "$ref": "#/$defs/DocumentMoleculeReportTetrahedralParitySummaryV1"
+          "$ref": "#/$defs/DocumentMoleculeReportTetrahedralParitySummaryV1",
+          "description": "Tetrahedral parity relative to the listed order."
         }
       },
       "required": [
@@ -1688,12 +2287,14 @@
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "Compile a caller-supplied SMARTS expression.",
           "properties": {
             "kind": {
               "const": "smarts",
               "type": "string"
             },
             "value": {
+              "description": "Complete SMARTS expression in the V1 query profile.",
               "type": "string"
             }
           },
@@ -1705,12 +2306,14 @@
         },
         {
           "additionalProperties": false,
+          "description": "Derive the query from a direct molecule in the same source snapshot.",
           "properties": {
             "kind": {
               "const": "selected_molecule",
               "type": "string"
             },
             "molecule_id": {
+              "description": "Durable ID of the molecule to use as the query.",
               "type": "string"
             }
           },
@@ -1727,6 +2330,7 @@
       "description": "Optional bounded enumeration limits. Omitted fields use the V1 defaults.",
       "properties": {
         "max_matches_per_molecule": {
+          "description": "Maximum retained matches for any individual target root.",
           "format": "uint32",
           "minimum": 0,
           "type": [
@@ -1735,6 +2339,7 @@
           ]
         },
         "max_total_matches": {
+          "description": "Maximum retained matches across all target roots.",
           "format": "uint32",
           "minimum": 0,
           "type": [
@@ -1750,14 +2355,17 @@
       "description": "One document-paint-ordered target with at least one retained match. No atom identity crosses JSON.",
       "properties": {
         "completeness": {
+          "description": "Stable per-root enumeration status string.",
           "type": "string"
         },
         "document_paint_order": {
+          "description": "Position of this matching root in the document's paint order.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
         },
         "match_count": {
+          "description": "Number of matches retained for this root within the query bounds.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -1775,17 +2383,20 @@
       "description": "Stateless V1 SMARTS query request. It has no renderer, receipt, or runtime value.",
       "properties": {
         "document": {
-          "$ref": "#/$defs/DocumentSnapshotRequestV1"
+          "$ref": "#/$defs/DocumentSnapshotRequestV1",
+          "description": "Fenced source snapshot containing the query targets."
         },
         "limits": {
           "$ref": "#/$defs/DocumentSmartsQueryLimitsV1",
           "default": {
             "max_matches_per_molecule": null,
             "max_total_matches": null
-          }
+          },
+          "description": "Optional caps on per-molecule and total match enumeration."
         },
         "query": {
-          "$ref": "#/$defs/DocumentSmartsQueryInputV1"
+          "$ref": "#/$defs/DocumentSmartsQueryInputV1",
+          "description": "SMARTS text or a durable molecule ID from the same snapshot."
         }
       },
       "required": [
@@ -1799,16 +2410,19 @@
       "description": "Public SMARTS query facts. Match membership remains private to the live bridge.",
       "properties": {
         "molecules": {
+          "description": "Roots with retained matches in document paint order.",
           "items": {
             "$ref": "#/$defs/DocumentSmartsQueryMoleculeSummaryV1"
           },
           "type": "array"
         },
         "schema": {
+          "description": "Versioned identifier for the query summary.",
           "type": "string"
         },
         "traversal": {
-          "$ref": "#/$defs/DocumentSmartsQueryTraversalSummaryV1"
+          "$ref": "#/$defs/DocumentSmartsQueryTraversalSummaryV1",
+          "description": "Whether the search traversed all eligible document roots."
         }
       },
       "required": [
@@ -1819,9 +2433,11 @@
       "type": "object"
     },
     "DocumentSmartsQueryTraversalSummaryV1": {
+      "description": "Whether the operation traversed the complete eligible search scope.",
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "All admitted targets were traversed within the requested bounds.",
           "properties": {
             "kind": {
               "const": "complete",
@@ -1835,12 +2451,14 @@
         },
         {
           "additionalProperties": false,
+          "description": "Traversal ended before all targets could be searched.",
           "properties": {
             "kind": {
               "const": "incomplete",
               "type": "string"
             },
             "reason": {
+              "description": "Stable reason string explaining why traversal stopped.",
               "type": "string"
             }
           },
@@ -1857,12 +2475,15 @@
       "description": "Fenced request-owned document supplied to stateless document observations.",
       "properties": {
         "cdml": {
+          "description": "Complete bounded CDML for the snapshot to admit.",
           "type": "string"
         },
         "expected_digest_hex": {
+          "description": "Expected lowercase hexadecimal digest of the admitted snapshot.",
           "type": "string"
         },
         "expected_revision": {
+          "description": "Portable revision expected for the supplied CDML.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -1874,6 +2495,345 @@
         "expected_digest_hex"
       ],
       "type": "object"
+    },
+    "Edit": {
+      "description": "A graph change to commit at a step boundary.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Remove an existing bond.",
+          "properties": {
+            "bond": {
+              "$ref": "#/$defs/BondRef",
+              "description": "Bond to remove."
+            },
+            "kind": {
+              "const": "break_bond",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "bond"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Add a bond between two existing atoms.",
+          "properties": {
+            "bond": {
+              "$ref": "#/$defs/BondRef",
+              "description": "Atom pair to connect."
+            },
+            "kind": {
+              "const": "form_bond",
+              "type": "string"
+            },
+            "order": {
+              "description": "Bond order to create (1, 2, or 3).",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "bond",
+            "order"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Set the order of an existing bond.",
+          "properties": {
+            "bond": {
+              "$ref": "#/$defs/BondRef",
+              "description": "Bond to update."
+            },
+            "kind": {
+              "const": "set_bond_order",
+              "type": "string"
+            },
+            "order": {
+              "description": "Replacement bond order (1, 2, or 3).",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "bond",
+            "order"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Set an atom's formal charge.",
+          "properties": {
+            "atom": {
+              "$ref": "#/$defs/AtomId",
+              "description": "Atom to update."
+            },
+            "charge": {
+              "description": "Replacement formal charge in elementary charge units.",
+              "format": "int32",
+              "type": "integer"
+            },
+            "kind": {
+              "const": "set_charge",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "atom",
+            "charge"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ElectronArrow": {
+      "additionalProperties": false,
+      "description": "A curved arrow showing electron flow in a reaction step.",
+      "properties": {
+        "control": {
+          "$ref": "#/$defs/Point",
+          "description": "Absolute quadratic Bézier control point in document coordinates."
+        },
+        "from": {
+          "$ref": "#/$defs/ArrowSource",
+          "description": "Starting anchor."
+        },
+        "to": {
+          "$ref": "#/$defs/ArrowTarget",
+          "description": "Ending anchor."
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "control"
+      ],
+      "type": "object"
+    },
+    "FrameAtom": {
+      "additionalProperties": false,
+      "description": "Atom facts owned by a reaction frame.",
+      "properties": {
+        "charge": {
+          "description": "Formal charge in elementary charge units.",
+          "format": "int32",
+          "type": "integer"
+        },
+        "element": {
+          "description": "Element symbol.",
+          "type": "string"
+        },
+        "explicit_hydrogens": {
+          "description": "Explicit count of hydrogens represented by an attached label, when specified.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "hydrogen_side": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HydrogenSide"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Side on which to draw the attached hydrogen label, when present."
+        },
+        "id": {
+          "$ref": "#/$defs/AtomId",
+          "description": "Identity that persists through the reaction."
+        },
+        "isotope": {
+          "description": "Isotope mass number, when specified.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "marks": {
+          "description": "Electron-pair marks attached to this atom.",
+          "items": {
+            "$ref": "#/$defs/FrameMark"
+          },
+          "type": "array"
+        },
+        "position": {
+          "$ref": "#/$defs/Point",
+          "description": "Position in document coordinates."
+        }
+      },
+      "required": [
+        "id",
+        "element",
+        "charge",
+        "position",
+        "marks"
+      ],
+      "type": "object"
+    },
+    "FrameBond": {
+      "additionalProperties": false,
+      "description": "Bond facts owned by a reaction frame.",
+      "properties": {
+        "bond": {
+          "$ref": "#/$defs/BondRef",
+          "description": "Atoms connected by this bond."
+        },
+        "order": {
+          "description": "Bond order at this instant.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bond",
+        "order"
+      ],
+      "type": "object"
+    },
+    "FrameBounds": {
+      "additionalProperties": false,
+      "description": "Axis-aligned bounds in document coordinates.",
+      "properties": {
+        "max": {
+          "$ref": "#/$defs/Point",
+          "description": "Maximum horizontal and vertical coordinates."
+        },
+        "min": {
+          "$ref": "#/$defs/Point",
+          "description": "Minimum horizontal and vertical coordinates."
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "type": "object"
+    },
+    "FrameMark": {
+      "additionalProperties": false,
+      "description": "An electron-pair mark attached to an atom.",
+      "properties": {
+        "dotted": {
+          "description": "Draw the pair as two dots.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Stable identifier local to the atom.",
+          "type": "string"
+        },
+        "offset": {
+          "$ref": "#/$defs/Point",
+          "description": "Displacement from the atom center, in document coordinates."
+        },
+        "size": {
+          "description": "Mark size in document units.",
+          "format": "double",
+          "type": "number"
+        },
+        "stroke_width": {
+          "description": "Mark stroke width in document units.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "offset",
+        "size",
+        "stroke_width",
+        "dotted"
+      ],
+      "type": "object"
+    },
+    "Highlight": {
+      "description": "A colored halo on an atom or bond.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Highlight an atom.",
+          "properties": {
+            "atom": {
+              "$ref": "#/$defs/AtomId",
+              "description": "Atom to highlight."
+            },
+            "color": {
+              "description": "Opaque `#rgb` or `#rrggbb` color with at least 5.5:1 contrast against black.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "atom",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "atom",
+            "color"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Highlight a bond.",
+          "properties": {
+            "bond": {
+              "$ref": "#/$defs/BondRef",
+              "description": "Bond to highlight."
+            },
+            "color": {
+              "description": "Opaque `#rgb` or `#rrggbb` color with at least 5.5:1 contrast against black.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "bond",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "bond",
+            "color"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "HydrogenSide": {
+      "description": "Placement of an attached hydrogen label relative to the element symbol.",
+      "oneOf": [
+        {
+          "const": "left",
+          "description": "Place the label to the left of the element symbol.",
+          "type": "string"
+        },
+        {
+          "const": "right",
+          "description": "Place the label to the right of the element symbol.",
+          "type": "string"
+        }
+      ]
     },
     "InspectGraphFactCoverageStatusV1": {
       "description": "Declared inspection availability for one source fact category.",
@@ -2179,16 +3139,43 @@
       "description": "Closed syntax vocabulary. `Cdml` is retained as a wire value for callers\nthat dispatch CDML composition outside this crate.",
       "oneOf": [
         {
-          "enum": [
-            "smiles",
-            "inchi_standard",
-            "inchi_fixed_h",
-            "molblock_v2000",
-            "molblock_v3000",
-            "sdf_v2000",
-            "sdf_v3000",
-            "cdml"
-          ],
+          "const": "smiles",
+          "description": "One molecule in SMILES syntax.",
+          "type": "string"
+        },
+        {
+          "const": "inchi_standard",
+          "description": "Standard InChI serialization, identified by the InChI=1S/ prefix.",
+          "type": "string"
+        },
+        {
+          "const": "inchi_fixed_h",
+          "description": "Fixed-hydrogen InChI serialization in the non-standard InChI=1 profile.",
+          "type": "string"
+        },
+        {
+          "const": "molblock_v2000",
+          "description": "A single molecule in MDL V2000 molfile syntax.",
+          "type": "string"
+        },
+        {
+          "const": "molblock_v3000",
+          "description": "A single molecule in MDL V3000 molfile syntax.",
+          "type": "string"
+        },
+        {
+          "const": "sdf_v2000",
+          "description": "Ordered SDF records with V2000 molblocks on export.",
+          "type": "string"
+        },
+        {
+          "const": "sdf_v3000",
+          "description": "Ordered SDF records with V3000 molblocks on export.",
+          "type": "string"
+        },
+        {
+          "const": "cdml",
+          "description": "Ferrum document syntax dispatched by the document composition layer.",
           "type": "string"
         },
         {
@@ -2260,20 +3247,120 @@
       ],
       "type": "object"
     },
+    "Motion": {
+      "description": "Atom motion during a reaction step.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Move one atom to an absolute position.",
+          "properties": {
+            "atom": {
+              "$ref": "#/$defs/AtomId",
+              "description": "Atom to move."
+            },
+            "control": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Point"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Absolute quadratic Bézier control point. Omit for straight motion."
+            },
+            "kind": {
+              "const": "move_atom",
+              "type": "string"
+            },
+            "to": {
+              "$ref": "#/$defs/Point",
+              "description": "Absolute destination in document coordinates."
+            }
+          },
+          "required": [
+            "kind",
+            "atom",
+            "to"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Translate a group by the same displacement.",
+          "properties": {
+            "atoms": {
+              "description": "Atoms to move together.",
+              "items": {
+                "$ref": "#/$defs/AtomId"
+              },
+              "type": "array"
+            },
+            "by": {
+              "$ref": "#/$defs/Point",
+              "description": "Final displacement of each atom."
+            },
+            "control": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Point"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Quadratic Bézier control displacement from each start. Omit for straight motion."
+            },
+            "kind": {
+              "const": "translate_group",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "atoms",
+            "by"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Rotate a group about a fixed point.",
+          "properties": {
+            "atoms": {
+              "description": "Atoms to rotate together.",
+              "items": {
+                "$ref": "#/$defs/AtomId"
+              },
+              "type": "array"
+            },
+            "center": {
+              "$ref": "#/$defs/Point",
+              "description": "Fixed center in document coordinates."
+            },
+            "degrees": {
+              "description": "Signed rotation angle in degrees.",
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "rotate_group",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "atoms",
+            "center",
+            "degrees"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "OperationProtocolErrorCategoryV1": {
       "description": "Stable V1 error categories.",
       "oneOf": [
-        {
-          "enum": [
-            "stale_document",
-            "atom_not_found",
-            "molecule_not_direct_root",
-            "atom_not_in_selected_molecule",
-            "unsupported_document",
-            "cancelled_before_dispatch"
-          ],
-          "type": "string"
-        },
         {
           "const": "invalid_request",
           "description": "The JSON envelope or closed operation payload was invalid.",
@@ -2330,6 +3417,36 @@
           "type": "string"
         },
         {
+          "const": "stale_document",
+          "description": "The supplied snapshot fence no longer authenticates the document.",
+          "type": "string"
+        },
+        {
+          "const": "atom_not_found",
+          "description": "The selected atom does not exist in the admitted document.",
+          "type": "string"
+        },
+        {
+          "const": "molecule_not_direct_root",
+          "description": "The selected molecule is not a direct root of the admitted document.",
+          "type": "string"
+        },
+        {
+          "const": "atom_not_in_selected_molecule",
+          "description": "The selected atom does not belong to the designated molecule root.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported_document",
+          "description": "The document is outside the requested operation's supported profile.",
+          "type": "string"
+        },
+        {
+          "const": "cancelled_before_dispatch",
+          "description": "The request was cancelled before executing the operation.",
+          "type": "string"
+        },
+        {
           "const": "internal_failure",
           "description": "An unexpected owned-value executor failure occurred.",
           "type": "string"
@@ -2338,6 +3455,7 @@
     },
     "OperationProtocolErrorResponseV1": {
       "additionalProperties": false,
+      "description": "Serializable refusal envelope produced by the V1 protocol executor.",
       "properties": {
         "error": {
           "$ref": "#/$defs/OperationProtocolErrorV1",
@@ -2583,7 +3701,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Request payload for decoded-semantic `interchange.inspect_graph`.\n\nThe request owns already-bounded source text and never carries a path,\nstream, document, or runtime handle. Unsupported resolved formats return a\ntyped refusal rather than a partial graph summary.",
+          "description": "Report decoded graph facts for a declared interchange inspection profile.",
           "properties": {
             "input": {
               "$ref": "#/$defs/InspectInterchangeGraphInputV1",
@@ -2624,15 +3742,19 @@
           "description": "Author one closed presentation family through a request-owned Rust session.",
           "properties": {
             "authoring": {
-              "$ref": "#/$defs/PresentationAuthoringRequestV1"
+              "$ref": "#/$defs/PresentationAuthoringRequestV1",
+              "description": "Closed presentation family and the geometry or endpoints it needs."
             },
             "document": {
+              "description": "Complete CDML to admit before authoring.",
               "type": "string"
             },
             "expected_digest_hex": {
+              "description": "Expected lowercase hexadecimal digest of the admitted CDML.",
               "type": "string"
             },
             "expected_revision": {
+              "description": "Portable revision expected for the supplied document.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2656,6 +3778,7 @@
           "description": "List immutable Ferrum-authored template catalog summary facts.",
           "properties": {
             "category": {
+              "description": "Restrict results to this exact catalog category identifier when supplied.",
               "type": [
                 "string",
                 "null"
@@ -2669,13 +3792,15 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Restrict results to this catalog family when supplied."
             },
             "kind": {
               "const": "catalog.list.v1",
               "type": "string"
             },
             "query": {
+              "description": "Match summary names and identifiers by ASCII case-insensitive substring.",
               "type": [
                 "string",
                 "null"
@@ -2692,23 +3817,29 @@
           "description": "Insert one catalog-selected template through Ferrum's renderer-preflighted gesture.",
           "properties": {
             "anchor_x": {
+              "description": "Horizontal placement anchor in document coordinates.",
               "format": "double",
               "type": "number"
             },
             "anchor_y": {
+              "description": "Vertical placement anchor in document coordinates.",
               "format": "double",
               "type": "number"
             },
             "catalog_id": {
+              "description": "Identifier of a shipped entry from the catalog listing.",
               "type": "string"
             },
             "document": {
+              "description": "Complete source CDML to which the template will be added.",
               "type": "string"
             },
             "expected_digest_hex": {
+              "description": "Expected lowercase hexadecimal digest of the submitted document.",
               "type": "string"
             },
             "expected_revision": {
+              "description": "Portable revision expected for the submitted document.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2734,15 +3865,19 @@
           "description": "Create one canonical durable reaction aggregate from direct-root IDs.",
           "properties": {
             "arrow_document_object_id": {
+              "description": "Durable ID of the reaction arrow root.",
               "type": "string"
             },
             "document": {
+              "description": "Complete source CDML that owns the proposed members.",
               "type": "string"
             },
             "expected_digest_hex": {
+              "description": "Expected lowercase hexadecimal digest of the submitted document.",
               "type": "string"
             },
             "expected_revision": {
+              "description": "Portable revision expected for the submitted document.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2752,24 +3887,28 @@
               "type": "string"
             },
             "plus_document_object_ids": {
+              "description": "Durable IDs of plus-sign roots in authored role order.",
               "items": {
                 "type": "string"
               },
               "type": "array"
             },
             "product_document_object_ids": {
+              "description": "Durable IDs of product molecules in authored role order.",
               "items": {
                 "type": "string"
               },
               "type": "array"
             },
             "reactant_document_object_ids": {
+              "description": "Durable IDs of reactant molecules in authored role order.",
               "items": {
                 "type": "string"
               },
               "type": "array"
             },
             "reagent_document_object_ids": {
+              "description": "Durable IDs of reagent roots in authored role order.",
               "items": {
                 "type": "string"
               },
@@ -2791,14 +3930,18 @@
         },
         {
           "additionalProperties": false,
+          "description": "List durable reaction definitions and available member facts.",
           "properties": {
             "document": {
+              "description": "Complete source CDML containing the reactions to list.",
               "type": "string"
             },
             "expected_digest_hex": {
+              "description": "Expected lowercase hexadecimal digest of the submitted document.",
               "type": "string"
             },
             "expected_revision": {
+              "description": "Portable revision expected for the submitted document.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2818,14 +3961,18 @@
         },
         {
           "additionalProperties": false,
+          "description": "Observe one admitted reaction and its durable member facts.",
           "properties": {
             "document": {
+              "description": "Complete source CDML containing the addressed reaction.",
               "type": "string"
             },
             "expected_digest_hex": {
+              "description": "Expected lowercase hexadecimal digest of the submitted document.",
               "type": "string"
             },
             "expected_revision": {
+              "description": "Portable revision expected for the submitted document.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2835,6 +3982,7 @@
               "type": "string"
             },
             "reaction_document_object_id": {
+              "description": "Durable ID of the reaction definition to address.",
               "type": "string"
             }
           },
@@ -2849,14 +3997,18 @@
         },
         {
           "additionalProperties": false,
+          "description": "Select one reaction's renderer-backed members in the request-local session.",
           "properties": {
             "document": {
+              "description": "Complete source CDML containing the addressed reaction.",
               "type": "string"
             },
             "expected_digest_hex": {
+              "description": "Expected lowercase hexadecimal digest of the submitted document.",
               "type": "string"
             },
             "expected_revision": {
+              "description": "Portable revision expected for the submitted document.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2866,6 +4018,7 @@
               "type": "string"
             },
             "reaction_document_object_id": {
+              "description": "Durable ID of the reaction definition to address.",
               "type": "string"
             }
           },
@@ -2880,17 +4033,22 @@
         },
         {
           "additionalProperties": false,
+          "description": "Replace the complete member set of one durable reaction.",
           "properties": {
             "arrow_document_object_id": {
+              "description": "Durable ID of the replacement reaction arrow.",
               "type": "string"
             },
             "document": {
+              "description": "Complete source CDML that owns the reaction and replacement members.",
               "type": "string"
             },
             "expected_digest_hex": {
+              "description": "Expected lowercase hexadecimal digest of the submitted document.",
               "type": "string"
             },
             "expected_revision": {
+              "description": "Portable revision expected for the submitted document.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2900,27 +4058,32 @@
               "type": "string"
             },
             "plus_document_object_ids": {
+              "description": "Complete replacement list of plus signs in authored role order.",
               "items": {
                 "type": "string"
               },
               "type": "array"
             },
             "product_document_object_ids": {
+              "description": "Complete replacement list of products in authored role order.",
               "items": {
                 "type": "string"
               },
               "type": "array"
             },
             "reactant_document_object_ids": {
+              "description": "Complete replacement list of reactants in authored role order.",
               "items": {
                 "type": "string"
               },
               "type": "array"
             },
             "reaction_document_object_id": {
+              "description": "Durable ID of the existing reaction definition.",
               "type": "string"
             },
             "reagent_document_object_ids": {
+              "description": "Complete replacement list of reagents in authored role order.",
               "items": {
                 "type": "string"
               },
@@ -2943,14 +4106,18 @@
         },
         {
           "additionalProperties": false,
+          "description": "Remove the durable definition while retaining its member objects.",
           "properties": {
             "document": {
+              "description": "Complete source CDML containing the addressed reaction.",
               "type": "string"
             },
             "expected_digest_hex": {
+              "description": "Expected lowercase hexadecimal digest of the submitted document.",
               "type": "string"
             },
             "expected_revision": {
+              "description": "Portable revision expected for the submitted document.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2960,6 +4127,7 @@
               "type": "string"
             },
             "reaction_document_object_id": {
+              "description": "Durable ID of the reaction definition to address.",
               "type": "string"
             }
           },
@@ -2974,6 +4142,44 @@
         },
         {
           "additionalProperties": false,
+          "description": "Validate one authored reaction animation document.",
+          "properties": {
+            "kind": {
+              "const": "reaction.validate.v1",
+              "type": "string"
+            },
+            "reaction": {
+              "$ref": "#/$defs/ReactionDocument",
+              "description": "The complete authored reaction to prepare."
+            }
+          },
+          "required": [
+            "kind",
+            "reaction"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Inspect one authored reaction animation timeline.",
+          "properties": {
+            "kind": {
+              "const": "reaction.inspect.v1",
+              "type": "string"
+            },
+            "reaction": {
+              "$ref": "#/$defs/ReactionDocument",
+              "description": "The complete authored reaction to prepare."
+            }
+          },
+          "required": [
+            "kind",
+            "reaction"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Read bounded composition and authored-fact reports for direct molecule roots.",
           "properties": {
             "kind": {
@@ -2981,6 +4187,7 @@
               "type": "string"
             },
             "molecule_ids": {
+              "description": "Durable identifiers of the direct molecule roots to report.",
               "items": {
                 "type": "string"
               },
@@ -3007,13 +4214,15 @@
               "type": "string"
             },
             "molecule_ids": {
+              "description": "Durable IDs of the direct molecule roots to check.",
               "items": {
                 "type": "string"
               },
               "type": "array"
             },
             "snapshot": {
-              "$ref": "#/$defs/DocumentMoleculeDiagnosticsSnapshotV1"
+              "$ref": "#/$defs/DocumentMoleculeDiagnosticsSnapshotV1",
+              "description": "Immutable CDML and source fence for the diagnostic calculation."
             }
           },
           "required": [
@@ -3028,7 +4237,8 @@
           "description": "Search direct molecules from one bounded, request-owned document.",
           "properties": {
             "document": {
-              "$ref": "#/$defs/DocumentSnapshotRequestV1"
+              "$ref": "#/$defs/DocumentSnapshotRequestV1",
+              "description": "Fenced source snapshot containing the query targets."
             },
             "kind": {
               "const": "document.molecule.smarts.query.v1",
@@ -3039,10 +4249,12 @@
               "default": {
                 "max_matches_per_molecule": null,
                 "max_total_matches": null
-              }
+              },
+              "description": "Optional caps on per-molecule and total match enumeration."
             },
             "query": {
-              "$ref": "#/$defs/DocumentSmartsQueryInputV1"
+              "$ref": "#/$defs/DocumentSmartsQueryInputV1",
+              "description": "SMARTS text or a durable molecule ID from the same snapshot."
             }
           },
           "required": [
@@ -3057,16 +4269,19 @@
           "description": "Observe one selected atom's oxidation state from a fenced document snapshot.",
           "properties": {
             "atom_id": {
+              "description": "Durable ID of the atom within the selected root.",
               "type": "string"
             },
             "document": {
-              "$ref": "#/$defs/DocumentSnapshotRequestV1"
+              "$ref": "#/$defs/DocumentSnapshotRequestV1",
+              "description": "Fenced source snapshot containing the requested atom."
             },
             "kind": {
               "const": "document.atom.oxidation.observe.v1",
               "type": "string"
             },
             "molecule_id": {
+              "description": "Durable ID of the direct molecule that owns the atom.",
               "type": "string"
             }
           },
@@ -3083,16 +4298,19 @@
           "description": "Materialize one selected direct root's neutral hydrogen topology.",
           "properties": {
             "anchor_atom_id": {
+              "description": "Durable atom ID used to anchor the operation within that root.",
               "type": "string"
             },
             "document": {
-              "$ref": "#/$defs/DocumentSnapshotRequestV1"
+              "$ref": "#/$defs/DocumentSnapshotRequestV1",
+              "description": "Fenced source snapshot to materialize."
             },
             "kind": {
               "const": "document.molecule.hydrogen.materialize.v1",
               "type": "string"
             },
             "molecule_id": {
+              "description": "Durable ID of the direct molecule root to materialize.",
               "type": "string"
             }
           },
@@ -3109,16 +4327,19 @@
           "description": "Materialize one attached compact group through the generic session transition.",
           "properties": {
             "compact_group_id": {
+              "description": "Durable ID of the group to replace with explicit atoms and bonds.",
               "type": "string"
             },
             "document": {
-              "$ref": "#/$defs/DocumentSnapshotRequestV1"
+              "$ref": "#/$defs/DocumentSnapshotRequestV1",
+              "description": "Fenced source snapshot containing the attached group."
             },
             "kind": {
               "const": "document.compact-group.materialize.v1",
               "type": "string"
             },
             "molecule_id": {
+              "description": "Durable ID of the root molecule that owns the attachment.",
               "type": "string"
             }
           },
@@ -3135,23 +4356,28 @@
           "description": "Attach one catalog-selected compact group through the generic session transition.",
           "properties": {
             "anchor_atom_id": {
+              "description": "Durable ID of the atom that will carry the new group.",
               "type": "string"
             },
             "catalog_key": {
-              "$ref": "#/$defs/ProtocolCompactGroupCatalogKeyV1"
+              "$ref": "#/$defs/ProtocolCompactGroupCatalogKeyV1",
+              "description": "Exact catalog identity of the group to attach."
             },
             "document": {
-              "$ref": "#/$defs/DocumentSnapshotRequestV1"
+              "$ref": "#/$defs/DocumentSnapshotRequestV1",
+              "description": "Fenced source snapshot in which to place the group."
             },
             "kind": {
               "const": "document.compact-group.attach.v1",
               "type": "string"
             },
             "molecule_id": {
+              "description": "Durable ID of the direct molecule that owns the attachment atom.",
               "type": "string"
             },
             "release": {
-              "$ref": "#/$defs/DocumentCompactGroupAttachmentReleaseV1"
+              "$ref": "#/$defs/DocumentCompactGroupAttachmentReleaseV1",
+              "description": "Pointer release position in document coordinates, used to choose attachment direction."
             }
           },
           "required": [
@@ -3190,18 +4416,22 @@
         },
         {
           "additionalProperties": false,
+          "description": "Serialize a direct molecule from a fenced snapshot to a closed format.",
           "properties": {
             "document": {
-              "$ref": "#/$defs/DocumentSnapshotRequestV1"
+              "$ref": "#/$defs/DocumentSnapshotRequestV1",
+              "description": "Fenced source document containing the export target."
             },
             "format": {
-              "$ref": "#/$defs/DocumentMoleculeExportFormatV1"
+              "$ref": "#/$defs/DocumentMoleculeExportFormatV1",
+              "description": "Serialization profile for the exported text."
             },
             "kind": {
               "const": "document.molecule.export.v1",
               "type": "string"
             },
             "molecule_id": {
+              "description": "Durable ID of the direct molecule root to export.",
               "type": "string"
             }
           },
@@ -3223,14 +4453,16 @@
           "description": "Semantic CDML inspection facts.",
           "properties": {
             "document_fence": {
-              "$ref": "#/$defs/DocumentRequestFenceV1"
+              "$ref": "#/$defs/DocumentRequestFenceV1",
+              "description": "Portable fence for subsequent requests using the inspected CDML."
             },
             "kind": {
               "const": "document.inspect",
               "type": "string"
             },
             "report": {
-              "$ref": "#/$defs/CdmlInspection"
+              "$ref": "#/$defs/CdmlInspection",
+              "description": "Document inspection report for the admitted CDML."
             }
           },
           "required": [
@@ -3350,9 +4582,11 @@
         },
         {
           "additionalProperties": false,
+          "description": "Complete serialized molecule authenticated by its source fence.",
           "properties": {
             "export": {
-              "$ref": "#/$defs/DocumentMoleculeExportResultV1"
+              "$ref": "#/$defs/DocumentMoleculeExportResultV1",
+              "description": "Serialized text, format, molecule identity, and source fence."
             },
             "kind": {
               "const": "document.molecule.export.v1",
@@ -3367,13 +4601,15 @@
         },
         {
           "additionalProperties": false,
+          "description": "Decoded semantic graph counts and profile coverage for the inspected source.",
           "properties": {
             "kind": {
               "const": "interchange.inspect_graph.v1",
               "type": "string"
             },
             "summary": {
-              "$ref": "#/$defs/InspectInterchangeGraphSummaryV1"
+              "$ref": "#/$defs/InspectInterchangeGraphSummaryV1",
+              "description": "Bounded record counts, fact coverage, and normalization disclosures."
             }
           },
           "required": [
@@ -3470,12 +4706,15 @@
           "description": "Immutable shipped catalog facts, without recipe or CDML payloads.",
           "properties": {
             "catalog_schema": {
+              "description": "Versioned identifier of the published catalog schema.",
               "type": "string"
             },
             "catalog_version": {
+              "description": "Version of the shipped catalog from which the entries were drawn.",
               "type": "string"
             },
             "entries": {
+              "description": "Shipped catalog entries that match the requested filters.",
               "items": {
                 "$ref": "#/$defs/CatalogEntrySummaryV1"
               },
@@ -3499,11 +4738,13 @@
           "description": "Canonical document after one renderer-preflighted catalog insertion.",
           "properties": {
             "committed_revision": {
+              "description": "Revision of the request-local template insertion commit.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
             "document": {
+              "description": "Complete canonical CDML after inserting the template.",
               "type": "string"
             },
             "document_fence": {
@@ -3511,6 +4752,7 @@
               "description": "Portable request fence for submitting this exact changed document."
             },
             "identifier": {
+              "description": "Durable identifier assigned to the inserted direct root.",
               "type": "string"
             },
             "kind": {
@@ -3529,19 +4771,24 @@
         },
         {
           "additionalProperties": false,
+          "description": "Committed document and the newly created reaction definition.",
           "properties": {
             "committed_revision": {
+              "description": "Revision at which the definition was committed.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
             "digest_hex": {
+              "description": "Lowercase hexadecimal digest of the committed snapshot.",
               "type": "string"
             },
             "document": {
+              "description": "Complete CDML after creating the definition.",
               "type": "string"
             },
             "input_revision": {
+              "description": "Revision of the admitted input snapshot.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3551,11 +4798,13 @@
               "type": "string"
             },
             "next_input_expected_revision": {
+              "description": "Revision reported for continuation after creation.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
             "reaction_document_object_id": {
+              "description": "Durable ID assigned to the new definition.",
               "type": "string"
             }
           },
@@ -3572,11 +4821,14 @@
         },
         {
           "additionalProperties": false,
+          "description": "Read-only list of durable reactions at one input fence.",
           "properties": {
             "digest_hex": {
+              "description": "Lowercase hexadecimal digest of the observed snapshot.",
               "type": "string"
             },
             "input_revision": {
+              "description": "Revision of the admitted input snapshot.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3586,11 +4838,13 @@
               "type": "string"
             },
             "next_input_expected_revision": {
+              "description": "Input revision carried forward by the read-only request.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
             "reactions": {
+              "description": "Reported reaction definitions and their member summaries.",
               "items": {
                 "$ref": "#/$defs/ReactionObservationSummaryV1"
               },
@@ -3608,11 +4862,14 @@
         },
         {
           "additionalProperties": false,
+          "description": "Read-only reaction and source fence for one observed definition.",
           "properties": {
             "digest_hex": {
+              "description": "Lowercase hexadecimal digest of the observed snapshot.",
               "type": "string"
             },
             "input_revision": {
+              "description": "Revision of the admitted input snapshot.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3622,12 +4879,14 @@
               "type": "string"
             },
             "next_input_expected_revision": {
+              "description": "Input revision carried forward by the read-only request.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
             "reaction": {
-              "$ref": "#/$defs/ReactionObservationSummaryV1"
+              "$ref": "#/$defs/ReactionObservationSummaryV1",
+              "description": "Definition and admitted member facts for the requested reaction."
             }
           },
           "required": [
@@ -3641,11 +4900,14 @@
         },
         {
           "additionalProperties": false,
+          "description": "Receipt for selection in the temporary renderer-backed session.",
           "properties": {
             "digest_hex": {
+              "description": "Lowercase hexadecimal digest of the selected source snapshot.",
               "type": "string"
             },
             "input_revision": {
+              "description": "Revision from which the members were selected.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3655,11 +4917,13 @@
               "type": "string"
             },
             "next_input_expected_revision": {
+              "description": "Input revision carried forward because selection leaves CDML unchanged.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
             "reaction_document_object_id": {
+              "description": "Durable ID of the reaction whose members were selected.",
               "type": "string"
             }
           },
@@ -3674,19 +4938,24 @@
         },
         {
           "additionalProperties": false,
+          "description": "Committed document and reaction ID after membership replacement.",
           "properties": {
             "committed_revision": {
+              "description": "Revision at which membership replacement committed.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
             "digest_hex": {
+              "description": "Lowercase hexadecimal digest of the committed snapshot.",
               "type": "string"
             },
             "document": {
+              "description": "Complete CDML with the replacement members.",
               "type": "string"
             },
             "input_revision": {
+              "description": "Revision of the admitted input snapshot.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3696,11 +4965,13 @@
               "type": "string"
             },
             "next_input_expected_revision": {
+              "description": "Revision reported for continuation after replacement.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
             "reaction_document_object_id": {
+              "description": "Durable ID of the definition whose membership changed.",
               "type": "string"
             }
           },
@@ -3717,19 +4988,24 @@
         },
         {
           "additionalProperties": false,
+          "description": "Committed document after deleting the designated definition.",
           "properties": {
             "committed_revision": {
+              "description": "Revision at which definition deletion committed.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
             "digest_hex": {
+              "description": "Lowercase hexadecimal digest of the committed snapshot.",
               "type": "string"
             },
             "document": {
+              "description": "Complete CDML with the definition removed and member objects retained.",
               "type": "string"
             },
             "input_revision": {
+              "description": "Revision of the admitted input snapshot.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3739,11 +5015,13 @@
               "type": "string"
             },
             "next_input_expected_revision": {
+              "description": "Revision reported for continuation after deletion.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
             "reaction_document_object_id": {
+              "description": "Former durable ID of the deleted reaction definition.",
               "type": "string"
             }
           },
@@ -3755,6 +5033,45 @@
             "committed_revision",
             "next_input_expected_revision",
             "digest_hex"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Confirmation that the authored reaction and its scheduled frames passed validation.",
+          "properties": {
+            "kind": {
+              "const": "reaction.validate.v1",
+              "type": "string"
+            },
+            "valid": {
+              "const": true,
+              "description": "True when every scheduled frame has an admitted native render plan.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "valid"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Admitted reaction states and observed step changes.",
+          "properties": {
+            "inspection": {
+              "$ref": "#/$defs/ReactionInspection",
+              "description": "Timeline facts derived by Ferrum."
+            },
+            "kind": {
+              "const": "reaction.inspect.v1",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "inspection"
           ],
           "type": "object"
         },
@@ -3767,7 +5084,8 @@
               "type": "string"
             },
             "report": {
-              "$ref": "#/$defs/DocumentMoleculeReportSummaryV1"
+              "$ref": "#/$defs/DocumentMoleculeReportSummaryV1",
+              "description": "Individual report records and the complete aggregate or omission."
             }
           },
           "required": [
@@ -3781,7 +5099,8 @@
           "description": "Deterministic, runtime-free findings for selected direct molecule roots.",
           "properties": {
             "diagnostics": {
-              "$ref": "#/$defs/DocumentMoleculeDiagnosticsSummaryV1"
+              "$ref": "#/$defs/DocumentMoleculeDiagnosticsSummaryV1",
+              "description": "Authenticated findings for the selected roots."
             },
             "kind": {
               "const": "document.molecule.diagnostics.v1",
@@ -3803,7 +5122,8 @@
               "type": "string"
             },
             "query": {
-              "$ref": "#/$defs/DocumentSmartsQuerySummaryV1"
+              "$ref": "#/$defs/DocumentSmartsQuerySummaryV1",
+              "description": "Traversal status and match counts by document root."
             }
           },
           "required": [
@@ -3821,7 +5141,8 @@
               "type": "string"
             },
             "observation": {
-              "$ref": "#/$defs/DocumentAtomOxidationObservationV1"
+              "$ref": "#/$defs/DocumentAtomOxidationObservationV1",
+              "description": "Selected atom and either its number or the reason it is unavailable."
             }
           },
           "required": [
@@ -3839,7 +5160,8 @@
               "type": "string"
             },
             "materialization": {
-              "$ref": "#/$defs/DocumentMoleculeHydrogenMaterializationResultV1"
+              "$ref": "#/$defs/DocumentMoleculeHydrogenMaterializationResultV1",
+              "description": "Outcome for the selected molecule root and anchor atom."
             }
           },
           "required": [
@@ -3857,7 +5179,8 @@
               "type": "string"
             },
             "materialization": {
-              "$ref": "#/$defs/DocumentCompactGroupMaterializationResultV1"
+              "$ref": "#/$defs/DocumentCompactGroupMaterializationResultV1",
+              "description": "Committed replacement and continuation fence for the next request."
             }
           },
           "required": [
@@ -3871,7 +5194,8 @@
           "description": "One committed renderer-admitted compact-group attachment.",
           "properties": {
             "attachment": {
-              "$ref": "#/$defs/DocumentCompactGroupAttachmentResultV1"
+              "$ref": "#/$defs/DocumentCompactGroupAttachmentResultV1",
+              "description": "Committed attachment and continuation fence for the next request."
             },
             "kind": {
               "const": "document.compact-group.attach.v1",
@@ -3893,7 +5217,8 @@
               "type": "string"
             },
             "summary": {
-              "$ref": "#/$defs/DocumentInterchangeImportSummaryV1"
+              "$ref": "#/$defs/DocumentInterchangeImportSummaryV1",
+              "description": "Import counts, provenance, and source loss disclosures."
             }
           },
           "required": [
@@ -3952,23 +5277,49 @@
       ],
       "type": "object"
     },
+    "Point": {
+      "additionalProperties": false,
+      "description": "A two-dimensional point or vector in document coordinates.",
+      "properties": {
+        "x": {
+          "description": "Horizontal component.",
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "description": "Vertical component.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "type": "object"
+    },
     "PresentationAuthorDirectBondOutcomeV1": {
       "additionalProperties": false,
       "description": "Durable direct-bond result facts; identifiers come from the committed\ndocument session rather than the client request.",
       "properties": {
         "bond_document_object_id": {
+          "description": "Durable ID assigned to the committed bond.",
           "type": "string"
         },
         "created_new_atom": {
+          "description": "Whether the operation created at least one atom.",
           "type": "boolean"
         },
         "created_new_molecule": {
+          "description": "Whether the operation created a direct molecule root.",
           "type": "boolean"
         },
         "end_atom_document_object_id": {
+          "description": "Durable ID of the bond's ending atom after commit.",
           "type": "string"
         },
         "second_created_atom_document_object_id": {
+          "description": "Additional atom ID when the bond created two endpoints.",
           "type": [
             "string",
             "null"
@@ -3988,10 +5339,12 @@
       "description": "One finite scene coordinate pair. The executor validates finite values\nbefore a renderer gesture receives them.",
       "properties": {
         "x": {
+          "description": "Horizontal scene coordinate in document points.",
           "format": "double",
           "type": "number"
         },
         "y": {
+          "description": "Vertical scene coordinate in document points.",
           "format": "double",
           "type": "number"
         }
@@ -4007,13 +5360,16 @@
       "description": "Typed refusal facts for `presentation.author.v1`.",
       "properties": {
         "authoring_kind": {
-          "$ref": "#/$defs/PresentationAuthoringKindV1"
+          "$ref": "#/$defs/PresentationAuthoringKindV1",
+          "description": "Presentation authoring family selected by the request."
         },
         "category": {
-          "$ref": "#/$defs/ProtocolPresentationAuthorCategoryV1"
+          "$ref": "#/$defs/ProtocolPresentationAuthorCategoryV1",
+          "description": "Reason the authoring transition did not commit."
         },
         "recovery": {
-          "$ref": "#/$defs/ProtocolPresentationAuthorRecoveryV1"
+          "$ref": "#/$defs/ProtocolPresentationAuthorRecoveryV1",
+          "description": "Protocol-defined action available to the caller."
         }
       },
       "required": [
@@ -4025,36 +5381,60 @@
     },
     "PresentationAuthoringKindV1": {
       "description": "The closed authoring variant which produced a successful operation.",
-      "enum": [
-        "vector",
-        "curved_terminal_arrow",
-        "curved_equilibrium_arrow",
-        "path",
-        "direct_bond"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "vector",
+          "description": "A two-point line or vector shape.",
+          "type": "string"
+        },
+        {
+          "const": "curved_terminal_arrow",
+          "description": "A curved arrow with the requested terminal style.",
+          "type": "string"
+        },
+        {
+          "const": "curved_equilibrium_arrow",
+          "description": "A curved equilibrium arrow pair.",
+          "type": "string"
+        },
+        {
+          "const": "path",
+          "description": "An open polyline or closed polygon.",
+          "type": "string"
+        },
+        {
+          "const": "direct_bond",
+          "description": "A bond authored between existing or newly created atoms.",
+          "type": "string"
+        }
+      ]
     },
     "PresentationAuthoringRequestV1": {
       "description": "Closed presentation authoring vocabularies. Each variant owns only the\ngeometry and policy facts meaningful to its family.",
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "Create a line or a shape defined by two scene points.",
           "properties": {
             "appearance_policy": {
-              "$ref": "#/$defs/ProtocolPresentationVectorAppearancePolicyV1"
+              "$ref": "#/$defs/ProtocolPresentationVectorAppearancePolicyV1",
+              "description": "Source of the vector's rendering defaults."
             },
             "end": {
-              "$ref": "#/$defs/PresentationAuthorPointV1"
+              "$ref": "#/$defs/PresentationAuthorPointV1",
+              "description": "Final endpoint or opposite bounding corner of the gesture."
             },
             "kind": {
               "const": "vector",
               "type": "string"
             },
             "start": {
-              "$ref": "#/$defs/PresentationAuthorPointV1"
+              "$ref": "#/$defs/PresentationAuthorPointV1",
+              "description": "First endpoint or bounding corner of the gesture."
             },
             "vector_kind": {
-              "$ref": "#/$defs/ProtocolPresentationVectorKindV1"
+              "$ref": "#/$defs/ProtocolPresentationVectorKindV1",
+              "description": "Kind of vector to create from the two points."
             }
           },
           "required": [
@@ -4068,22 +5448,27 @@
         },
         {
           "additionalProperties": false,
+          "description": "Create one curved arrow with the selected terminal style.",
           "properties": {
             "control": {
-              "$ref": "#/$defs/PresentationAuthorPointV1"
+              "$ref": "#/$defs/PresentationAuthorPointV1",
+              "description": "Scene control point for shaping the curve."
             },
             "end": {
-              "$ref": "#/$defs/PresentationAuthorPointV1"
+              "$ref": "#/$defs/PresentationAuthorPointV1",
+              "description": "Scene point at the arrow tip."
             },
             "kind": {
               "const": "curved_terminal_arrow",
               "type": "string"
             },
             "start": {
-              "$ref": "#/$defs/PresentationAuthorPointV1"
+              "$ref": "#/$defs/PresentationAuthorPointV1",
+              "description": "Scene point at the arrow tail."
             },
             "terminal_kind": {
-              "$ref": "#/$defs/ProtocolCurvedTerminalArrowKindV1"
+              "$ref": "#/$defs/ProtocolCurvedTerminalArrowKindV1",
+              "description": "Electron, retrosynthesis, or normal reaction terminal."
             }
           },
           "required": [
@@ -4097,19 +5482,23 @@
         },
         {
           "additionalProperties": false,
+          "description": "Create a curved equilibrium arrow pair.",
           "properties": {
             "control": {
-              "$ref": "#/$defs/PresentationAuthorPointV1"
+              "$ref": "#/$defs/PresentationAuthorPointV1",
+              "description": "Scene control point for shaping the pair."
             },
             "end": {
-              "$ref": "#/$defs/PresentationAuthorPointV1"
+              "$ref": "#/$defs/PresentationAuthorPointV1",
+              "description": "Opposite end of the authored equilibrium curve."
             },
             "kind": {
               "const": "curved_equilibrium_arrow",
               "type": "string"
             },
             "start": {
-              "$ref": "#/$defs/PresentationAuthorPointV1"
+              "$ref": "#/$defs/PresentationAuthorPointV1",
+              "description": "First end of the authored equilibrium curve."
             }
           },
           "required": [
@@ -4122,15 +5511,18 @@
         },
         {
           "additionalProperties": false,
+          "description": "Create an open polyline or a closed polygon.",
           "properties": {
             "kind": {
               "const": "path",
               "type": "string"
             },
             "path_kind": {
-              "$ref": "#/$defs/ProtocolPresentationPathKindV1"
+              "$ref": "#/$defs/ProtocolPresentationPathKindV1",
+              "description": "Whether the authored path is open or closed."
             },
             "points": {
+              "description": "Ordered scene vertices of the requested path.",
               "items": {
                 "$ref": "#/$defs/PresentationAuthorPointV1"
               },
@@ -4146,25 +5538,31 @@
         },
         {
           "additionalProperties": false,
+          "description": "Create one renderer-admitted bond connecting existing or new atoms.",
           "properties": {
             "end": {
-              "$ref": "#/$defs/ProtocolDirectBondEndpointV1"
+              "$ref": "#/$defs/ProtocolDirectBondEndpointV1",
+              "description": "Durable atom or scene point for the second endpoint."
             },
             "kind": {
               "const": "direct_bond",
               "type": "string"
             },
             "new_atom_element": {
+              "description": "Element symbol assigned to any atom created by the operation.",
               "type": "string"
             },
             "presentation": {
-              "$ref": "#/$defs/ProtocolDirectBondPresentationV1"
+              "$ref": "#/$defs/ProtocolDirectBondPresentationV1",
+              "description": "Bond order or wedge style presented to the authoring operation."
             },
             "snap": {
-              "$ref": "#/$defs/ProtocolDirectBondSnapV1"
+              "$ref": "#/$defs/ProtocolDirectBondSnapV1",
+              "description": "Grid, angle, and length constraints for new endpoint placement."
             },
             "start": {
-              "$ref": "#/$defs/ProtocolDirectBondEndpointV1"
+              "$ref": "#/$defs/ProtocolDirectBondEndpointV1",
+              "description": "Durable atom or scene point for the first endpoint."
             }
           },
           "required": [
@@ -4200,107 +5598,289 @@
       ]
     },
     "ProtocolCatalogFamilyV1": {
-      "enum": [
-        "system",
-        "biomolecule"
-      ],
-      "type": "string"
+      "description": "Closed set of shipped template families used by catalog filters.",
+      "oneOf": [
+        {
+          "const": "system",
+          "description": "General-purpose system templates.",
+          "type": "string"
+        },
+        {
+          "const": "biomolecule",
+          "description": "Biomolecular templates.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolCatalogPlacementCategoryV1": {
-      "enum": [
-        "unknown_key",
-        "stale_snapshot",
-        "foreign_session",
-        "mismatched_preview",
-        "consumed",
-        "invalid_point",
-        "render_preparation",
-        "session_conflict"
-      ],
-      "type": "string"
+      "description": "Closed reasons a shipped template placement could not complete.",
+      "oneOf": [
+        {
+          "const": "unknown_key",
+          "description": "The selected catalog ID does not identify a usable shipped entry.",
+          "type": "string"
+        },
+        {
+          "const": "stale_snapshot",
+          "description": "The snapshot changed after template placement was prepared.",
+          "type": "string"
+        },
+        {
+          "const": "foreign_session",
+          "description": "The placement capability belongs to another session.",
+          "type": "string"
+        },
+        {
+          "const": "mismatched_preview",
+          "description": "The preview does not correspond to the template placement.",
+          "type": "string"
+        },
+        {
+          "const": "consumed",
+          "description": "The one-use placement was already consumed.",
+          "type": "string"
+        },
+        {
+          "const": "invalid_point",
+          "description": "The requested anchor does not supply an admitted placement point.",
+          "type": "string"
+        },
+        {
+          "const": "render_preparation",
+          "description": "The template candidate failed renderer preparation.",
+          "type": "string"
+        },
+        {
+          "const": "session_conflict",
+          "description": "Session state prevented the placement transition from completing.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolCatalogPlacementRecoveryV1": {
-      "enum": [
-        "choose_catalog_entry",
-        "refresh_and_restart",
-        "document_unchanged"
-      ],
-      "type": "string"
+      "description": "Closed recovery instructions for catalog placement refusals.",
+      "oneOf": [
+        {
+          "const": "choose_catalog_entry",
+          "description": "Supply a catalog ID published for a supported shipped entry.",
+          "type": "string"
+        },
+        {
+          "const": "refresh_and_restart",
+          "description": "Refresh the source document before starting placement again.",
+          "type": "string"
+        },
+        {
+          "const": "document_unchanged",
+          "description": "Keep the original document because placement did not commit.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolCompactGroupAttachmentCategoryV1": {
       "description": "Stable attachment refusal categories. Invalid JSON catalog keys fail decode instead.",
-      "enum": [
-        "stale_document_fence",
-        "unknown_target",
-        "foreign_target",
-        "invalid_release",
-        "candidate_admission",
-        "renderer_admission",
-        "session_conflict"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "stale_document_fence",
+          "description": "Submitted revision or digest disagrees with the admitted document.",
+          "type": "string"
+        },
+        {
+          "const": "unknown_target",
+          "description": "The submitted target ID does not address a known object.",
+          "type": "string"
+        },
+        {
+          "const": "foreign_target",
+          "description": "The addressed atom does not belong to the designated molecule.",
+          "type": "string"
+        },
+        {
+          "const": "invalid_release",
+          "description": "The pointer release cannot supply an admitted attachment direction.",
+          "type": "string"
+        },
+        {
+          "const": "candidate_admission",
+          "description": "The document rejected the prospective attachment.",
+          "type": "string"
+        },
+        {
+          "const": "renderer_admission",
+          "description": "The renderer rejected preparation of the prospective attachment.",
+          "type": "string"
+        },
+        {
+          "const": "session_conflict",
+          "description": "The session could not complete the prepared transition.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolCompactGroupAttachmentRecoveryV1": {
       "description": "Stable recovery instructions for compact-group attachment refusals.",
-      "enum": [
-        "refresh_and_retry",
-        "correct_target",
-        "change_release",
-        "choose_available_target",
-        "document_unchanged"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "refresh_and_retry",
+          "description": "Refresh the document and fence before trying again.",
+          "type": "string"
+        },
+        {
+          "const": "correct_target",
+          "description": "Supply IDs that address an atom in the designated molecule.",
+          "type": "string"
+        },
+        {
+          "const": "change_release",
+          "description": "Supply a release position that gives a valid attachment direction.",
+          "type": "string"
+        },
+        {
+          "const": "choose_available_target",
+          "description": "Choose an atom that can accept the selected group.",
+          "type": "string"
+        },
+        {
+          "const": "document_unchanged",
+          "description": "Keep using the original document because the operation did not commit.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolCompactGroupCatalogKeyV1": {
       "description": "Closed catalog identity admitted by the attached compact-group protocol route.",
-      "enum": [
-        "methyl",
-        "ethyl",
-        "phenyl",
-        "methoxy",
-        "nitro",
-        "cyano",
-        "carboxyl",
-        "acyl_chloride",
-        "hydroxymethyl"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "methyl",
+          "description": "Catalog methyl group attached through its carbon.",
+          "type": "string"
+        },
+        {
+          "const": "ethyl",
+          "description": "Catalog ethyl group attached through its terminal methylene carbon.",
+          "type": "string"
+        },
+        {
+          "const": "phenyl",
+          "description": "Catalog phenyl group attached through a ring carbon.",
+          "type": "string"
+        },
+        {
+          "const": "methoxy",
+          "description": "Catalog methoxy group attached through oxygen.",
+          "type": "string"
+        },
+        {
+          "const": "nitro",
+          "description": "Catalog nitro group attached through nitrogen.",
+          "type": "string"
+        },
+        {
+          "const": "cyano",
+          "description": "Catalog cyano group attached through the nitrile carbon.",
+          "type": "string"
+        },
+        {
+          "const": "carboxyl",
+          "description": "Catalog carboxyl group attached through the carbonyl carbon.",
+          "type": "string"
+        },
+        {
+          "const": "acyl_chloride",
+          "description": "Catalog acyl chloride group attached through the carbonyl carbon.",
+          "type": "string"
+        },
+        {
+          "const": "hydroxymethyl",
+          "description": "Catalog hydroxymethyl group attached through the methylene carbon.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolCompactGroupMaterializationCategoryV1": {
       "description": "Stable compact-group refusal categories. No candidate or source CDML is exposed.",
-      "enum": [
-        "stale_document_fence",
-        "unknown_or_foreign_target",
-        "ineligible_target",
-        "renderer_preparation_refusal",
-        "session_conflict_or_consumed_preparation"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "stale_document_fence",
+          "description": "Submitted revision or digest disagrees with the admitted document.",
+          "type": "string"
+        },
+        {
+          "const": "unknown_or_foreign_target",
+          "description": "Target IDs do not identify an attachment in the selected molecule.",
+          "type": "string"
+        },
+        {
+          "const": "ineligible_target",
+          "description": "The addressed attachment is outside the materialization profile.",
+          "type": "string"
+        },
+        {
+          "const": "renderer_preparation_refusal",
+          "description": "The renderer declined to prepare the prospective replacement.",
+          "type": "string"
+        },
+        {
+          "const": "session_conflict_or_consumed_preparation",
+          "description": "Session state changed or the one-use preparation was already consumed.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolCompactGroupMaterializationRecoveryV1": {
       "description": "Stable client recovery instructions for compact-group materialization.",
-      "enum": [
-        "refresh_and_retry",
-        "correct_target",
-        "choose_eligible_target",
-        "document_unchanged"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "refresh_and_retry",
+          "description": "Refresh the document and fence before trying again.",
+          "type": "string"
+        },
+        {
+          "const": "correct_target",
+          "description": "Provide IDs that address a group in the selected molecule.",
+          "type": "string"
+        },
+        {
+          "const": "choose_eligible_target",
+          "description": "Choose an attachment supported by the materialization profile.",
+          "type": "string"
+        },
+        {
+          "const": "document_unchanged",
+          "description": "Keep using the original document because the operation did not commit.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolCurvedTerminalArrowKindV1": {
-      "enum": [
-        "electron",
-        "retro",
-        "normal"
-      ],
-      "type": "string"
+      "description": "Closed terminal styles for a curved presentation arrow.",
+      "oneOf": [
+        {
+          "const": "electron",
+          "description": "Curved electron-flow arrow.",
+          "type": "string"
+        },
+        {
+          "const": "retro",
+          "description": "Curved retrosynthesis arrow.",
+          "type": "string"
+        },
+        {
+          "const": "normal",
+          "description": "Curved normal reaction arrow.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolDirectBondEndpointV1": {
+      "description": "Existing atom or requested scene position for one bond endpoint.",
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "Resolve a durable atom from the admitted document snapshot.",
           "properties": {
             "atom_id": {
+              "description": "Durable identifier of the existing atom endpoint.",
               "type": "string"
             },
             "kind": {
@@ -4316,13 +5896,15 @@
         },
         {
           "additionalProperties": false,
+          "description": "Create an atom at a caller-supplied scene position.",
           "properties": {
             "kind": {
               "const": "new_atom",
               "type": "string"
             },
             "point": {
-              "$ref": "#/$defs/PresentationAuthorPointV1"
+              "$ref": "#/$defs/PresentationAuthorPointV1",
+              "description": "Requested scene position before applying the snap policy."
             }
           },
           "required": [
@@ -4334,24 +5916,39 @@
       ]
     },
     "ProtocolDirectBondOrderV1": {
-      "enum": [
-        "single",
-        "double",
-        "triple"
-      ],
-      "type": "string"
+      "description": "Closed ordinary bond orders supported by the direct-bond route.",
+      "oneOf": [
+        {
+          "const": "single",
+          "description": "Bond order one.",
+          "type": "string"
+        },
+        {
+          "const": "double",
+          "description": "Bond order two.",
+          "type": "string"
+        },
+        {
+          "const": "triple",
+          "description": "Bond order three.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolDirectBondPresentationV1": {
+      "description": "Closed ordinary and wedge bond presentations for the direct-bond route.",
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "Draw an ordinary bond of the specified order.",
           "properties": {
             "kind": {
               "const": "normal",
               "type": "string"
             },
             "order": {
-              "$ref": "#/$defs/ProtocolDirectBondOrderV1"
+              "$ref": "#/$defs/ProtocolDirectBondOrderV1",
+              "description": "Chemical bond order for the new bond."
             }
           },
           "required": [
@@ -4362,6 +5959,7 @@
         },
         {
           "additionalProperties": false,
+          "description": "Draw a solid wedge in the authored endpoint direction.",
           "properties": {
             "kind": {
               "const": "solid_wedge",
@@ -4375,6 +5973,7 @@
         },
         {
           "additionalProperties": false,
+          "description": "Draw a hashed wedge in the authored endpoint direction.",
           "properties": {
             "kind": {
               "const": "hashed_wedge",
@@ -4390,8 +5989,10 @@
     },
     "ProtocolDirectBondSnapV1": {
       "additionalProperties": false,
+      "description": "Optional placement constraints for a newly drawn direct bond.",
       "properties": {
         "angle_increment_degrees": {
+          "description": "Angular increment in degrees when angle snapping is requested.",
           "format": "uint16",
           "maximum": 65535,
           "minimum": 0,
@@ -4401,6 +6002,7 @@
           ]
         },
         "fixed_length_pt": {
+          "description": "Requested fixed bond length in document points, if any.",
           "format": "double",
           "type": [
             "number",
@@ -4408,6 +6010,7 @@
           ]
         },
         "hex_grid": {
+          "description": "Whether to apply hexagonal grid snapping.",
           "type": "boolean"
         }
       },
@@ -4418,25 +6021,63 @@
     },
     "ProtocolDocumentMoleculeExportCategoryV1": {
       "description": "Closed selected-root text-export refusal categories.",
-      "enum": [
-        "snapshot_not_admitted",
-        "unknown_or_non_direct_root",
-        "representation_unsupported",
-        "chemistry_unavailable",
-        "output_limit_exceeded"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "snapshot_not_admitted",
+          "description": "The submitted CDML or its source fence failed admission.",
+          "type": "string"
+        },
+        {
+          "const": "unknown_or_non_direct_root",
+          "description": "The supplied identifier does not address a direct molecule root.",
+          "type": "string"
+        },
+        {
+          "const": "representation_unsupported",
+          "description": "The selected root cannot be represented by the requested output profile.",
+          "type": "string"
+        },
+        {
+          "const": "chemistry_unavailable",
+          "description": "The operation could not obtain the required native chemistry runtime.",
+          "type": "string"
+        },
+        {
+          "const": "output_limit_exceeded",
+          "description": "The complete export exceeds the profile's output bound.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolDocumentMoleculeExportRecoveryV1": {
       "description": "Closed recovery instructions for selected-root text-export refusals.",
-      "enum": [
-        "refresh_authenticated_snapshot",
-        "select_direct_molecule_root",
-        "choose_supported_representation",
-        "restore_chemistry_runtime",
-        "select_smaller_root"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "refresh_authenticated_snapshot",
+          "description": "Submit fresh CDML with its corresponding source fence.",
+          "type": "string"
+        },
+        {
+          "const": "select_direct_molecule_root",
+          "description": "Choose a durable ID for a direct molecule in the submitted document.",
+          "type": "string"
+        },
+        {
+          "const": "choose_supported_representation",
+          "description": "Choose an output profile supported for the selected structure.",
+          "type": "string"
+        },
+        {
+          "const": "restore_chemistry_runtime",
+          "description": "Restore the native chemistry capability required by the output profile.",
+          "type": "string"
+        },
+        {
+          "const": "select_smaller_root",
+          "description": "Choose a molecule that can fit within the bounded output profile.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolErrorSchemaV1": {
       "description": "Closed V1 error schema identifiers.",
@@ -4451,19 +6092,6 @@
     "ProtocolOperationKindV1": {
       "description": "Stable names for decoded operation kinds in error envelopes.",
       "oneOf": [
-        {
-          "enum": [
-            "interchange.inspect_graph.v1",
-            "reaction.create.v1",
-            "reaction.list.v1",
-            "reaction.observe.v1",
-            "reaction.select.v1",
-            "reaction.patch-membership.v1",
-            "reaction.delete-definition.v1",
-            "document.molecule.export.v1"
-          ],
-          "type": "string"
-        },
         {
           "const": "document.inspect",
           "description": "`document.inspect`.",
@@ -4490,6 +6118,11 @@
           "type": "string"
         },
         {
+          "const": "interchange.inspect_graph.v1",
+          "description": "Inspect decoded graph facts for bounded molecular interchange.",
+          "type": "string"
+        },
+        {
           "const": "document.generate_coordinates",
           "description": "`document.generate_coordinates`.",
           "type": "string"
@@ -4507,6 +6140,46 @@
         {
           "const": "catalog.insert.v1",
           "description": "`catalog.insert.v1`.",
+          "type": "string"
+        },
+        {
+          "const": "reaction.create.v1",
+          "description": "Create a durable reaction definition from existing document roots.",
+          "type": "string"
+        },
+        {
+          "const": "reaction.list.v1",
+          "description": "List durable reaction definitions in a document.",
+          "type": "string"
+        },
+        {
+          "const": "reaction.observe.v1",
+          "description": "Inspect one durable definition and its members.",
+          "type": "string"
+        },
+        {
+          "const": "reaction.select.v1",
+          "description": "Select the renderer-backed members of a durable reaction.",
+          "type": "string"
+        },
+        {
+          "const": "reaction.patch-membership.v1",
+          "description": "Replace a durable reaction's complete member set.",
+          "type": "string"
+        },
+        {
+          "const": "reaction.delete-definition.v1",
+          "description": "Delete a durable reaction definition while retaining its member objects.",
+          "type": "string"
+        },
+        {
+          "const": "reaction.validate.v1",
+          "description": "`reaction.validate.v1`.",
+          "type": "string"
+        },
+        {
+          "const": "reaction.inspect.v1",
+          "description": "`reaction.inspect.v1`.",
           "type": "string"
         },
         {
@@ -4548,99 +6221,298 @@
           "const": "document.molecule.interchange.import.v1",
           "description": "`document.molecule.interchange.import.v1`.",
           "type": "string"
+        },
+        {
+          "const": "document.molecule.export.v1",
+          "description": "Export one selected direct molecule as bounded text.",
+          "type": "string"
         }
       ]
     },
     "ProtocolPresentationAuthorCategoryV1": {
       "description": "Closed presentation-authoring refusal categories.",
-      "enum": [
-        "stale_snapshot",
-        "foreign_session",
-        "consumed",
-        "invalid_point",
-        "degenerate_geometry",
-        "path_cardinality",
-        "invalid_endpoint",
-        "self_loop",
-        "duplicate_bond",
-        "cross_molecule",
-        "unsupported_presentation",
-        "unsupported_chemistry",
-        "capacity",
-        "render_preparation",
-        "session_conflict",
-        "resource_exhausted"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "stale_snapshot",
+          "description": "The revision or digest no longer matches the authorized snapshot.",
+          "type": "string"
+        },
+        {
+          "const": "foreign_session",
+          "description": "The authoring capability belongs to another session.",
+          "type": "string"
+        },
+        {
+          "const": "consumed",
+          "description": "The one-use authoring preparation was already consumed.",
+          "type": "string"
+        },
+        {
+          "const": "invalid_point",
+          "description": "A supplied scene point is outside the admitted coordinate profile.",
+          "type": "string"
+        },
+        {
+          "const": "degenerate_geometry",
+          "description": "The supplied geometry cannot form a renderable object of the selected kind.",
+          "type": "string"
+        },
+        {
+          "const": "path_cardinality",
+          "description": "The path contains an unsupported number of points.",
+          "type": "string"
+        },
+        {
+          "const": "invalid_endpoint",
+          "description": "A direct-bond endpoint or its snapping policy is invalid.",
+          "type": "string"
+        },
+        {
+          "const": "self_loop",
+          "description": "Both endpoints would attach to the same atom.",
+          "type": "string"
+        },
+        {
+          "const": "duplicate_bond",
+          "description": "A bond already joins the selected endpoints.",
+          "type": "string"
+        },
+        {
+          "const": "cross_molecule",
+          "description": "The requested endpoints would join roots outside the direct-bond profile.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported_presentation",
+          "description": "The selected bond presentation cannot be applied to this target.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported_chemistry",
+          "description": "The proposed atom or bond chemistry is outside the authoring profile.",
+          "type": "string"
+        },
+        {
+          "const": "capacity",
+          "description": "The requested bond exceeds available attachment capacity.",
+          "type": "string"
+        },
+        {
+          "const": "render_preparation",
+          "description": "The candidate failed renderer preparation.",
+          "type": "string"
+        },
+        {
+          "const": "session_conflict",
+          "description": "Session state prevented the operation from completing.",
+          "type": "string"
+        },
+        {
+          "const": "resource_exhausted",
+          "description": "The request exhausted a bounded authoring resource.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolPresentationAuthorRecoveryV1": {
       "description": "Closed recovery instructions for presentation-authoring refusals.",
-      "enum": [
-        "document_unchanged",
-        "refresh_and_restart",
-        "change_geometry",
-        "adjust_endpoint",
-        "change_presentation",
-        "report_conflict"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "document_unchanged",
+          "description": "Keep the original document because authoring did not commit.",
+          "type": "string"
+        },
+        {
+          "const": "refresh_and_restart",
+          "description": "Refresh the source snapshot and begin a new authoring request.",
+          "type": "string"
+        },
+        {
+          "const": "change_geometry",
+          "description": "Supply geometry admitted for the selected presentation family.",
+          "type": "string"
+        },
+        {
+          "const": "adjust_endpoint",
+          "description": "Choose a supported direct-bond endpoint or change its snap settings.",
+          "type": "string"
+        },
+        {
+          "const": "change_presentation",
+          "description": "Choose a supported bond presentation for the target.",
+          "type": "string"
+        },
+        {
+          "const": "report_conflict",
+          "description": "Surface the failure to complete the conflicting request.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolPresentationPathKindV1": {
-      "enum": [
-        "polyline",
-        "polygon"
-      ],
-      "type": "string"
+      "description": "Whether an ordered sequence of scene vertices closes.",
+      "oneOf": [
+        {
+          "const": "polyline",
+          "description": "Open path through the supplied vertices.",
+          "type": "string"
+        },
+        {
+          "const": "polygon",
+          "description": "Closed path connecting the last vertex back to the first.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolPresentationVectorAppearancePolicyV1": {
-      "enum": [
-        "effective_drawing_standard"
-      ],
-      "type": "string"
+      "description": "Where the vector authoring route gets its appearance settings.",
+      "oneOf": [
+        {
+          "const": "effective_drawing_standard",
+          "description": "Use the document's effective drawing standard.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolPresentationVectorKindV1": {
-      "enum": [
-        "line",
-        "rectangle",
-        "square",
-        "oval",
-        "circle"
-      ],
-      "type": "string"
+      "description": "Shape vocabulary admitted by the vector authoring request.",
+      "oneOf": [
+        {
+          "const": "line",
+          "description": "Straight segment between the two endpoints.",
+          "type": "string"
+        },
+        {
+          "const": "rectangle",
+          "description": "Rectangular outline from opposite corners.",
+          "type": "string"
+        },
+        {
+          "const": "square",
+          "description": "Equal-sided rectangular outline.",
+          "type": "string"
+        },
+        {
+          "const": "oval",
+          "description": "Elliptical outline from opposite bounds.",
+          "type": "string"
+        },
+        {
+          "const": "circle",
+          "description": "Equal-axis elliptical outline.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolReactionDefinitionDispositionV1": {
-      "enum": [
-        "strict",
-        "display_only"
-      ],
-      "type": "string"
+      "description": "Support level of an observed durable reaction definition.",
+      "oneOf": [
+        {
+          "const": "strict",
+          "description": "Admitted to the strict reaction profile.",
+          "type": "string"
+        },
+        {
+          "const": "display_only",
+          "description": "Retained for display with diagnostic reasons strict admission failed.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolReactionRefusalCategoryV1": {
-      "enum": [
-        "stale_snapshot",
-        "foreign_session",
-        "consumed",
-        "invalid_request",
-        "missing_target",
-        "wrong_target_kind",
-        "duplicate_target",
-        "cross_reaction_reuse",
-        "unrenderable_document",
-        "render_preparation",
-        "session_conflict",
-        "missing_reaction",
-        "membership_changed",
-        "renderer_exclusion"
-      ],
-      "type": "string"
+      "description": "Closed reasons for refusing a durable reaction definition operation.",
+      "oneOf": [
+        {
+          "const": "stale_snapshot",
+          "description": "Submitted revision or digest disagrees with the admitted document.",
+          "type": "string"
+        },
+        {
+          "const": "foreign_session",
+          "description": "The selection or authoring command belongs to a different session.",
+          "type": "string"
+        },
+        {
+          "const": "consumed",
+          "description": "The one-use reaction command was already consumed.",
+          "type": "string"
+        },
+        {
+          "const": "invalid_request",
+          "description": "The request could not form a supported reaction operation.",
+          "type": "string"
+        },
+        {
+          "const": "missing_target",
+          "description": "A requested member ID does not address an available object.",
+          "type": "string"
+        },
+        {
+          "const": "wrong_target_kind",
+          "description": "The addressed root cannot fill the requested reaction role.",
+          "type": "string"
+        },
+        {
+          "const": "duplicate_target",
+          "description": "A member occurs more than once in the proposed definition.",
+          "type": "string"
+        },
+        {
+          "const": "cross_reaction_reuse",
+          "description": "A member would be reused in a way the reaction profile prohibits.",
+          "type": "string"
+        },
+        {
+          "const": "unrenderable_document",
+          "description": "The document could not produce the required renderable state.",
+          "type": "string"
+        },
+        {
+          "const": "render_preparation",
+          "description": "The renderer declined to prepare the proposed transition.",
+          "type": "string"
+        },
+        {
+          "const": "session_conflict",
+          "description": "Session state prevented the transition from completing.",
+          "type": "string"
+        },
+        {
+          "const": "missing_reaction",
+          "description": "The selected durable reaction definition is unavailable.",
+          "type": "string"
+        },
+        {
+          "const": "membership_changed",
+          "description": "Reaction membership no longer matches the selection used to authorize the request.",
+          "type": "string"
+        },
+        {
+          "const": "renderer_exclusion",
+          "description": "The renderer excludes one or more required members.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolReactionRefusalRecoveryV1": {
-      "enum": [
-        "refresh_and_restart",
-        "correct_selectors",
-        "choose_renderable_members"
-      ],
-      "type": "string"
+      "description": "Closed recovery instructions for durable reaction operation refusals.",
+      "oneOf": [
+        {
+          "const": "refresh_and_restart",
+          "description": "Refresh the document and start a new selection or authoring operation.",
+          "type": "string"
+        },
+        {
+          "const": "correct_selectors",
+          "description": "Provide a valid reaction ID and eligible member IDs.",
+          "type": "string"
+        },
+        {
+          "const": "choose_renderable_members",
+          "description": "Choose members that the renderer admits.",
+          "type": "string"
+        }
+      ]
     },
     "ProtocolRequestSchemaV1": {
       "description": "Closed V1 request schema identifiers.",
@@ -4697,10 +6569,12 @@
       "description": "Typed public facts for a protocol-wide resource-limit refusal.",
       "properties": {
         "reason": {
-          "$ref": "#/$defs/ProtocolResourceLimitReasonV1"
+          "$ref": "#/$defs/ProtocolResourceLimitReasonV1",
+          "description": "Resource policy whose limit prevented completion."
         },
         "recovery": {
-          "$ref": "#/$defs/ProtocolResourceLimitRecoveryV1"
+          "$ref": "#/$defs/ProtocolResourceLimitRecoveryV1",
+          "description": "Action the caller can take to stay within the limit."
         }
       },
       "required": [
@@ -4734,10 +6608,267 @@
         }
       ]
     },
+    "ReactionBondChange": {
+      "additionalProperties": false,
+      "description": "The change in order or presence of one bond at a step boundary.",
+      "properties": {
+        "after": {
+          "description": "Published bond order, or null when the step breaks the bond.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "before": {
+          "description": "Previous bond order, or null when the step forms the bond.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "bond": {
+          "$ref": "#/$defs/BondRef",
+          "description": "Canonical undirected pair in atom identity order."
+        }
+      },
+      "required": [
+        "bond"
+      ],
+      "type": "object"
+    },
+    "ReactionCanvas": {
+      "additionalProperties": false,
+      "description": "Pixel dimensions and background of the output canvas.",
+      "properties": {
+        "background": {
+          "default": "#ffffff",
+          "description": "Opaque `#rgb` or `#rrggbb` background with at least 5.5:1 contrast against black.",
+          "type": "string"
+        },
+        "height": {
+          "default": 640,
+          "description": "Canvas height in pixels.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "width": {
+          "default": 1280,
+          "description": "Canvas width in pixels.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "ReactionChargeChange": {
+      "additionalProperties": false,
+      "description": "The change in formal charge of one atom at a step boundary.",
+      "properties": {
+        "after": {
+          "description": "Formal charge after the step commits.",
+          "format": "int32",
+          "type": "integer"
+        },
+        "atom": {
+          "$ref": "#/$defs/AtomId",
+          "description": "Persistent identity of the atom."
+        },
+        "before": {
+          "description": "Formal charge entering the step.",
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "atom",
+        "before",
+        "after"
+      ],
+      "type": "object"
+    },
+    "ReactionDocument": {
+      "additionalProperties": false,
+      "description": "A reaction animation script and the initial CDML snapshot it acts on.",
+      "properties": {
+        "canvas": {
+          "$ref": "#/$defs/ReactionCanvas",
+          "default": {
+            "background": "#ffffff",
+            "height": 640,
+            "width": 1280
+          },
+          "description": "Output canvas shared by every frame."
+        },
+        "document": {
+          "description": "Complete starting document encoded as CDML text.",
+          "type": "string"
+        },
+        "highlights": {
+          "default": [],
+          "description": "Halos displayed throughout the reaction while their targets exist.",
+          "items": {
+            "$ref": "#/$defs/Highlight"
+          },
+          "type": "array"
+        },
+        "schema": {
+          "const": "ferrum-reaction-v1",
+          "description": "Version of this reaction document's wire format.",
+          "type": "string"
+        },
+        "steps": {
+          "description": "Successive transitions applied in order.",
+          "items": {
+            "$ref": "#/$defs/ReactionStep"
+          },
+          "type": "array"
+        },
+        "timing": {
+          "$ref": "#/$defs/ReactionTiming",
+          "default": {
+            "end_hold_ms": 1000,
+            "fps": 25
+          },
+          "description": "Playback and export settings."
+        }
+      },
+      "required": [
+        "schema",
+        "document",
+        "steps"
+      ],
+      "type": "object"
+    },
+    "ReactionFrame": {
+      "additionalProperties": false,
+      "description": "An owned reaction state at one point on the timeline.",
+      "properties": {
+        "arrows": {
+          "description": "Electron arrows visible in the frame.",
+          "items": {
+            "$ref": "#/$defs/ElectronArrow"
+          },
+          "type": "array"
+        },
+        "at_ms": {
+          "description": "Elapsed time since the reaction began, in milliseconds.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "atoms": {
+          "description": "Atoms present in the frame.",
+          "items": {
+            "$ref": "#/$defs/FrameAtom"
+          },
+          "type": "array"
+        },
+        "bonds": {
+          "description": "Bonds present in the frame.",
+          "items": {
+            "$ref": "#/$defs/FrameBond"
+          },
+          "type": "array"
+        },
+        "bounds": {
+          "$ref": "#/$defs/FrameBounds",
+          "description": "Tight bounds of the atom centers in document coordinates."
+        },
+        "canvas": {
+          "$ref": "#/$defs/ReactionCanvas",
+          "description": "Canvas for rendering the frame."
+        },
+        "highlights": {
+          "description": "Halos visible in the frame.",
+          "items": {
+            "$ref": "#/$defs/Highlight"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "at_ms",
+        "canvas",
+        "atoms",
+        "bonds",
+        "highlights",
+        "arrows",
+        "bounds"
+      ],
+      "type": "object"
+    },
+    "ReactionInspection": {
+      "additionalProperties": false,
+      "description": "The authored reaction's admitted states, step changes, and playback settings.",
+      "properties": {
+        "bounds": {
+          "$ref": "#/$defs/FrameBounds",
+          "description": "Union of atom position bounds at the initial state and each step end."
+        },
+        "canvas": {
+          "$ref": "#/$defs/ReactionCanvas",
+          "description": "Fixed output canvas shared by the timeline."
+        },
+        "duration_ms": {
+          "description": "Total playback duration including the final hold, in milliseconds.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "highlights": {
+          "description": "Highlights authored for the whole timeline.",
+          "items": {
+            "$ref": "#/$defs/Highlight"
+          },
+          "type": "array"
+        },
+        "initial": {
+          "$ref": "#/$defs/ReactionFrame",
+          "description": "Initial state before any step commits or overlays are sampled."
+        },
+        "schema": {
+          "const": "ferrum-reaction-v1",
+          "description": "Schema identifier of the admitted reaction.",
+          "type": "string"
+        },
+        "steps": {
+          "description": "Steps in the order they commit.",
+          "items": {
+            "$ref": "#/$defs/ReactionStepInspection"
+          },
+          "type": "array"
+        },
+        "timing": {
+          "$ref": "#/$defs/ReactionTiming",
+          "description": "Authored frame rate and final hold."
+        }
+      },
+      "required": [
+        "schema",
+        "canvas",
+        "timing",
+        "duration_ms",
+        "bounds",
+        "highlights",
+        "initial",
+        "steps"
+      ],
+      "type": "object"
+    },
     "ReactionMemberSummaryV1": {
       "additionalProperties": false,
+      "description": "One renderer-backed member of an observed durable reaction.",
       "properties": {
         "document_object_id": {
+          "description": "Durable ID of the direct-root member.",
           "type": "string"
         },
         "document_paint_order": {
@@ -4747,9 +6878,11 @@
           "type": "integer"
         },
         "role": {
+          "description": "Protocol string identifying the member's role in the reaction.",
           "type": "string"
         },
         "role_ordinal": {
+          "description": "Position of the member within its authored role.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -4765,23 +6898,28 @@
     },
     "ReactionObservationSummaryV1": {
       "additionalProperties": false,
+      "description": "Read-only summary of one durable reaction and its admitted members.",
       "properties": {
         "diagnostics": {
+          "description": "Stable diagnostic strings that explain limitations on this definition.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "disposition": {
-          "$ref": "#/$defs/ProtocolReactionDefinitionDispositionV1"
+          "$ref": "#/$defs/ProtocolReactionDefinitionDispositionV1",
+          "description": "Whether the definition qualifies for strict reaction operations."
         },
         "members": {
+          "description": "Members admitted to the observation with role and paint-order facts.",
           "items": {
             "$ref": "#/$defs/ReactionMemberSummaryV1"
           },
           "type": "array"
         },
         "reaction_document_object_id": {
+          "description": "Durable ID of the observed reaction definition.",
           "type": "string"
         }
       },
@@ -4795,19 +6933,157 @@
     },
     "ReactionRefusalV1": {
       "additionalProperties": false,
-      "description": "Typed refusal facts for `reaction.create.v1`.",
+      "description": "Typed refusal facts for durable reaction definition operations.",
       "properties": {
         "category": {
-          "$ref": "#/$defs/ProtocolReactionRefusalCategoryV1"
+          "$ref": "#/$defs/ProtocolReactionRefusalCategoryV1",
+          "description": "Reason the durable reaction operation could not complete."
         },
         "recovery": {
-          "$ref": "#/$defs/ProtocolReactionRefusalRecoveryV1"
+          "$ref": "#/$defs/ProtocolReactionRefusalRecoveryV1",
+          "description": "Protocol-defined response to the refusal."
         }
       },
       "required": [
         "category",
         "recovery"
       ],
+      "type": "object"
+    },
+    "ReactionStep": {
+      "additionalProperties": false,
+      "description": "Changes and overlays for one interval of the reaction timeline.",
+      "properties": {
+        "arrows": {
+          "default": [],
+          "description": "Curved electron arrows from this step's start until its edits commit.",
+          "items": {
+            "$ref": "#/$defs/ElectronArrow"
+          },
+          "type": "array"
+        },
+        "duration_ms": {
+          "description": "Length of this interval in milliseconds.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "edits": {
+          "default": [],
+          "description": "Graph changes committed at the end of this interval.",
+          "items": {
+            "$ref": "#/$defs/Edit"
+          },
+          "type": "array"
+        },
+        "highlights": {
+          "default": [],
+          "description": "Additional halos from this step's start until its edits commit.",
+          "items": {
+            "$ref": "#/$defs/Highlight"
+          },
+          "type": "array"
+        },
+        "motions": {
+          "default": [],
+          "description": "Motion from the previous endpoint to the next.",
+          "items": {
+            "$ref": "#/$defs/Motion"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "duration_ms"
+      ],
+      "type": "object"
+    },
+    "ReactionStepInspection": {
+      "additionalProperties": false,
+      "description": "Changes and presentation associated with a step of the admitted timeline.",
+      "properties": {
+        "arrows": {
+          "description": "Electron arrows authored for the active interval.",
+          "items": {
+            "$ref": "#/$defs/ElectronArrow"
+          },
+          "type": "array"
+        },
+        "bond_changes": {
+          "description": "Net bond changes sorted by their undirected atom pairs.",
+          "items": {
+            "$ref": "#/$defs/ReactionBondChange"
+          },
+          "type": "array"
+        },
+        "charge_changes": {
+          "description": "Net formal charge changes in atom identity order.",
+          "items": {
+            "$ref": "#/$defs/ReactionChargeChange"
+          },
+          "type": "array"
+        },
+        "end_ms": {
+          "description": "End of the step's active interval, when the changes commit.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "highlights": {
+          "description": "Extra highlights authored for the active interval.",
+          "items": {
+            "$ref": "#/$defs/Highlight"
+          },
+          "type": "array"
+        },
+        "index": {
+          "description": "Zero-based index of the step in the authored reaction.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start_ms": {
+          "description": "Start of the step's active interval, inclusive.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "state": {
+          "$ref": "#/$defs/ReactionFrame",
+          "description": "Published state immediately after the step commits, before overlay sampling."
+        }
+      },
+      "required": [
+        "index",
+        "start_ms",
+        "end_ms",
+        "state",
+        "bond_changes",
+        "charge_changes",
+        "highlights",
+        "arrows"
+      ],
+      "type": "object"
+    },
+    "ReactionTiming": {
+      "additionalProperties": false,
+      "description": "Frame rate and final hold for playback and export.",
+      "properties": {
+        "end_hold_ms": {
+          "default": 1000,
+          "description": "Time to hold the final state after the last step ends, in milliseconds.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fps": {
+          "default": 25,
+          "description": "Frames per second for animation export.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
       "type": "object"
     },
     "RewriteCheck": {
@@ -4870,6 +7146,7 @@
               "type": "string"
             },
             "value": {
+              "description": "Explicitly supplied fact as interpreted by the inspection profile.",
               "type": "string"
             }
           },
@@ -4918,6 +7195,7 @@
               "type": "string"
             },
             "value": {
+              "description": "Explicitly supplied fact as interpreted by the inspection profile.",
               "format": "uint32",
               "minimum": 0,
               "type": "integer"

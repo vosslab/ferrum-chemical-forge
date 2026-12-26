@@ -36,8 +36,7 @@ create_exception!(
     hash,
     module = "ferrum_chem",
     name = "LiveDocumentSmartsCategoryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) enum PyLiveDocumentSmartsCategoryV1 {
@@ -55,8 +54,7 @@ pub(crate) enum PyLiveDocumentSmartsCategoryV1 {
     hash,
     module = "ferrum_chem",
     name = "LiveDocumentSmartsReasonV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) enum PyLiveDocumentSmartsReasonV1 {
@@ -84,8 +82,7 @@ pub(crate) enum PyLiveDocumentSmartsReasonV1 {
     hash,
     module = "ferrum_chem",
     name = "LiveDocumentSmartsRecoveryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) enum PyLiveDocumentSmartsRecoveryV1 {
@@ -213,8 +210,7 @@ struct LiveSmartsReceiptState {
     frozen,
     unsendable,
     module = "ferrum_chem",
-    name = "_LiveDocumentSmartsReceipt",
-    skip_from_py_object
+    name = "_LiveDocumentSmartsReceipt"
 )]
 pub(crate) struct PyLiveDocumentSmartsReceipt {
     issuer: LiveSmartsIssuer,
@@ -229,8 +225,7 @@ pub(crate) struct PyLiveDocumentSmartsReceipt {
     frozen,
     unsendable,
     module = "ferrum_chem",
-    name = "_LiveDocumentSmartsSelectedQuery",
-    skip_from_py_object
+    name = "_LiveDocumentSmartsSelectedQuery"
 )]
 pub(crate) struct PyLiveDocumentSmartsSelectedQuery {
     issuer: LiveSmartsIssuer,
@@ -245,8 +240,7 @@ pub(crate) struct PyLiveDocumentSmartsSelectedQuery {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "_LiveDocumentSmartsSelectedReadiness",
-    skip_from_py_object
+    name = "_LiveDocumentSmartsSelectedReadiness"
 )]
 pub(crate) struct PyLiveDocumentSmartsSelectedReadiness {
     #[pyo3(get)]
@@ -259,18 +253,14 @@ pub(crate) struct PyLiveDocumentSmartsSelectedReadiness {
     recovery: Option<PyLiveDocumentSmartsRecoveryV1>,
 }
 
-#[pyclass(
-    frozen,
-    name = "_LiveDocumentSmartsMoleculeSummary",
-    skip_from_py_object
-)]
+#[pyclass(frozen, name = "_LiveDocumentSmartsMoleculeSummary")]
 pub(crate) struct PyLiveDocumentSmartsMoleculeSummary {
     #[pyo3(get)]
     match_count: u32,
     #[pyo3(get)]
     completeness: String,
 }
-#[pyclass(frozen, name = "_LiveDocumentSmartsRunSummary", skip_from_py_object)]
+#[pyclass(frozen, name = "_LiveDocumentSmartsRunSummary")]
 pub(crate) struct PyLiveDocumentSmartsRunSummary {
     #[pyo3(get)]
     receipt: Py<PyLiveDocumentSmartsReceipt>,
@@ -279,7 +269,7 @@ pub(crate) struct PyLiveDocumentSmartsRunSummary {
     #[pyo3(get)]
     molecules: Vec<Py<PyLiveDocumentSmartsMoleculeSummary>>,
 }
-#[pyclass(frozen, name = "_LiveDocumentSmartsPaint", skip_from_py_object)]
+#[pyclass(frozen, name = "_LiveDocumentSmartsPaint")]
 pub(crate) struct PyLiveDocumentSmartsPaint {
     #[pyo3(get)]
     atom_bounds: Vec<(f64, f64, f64, f64)>,

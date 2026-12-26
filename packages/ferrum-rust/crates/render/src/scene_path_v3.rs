@@ -35,22 +35,27 @@ impl ScenePathStrokeV3 {
         self.line_cap = line_cap;
         self
     }
+    /// Returns the explicit stroke paint.
     #[must_use]
     pub fn paint(&self) -> &RenderPaintV3 {
         &self.paint
     }
+    /// Returns the stroke width in scene units.
     #[must_use]
     pub const fn width(&self) -> PositiveFinite {
         self.width
     }
+    /// Returns the profile applied to open subpath endpoints.
     #[must_use]
     pub const fn line_cap(&self) -> VectorStrokeLineCapV1 {
         self.line_cap
     }
+    /// Returns the fixed miter join used at connected segments.
     #[must_use]
     pub const fn line_join(&self) -> VectorStrokeLineJoinV1 {
         VectorStrokeLineJoinV1::v1()
     }
+    /// Returns the fixed miter limit ratio of the V1 join profile.
     #[must_use]
     pub const fn miter_limit(&self) -> f64 {
         VectorStrokeLineJoinV1::v1().miter_limit()
@@ -61,13 +66,20 @@ impl ScenePathStrokeV3 {
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", content = "command", rename_all = "snake_case")]
 pub enum ScenePathCommandV3 {
+    /// Starts a subpath at the given scene point.
     MoveTo(RenderPoint),
+    /// Adds a straight segment to the given scene point.
     LineTo(RenderPoint),
+    /// Adds a cubic Bezier segment from the current point.
     CubicTo {
+        /// First control point in the cubic command.
         control_1: RenderPoint,
+        /// Second control point in the cubic command.
         control_2: RenderPoint,
+        /// Scene endpoint of the segment.
         end: RenderPoint,
     },
+    /// Closes the current subpath back to its starting point.
     Close,
 }
 
@@ -83,6 +95,11 @@ pub struct PathOpV3 {
 
 impl PathOpV3 {
     /// Construct a nonempty path whose finite commands and paint are explicit.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidRequest`] for invalid subpath sequencing,
+    /// a filled path with any open subpath, or a path without stroke or fill paint.
     pub fn new(
         commands: Vec<ScenePathCommandV3>,
         stroke: Option<ScenePathStrokeV3>,
@@ -102,18 +119,22 @@ impl PathOpV3 {
             z,
         })
     }
+    /// Returns the scene-space commands in path order.
     #[must_use]
     pub fn commands(&self) -> &[ScenePathCommandV3] {
         &self.commands
     }
+    /// Returns the optional explicit stroke profile.
     #[must_use]
     pub fn stroke(&self) -> Option<&ScenePathStrokeV3> {
         self.stroke.as_ref()
     }
+    /// Returns the optional interior paint.
     #[must_use]
     pub fn fill(&self) -> Option<&RenderPaintV3> {
         self.fill.as_ref()
     }
+    /// Returns the fixed even-odd rule when the path has interior paint.
     #[must_use]
     pub const fn fill_rule(&self) -> Option<VectorFillRuleV1> {
         if self.fill.is_some() {
@@ -122,6 +143,7 @@ impl PathOpV3 {
             None
         }
     }
+    /// Returns the paint order within the molecule batch.
     #[must_use]
     pub const fn z(&self) -> i32 {
         self.z

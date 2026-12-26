@@ -14,6 +14,7 @@ from ferrum_qt.ferrum.background_job import FerrumDetachedJobThread
 
 # local repo modules
 import ferrum_qt.ferrum.engine as engine
+import ferrum_qt.ferrum.fixed_width_font
 import ferrum_qt.ferrum.molecule_inspection
 import ferrum_qt.ferrum.molecule_report_identifier_contract
 import ferrum_qt.ferrum.molecule_report_receipt_presentation
@@ -428,9 +429,7 @@ class FerrumNativeMoleculeReportDialog(FerrumAccessibleDialog):
 		self._details = PySide6.QtWidgets.QPlainTextEdit(splitter)
 		self._details.setObjectName("molecule-report-details")
 		self._details.setReadOnly(True)
-		self._details.setFont(PySide6.QtGui.QFontDatabase.systemFont(
-			PySide6.QtGui.QFontDatabase.SystemFont.FixedFont,
-		))
+		self._details.setFont(ferrum_qt.ferrum.fixed_width_font.fixed_width_font())
 		self._details.setAccessibleName(self.tr("Selected molecule report details"))
 		self._details.setAccessibleDescription(self.tr(
 			"Selectable report details. Ferrum evaluates only supported neutral bond capacity; "

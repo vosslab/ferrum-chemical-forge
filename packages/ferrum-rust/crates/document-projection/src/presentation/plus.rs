@@ -45,6 +45,11 @@ impl<'de> Deserialize<'de> for PresentationFontV1 {
 
 impl PresentationFontV1 {
     /// Construct resolved plus font facts with matching provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PresentationStackProjectionV1Error::InvalidFont`] when a size
+    /// or color marked as built-in differs from the corresponding plus default.
     pub fn try_new(
         font_face: super::PresentationFontFaceV1,
         font_face_provenance: PresentationFactProvenanceV1,
@@ -133,6 +138,11 @@ impl<'de> Deserialize<'de> for PlusProjectionV1 {
 
 impl PlusProjectionV1 {
     /// Construct a plus projection for a Plus target.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PresentationStackProjectionV1Error::RootKindMismatch`] when
+    /// the target does not identify a plus record.
     pub fn try_new(
         target: PresentationTargetV1,
         anchor: Point3V1,
@@ -148,7 +158,7 @@ impl PlusProjectionV1 {
             })
             .ok_or(PresentationStackProjectionV1Error::RootKindMismatch)
     }
-    /// Return durable-or-local identity and root source order.
+    /// Return the durable target of the plus root.
     #[must_use]
     pub fn target(&self) -> &PresentationTargetV1 {
         &self.target

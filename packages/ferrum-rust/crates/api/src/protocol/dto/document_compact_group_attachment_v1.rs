@@ -10,10 +10,15 @@ use super::{DocumentRequestFenceV1, DocumentSnapshotRequestV1};
 #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DocumentCompactGroupAttachmentRequestV1 {
+    /// Fenced source snapshot in which to place the group.
     pub document: DocumentSnapshotRequestV1,
+    /// Durable ID of the direct molecule that owns the attachment atom.
     pub molecule_id: String,
+    /// Durable ID of the atom that will carry the new group.
     pub anchor_atom_id: String,
+    /// Exact catalog identity of the group to attach.
     pub catalog_key: ProtocolCompactGroupCatalogKeyV1,
+    /// Pointer release position in document coordinates, used to choose attachment direction.
     pub release: DocumentCompactGroupAttachmentReleaseV1,
 }
 
@@ -21,7 +26,9 @@ pub struct DocumentCompactGroupAttachmentRequestV1 {
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DocumentCompactGroupAttachmentReleaseV1 {
+    /// Horizontal release position in document coordinates.
     pub x: f64,
+    /// Vertical release position in document coordinates.
     pub y: f64,
 }
 
@@ -29,14 +36,23 @@ pub struct DocumentCompactGroupAttachmentReleaseV1 {
 #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DocumentCompactGroupAttachmentResultV1 {
+    /// Versioned identifier for this attachment receipt.
     pub schema: String,
+    /// Revision of the input document before attachment.
     pub source_revision: u64,
+    /// Verified lowercase hexadecimal digest of the input document.
     pub source_digest_hex: String,
+    /// Durable ID of the molecule that received the group.
     pub molecule_id: String,
+    /// Durable ID of the atom bonded to the group.
     pub anchor_atom_id: String,
+    /// Catalog identity of the attached group.
     pub catalog_key: ProtocolCompactGroupCatalogKeyV1,
+    /// Durable ID assigned to the attached group.
     pub compact_group_id: String,
+    /// Complete committed CDML after attachment.
     pub document: String,
+    /// Portable fence for subsequent requests using the committed CDML.
     pub document_fence: DocumentRequestFenceV1,
 }
 
@@ -44,7 +60,9 @@ pub struct DocumentCompactGroupAttachmentResultV1 {
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CompactGroupAttachmentRefusalV1 {
+    /// Reason the attempted attachment did not commit.
     pub category: ProtocolCompactGroupAttachmentCategoryV1,
+    /// Protocol-defined response to the refusal.
     pub recovery: ProtocolCompactGroupAttachmentRecoveryV1,
 }
 
@@ -52,12 +70,19 @@ pub struct CompactGroupAttachmentRefusalV1 {
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProtocolCompactGroupAttachmentCategoryV1 {
+    /// Submitted revision or digest disagrees with the admitted document.
     StaleDocumentFence,
+    /// The submitted target ID does not address a known object.
     UnknownTarget,
+    /// The addressed atom does not belong to the designated molecule.
     ForeignTarget,
+    /// The pointer release cannot supply an admitted attachment direction.
     InvalidRelease,
+    /// The document rejected the prospective attachment.
     CandidateAdmission,
+    /// The renderer rejected preparation of the prospective attachment.
     RendererAdmission,
+    /// The session could not complete the prepared transition.
     SessionConflict,
 }
 
@@ -65,10 +90,15 @@ pub enum ProtocolCompactGroupAttachmentCategoryV1 {
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProtocolCompactGroupAttachmentRecoveryV1 {
+    /// Refresh the document and fence before trying again.
     RefreshAndRetry,
+    /// Supply IDs that address an atom in the designated molecule.
     CorrectTarget,
+    /// Supply a release position that gives a valid attachment direction.
     ChangeRelease,
+    /// Choose an atom that can accept the selected group.
     ChooseAvailableTarget,
+    /// Keep using the original document because the operation did not commit.
     DocumentUnchanged,
 }
 
@@ -76,14 +106,23 @@ pub enum ProtocolCompactGroupAttachmentRecoveryV1 {
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProtocolCompactGroupCatalogKeyV1 {
+    /// Catalog methyl group attached through its carbon.
     Methyl,
+    /// Catalog ethyl group attached through its terminal methylene carbon.
     Ethyl,
+    /// Catalog phenyl group attached through a ring carbon.
     Phenyl,
+    /// Catalog methoxy group attached through oxygen.
     Methoxy,
+    /// Catalog nitro group attached through nitrogen.
     Nitro,
+    /// Catalog cyano group attached through the nitrile carbon.
     Cyano,
+    /// Catalog carboxyl group attached through the carbonyl carbon.
     Carboxyl,
+    /// Catalog acyl chloride group attached through the carbonyl carbon.
     AcylChloride,
+    /// Catalog hydroxymethyl group attached through the methylene carbon.
     Hydroxymethyl,
 }
 

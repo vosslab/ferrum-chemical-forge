@@ -171,22 +171,35 @@ pub enum PathCommandV1 {
 pub enum DocumentVectorOpV1 {
     /// A validated path with explicit outline and/or fill paint.
     Path {
+        /// Ordered scene-space commands defining the subpaths.
         commands: Vec<PathCommandV1>,
+        /// Optional outline with an explicit paint and width.
         stroke: Option<StrokeV1>,
+        /// Optional interior paint, applied with the V1 even-odd fill rule.
         fill: Option<RenderPaintV3>,
     },
     /// A validated axis-aligned ellipse with explicit outline and/or fill paint.
     Ellipse {
+        /// Ellipse center in scene coordinates.
         center: RenderPoint,
+        /// Horizontal radius in scene units.
         radius_x: PositiveFinite,
+        /// Vertical radius in scene units.
         radius_y: PositiveFinite,
+        /// Optional outline with an explicit paint and width.
         stroke: Option<StrokeV1>,
+        /// Optional interior paint.
         fill: Option<RenderPaintV3>,
     },
 }
 
 impl DocumentVectorOpV1 {
     /// Construct a checked path with the fixed V1 butt, 4.0-miter, and even-odd profile.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidRequest`] for invalid subpath sequencing,
+    /// a filled path with any open subpath, or a path without stroke or fill paint.
     pub fn path(
         commands: Vec<PathCommandV1>,
         stroke: Option<StrokeV1>,
@@ -202,6 +215,10 @@ impl DocumentVectorOpV1 {
     }
 
     /// Construct a checked, positive-radius ellipse with explicit paint.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidRequest`] when both stroke and fill are absent.
     pub fn ellipse(
         center: RenderPoint,
         radius_x: PositiveFinite,
@@ -311,6 +328,10 @@ pub struct DocumentVectorRootV1 {
 
 impl DocumentVectorRootV1 {
     /// Construct a nonempty root-local operation list in exact paint order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidRequest`] if the operations list is empty.
     pub fn new(operations: Vec<DocumentVectorOpV1>) -> Result<Self, RenderError> {
         if operations.is_empty() {
             return Err(RenderError::InvalidRequest(

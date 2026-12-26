@@ -5,24 +5,39 @@ use crate::{Identifier, ModelError, RecordId, RecordKind, VertexRef};
 /// Observed bond order, deliberately optional when source type was absent.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum BondOrder {
+    /// Bond order one.
     Single,
+    /// Bond order two.
     Double,
+    /// Bond order three.
     Triple,
+    /// Aromatic bond without a selected Kekulé order.
     Aromatic,
+    /// Another numeric bond order preserved from the source.
     Other(u8),
 }
 /// Observed bond depiction style, deliberately optional when source type was absent.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum BondStyle {
+    /// Ordinary strokes for the observed bond order.
     Normal,
+    /// Solid stereochemical wedge.
     Wedge,
+    /// Stereochemical wedge drawn with hash marks.
     Hashed,
+    /// Source style identified by the CDML `a` type prefix.
     Adder,
+    /// Thicker solid stroke.
     Bold,
+    /// Broken stroke composed of dashes.
     Dashed,
+    /// Broken stroke composed of dots.
     Dotted,
+    /// Undulating stroke.
     Wavy,
+    /// Emphasized foreground bond in a Haworth projection.
     HaworthFront,
+    /// A source style without a dedicated normalized variant.
     Other(String),
 }
 
@@ -40,6 +55,11 @@ pub struct Bond {
 }
 impl Bond {
     /// Construct a bond from its required typed-source locator.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ModelError`] if the identity or endpoint kinds are invalid,
+    /// both endpoints are identical, or the supplied source type is blank.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         source_id: Identifier,
@@ -131,6 +151,11 @@ impl Bond {
         self.aromatic
     }
     /// Return a validated immutable replacement retaining this source locator.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ModelError`] for mismatched endpoint kinds, identical endpoints,
+    /// or a blank supplied source type.
     pub fn replace_source_fields(
         &self,
         start: VertexRef,

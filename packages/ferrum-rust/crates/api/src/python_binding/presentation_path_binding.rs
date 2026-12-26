@@ -13,7 +13,7 @@ use super::projection_binding::{PyPoint3V1, PyPolylineProjectionV1};
 create_exception!(ferrum_chem, PresentationPathError, FerrumError);
 
 /// One source-issued command that Qt may replay without choosing geometry.
-#[pyclass(frozen, name = "PresentationPathCommandV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationPathCommandV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationPathCommandV1 {
     #[pyo3(get)]
@@ -27,7 +27,7 @@ pub(crate) struct PyPresentationPathCommandV1 {
 }
 
 /// One immutable Rust-lowered presentation path.
-#[pyclass(frozen, name = "PresentationPathV1", skip_from_py_object)]
+#[pyclass(frozen, name = "PresentationPathV1")]
 #[derive(Clone)]
 pub(crate) struct PyPresentationPathV1 {
     #[pyo3(get)]

@@ -106,6 +106,11 @@ impl DirectGlycosidicHaworthFragmentV1 {
 }
 
 /// Assemble a complete checked fragment from validated topology and local layout.
+///
+/// # Errors
+///
+/// Returns an error if layout fails or if ring and bridge facts cannot be
+/// assembled into one consistent coordinate and bond map.
 pub fn assemble_direct_glycosidic_haworth_fragment_v1(
     request: &DirectGlycosidicHaworthFragmentRequestV1,
 ) -> Result<DirectGlycosidicHaworthFragmentV1, HaworthError> {

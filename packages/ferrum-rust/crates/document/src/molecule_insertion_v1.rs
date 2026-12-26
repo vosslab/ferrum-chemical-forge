@@ -334,10 +334,16 @@ impl MoleculeInsertionV1 {
 pub enum MoleculeInsertionV1Error {
     /// An element spelling is blank or contains non-letter characters.
     #[error("molecule insertion element is invalid: {element}")]
-    InvalidElement { element: String },
+    InvalidElement {
+        /// Element symbol supplied by the insertion request.
+        element: String,
+    },
     /// A molecule name cannot be safely persisted as an XML attribute.
     #[error("molecule insertion name is invalid")]
-    InvalidName { name: String },
+    InvalidName {
+        /// Molecule name supplied by the insertion request.
+        name: String,
+    },
     /// Isotope zero is the absence sentinel rather than an authored isotope.
     #[error("molecule insertion isotope must be positive when present")]
     ZeroIsotope,
@@ -347,14 +353,25 @@ pub enum MoleculeInsertionV1Error {
     /// A bond endpoint does not name an atom in this insertion.
     #[error("molecule insertion bond {start}-{end} exceeds atom count {atom_count}")]
     BondEndpointOutOfRange {
+        /// Zero-based start atom index supplied by the bond.
         start: usize,
+        /// Zero-based end atom index supplied by the bond.
         end: usize,
+        /// Number of atoms available to resolve either endpoint.
         atom_count: usize,
     },
     /// A bond cannot connect an atom to itself.
     #[error("molecule insertion bond cannot connect atom {atom} to itself")]
-    SelfBond { atom: usize },
+    SelfBond {
+        /// Index used for both endpoints.
+        atom: usize,
+    },
     /// The same undirected edge occurs more than once.
     #[error("molecule insertion contains duplicate bond {start}-{end}")]
-    DuplicateBond { start: usize, end: usize },
+    DuplicateBond {
+        /// Start atom index of the duplicate edge.
+        start: usize,
+        /// End atom index of the duplicate edge.
+        end: usize,
+    },
 }

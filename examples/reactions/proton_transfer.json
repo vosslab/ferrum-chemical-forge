@@ -1,0 +1,146 @@
+{
+  "schema": "ferrum-reaction-v1",
+  "document": "<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.07\">\n  <molecule id=\"methoxide\">\n    <atom id=\"methyl\" name=\"C\" explicit_hydrogens=\"3\"><point x=\"350\" y=\"315\"/></atom>\n    <atom id=\"alkoxide_oxygen\" name=\"O\" explicit_hydrogens=\"0\" charge=\"-1\"><point x=\"476\" y=\"315\"/></atom>\n    <bond id=\"methoxide_b1\" start=\"methyl\" end=\"alkoxide_oxygen\" type=\"n1\"/>\n  </molecule>\n  <molecule id=\"hydronium\">\n    <atom id=\"oxygen\" name=\"O\" explicit_hydrogens=\"2\" charge=\"1\"><point x=\"806\" y=\"315\"/></atom>\n    <atom id=\"transferred_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"684\" y=\"315\"/></atom>\n    <bond id=\"hydronium_b1\" start=\"oxygen\" end=\"transferred_hydrogen\" type=\"n1\"/>\n  </molecule>\n</cdml>",
+  "canvas": {
+    "width": 1280,
+    "height": 640,
+    "background": "#ffffff"
+  },
+  "timing": {
+    "fps": 25,
+    "end_hold_ms": 1440
+  },
+  "steps": [
+    {
+      "duration_ms": 1040
+    },
+    {
+      "duration_ms": 1600,
+      "motions": [
+        {
+          "kind": "translate_group",
+          "atoms": [
+            "hydronium/oxygen",
+            "hydronium/transferred_hydrogen"
+          ],
+          "by": {
+            "x": -97,
+            "y": 0
+          },
+          "control": {
+            "x": -49,
+            "y": -35
+          }
+        }
+      ]
+    },
+    {
+      "duration_ms": 1120,
+      "motions": [
+        {
+          "kind": "move_atom",
+          "atom": "hydronium/transferred_hydrogen",
+          "to": {
+            "x": 576,
+            "y": 307
+          },
+          "control": {
+            "x": 584,
+            "y": 305
+          }
+        }
+      ],
+      "highlights": [
+        {
+          "kind": "atom",
+          "atom": "methoxide/alkoxide_oxygen",
+          "color": "#a8d9ed"
+        },
+        {
+          "kind": "bond",
+          "bond": {
+            "a": "hydronium/oxygen",
+            "b": "hydronium/transferred_hydrogen"
+          },
+          "color": "#f5c88d"
+        },
+        {
+          "kind": "atom",
+          "atom": "hydronium/transferred_hydrogen",
+          "color": "#f5c88d"
+        }
+      ],
+      "edits": [
+        {
+          "kind": "break_bond",
+          "bond": {
+            "a": "hydronium/oxygen",
+            "b": "hydronium/transferred_hydrogen"
+          }
+        },
+        {
+          "kind": "form_bond",
+          "bond": {
+            "a": "methoxide/alkoxide_oxygen",
+            "b": "hydronium/transferred_hydrogen"
+          },
+          "order": 1
+        },
+        {
+          "kind": "set_charge",
+          "atom": "hydronium/oxygen",
+          "charge": 0
+        },
+        {
+          "kind": "set_charge",
+          "atom": "methoxide/alkoxide_oxygen",
+          "charge": 0
+        }
+      ]
+    },
+    {
+      "duration_ms": 1320,
+      "motions": [
+        {
+          "kind": "move_atom",
+          "atom": "hydronium/oxygen",
+          "to": {
+            "x": 911,
+            "y": 251
+          },
+          "control": {
+            "x": 776,
+            "y": 246
+          }
+        },
+        {
+          "kind": "move_atom",
+          "atom": "hydronium/transferred_hydrogen",
+          "to": {
+            "x": 536,
+            "y": 419
+          },
+          "control": {
+            "x": 592,
+            "y": 367
+          }
+        }
+      ],
+      "highlights": [
+        {
+          "kind": "bond",
+          "bond": {
+            "a": "methoxide/alkoxide_oxygen",
+            "b": "hydronium/transferred_hydrogen"
+          },
+          "color": "#a8d9ed"
+        },
+        {
+          "kind": "atom",
+          "atom": "hydronium/transferred_hydrogen",
+          "color": "#f5c88d"
+        }
+      ]
+    }
+  ]
+}

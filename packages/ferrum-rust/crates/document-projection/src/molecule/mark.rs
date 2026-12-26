@@ -8,12 +8,19 @@ use crate::PositiveFiniteV1;
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AtomMarkKindV1 {
+    /// A positive charge mark beside the atom.
     Plus,
+    /// A negative charge mark beside the atom.
     Minus,
+    /// A single radical dot.
     Radical,
+    /// A two-dot biradical mark.
     Biradical,
+    /// An electron pair drawn as a stroke.
     Electronpair,
+    /// An electron pair drawn as two dots.
     DottedElectronpair,
+    /// A p-z orbital glyph.
     PzOrbital,
 }
 

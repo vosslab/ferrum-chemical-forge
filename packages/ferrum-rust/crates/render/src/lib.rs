@@ -1,32 +1,38 @@
-//! Declarative, validated molecule render plans.
+//! Molecular depiction, document paint plans, and in-memory artifact export.
+//!
+//! Use [`compose_document_render_plan_v1`] to merge a resolved document observation
+//! into a page plan. The SVG, PDF, and raster backends replay that plan into owned
+//! artifacts with reports that retain the source provenance and root exclusions.
+//!
+//! # Example
+//!
+//! Lay out a plus sign at a scene position to preview its painted bounds.
+//!
+//! ```
+//! use ferrum_render::{RenderError, RenderPoint, lower_standard_plus_preview_v1};
+//!
+//! let anchor = RenderPoint::new(120.0, 80.0)?;
+//! let preview = lower_standard_plus_preview_v1(anchor)?;
+//! let bounds = preview.roots()[0].bounds();
+//! assert!(bounds.left() < anchor.x() && anchor.x() < bounds.right());
+//! # Ok::<(), RenderError>(())
+//! ```
 //!
 //! # V4 wire contract
 //!
-//! `MoleculeRenderPlanV4` is the sole JSON boundary between Ferrum's authoritative
-//! document projection and a disposable renderer. JSON accepts only
-//! `ferrum-render-plan-v4`; unknown fields, variants, and future schemas are
-//! rejected rather than guessed. A plan contains exactly one outcome for each
-//! supplied target: a complete `RenderBatchV4` or a `RenderIssue`, never both.
-//! Both outcome lists are strictly sorted by unique `source_order`, so a client
-//! can merge them deterministically without inventing a tie breaker.
+//! [`MoleculeRenderPlanV4`] transports completed batches and target issues from one
+//! document observation. The decoder accepts `ferrum-render-plan-v4` with known
+//! fields and variants. Each target has one outcome, either a [`RenderBatchV4`] or
+//! a [`RenderIssue`]. Merge the two sorted outcome lists by their unique paint orders.
 //!
-//! Coordinates are finite Ferrum scene units with the document origin and axes
-//! supplied by the authoritative projection. `Scene` line endpoints are scene
-//! points. `AtomLocal` text origins are offsets from that batch's `atom_local_anchor` in
-//! the same coordinate system. The V4 grammar deliberately does not assign
-//! screen pixels, DPI, scaling, clipping, or toolkit defaults to a renderer.
-//! Every accepted zero coordinate serializes as `0.0`, never `-0.0`.
+//! Coordinates use finite scene units. Bond geometry is already in scene space.
+//! Atom and compact-group operations use offsets from their batch's scene anchor.
+//! The consuming renderer supplies the device transform and viewport clipping.
+//! The checked coordinate types serialize zero as `0.0`.
 //!
-//! Within a batch, operations paint in strictly increasing `z` order. Equal
-//! `z` values are invalid. Fonts, colors, and text are exact presentation facts:
-//! no font substitution, color fallback, or invisible placeholder operation is
-//! permitted by this grammar. A renderer that cannot honor a batch reports its
-//! own display failure; it must not silently alter the plan. An
-//! `UnsupportedFeature` or `UnrenderableTarget` issue is displayed as an
-//! excluded target diagnostic and produces no batch.
-//!
-//! V4 carries source-owned finite scene paths and tagged semantic paint for bond batches. Future operations,
-//! typography, and schema versions require a new validated grammar revision.
+//! Replay each batch in strictly increasing `z` order using the supplied font,
+//! geometry, and paint. Report a display failure if a batch cannot be replayed as
+//! issued. Surface [`RenderIssueKind`] values as diagnostics for excluded targets.
 
 mod atom_bond;
 mod attached_compact_group_pose;
@@ -58,11 +64,14 @@ mod glyph_outline_support;
 mod glyph_placement;
 mod haworth;
 mod haworth_front_bond;
+mod local_render_policy;
 mod model;
 mod molecule_label_font_verification;
+mod molecule_render_plan_v4;
 mod pdf_backend;
 mod png_backend;
 mod presentation_path_v1;
+mod reaction_scene;
 mod render_batch;
 mod render_paint_v3;
 mod render_target;
@@ -184,21 +193,27 @@ pub use glyph_placement::{GlyphPlacement, TextScript};
 pub use haworth::{HaworthRenderRequest, lower_haworth_fragment};
 /// Source-owned V2 geometry for detached Haworth q1/w1 previews.
 pub use haworth_front_bond::build_haworth_front_preview_ops;
+pub use local_render_policy::{
+    LOCAL_PDF_COMPLETED_BYTES_V1, LOCAL_PDF_DRAW_PATH_COMMANDS_V1, LOCAL_PDF_PLAN_ITEMS_V1,
+    LOCAL_PNG_ENCODED_BYTES_V1, LOCAL_PNG_RAW_RGBA_BYTES_V1, LOCAL_SVG_COMPLETED_BYTES_V1,
+    local_pdf_render_request_v1, local_png_render_request_v1,
+};
 /// Validated render-plan model and canonical JSON boundary.
 pub use model::{
     FontFace, LineOp, MaskOp, PositiveFinite, RenderOp, RenderPoint, RenderProvenance,
     RenderRevision, RenderSchemaVersion, TextOp, TextRun,
 };
+pub use molecule_render_plan_v4::MoleculeRenderPlanV4;
 /// In-memory, outline-only vector PDF V1 lowering with explicit caller-owned limits.
 pub use pdf_backend::{
     PdfComplexityResourceV1, PdfDocumentV1, PdfOutputBudgetV1, PdfPlanComplexityBudgetV1,
     PdfRenderComplexityObservationV1, PdfRenderError, PdfRenderRequestV1,
     render_document_plan_to_pdf_v1,
 };
-/// Bounded, in-memory PNG V1 lowering with caller-owned output limits.
+/// Bounded, in-memory PNG and straight RGBA8 lowering with caller-owned output limits.
 pub use png_backend::{
     PngBackgroundV1, PngDocumentV1, PngOutputBudgetV1, PngPixelSizeV1, PngRenderError,
-    PngRenderRequestV1, render_document_plan_to_png_v1,
+    PngRenderRequestV1, render_document_plan_to_png_v1, render_document_plan_to_rgba_v1,
 };
 pub use presentation::path::{
     PresentationPathCompositionErrorV1, lower_presentation_points_path_v1,
@@ -220,12 +235,16 @@ pub use presentation::vector::lower_presentation_vector_v1;
 pub use presentation_path_v1::{
     PathKindV1, PresentationPathErrorV1, PresentationPathV1, lower_authored_control_path_v1,
 };
-/// Closed V4 atom, compact-group, bond, and whole-plan render contracts.
+/// Transient reaction frames lowered through the native document render stream.
+pub use reaction_scene::{
+    ReactionHydrogenSide, ReactionScene, ReactionSceneArrow, ReactionSceneAtom, ReactionSceneBond,
+    ReactionSceneError, ReactionSceneHighlight, reaction_hydrogen_sides, render_reaction_scene,
+};
+/// Closed V4 atom, compact-group, and bond render contracts.
 pub use render_batch::{
     AtomDecorationRenderOpV1, AtomLabelRenderV1, AtomRenderBatchV1, BatchSpace,
     BondAttachmentAxisV1, BondRenderBatchV1, BondRenderOpV1, CompactGroupRenderBatchV1,
-    CompactGroupRenderOpV1, InkBoundsV1, MoleculeRenderPlanV4, RenderBatchContentV4, RenderBatchV4,
-    RenderDisplayLayerV1,
+    CompactGroupRenderOpV1, InkBoundsV1, RenderBatchContentV4, RenderBatchV4, RenderDisplayLayerV1,
 };
 /// Tagged V3 paint values and Rust-owned headless export colors.
 pub use render_paint_v3::{
@@ -251,53 +270,6 @@ pub use svg_backend::{
 pub use verified_molecule_label_glyph_metrics::{
     FontBaselineMetrics, GlyphRunMetrics, VerifiedMoleculeLabelGlyphMetrics,
 };
-
-/// Maximum completed SVG bytes returned by the first local render profile.
-pub const LOCAL_SVG_COMPLETED_BYTES_V1: usize = 64 * 1024 * 1024;
-/// Maximum completed PDF bytes under the ordinary local V1 policy.
-pub const LOCAL_PDF_COMPLETED_BYTES_V1: usize = 64 * 1024 * 1024;
-/// Maximum counted PDF traversal items under the ordinary local V1 policy.
-pub const LOCAL_PDF_PLAN_ITEMS_V1: usize = 1024 * 1024;
-/// Maximum lowered PDF path commands under the ordinary local V1 policy.
-pub const LOCAL_PDF_DRAW_PATH_COMMANDS_V1: usize = 8 * 1024 * 1024;
-/// Maximum pre-allocation RGBA bytes under the ordinary local V1 policy.
-pub const LOCAL_PNG_RAW_RGBA_BYTES_V1: usize = 256 * 1024 * 1024;
-/// Maximum completed PNG bytes under the ordinary local V1 policy.
-pub const LOCAL_PNG_ENCODED_BYTES_V1: usize = 64 * 1024 * 1024;
-
-/// Build the complete ordinary local PDF policy from explicit caller caps.
-pub fn local_pdf_render_request_v1(
-    max_completed_bytes: usize,
-    max_plan_items: usize,
-    max_draw_path_commands: usize,
-) -> Result<PdfRenderRequestV1, PdfRenderError> {
-    Ok(PdfRenderRequestV1 {
-        output: PdfOutputBudgetV1::new(max_completed_bytes)?,
-        complexity: PdfPlanComplexityBudgetV1 {
-            max_plan_items,
-            max_draw_path_commands,
-            max_exclusion_report_bytes: 0,
-        },
-    })
-}
-
-/// Build one local PNG request from exact caller-owned raster facts and caps.
-#[must_use]
-pub const fn local_png_render_request_v1(
-    pixels: PngPixelSizeV1,
-    background: PngBackgroundV1,
-    max_raw_rgba_bytes: usize,
-    max_encoded_bytes: usize,
-) -> PngRenderRequestV1 {
-    PngRenderRequestV1 {
-        pixels,
-        background,
-        budget: PngOutputBudgetV1 {
-            max_raw_rgba_bytes,
-            max_encoded_bytes,
-        },
-    }
-}
 
 #[cfg(test)]
 mod tests;

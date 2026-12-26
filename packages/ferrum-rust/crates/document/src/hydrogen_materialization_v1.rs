@@ -25,6 +25,7 @@ pub struct DocumentMoleculeHydrogenMaterializationRequestV1 {
 }
 
 impl DocumentMoleculeHydrogenMaterializationRequestV1 {
+    /// Bind a selected molecule and anchor atom to the exact observed document state.
     #[must_use]
     pub const fn new(
         expected_revision: u64,
@@ -39,18 +40,22 @@ impl DocumentMoleculeHydrogenMaterializationRequestV1 {
             anchor_atom_id,
         }
     }
+    /// Expected revision of the source observation.
     #[must_use]
     pub const fn expected_revision(&self) -> u64 {
         self.expected_revision
     }
+    /// Expected retained-CDML digest of the source observation.
     #[must_use]
     pub const fn expected_digest(&self) -> &[u8; 32] {
         &self.expected_digest
     }
+    /// Durable identifier of the molecule to complete with explicit hydrogens.
     #[must_use]
     pub const fn molecule_id(&self) -> &DocumentObjectIdV1 {
         &self.molecule_id
     }
+    /// Durable identifier of the selected anchor atom.
     #[must_use]
     pub const fn anchor_atom_id(&self) -> &DocumentObjectIdV1 {
         &self.anchor_atom_id
@@ -60,36 +65,52 @@ impl DocumentMoleculeHydrogenMaterializationRequestV1 {
 /// Closed source-profile refusals before a materialized candidate exists.
 #[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
 pub enum DocumentMoleculeHydrogenMaterializationRefusalV1 {
+    /// The revision changed after the materialization source was observed.
     #[error("document revision is stale")]
     StaleObservation,
+    /// The digest differs from that of the current retained CDML.
     #[error("document digest is stale")]
     DigestMismatch,
+    /// The molecule selector does not resolve to a single durable direct root.
     #[error("selected molecule is not one durable direct root")]
     UnknownDirectMolecule,
+    /// The anchor ID does not resolve to an authored atom.
     #[error("selected anchor is not a durable authored atom")]
     UnknownAnchorAtom,
+    /// The anchor belongs to a different molecule root.
     #[error("selected anchor does not belong to the selected direct root")]
     AnchorNotInSelectedRoot,
+    /// At least one atom's element is outside the supported materialization profile.
     #[error("selected root has an unsupported element")]
     ElementOutsideProfile,
+    /// At least one atom has a nonzero formal charge.
     #[error("selected root has a nonzero formal charge")]
     NonzeroFormalCharge,
+    /// At least one atom already records a nonzero explicit-hydrogen count.
     #[error("selected root has a nonzero stored explicit-hydrogen count")]
     NonzeroExplicitHydrogens,
+    /// The molecule carries radical, aromatic, styled, or other unsupported bond facts.
     #[error("selected root has radical, aromatic, styled, or unsupported bond facts")]
     UnsupportedBondOrRadical,
+    /// An existing hydrogen lacks exactly one ordinary single bond.
     #[error("an existing hydrogen must have exactly one ordinary single bond")]
     ExistingHydrogenTopology,
+    /// The existing molecule exceeds a supported neutral valence.
     #[error("selected root exceeds a neutral ordinary valence")]
     ValenceExceeded,
+    /// The selected molecule contains unsupported atom facts or coordinates.
     #[error("selected root has unsupported atom facts or positions")]
     UnsupportedDocument,
+    /// Completing this molecule would exceed the bounded oxidation profile.
     #[error("completed root exceeds the bounded oxidation profile")]
     ResourceLimit,
+    /// The prepared result failed document projection-safety checks.
     #[error("completed root fails document projection-safety admission")]
     UnrenderableCandidate,
+    /// The prepared result failed renderer admission.
     #[error("completed root was refused by renderer admission")]
     RendererAdmission,
+    /// The edited molecule failed the oxidation-state calculation after materialization.
     #[error("completed root was not accepted by oxidation-state V1")]
     OxidationPostcondition,
 }
@@ -133,14 +154,17 @@ impl DocumentMoleculeHydrogenMaterializationResultV1 {
             anchor_atom_id,
         }
     }
+    /// Number of explicit hydrogen atoms added.
     #[must_use]
     pub const fn added_hydrogen_count(&self) -> usize {
         self.added_hydrogen_count
     }
+    /// Whether the operation changed the authoritative document.
     #[must_use]
     pub const fn changed(&self) -> bool {
         self.changed
     }
+    /// Durable identifier of the selected anchor atom in the result.
     #[must_use]
     pub const fn anchor_atom_id(&self) -> &DocumentObjectIdV1 {
         &self.anchor_atom_id

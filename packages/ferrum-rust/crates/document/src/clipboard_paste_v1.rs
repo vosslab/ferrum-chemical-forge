@@ -114,7 +114,10 @@ pub enum DocumentClipboardPasteErrorV1 {
     MissingRootId,
     /// A known Ferrum reference was absent, malformed, or outside the copied declarations.
     #[error("clipboard Paste {field} reference is not internal to the copied structural records")]
-    InvalidReference { field: &'static str },
+    InvalidReference {
+        /// Name of the reference-bearing field that could not be remapped.
+        field: &'static str,
+    },
     /// Root-level comments, processing instructions, or non-whitespace text are not Paste roots.
     #[error("clipboard Paste fragment has unsupported root-level content")]
     UnsupportedRootContent,

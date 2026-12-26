@@ -169,6 +169,10 @@ impl<'de> Deserialize<'de> for PeptideSequence {
 
 impl PeptideSequence {
     /// Construct a non-empty sequence from already typed standard residues.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PeptideSyntaxError::EmptySequence`] when no residues are supplied.
     pub fn from_residues(residues: Vec<ResidueCode>) -> Result<Self, PeptideSyntaxError> {
         if residues.is_empty() {
             return Err(PeptideSyntaxError::EmptySequence);
@@ -177,6 +181,11 @@ impl PeptideSequence {
     }
 
     /// Parse strict, canonical uppercase one-letter peptide syntax.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for empty input, the first unsupported scalar, or failure
+    /// to reserve parser storage.
     pub fn parse(input: &str) -> Result<Self, PeptideSyntaxError> {
         crate::peptide::validate::parse_one_letter_sequence(input)
     }

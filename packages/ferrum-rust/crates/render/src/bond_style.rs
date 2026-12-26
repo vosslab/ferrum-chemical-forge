@@ -30,7 +30,10 @@ pub enum BondStyle {
     /// A wavy single bond.
     Wavy,
     /// An exact source depiction that V1 intentionally cannot lower.
-    Unsupported { detail: String },
+    Unsupported {
+        /// Source depiction detail to report when this bond is excluded.
+        detail: String,
+    },
 }
 
 impl BondStyle {

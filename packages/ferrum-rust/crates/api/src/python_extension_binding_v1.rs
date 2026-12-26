@@ -165,6 +165,12 @@ fn execute_operation_from_staged_extension_v1(
 /// The API crate owns protocol behavior and the package-local chemistry adapter
 /// invariant. The `ferrum-api-python` crate owns the ABI-specific `PyInit`
 /// symbol and calls this function exactly once for each Python module import.
+///
+/// # Errors
+///
+/// Returns a Python exception if the module lacks a usable staged location, if
+/// a different location already owns the process runtime, or if registering
+/// the Python types and functions fails.
 pub fn initialize_python_extension_v1(module: &Bound<'_, PyModule>) -> PyResult<()> {
     initialize_staged_extension_runtime_v1(module)?;
     python_binding::initialize(module)

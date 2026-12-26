@@ -159,14 +159,23 @@ pub struct PaperAttributesV1 {
 /// it becomes the closed [`PaperAttributesV1`] wire value.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct PaperAttributeTokensV1 {
+    /// Literal identifier of the authored paper record.
     pub id: Option<String>,
+    /// Authored paper type token.
     pub type_name: Option<String>,
+    /// Authored page orientation token.
     pub orientation: Option<String>,
+    /// Authored SVG cropping flag.
     pub crop_svg: Option<String>,
+    /// Authored cropping margin token.
     pub crop_margin: Option<String>,
+    /// Authored real-minus display flag.
     pub use_real_minus: Option<String>,
+    /// Authored minus-replacement flag.
     pub replace_minus: Option<String>,
+    /// Authored horizontal page size token.
     pub size_x: Option<String>,
+    /// Authored vertical page size token.
     pub size_y: Option<String>,
 }
 
@@ -291,12 +300,19 @@ pub struct PaperLayoutProjectionV1 {
 /// schema.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PaperLayoutFactsV1 {
+    /// Whether the document contains a direct core paper record.
     pub paper_present: bool,
+    /// Recognized paper attributes copied from the source record.
     pub paper_attributes: PaperAttributesV1,
+    /// Source attributes when a paper record exists, or creation defaults otherwise.
     pub effective_paper_attributes: PaperAttributesV1,
+    /// Recognized viewport attributes copied from the source.
     pub viewport_attributes: ViewportAttributesV1,
+    /// Valid named paper type to use when creating a paper record.
     pub default_type: String,
+    /// Valid orientation to use when creating a paper record.
     pub default_orientation: PaperOrientationV1,
+    /// Resolved page dimensions and scene rectangle, including any fallback reason.
     pub page: PaperPageV1,
 }
 

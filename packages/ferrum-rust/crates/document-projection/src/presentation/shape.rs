@@ -29,6 +29,12 @@ impl<'de> Deserialize<'de> for PresentationBoundsV1 {
 }
 
 impl PresentationBoundsV1 {
+    /// Construct normalized, nonempty bounds in scene points.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::InvalidBounds] for nonfinite
+    /// values or when either axis lacks a strictly increasing span.
     pub fn try_new(
         left: f64,
         top: f64,
@@ -49,6 +55,12 @@ impl PresentationBoundsV1 {
             .ok_or(PresentationStackProjectionV1Error::InvalidBounds)
     }
 
+    /// Sort the two supplied corners independently along each scene axis.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::InvalidBounds] when the resulting
+    /// extents are nonfinite or collapse on either axis.
     pub fn from_corners(
         x1: f64,
         y1: f64,
@@ -58,21 +70,25 @@ impl PresentationBoundsV1 {
         Self::try_new(x1.min(x2), y1.min(y2), x1.max(x2), y1.max(y2))
     }
 
+    /// Return the minimum scene x coordinate.
     #[must_use]
     pub fn left(self) -> f64 {
         self.left
     }
 
+    /// Return the minimum scene y coordinate.
     #[must_use]
     pub fn top(self) -> f64 {
         self.top
     }
 
+    /// Return the maximum scene x coordinate.
     #[must_use]
     pub fn right(self) -> f64 {
         self.right
     }
 
+    /// Return the maximum scene y coordinate.
     #[must_use]
     pub fn bottom(self) -> f64 {
         self.bottom
@@ -105,6 +121,11 @@ impl<'de> Deserialize<'de> for PresentationFillV1 {
 
 impl PresentationFillV1 {
     /// Construct resolved fill facts with matching provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::InvalidFill] when the built-in
+    /// transparent fill is paired with an opaque color.
     pub fn try_new(
         color: Option<Rgb24V1>,
         color_provenance: PresentationFactProvenanceV1,
@@ -117,11 +138,13 @@ impl PresentationFillV1 {
             .ok_or(PresentationStackProjectionV1Error::InvalidFill)
     }
 
+    /// Return the resolved opaque fill, or None for transparency.
     #[must_use]
     pub fn color(&self) -> Option<&Rgb24V1> {
         self.color.as_ref()
     }
 
+    /// Return the source that supplied the fill or transparency decision.
     #[must_use]
     pub fn color_provenance(&self) -> PresentationFactProvenanceV1 {
         self.color_provenance
@@ -150,6 +173,11 @@ impl<'de> Deserialize<'de> for BoxShapeProjectionV1 {
 
 impl BoxShapeProjectionV1 {
     /// Construct one box-family payload for a box-family target.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::RootKindMismatch] unless the
+    /// target represents a rectangle, square, oval, or circle.
     pub fn try_new(
         target: PresentationTargetV1,
         bounds: PresentationBoundsV1,
@@ -171,21 +199,25 @@ impl BoxShapeProjectionV1 {
         })
         .ok_or(PresentationStackProjectionV1Error::RootKindMismatch)
     }
+    /// Return the durable target and the box shape's CDML record kind.
     #[must_use]
     pub fn target(&self) -> &PresentationTargetV1 {
         &self.target
     }
 
+    /// Return the normalized scene bounds before stroke expansion.
     #[must_use]
     pub fn bounds(&self) -> PresentationBoundsV1 {
         self.bounds
     }
 
+    /// Return the resolved outline appearance.
     #[must_use]
     pub fn stroke(&self) -> &PresentationStrokeV1 {
         &self.stroke
     }
 
+    /// Return the resolved interior paint or transparency.
     #[must_use]
     pub fn fill(&self) -> &PresentationFillV1 {
         &self.fill
@@ -216,11 +248,17 @@ impl<'de> Deserialize<'de> for PolygonPathV1 {
 
 impl PolygonPathV1 {
     /// Construct three or more ordered finite polygon points.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::InvalidPolygonPath] for fewer
+    /// than three points.
     pub fn try_new(points: Vec<Point3V1>) -> Result<Self, PresentationStackProjectionV1Error> {
         (points.len() >= 3)
             .then_some(Self { points })
             .ok_or(PresentationStackProjectionV1Error::InvalidPolygonPath)
     }
+    /// Return all authored vertices in traversal order.
     #[must_use]
     pub fn points(&self) -> &[Point3V1] {
         &self.points
@@ -249,6 +287,11 @@ impl<'de> Deserialize<'de> for PolygonProjectionV1 {
 
 impl PolygonProjectionV1 {
     /// Construct a polygon payload only for a Polygon target.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::RootKindMismatch] if the
+    /// durable target does not represent a polygon.
     pub fn try_new(
         target: PresentationTargetV1,
         path: PolygonPathV1,
@@ -264,21 +307,25 @@ impl PolygonProjectionV1 {
             })
             .ok_or(PresentationStackProjectionV1Error::RootKindMismatch)
     }
+    /// Return the polygon's durable target.
     #[must_use]
     pub fn target(&self) -> &PresentationTargetV1 {
         &self.target
     }
 
+    /// Return the ordered source vertices before stroke and fill are painted.
     #[must_use]
     pub fn path(&self) -> &PolygonPathV1 {
         &self.path
     }
 
+    /// Return the resolved polygon outline appearance.
     #[must_use]
     pub fn stroke(&self) -> &PresentationStrokeV1 {
         &self.stroke
     }
 
+    /// Return the interior paint or transparency.
     #[must_use]
     pub fn fill(&self) -> &PresentationFillV1 {
         &self.fill

@@ -9,15 +9,25 @@ use super::DocumentObjectIdV1;
 /// Direct-root record kinds supported by the transform boundary.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum TopLevelRootKindV1 {
+    /// A direct-root molecule with its complete retained geometry.
     Molecule,
+    /// A document-level arrow root.
     Arrow,
+    /// A document-level Plus symbol.
     Plus,
+    /// A standalone document-level Text record.
     Text,
+    /// A rectangle defined by bounds.
     Rectangle,
+    /// A square defined by bounds.
     Square,
+    /// An oval defined by bounds.
     Oval,
+    /// A circle defined by bounds.
     Circle,
+    /// A closed polygon described by point records.
     Polygon,
+    /// A polyline described by point records.
     Polyline,
 }
 
@@ -46,6 +56,7 @@ pub struct TopLevelRootSelectorV1 {
 }
 
 impl TopLevelRootSelectorV1 {
+    /// Pair a durable object identifier with the direct-root kind expected at lookup.
     #[must_use]
     pub const fn new(document_object_id: DocumentObjectIdV1, kind: TopLevelRootKindV1) -> Self {
         Self {
@@ -54,11 +65,13 @@ impl TopLevelRootSelectorV1 {
         }
     }
 
+    /// Borrow the durable identity the transform must resolve.
     #[must_use]
     pub const fn document_object_id(&self) -> &DocumentObjectIdV1 {
         &self.document_object_id
     }
 
+    /// Return the expected record kind that constrains target lookup.
     #[must_use]
     pub const fn kind(&self) -> TopLevelRootKindV1 {
         self.kind
@@ -145,14 +158,28 @@ impl TopLevelTransformV1 {
 /// Closed capability-free layout transforms over complete durable direct roots.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TopLevelRootLayoutTransformModeV1 {
+    /// Align each root's top edge to the topmost selected edge.
     AlignTop,
+    /// Align each root's bottom edge to the bottommost selected edge.
     AlignBottom,
+    /// Align each root's left edge to the leftmost selected edge.
     AlignLeft,
+    /// Align each root's right edge to the rightmost selected edge.
     AlignRight,
+    /// Align x centers at the midpoint of the extreme selected x centers.
     AlignCenterX,
+    /// Align y centers at the midpoint of the extreme selected y centers.
     AlignCenterY,
-    Scale { scale_x: f64, scale_y: f64 },
+    /// Scale all selected geometry around the center of its combined bounds.
+    Scale {
+        /// Finite positive horizontal scale multiplier.
+        scale_x: f64,
+        /// Finite positive vertical scale multiplier.
+        scale_y: f64,
+    },
+    /// Reflect all selected geometry across the vertical axis of its combined bounds.
     MirrorVertical,
+    /// Reflect all selected geometry across the horizontal axis of its combined bounds.
     MirrorHorizontal,
 }
 
@@ -181,6 +208,14 @@ pub struct TopLevelRootLayoutTransformV1 {
 }
 
 impl TopLevelRootLayoutTransformV1 {
+    /// Validate the structure and numeric parameters of one layout request.
+    ///
+    /// The session resolves the target objects when applying the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an empty or duplicate selection, an alignment with
+    /// fewer than two roots, or a non-finite or nonpositive scale factor.
     pub fn new(
         targets: Vec<TopLevelRootSelectorV1>,
         mode: TopLevelRootLayoutTransformModeV1,
@@ -190,11 +225,13 @@ impl TopLevelRootLayoutTransformV1 {
         })
     }
 
+    /// Borrow the exact-kind root selectors in request order.
     #[must_use]
     pub fn targets(&self) -> &[TopLevelRootSelectorV1] {
         self.transform.targets()
     }
 
+    /// Return the layout transform to apply to the selected roots.
     #[must_use]
     pub fn mode(&self) -> TopLevelRootLayoutTransformModeV1 {
         match self.transform.transform() {
@@ -235,6 +272,12 @@ pub struct TopLevelRootTranslationV1 {
 }
 
 impl TopLevelRootTranslationV1 {
+    /// Validate a finite document-coordinate offset for the complete selected roots.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an empty selection, repeated object identifiers, or
+    /// non-finite coordinate offsets.
     pub fn new(
         targets: Vec<TopLevelRootSelectorV1>,
         dx: f64,
@@ -248,11 +291,13 @@ impl TopLevelRootTranslationV1 {
         })
     }
 
+    /// Borrow the exact-kind root selectors in request order.
     #[must_use]
     pub fn targets(&self) -> &[TopLevelRootSelectorV1] {
         self.transform.targets()
     }
 
+    /// Return the horizontal displacement in document coordinates.
     #[must_use]
     pub fn dx(&self) -> f64 {
         match self.transform.transform() {
@@ -261,6 +306,7 @@ impl TopLevelRootTranslationV1 {
         }
     }
 
+    /// Return the vertical displacement in document coordinates.
     #[must_use]
     pub fn dy(&self) -> f64 {
         match self.transform.transform() {
@@ -277,14 +323,19 @@ impl TopLevelRootTranslationV1 {
 /// Invalid transform intent rejected before document lookup.
 #[derive(Clone, Debug, Error, Eq, PartialEq)]
 pub enum TopLevelTransformV1Error {
+    /// The request contains no direct-root selectors.
     #[error("top-level transform requires at least one root")]
     EmptyTargets,
+    /// More than one selector names the same durable document object.
     #[error("top-level transform roots must be unique")]
     DuplicateTarget,
+    /// The requested alignment needs at least two selected roots.
     #[error("top-level alignment requires at least two roots")]
     AlignmentNeedsTwoTargets,
+    /// At least one translation component is not finite.
     #[error("top-level translation requires finite point values")]
     NonFiniteTranslation,
+    /// At least one scale multiplier is not finite or is less than or equal to zero.
     #[error("top-level scale factors must be finite and greater than zero")]
     InvalidScaleFactors,
 }

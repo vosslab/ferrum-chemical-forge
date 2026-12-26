@@ -9,7 +9,7 @@ use pyo3::prelude::*;
 use super::projection_binding::{PyPoint3V1, PyPresentationStrokeV1, PyPresentationTargetV1};
 
 /// Ordered authored points for one supported arrow.
-#[pyclass(frozen, name = "ArrowPathV1", skip_from_py_object)]
+#[pyclass(frozen, name = "ArrowPathV1")]
 #[derive(Clone)]
 pub(crate) struct PyArrowPathV1 {
     #[pyo3(get)]
@@ -33,7 +33,7 @@ impl From<&ArrowPathV1> for PyArrowPathV1 {
 }
 
 /// Authored normal-arrow head dimensions.
-#[pyclass(frozen, name = "ArrowHeadShapeV1", skip_from_py_object)]
+#[pyclass(frozen, name = "ArrowHeadShapeV1")]
 #[derive(Clone)]
 pub(crate) struct PyArrowHeadShapeV1 {
     #[pyo3(get)]
@@ -55,7 +55,7 @@ impl From<ArrowHeadShapeV1> for PyArrowHeadShapeV1 {
 }
 
 /// Closed semantic policy for the renderer-owned display lowerer.
-#[pyclass(frozen, name = "ArrowProjectionKindV1", skip_from_py_object)]
+#[pyclass(frozen, name = "ArrowProjectionKindV1")]
 #[derive(Clone)]
 pub(crate) struct PyArrowProjectionKindV1 {
     #[pyo3(get)]
@@ -117,7 +117,7 @@ impl From<&ArrowProjectionKindV1> for PyArrowProjectionKindV1 {
 }
 
 /// One direct-root arrow containing immutable authored intent only.
-#[pyclass(frozen, name = "ArrowProjectionV1", skip_from_py_object)]
+#[pyclass(frozen, name = "ArrowProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyArrowProjectionV1 {
     #[pyo3(get)]

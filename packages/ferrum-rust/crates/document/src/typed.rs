@@ -1,5 +1,6 @@
 //! Content-independent typed recognition over the structurally retained CDML tree.
 
+mod molecule_local_id_staging;
 mod recognition;
 
 use std::collections::BTreeMap;

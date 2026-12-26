@@ -29,8 +29,7 @@ const RESOURCE_REASON: &str = "document molecule export could not reserve output
     hash,
     module = "ferrum_chem",
     name = "DocumentMoleculeExportFormat",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyDocumentMoleculeExportFormat {
@@ -70,12 +69,7 @@ impl PyDocumentMoleculeExportFormat {
 }
 
 /// Immutable text receipt tied to one exact source observation.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentMoleculeExport",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentMoleculeExport")]
 struct PyDocumentMoleculeExport {
     receipt: DocumentMoleculeExport,
 }
@@ -108,8 +102,7 @@ impl PyDocumentMoleculeExport {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentMoleculeExportPublication",
-    skip_from_py_object
+    name = "DocumentMoleculeExportPublication"
 )]
 struct PyDocumentMoleculeExportPublication {
     #[pyo3(get)]

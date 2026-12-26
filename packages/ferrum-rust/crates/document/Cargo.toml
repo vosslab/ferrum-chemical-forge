@@ -5,7 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 documentation.workspace = true
 publish.workspace = true
 
@@ -22,16 +21,16 @@ ferrum-graph-lowering = { path = "../graph-lowering" }
 ferrum-document-model = { path = "../document-model" }
 ferrum-render = { path = "../render" }
 ferrum-render-contract = { path = "../render-contract" }
-getrandom = { version = "*" }
-rustix = { version = "*", features = ["fs"] }
-serde = { version = "*", features = ["derive"] }
-schemars = { version = "*" }
-sha2 = { version = "*" }
-thiserror = { version = "*" }
-xot = { version = "*" }
-xmlparser = { version = "*" }
+getrandom.workspace = true
+rustix = { workspace = true, features = ["fs"] }
+serde = { workspace = true, features = ["derive"] }
+schemars.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+xot.workspace = true
+xmlparser.workspace = true
 
 [dev-dependencies]
 ferrum-render = { path = "../render", features = ["glyph_bond_raster_test_support"] }
-proptest = { version = "*" }
-serde_json = { version = "*" }
+proptest.workspace = true
+serde_json.workspace = true

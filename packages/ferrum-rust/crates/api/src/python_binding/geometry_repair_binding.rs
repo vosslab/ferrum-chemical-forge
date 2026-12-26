@@ -16,8 +16,7 @@ use super::document_error_binding::document_object_id;
     hash,
     module = "ferrum_chem",
     name = "DocumentGeometryRepairKindV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyDocumentGeometryRepairKindV1 {

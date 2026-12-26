@@ -22,12 +22,7 @@ const DIGEST_TEXT_REASON: &str = "expected digest must be valid UTF-8 text";
 const RESOURCE_REASON: &str = "clipboard Cut could not reserve Python result storage";
 
 /// One immutable fragment and source-authenticated deletion plan.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentClipboardCutPlanV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentClipboardCutPlanV1")]
 pub(crate) struct PyDocumentClipboardCutPlanV1 {
     plan: DocumentClipboardCutPlanV1,
     #[pyo3(get)]

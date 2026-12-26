@@ -111,5 +111,8 @@ pub enum PlusPropertiesPatchV1Error {
     FontSizeOutOfRange,
     /// One closed property appeared more than once in one patch.
     #[error("Plus property change is duplicated: {property}")]
-    DuplicateChange { property: &'static str },
+    DuplicateChange {
+        /// Stable name of the plus property set twice in the same patch.
+        property: &'static str,
+    },
 }

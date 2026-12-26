@@ -233,9 +233,14 @@ pub enum DocumentSessionError {
     /// The retained tree could not be structurally serialized.
     #[error("cannot serialize CDML document: {0}")]
     Serialize(#[source] XmlSerializationError),
-    /// The caller did not name the current authoritative revision.
+    /// A request or its prepared state did not match the required revision fence.
     #[error("document revision conflict: expected {expected}, current revision is {actual}")]
-    RevisionConflict { expected: u64, actual: u64 },
+    RevisionConflict {
+        /// Revision required by the operation's fence check.
+        expected: u64,
+        /// Observed revision from the live session or the commit request.
+        actual: u64,
+    },
     /// A revision-changing transition cannot advance beyond `u64::MAX`.
     #[error("document revision space is exhausted")]
     RevisionExhausted,
@@ -551,6 +556,15 @@ impl DocumentSession {
             .map_err(DocumentSessionError::Projection)
     }
 
+    /// Publish the current CDML to `path` using an atomic replacement.
+    ///
+    /// A confirmed publication updates the saved baseline. The returned receipt
+    /// distinguishes confirmed durability from publication with uncertain durability.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the revision is stale, the snapshot cannot be produced,
+    /// or publication fails.
     pub fn save_atomic(
         &mut self,
         path: &Path,

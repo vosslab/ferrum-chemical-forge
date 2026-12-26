@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand, ValueEnum};
 use ferrum_document::InterchangeFormatV1;
 
+use super::reaction_args::ReactionCommand;
 use crate::InterchangeCapabilityResolverV1;
 use crate::protocol::ProtocolOperationKindV1;
 
@@ -174,6 +175,11 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: DocumentCommand,
     },
+    /// Validate, inspect, render, and animate a versioned reaction.
+    Reaction {
+        #[command(subcommand)]
+        command: ReactionCommand,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
@@ -274,19 +280,6 @@ impl From<InterchangeFormat> for InterchangeFormatV1 {
             InterchangeFormat::SdfV3000 => Self::SdfV3000,
             InterchangeFormat::Cdml => Self::Cdml,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{InterchangeInputFormat, parse_interchange_input_format};
-
-    #[test]
-    fn cdxml_alias_resolves_to_the_cdxml_input_identity() {
-        assert_eq!(
-            parse_interchange_input_format("cdxml"),
-            Ok(InterchangeInputFormat::CdxmlSimpleMolecule)
-        );
     }
 }
 
@@ -579,4 +572,17 @@ fn output_file_path(value: &str) -> Result<PathBuf, String> {
         );
     }
     Ok(PathBuf::from(value))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{InterchangeInputFormat, parse_interchange_input_format};
+
+    #[test]
+    fn cdxml_alias_resolves_to_the_cdxml_input_identity() {
+        assert_eq!(
+            parse_interchange_input_format("cdxml"),
+            Ok(InterchangeInputFormat::CdxmlSimpleMolecule)
+        );
+    }
 }

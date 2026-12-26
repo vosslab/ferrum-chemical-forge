@@ -7,6 +7,11 @@ use crate::peptide::{PeptideSequence, PeptideSyntaxError, ResidueCode};
 /// Validation reports the first invalid Unicode scalar at a one-based position.
 /// It deliberately does not normalize case, omit whitespace, or interpret
 /// aliases: a caller must choose a canonical sequence before this boundary.
+///
+/// # Errors
+///
+/// Returns an error for empty input, the first unsupported scalar, or failure
+/// to reserve storage for the typed residues.
 pub fn parse_one_letter_sequence(input: &str) -> Result<PeptideSequence, PeptideSyntaxError> {
     if input.is_empty() {
         return Err(PeptideSyntaxError::EmptySequence);

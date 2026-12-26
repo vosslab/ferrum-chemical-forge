@@ -29,6 +29,11 @@ impl DocumentObjectIdV1 {
     }
 
     /// Parse a validated V1 document-object selector.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DocumentObjectIdV1Error::InvalidWireKey`] unless the V1
+    /// prefix is followed by exactly 32 lowercase hexadecimal digits.
     pub fn parse(value: impl Into<String>) -> Result<Self, DocumentObjectIdV1Error> {
         let value = value.into();
         let Some(entropy) = value.strip_prefix(DOCUMENT_OBJECT_ID_PREFIX) else {
@@ -87,6 +92,11 @@ pub struct DocumentLocationV1 {
 
 impl DocumentLocationV1 {
     /// Create a location from a closed class and root-relative numeric coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DocumentLocationV1Error::ChildPathTooDeep`] if the path below
+    /// the direct root contains more than 64 components.
     pub fn try_new(
         kind: DocumentLocationKindV1,
         root_ordinal: u32,
@@ -157,6 +167,11 @@ pub struct ProjectionLocalObjectKeyV1(String);
 
 impl ProjectionLocalObjectKeyV1 {
     /// Derive a structural key from a nonempty source-order component path.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProjectionLocalObjectKeyV1Error::EmptyPath`] when the source
+    /// path contains no components.
     pub fn from_path_components(
         path_components: &[u32],
     ) -> Result<Self, ProjectionLocalObjectKeyV1Error> {

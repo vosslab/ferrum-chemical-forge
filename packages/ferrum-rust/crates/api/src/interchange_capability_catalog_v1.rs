@@ -33,6 +33,10 @@ pub struct InterchangeCapabilityCatalogV1 {
 
 impl InterchangeCapabilityCatalogV1 {
     /// Build the complete catalog in the resolver's deterministic input order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if input and output descriptors fail the resolver's exact join.
     pub fn snapshot() -> Result<Self, InterchangeCapabilityCatalogErrorV1> {
         InterchangeCapabilityResolverV1::validate_exact_join()
             .map_err(InterchangeCapabilityCatalogErrorV1::ExactJoin)?;
@@ -50,11 +54,13 @@ impl InterchangeCapabilityCatalogV1 {
         })
     }
 
+    /// Return the versioned discriminator for this catalog snapshot.
     #[must_use]
     pub const fn schema(&self) -> &'static str {
         self.schema
     }
 
+    /// Borrow all discovered input and output facts in resolver order.
     #[must_use]
     pub fn capabilities(&self) -> &[InterchangeCapabilityV1] {
         &self.capabilities
@@ -81,16 +87,19 @@ impl InterchangeCapabilityV1 {
         }
     }
 
+    /// Return the protocol identity that joins this input to its optional output.
     #[must_use]
     pub const fn protocol_format(&self) -> InterchangeFormatV1 {
         self.protocol_format
     }
 
+    /// Borrow the facts that control how this format can be read.
     #[must_use]
     pub const fn input(&self) -> &InterchangeCapabilityInputV1 {
         &self.input
     }
 
+    /// Borrow the output facts if the format is available as a conversion target.
     #[must_use]
     pub const fn output(&self) -> Option<&InterchangeCapabilityOutputV1> {
         self.output.as_ref()
@@ -132,36 +141,43 @@ impl InterchangeCapabilityInputV1 {
         }
     }
 
+    /// Return the primary lower-case name under which the source is advertised.
     #[must_use]
     pub const fn canonical_name(&self) -> &'static str {
         self.canonical_name
     }
 
+    /// Return the human-readable name for this input capability.
     #[must_use]
     pub const fn display_name(&self) -> &'static str {
         self.display_name
     }
 
+    /// Return the public source format identity reported by the resolver.
     #[must_use]
     pub const fn format_id(&self) -> &'static str {
         self.format_id
     }
 
+    /// Return the profile selected for admitting and decoding the input.
     #[must_use]
     pub const fn profile_id(&self) -> &'static str {
         self.profile_id
     }
 
+    /// Borrow the exact aliases recognized for explicit input selection.
     #[must_use]
     pub fn aliases(&self) -> &[&'static str] {
         &self.aliases
     }
 
+    /// Borrow the dotted lower-case suffixes recognized for source discovery.
     #[must_use]
     pub fn suffixes(&self) -> &[&'static str] {
         &self.suffixes
     }
 
+    /// Return the decoder's runtime requirement when a conversion input profile exists.
     #[must_use]
     pub const fn runtime_requirement(&self) -> Option<InterchangeRuntimeRequirementV1> {
         self.runtime_requirement
@@ -193,36 +209,43 @@ impl InterchangeCapabilityOutputV1 {
         }
     }
 
+    /// Return the primary lower-case name under which the target is advertised.
     #[must_use]
     pub const fn canonical_name(&self) -> &'static str {
         self.canonical_name
     }
 
+    /// Return the human-readable name for this output capability.
     #[must_use]
     pub const fn display_name(&self) -> &'static str {
         self.display_name
     }
 
+    /// Return the public output format identity reported by the resolver.
     #[must_use]
     pub const fn format_id(&self) -> &'static str {
         self.format_id
     }
 
+    /// Return the profile that governs how this target is encoded.
     #[must_use]
     pub const fn profile_id(&self) -> &'static str {
         self.profile_id
     }
 
+    /// Borrow the exact aliases recognized for explicit output selection.
     #[must_use]
     pub fn aliases(&self) -> &[&'static str] {
         &self.aliases
     }
 
+    /// Return the dotted filename extension for this conversion output.
     #[must_use]
     pub const fn suffix(&self) -> &'static str {
         self.suffix
     }
 
+    /// Return whether encoding this target needs the native chemistry runtime.
     #[must_use]
     pub const fn runtime_requirement(&self) -> InterchangeRuntimeRequirementV1 {
         self.runtime_requirement

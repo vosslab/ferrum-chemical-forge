@@ -67,6 +67,11 @@ pub struct CompleteRenderRootIdentityV1(String);
 
 impl CompleteRenderRootIdentityV1 {
     /// Construct one nonblank durable root identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CandidateDerivationFailureV1::InvalidRootIdentity`] if the identity
+    /// is blank after trimming or contains a control character.
     pub fn new(value: impl Into<String>) -> Result<Self, CandidateDerivationFailureV1> {
         let value = value.into();
         if value.trim().is_empty() || value.chars().any(char::is_control) {
@@ -171,6 +176,11 @@ pub struct DocumentCompleteRenderCandidateV1 {
 
 impl DocumentCompleteRenderCandidateV1 {
     /// Construct a complete candidate with strictly increasing root paint order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CandidateDerivationFailureV1::InconsistentObservation`] when the
+    /// supplied roots repeat a paint order or are out of order.
     pub fn new(
         source_fence: CompleteDocumentSourceFenceV1,
         pending_identity: CompleteRenderPendingIdentityV1,

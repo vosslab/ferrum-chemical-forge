@@ -20,6 +20,7 @@ pub struct BondReplacementTargetV1 {
 }
 
 impl BondReplacementTargetV1 {
+    /// Pairs a selected bond target with its paint order within the molecule.
     #[must_use]
     pub const fn new(target: RenderTarget, paint_order: u32) -> Self {
         Self {
@@ -46,10 +47,12 @@ pub(crate) struct BondReplacementV1 {
 }
 
 impl DocumentRenderCompositeV1 {
+    /// Returns the established document viewport in scene coordinates.
     #[must_use]
     pub const fn page(&self) -> crate::RenderViewportV1 {
         self.established.page()
     }
+    /// Returns the provenance shared by the established plan and the direct replacement.
     #[must_use]
     pub const fn provenance(&self) -> crate::RenderProvenance {
         self.established.provenance()
@@ -59,23 +62,36 @@ impl DocumentRenderCompositeV1 {
 /// Failures of the renderer-owned bond replacement seam.
 #[derive(Clone, Debug, Error, Eq, PartialEq)]
 pub enum DocumentBondReplacementErrorV1 {
+    /// The established and direct plans refer to different source observations.
     #[error("direct and established render provenance differ")]
     ProvenanceMismatch,
+    /// The authenticated root is missing, duplicated, or at an unexpected paint order.
     #[error("authenticated root is absent, duplicated, or at a different order")]
     AuthenticatedRootMismatch,
+    /// The authenticated root carries non-molecule content.
     #[error("authenticated root is not a molecule")]
     RootIsNotMolecule,
+    /// A selected target represents a record other than a bond.
     #[error("selected target is not a bond")]
     NonBondSelection,
+    /// Selected bond membership is empty, duplicated, or absent from the established outcomes.
     #[error("selected bonds are not complete molecule outcomes")]
     SelectedBondOutcomeMismatch,
+    /// The direct plan's operations do not cover exactly the selected bond targets.
     #[error("direct operations do not exactly match selected bond targets")]
     DirectOperationTargetMismatch,
+    /// The renderer could not reserve storage for selected bond membership.
     #[error("could not allocate checked replacement membership")]
     ResourceExhausted,
 }
 
 /// Validate and retain one whole-molecule selected-bond replacement.
+///
+/// # Errors
+///
+/// Returns an error if provenance differs, the authenticated root lacks the expected
+/// molecule content or paint order, the selection is inconsistent, or membership
+/// storage cannot be reserved.
 pub fn compose_document_bond_replacement_v1(
     established: DocumentRenderPlanV1,
     authenticated_root: RenderTarget,

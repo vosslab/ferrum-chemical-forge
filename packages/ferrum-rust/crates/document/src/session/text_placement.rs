@@ -18,14 +18,17 @@ pub struct PendingTextPlacementV1 {
 }
 
 impl PendingTextPlacementV1 {
+    /// Return the document object identity reserved for the candidate Text root.
     #[must_use]
     pub fn document_object_id(&self) -> &crate::DocumentObjectIdV1 {
         &self.document_object_id
     }
+    /// Borrow the renderer output for previewing the candidate Text root.
     #[must_use]
     pub fn overlay(&self) -> &DocumentTextRenderV1 {
         &self.overlay
     }
+    /// Report whether the exact gesture capability, fence, and anchor match this preparation.
     #[must_use]
     pub fn matches(&self, gesture: &TextPlacementGestureV1) -> bool {
         self.gesture.same_preparation_gesture(gesture)

@@ -13,32 +13,45 @@ use thiserror::Error;
 
 pub const ARROW_MINIMUM_LENGTH_PT_V1: f64 = 2.0;
 pub const ARROW_MAXIMUM_LENGTH_PT_V1: f64 = 20_000.0;
+/// Supported single-gesture presentation tools for direct document roots.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PresentationGestureKindV1 {
+    /// Straight arrow with caller-selected start and end heads.
     StraightNormalArrow,
+    /// Straight reaction equilibrium arrow.
     StraightEquilibriumArrow,
+    /// Single plus sign.
     Plus,
 }
+/// Finite scene position in document points.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PresentationGesturePoint2V1 {
     x: f64,
     y: f64,
 }
 impl PresentationGesturePoint2V1 {
+    /// Capture a presentation pointer position.
+    ///
+    /// # Errors
+    ///
+    /// Returns `NonFinitePoint` if either coordinate is infinite or NaN.
     pub fn new(x: f64, y: f64) -> Result<Self, PresentationGestureErrorV1> {
         (x.is_finite() && y.is_finite())
             .then_some(Self { x, y })
             .ok_or(PresentationGestureErrorV1::NonFinitePoint)
     }
+    /// Horizontal scene coordinate in points.
     #[must_use]
     pub const fn x(self) -> f64 {
         self.x
     }
+    /// Vertical scene coordinate in points.
     #[must_use]
     pub const fn y(self) -> f64 {
         self.y
     }
 }
+/// Independent start and end head choices for a straight normal arrow.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ArrowGestureStyleV1 {
     start_head: bool,
@@ -47,17 +60,22 @@ pub struct ArrowGestureStyleV1 {
 /// Style facts owned by the specific presentation gesture kind.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PresentationGestureStyleV1 {
+    /// Apply the provided head choices to a straight normal arrow.
     Normal(ArrowGestureStyleV1),
+    /// Use the equilibrium arrow's prescribed geometry and heads.
     Equilibrium,
+    /// Use the standard plus-sign appearance.
     Plus,
 }
 impl PresentationGestureStyleV1 {
+    /// Choose the endpoint heads for a normal-arrow gesture.
     #[must_use]
     pub const fn normal(start_head: bool, end_head: bool) -> Self {
         Self::Normal(ArrowGestureStyleV1::new(start_head, end_head))
     }
 }
 impl ArrowGestureStyleV1 {
+    /// Capture the presence of each endpoint head independently.
     #[must_use]
     pub const fn new(start_head: bool, end_head: bool) -> Self {
         Self {
@@ -65,21 +83,29 @@ impl ArrowGestureStyleV1 {
             end_head,
         }
     }
+    /// Whether to draw an arrowhead at the start position.
     #[must_use]
     pub const fn start_head(self) -> bool {
         self.start_head
     }
+    /// Whether to draw an arrowhead at the end position.
     #[must_use]
     pub const fn end_head(self) -> bool {
         self.end_head
     }
 }
+/// Optional angular and fixed-length snap constraints for presentation arrows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PresentationGestureSnapPolicyV1 {
     angle_increment_degrees: Option<u16>,
     fixed_length_pt: Option<u16>,
 }
 impl PresentationGestureSnapPolicyV1 {
+    /// Select arrow snapping in degrees and whole document points.
+    ///
+    /// # Errors
+    ///
+    /// Returns `InvalidSnapPolicy` for an angle other than 15, 30, or 45 degrees or a fixed length of zero.
     pub fn new(
         angle: Option<u16>,
         length: Option<u16>,
@@ -92,6 +118,7 @@ impl PresentationGestureSnapPolicyV1 {
             fixed_length_pt: length,
         })
     }
+    /// Use the pointer without angle or length snapping.
     #[must_use]
     pub const fn free() -> Self {
         Self {
@@ -100,6 +127,7 @@ impl PresentationGestureSnapPolicyV1 {
         }
     }
 }
+/// Session-issued, single-use intent tied to the source snapshot and starting point.
 #[derive(Clone, Debug)]
 pub struct PresentationCreationGestureV1 {
     pub(crate) capability: AuthoringCapabilityV1,
@@ -119,6 +147,7 @@ impl PresentationCreationGestureV1 {
             && self.snap == other.snap
     }
 }
+/// Immutable renderer plan for an endpoint and its originating gesture.
 #[derive(Clone, Debug)]
 pub struct PresentationCreationPreviewV1 {
     pub(crate) gesture: PresentationCreationGestureV1,
@@ -136,56 +165,88 @@ impl PresentationCreationPreviewV1 {
         self.gesture.same_gesture(gesture)
     }
 }
+/// Stable error class for presentation creation UI handling.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PresentationGestureCategoryV1 {
+    /// The document revision advanced during the gesture.
     StaleRevision,
+    /// The source digest differs from the current document digest.
     StaleDigest,
+    /// The gesture was issued by another session.
     ForeignSession,
+    /// Its single-use capability was already redeemed.
     Consumed,
+    /// The preview and the commit request identify different gestures.
     PreviewMismatch,
+    /// A coordinate is infinite or NaN.
     NonFinitePoint,
+    /// The arrow endpoint coincides with its start.
     CollapsedEndpoint,
+    /// The resolved arrow is shorter than the admitted creation minimum.
     BelowMinimumLength,
+    /// The resulting geometry exceeds the supported extent.
     ExceedsGeometryLimit,
+    /// The requested angle or fixed length cannot be used.
     InvalidSnapPolicy,
+    /// The style is incompatible with the chosen presentation tool.
     InvalidGestureStyle,
+    /// The authoritative session refused the commit.
     SessionConflict,
 }
+/// Suggested caller response to a presentation creation refusal.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PresentationGestureRecoveryV1 {
+    /// Refresh the observation and start a new gesture.
     RefreshAndRestart,
+    /// Move the endpoint to produce admissible geometry.
     AdjustEndpoint,
+    /// Correct the style or snap policy for the chosen tool.
     ChangeToolOrStyle,
+    /// Refresh the observation and report the commit failure.
     RefreshAndReport,
 }
+/// Refusal during presentation gesture validation, preview, or commit.
 #[derive(Clone, Debug, Error, PartialEq)]
 pub enum PresentationGestureErrorV1 {
+    /// The live session revision differs from the gesture's source revision.
     #[error("presentation gesture revision is stale")]
     StaleRevision,
+    /// The live retained CDML digest differs from the gesture's source digest.
     #[error("presentation gesture digest is stale")]
     StaleDigest,
+    /// The capability was issued by a different document session.
     #[error("presentation gesture belongs to a different document session")]
     ForeignSession,
+    /// The single-use capability has already been redeemed.
     #[error("presentation gesture was already redeemed")]
     Consumed,
+    /// The supplied preview was generated for a different gesture.
     #[error("presentation preview belongs to a different gesture")]
     PreviewMismatch,
+    /// A pointer coordinate is infinite or NaN.
     #[error("presentation gesture point is not finite")]
     NonFinitePoint,
+    /// The resolved arrow endpoint falls on the start point.
     #[error("presentation gesture endpoint collapsed onto its start")]
     CollapsedEndpoint,
+    /// The resolved arrow is below the accepted length.
     #[error("presentation gesture is below the minimum authored arrow length")]
     BelowMinimumLength,
+    /// The candidate exceeds the supported geometry limits.
     #[error("presentation gesture exceeds the geometry limit")]
     ExceedsGeometryLimit,
+    /// The angle increment or fixed length is invalid.
     #[error("presentation gesture snapping policy is invalid")]
     InvalidSnapPolicy,
+    /// The supplied style does not match the gesture kind.
     #[error("presentation gesture style does not belong to its kind")]
     InvalidGestureStyle,
+    /// The authoritative session rejected the candidate operation.
     #[error("presentation gesture commit was rejected by the document session")]
     SessionConflict,
 }
 impl PresentationGestureErrorV1 {
+    /// Return the stable caller-visible category for this refusal.
     #[must_use]
     pub const fn category(&self) -> PresentationGestureCategoryV1 {
         match self {
@@ -203,6 +264,7 @@ impl PresentationGestureErrorV1 {
             Self::SessionConflict => PresentationGestureCategoryV1::SessionConflict,
         }
     }
+    /// Return the input correction or session refresh action applicable to this refusal.
     #[must_use]
     pub const fn recovery(&self) -> PresentationGestureRecoveryV1 {
         match self {

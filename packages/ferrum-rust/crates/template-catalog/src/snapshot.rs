@@ -20,6 +20,7 @@ use crate::{
     TemplateCatalogSourceV1, TemplateCompatibilityV1, TemplateContentIdentityV1, TemplateFormatV1,
 };
 
+/// An immutable catalog view with admitted selections, refusals, and identity.
 pub struct TemplateCatalogSnapshotV1 {
     schema: &'static str,
     catalog_version: String,
@@ -29,14 +30,17 @@ pub struct TemplateCatalogSnapshotV1 {
     refusals: Vec<TemplateCatalogRefusalV1>,
 }
 impl TemplateCatalogSnapshotV1 {
+    /// Return the wire schema identifier.
     #[must_use]
     pub const fn schema(&self) -> &'static str {
         self.schema
     }
+    /// Borrow the shipped catalog version captured when the snapshot was built.
     #[must_use]
     pub fn catalog_version(&self) -> &str {
         &self.catalog_version
     }
+    /// Borrow the digest of the snapshot, including its selection and refusal facts.
     #[must_use]
     pub fn identity(&self) -> &TemplateContentIdentityV1 {
         &self.identity
@@ -46,14 +50,17 @@ impl TemplateCatalogSnapshotV1 {
     pub const fn limits(&self) -> TemplateCatalogLimitsV1 {
         self.limits
     }
+    /// Borrow admitted entries in snapshot order.
     #[must_use]
     pub fn entries(&self) -> &[TemplateCatalogEntryV1] {
         &self.entries
     }
+    /// Borrow the recorded directory, scan, and admission refusals.
     #[must_use]
     pub fn refusals(&self) -> &[TemplateCatalogRefusalV1] {
         &self.refusals
     }
+    /// Resolve an exact key string against the entries retained in this snapshot.
     #[must_use]
     pub fn find_key_v1(&self, value: &str) -> Option<&TemplateCatalogKeyV1> {
         self.entries
@@ -69,8 +76,16 @@ impl TemplateCatalogSnapshotV1 {
     }
 }
 
-/// Build a fresh immutable snapshot.  The user source is one descriptor-relative scan;
-/// later selection uses retained admitted plans, never names or paths (ASVS 2.1-2.3).
+/// Build a fresh snapshot of shipped recipes and optional local CDML templates.
+///
+/// Local admission reads each candidate from its opened file descriptor. Applying a
+/// later selection uses the admitted plan retained in the snapshot.
+///
+/// # Errors
+///
+/// Returns an error if the configured directory cannot be opened or enumerated,
+/// or if storage for the bounded scan cannot be reserved. Candidate refusals
+/// are retained in the snapshot.
 pub fn snapshot_template_catalog_v1(
     user_directory: Option<&Path>,
     limits: TemplateCatalogLimitsV1,
@@ -410,11 +425,15 @@ mod tests {
     }
 }
 
+/// Committed placement receipt for a shipped or local selection.
 pub enum TemplateCatalogPlacementResultV1 {
+    /// Session operation receipt for a shipped recipe.
     Shipped(SessionOperationResultV1),
+    /// Session operation and inserted-molecule facts for a local CDML template.
     User(DocumentUserTemplateResultV1),
 }
 impl TemplateCatalogPlacementResultV1 {
+    /// Return the origin of the inserted content.
     #[must_use]
     pub const fn source(&self) -> TemplateCatalogSourceV1 {
         match self {
@@ -422,6 +441,7 @@ impl TemplateCatalogPlacementResultV1 {
             Self::User(_) => TemplateCatalogSourceV1::UserDirectory,
         }
     }
+    /// Borrow the common committed session operation receipt.
     #[must_use]
     pub fn operation_result(&self) -> &SessionOperationResultV1 {
         match self {
@@ -429,6 +449,7 @@ impl TemplateCatalogPlacementResultV1 {
             Self::User(value) => value.operation_result(),
         }
     }
+    /// Borrow the inserted-molecule facts when a local CDML template was placed.
     #[must_use]
     pub fn inserted_molecule(
         &self,
@@ -439,20 +460,34 @@ impl TemplateCatalogPlacementResultV1 {
         }
     }
 }
+/// Failure to apply one admitted catalog choice to the document.
 #[derive(Debug, Error)]
 pub enum TemplateCatalogApplyErrorV1 {
+    /// The supplied key did not match a selection retained by this snapshot.
     #[error("template catalog selection was not found in this snapshot")]
     SelectionNotFound,
+    /// The proposed anchor did not meet the finite point contract.
     #[error("template catalog point is invalid")]
     InvalidPoint,
+    /// Shipped recipe lowering failed.
     #[error(transparent)]
     Shipped(#[from] ferrum_catalog_placement::CatalogPlacementErrorV1),
+    /// Applying the retained user template plan failed.
     #[error(transparent)]
     User(#[from] DocumentUserTemplateApplyErrorV1),
+    /// The session rejected the operation or its revision and digest fence.
     #[error(transparent)]
     Session(#[from] ferrum_document::DocumentSessionError),
 }
 /// Apply exactly one snapshot-owned choice through the existing revision/digest fence.
+///
+/// The anchor is given in document drawing units. The session must still match
+/// the supplied revision and digest.
+///
+/// # Errors
+///
+/// Returns an error when the fence is stale, the snapshot does not contain the
+/// key, the anchor is nonfinite, or preparation or commit of the insertion fails.
 pub fn apply_template_catalog_entry_v1(
     session: &mut DocumentSession,
     snapshot: &TemplateCatalogSnapshotV1,

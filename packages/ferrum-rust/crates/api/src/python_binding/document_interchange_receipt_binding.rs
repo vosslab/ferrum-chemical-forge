@@ -14,8 +14,7 @@ use crate::protocol::DocumentInterchangeImportSummaryV1;
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "LocalInterchangeImportSummaryV1",
-    skip_from_py_object
+    name = "LocalInterchangeImportSummaryV1"
 )]
 #[derive(Clone)]
 pub(crate) struct PyLocalInterchangeImportSummaryV1 {
@@ -65,12 +64,7 @@ impl PyLocalInterchangeImportSummaryV1 {
 }
 
 /// Closed, redacted interchange refusal facts for UI recovery decisions.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "LocalInterchangeRefusalV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "LocalInterchangeRefusalV1")]
 #[derive(Clone)]
 pub(crate) struct PyLocalInterchangeRefusalV1 {
     #[pyo3(get)]

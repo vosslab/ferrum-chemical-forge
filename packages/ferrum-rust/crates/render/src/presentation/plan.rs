@@ -78,18 +78,25 @@ impl PresentationRenderBoundsV1 {
 pub enum PresentationRenderRootV1 {
     /// Renderer-neutral vector operations for a geometric root.
     Vector {
+        /// Durable geometric root identity from the presentation projection.
         target: PresentationTargetV1,
+        /// Lowered path or ellipse paint in scene coordinates.
         vector: DocumentVectorRootV1,
+        /// Painted bounds of the lowered vector operations.
         bounds: PresentationRenderBoundsV1,
     },
     /// Verified Atkinson Hyperlegible Next operations for one plus root.
     Plus {
+        /// Verified plus glyph layout and optional background for this root.
         render: DocumentPlusRenderV1,
+        /// Painted bounds of the plus in scene coordinates.
         bounds: PresentationRenderBoundsV1,
     },
     /// Verified Atkinson Hyperlegible Next operations for one Text root.
     Text {
+        /// Verified text layout and paint for this root.
         render: DocumentTextRenderV1,
+        /// Painted bounds of the text in scene coordinates.
         bounds: PresentationRenderBoundsV1,
     },
 }
@@ -138,14 +145,20 @@ pub struct PresentationRenderPlanV1 {
 pub enum PresentationPreviewRenderRootV1 {
     /// Renderer-neutral vector operations for a preview gesture.
     Vector {
+        /// Lowered vector paint for the gesture's current geometry.
         vector: DocumentVectorRootV1,
+        /// Painted scene bounds of the preview vector.
         bounds: PresentationRenderBoundsV1,
     },
     /// Verified Atkinson Hyperlegible Next operations for a preview-only standard Plus sign.
     Plus {
+        /// Scene point to which the preview glyph layout is relative.
         anchor: RenderPoint,
+        /// Verified centered plus glyph operation.
         operation: TextOp,
+        /// Painted scene bounds of the preview plus.
         bounds: PresentationRenderBoundsV1,
+        /// Optional paint beneath the preview plus glyph.
         background: Option<RenderPaintV3>,
     },
 }
@@ -251,6 +264,11 @@ impl PresentationRenderPlanV1 {
 ///
 /// The result is a pure owned plan. It neither reads retained document state
 /// nor grants authority to mutate, publish, or admit a document candidate.
+///
+/// # Errors
+///
+/// Returns an error if the verified font or root paint cannot be lowered,
+/// if projected roots have inconsistent identities, or if allocation fails.
 pub fn render_presentation_stack_v1(
     stack: &PresentationStackProjectionV1,
 ) -> Result<PresentationRenderPlanV1, RenderError> {
@@ -272,6 +290,11 @@ pub fn render_presentation_stack_v1(
 /// The plan uses synthetic provenance because the caller's opaque gesture owns
 /// revision and digest fencing; this pure renderer value owns only paint
 /// operations and renderer-calculated bounds.
+///
+/// # Errors
+///
+/// Returns an error if the supplied geometry, stroke, or computed paint bounds
+/// cannot be represented by the renderer.
 pub fn lower_arrow_preview_v1(
     request: &PresentationArrowPreviewRequestV1,
 ) -> Result<PresentationPreviewRenderPlanV1, RenderError> {
@@ -291,6 +314,11 @@ pub fn lower_arrow_preview_v1(
 ///
 /// The returned value has no document, source, or projection identifier and
 /// carries no session, mutation, or transition authority.
+///
+/// # Errors
+///
+/// Returns an error if the verified plus glyph cannot be laid out or the
+/// anchor and local glyph bounds cannot form finite scene bounds.
 pub fn lower_standard_plus_preview_v1(
     anchor: RenderPoint,
 ) -> Result<PresentationPreviewRenderPlanV1, RenderError> {
@@ -389,114 +417,6 @@ fn operation_bounds(
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use ferrum_document_projection::{
-        ArrowHeadShapeV1, ArrowProjectionKindV1, CurvedTerminalArrowKindV1, Point3V1,
-        PositiveFiniteV1, PresentationFactProvenanceV1, PresentationStrokeV1, Rgb24V1,
-    };
-
-    fn point(x: f64, y: f64) -> Point3V1 {
-        Point3V1::new(x, y, 0.0).expect("finite preview point")
-    }
-
-    fn stroke() -> PresentationStrokeV1 {
-        PresentationStrokeV1::new(
-            Rgb24V1::new("#000000").expect("closed test color"),
-            PresentationFactProvenanceV1::Builtin,
-            PositiveFiniteV1::new(1.0).expect("positive test width"),
-            PresentationFactProvenanceV1::Builtin,
-        )
-        .expect("closed test stroke")
-    }
-
-    #[test]
-    fn arrow_preview_matches_committed_vector_operations_and_bounds_for_each_family() {
-        let cases = [
-            (
-                vec![point(0.0, 0.0), point(60.0, 0.0)],
-                ArrowProjectionKindV1::Normal {
-                    head_shape: ArrowHeadShapeV1::default_authored(),
-                    start_head: false,
-                    end_head: true,
-                },
-            ),
-            (
-                vec![point(0.0, 0.0), point(60.0, 0.0)],
-                ArrowProjectionKindV1::Equilibrium,
-            ),
-            (
-                vec![point(0.0, 0.0), point(20.0, 12.0), point(60.0, 0.0)],
-                ArrowProjectionKindV1::CurvedTerminal {
-                    terminal_kind: CurvedTerminalArrowKindV1::Electron,
-                },
-            ),
-            (
-                vec![point(0.0, 0.0), point(20.0, 12.0), point(60.0, 0.0)],
-                ArrowProjectionKindV1::CurvedTerminal {
-                    terminal_kind: CurvedTerminalArrowKindV1::Retro,
-                },
-            ),
-            (
-                vec![point(0.0, 0.0), point(20.0, 12.0), point(60.0, 0.0)],
-                ArrowProjectionKindV1::CurvedTerminal {
-                    terminal_kind: CurvedTerminalArrowKindV1::Normal,
-                },
-            ),
-            (
-                vec![point(0.0, 0.0), point(20.0, 12.0), point(60.0, 0.0)],
-                ArrowProjectionKindV1::CurvedEquilibrium,
-            ),
-        ];
-
-        for (points, kind) in cases {
-            let request = PresentationArrowPreviewRequestV1::new(points, kind, stroke())
-                .expect("closed semantic preview request");
-            let preview = lower_arrow_preview_v1(&request).expect("preview plan");
-            let committed = super::super::vector::lower_arrow_semantics_v1(
-                request.source_path(),
-                request.kind(),
-                request.stroke(),
-            )
-            .expect("committed vector root");
-            let root = preview.roots().first().expect("one preview root");
-
-            assert_eq!(root.vector(), Some(&committed));
-            assert_eq!(
-                root.bounds(),
-                vector_bounds(&committed).expect("committed bounds")
-            );
-        }
-    }
-
-    #[test]
-    fn terminal_arrow_families_share_renderer_visual_operations_and_bounds() {
-        let families = [
-            CurvedTerminalArrowKindV1::Electron,
-            CurvedTerminalArrowKindV1::Retro,
-            CurvedTerminalArrowKindV1::Normal,
-        ];
-        let mut visuals = families.into_iter().map(|terminal_kind| {
-            let request = PresentationArrowPreviewRequestV1::new(
-                vec![point(0.0, 0.0), point(20.0, 12.0), point(60.0, 0.0)],
-                ArrowProjectionKindV1::CurvedTerminal { terminal_kind },
-                stroke(),
-            )
-            .expect("closed terminal-arrow preview request");
-            let plan = lower_arrow_preview_v1(&request).expect("terminal-arrow preview plan");
-            let root = plan.roots().first().expect("one terminal-arrow root");
-            (root.vector().cloned(), root.bounds())
-        });
-        let expected = visuals.next().expect("one terminal-arrow family");
-
-        for visual in visuals {
-            assert_eq!(visual, expected);
-        }
-    }
-}
-
 fn path_bounds(
     commands: &[PathCommandV1],
     bounds: &mut BoundsAccumulator,
@@ -642,4 +562,111 @@ fn checked(value: f64) -> Result<f64, RenderError> {
     value.is_finite().then_some(value).ok_or_else(|| {
         RenderError::InvalidRequest("presentation render bounds are not finite".to_owned())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ferrum_document_projection::{
+        ArrowHeadShapeV1, ArrowProjectionKindV1, CurvedTerminalArrowKindV1, Point3V1,
+        PositiveFiniteV1, PresentationFactProvenanceV1, PresentationStrokeV1, Rgb24V1,
+    };
+
+    fn point(x: f64, y: f64) -> Point3V1 {
+        Point3V1::new(x, y, 0.0).expect("finite preview point")
+    }
+
+    fn stroke() -> PresentationStrokeV1 {
+        PresentationStrokeV1::new(
+            Rgb24V1::new("#000000").expect("closed test color"),
+            PresentationFactProvenanceV1::Builtin,
+            PositiveFiniteV1::new(1.0).expect("positive test width"),
+            PresentationFactProvenanceV1::Builtin,
+        )
+        .expect("closed test stroke")
+    }
+
+    #[test]
+    fn arrow_preview_matches_committed_vector_operations_and_bounds_for_each_family() {
+        let cases = [
+            (
+                vec![point(0.0, 0.0), point(60.0, 0.0)],
+                ArrowProjectionKindV1::Normal {
+                    head_shape: ArrowHeadShapeV1::default_authored(),
+                    start_head: false,
+                    end_head: true,
+                },
+            ),
+            (
+                vec![point(0.0, 0.0), point(60.0, 0.0)],
+                ArrowProjectionKindV1::Equilibrium,
+            ),
+            (
+                vec![point(0.0, 0.0), point(20.0, 12.0), point(60.0, 0.0)],
+                ArrowProjectionKindV1::CurvedTerminal {
+                    terminal_kind: CurvedTerminalArrowKindV1::Electron,
+                },
+            ),
+            (
+                vec![point(0.0, 0.0), point(20.0, 12.0), point(60.0, 0.0)],
+                ArrowProjectionKindV1::CurvedTerminal {
+                    terminal_kind: CurvedTerminalArrowKindV1::Retro,
+                },
+            ),
+            (
+                vec![point(0.0, 0.0), point(20.0, 12.0), point(60.0, 0.0)],
+                ArrowProjectionKindV1::CurvedTerminal {
+                    terminal_kind: CurvedTerminalArrowKindV1::Normal,
+                },
+            ),
+            (
+                vec![point(0.0, 0.0), point(20.0, 12.0), point(60.0, 0.0)],
+                ArrowProjectionKindV1::CurvedEquilibrium,
+            ),
+        ];
+
+        for (points, kind) in cases {
+            let request = PresentationArrowPreviewRequestV1::new(points, kind, stroke())
+                .expect("closed semantic preview request");
+            let preview = lower_arrow_preview_v1(&request).expect("preview plan");
+            let committed = super::super::vector::lower_arrow_semantics_v1(
+                request.source_path(),
+                request.kind(),
+                request.stroke(),
+            )
+            .expect("committed vector root");
+            let root = preview.roots().first().expect("one preview root");
+
+            assert_eq!(root.vector(), Some(&committed));
+            assert_eq!(
+                root.bounds(),
+                vector_bounds(&committed).expect("committed bounds")
+            );
+        }
+    }
+
+    #[test]
+    fn terminal_arrow_families_share_renderer_visual_operations_and_bounds() {
+        let families = [
+            CurvedTerminalArrowKindV1::Electron,
+            CurvedTerminalArrowKindV1::Retro,
+            CurvedTerminalArrowKindV1::Normal,
+        ];
+        let mut visuals = families.into_iter().map(|terminal_kind| {
+            let request = PresentationArrowPreviewRequestV1::new(
+                vec![point(0.0, 0.0), point(20.0, 12.0), point(60.0, 0.0)],
+                ArrowProjectionKindV1::CurvedTerminal { terminal_kind },
+                stroke(),
+            )
+            .expect("closed terminal-arrow preview request");
+            let plan = lower_arrow_preview_v1(&request).expect("terminal-arrow preview plan");
+            let root = plan.roots().first().expect("one terminal-arrow root");
+            (root.vector().cloned(), root.bounds())
+        });
+        let expected = visuals.next().expect("one terminal-arrow family");
+
+        for visual in visuals {
+            assert_eq!(visual, expected);
+        }
+    }
 }

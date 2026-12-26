@@ -15,6 +15,11 @@ pub struct CompactGroupAttachmentV1 {
 
 impl CompactGroupAttachmentV1 {
     /// Construct a normalized, definition-validated compact-group attachment.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the catalog definition lacks the requested attachment
+    /// index or the orientation is nonfinite.
     pub fn new(
         catalog_key: CompactGroupCatalogKeyV1,
         attachment_index: u8,
@@ -190,7 +195,9 @@ pub enum CompactGroupV1Error {
     /// The persisted attachment index is not supplied by the selected definition.
     #[error("compact-group attachment index {attachment_index} is invalid for {catalog_key}")]
     InvalidAttachmentIndex {
+        /// Stable key of the selected compact-group catalog definition.
         catalog_key: &'static str,
+        /// Persisted attachment index unavailable on that definition.
         attachment_index: u8,
     },
     /// The persisted orientation is not a finite scalar.

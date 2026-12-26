@@ -33,8 +33,7 @@ const RESOURCE_REASON: &str = "molecule diagnostics could not reserve owned Pyth
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "_DocumentMoleculeDiagnosticLocationV1",
-    skip_from_py_object
+    name = "_DocumentMoleculeDiagnosticLocationV1"
 )]
 pub(crate) struct PyDocumentMoleculeDiagnosticLocationV1 {
     #[pyo3(get)]
@@ -49,8 +48,7 @@ pub(crate) struct PyDocumentMoleculeDiagnosticLocationV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "_DocumentMoleculeDiagnosticFindingV1",
-    skip_from_py_object
+    name = "_DocumentMoleculeDiagnosticFindingV1"
 )]
 pub(crate) struct PyDocumentMoleculeDiagnosticFindingV1 {
     #[pyo3(get)]
@@ -70,8 +68,7 @@ pub(crate) struct PyDocumentMoleculeDiagnosticFindingV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "_DocumentMoleculeDiagnosticRecordV1",
-    skip_from_py_object
+    name = "_DocumentMoleculeDiagnosticRecordV1"
 )]
 pub(crate) struct PyDocumentMoleculeDiagnosticRecordV1 {
     #[pyo3(get)]
@@ -86,8 +83,7 @@ pub(crate) struct PyDocumentMoleculeDiagnosticRecordV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "_DocumentMoleculeDiagnosticsV1",
-    skip_from_py_object
+    name = "_DocumentMoleculeDiagnosticsV1"
 )]
 pub(crate) struct PyDocumentMoleculeDiagnosticsV1 {
     #[pyo3(get)]

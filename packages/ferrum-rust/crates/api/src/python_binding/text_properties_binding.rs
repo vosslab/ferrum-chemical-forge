@@ -16,8 +16,7 @@ use super::binding::operation_validation_error;
     hash,
     module = "ferrum_chem",
     name = "DocumentTextEditStyleV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyDocumentTextEditStyleV1 {
@@ -39,12 +38,7 @@ impl From<PyDocumentTextEditStyleV1> for TextEditStyleV1 {
 }
 
 /// One exact validated character-data run accepted by a Rust Text patch.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentTextEditRunV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentTextEditRunV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentTextEditRunV1 {
     pub(crate) run: TextEditRunV1,
@@ -99,12 +93,7 @@ impl PyDocumentTextEditRunV1 {
 }
 
 /// One exact direct-root Text property change accepted by a Rust patch.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentTextPropertyChangeV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentTextPropertyChangeV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentTextPropertyChangeV1 {
     change: TextPropertyChangeV1,

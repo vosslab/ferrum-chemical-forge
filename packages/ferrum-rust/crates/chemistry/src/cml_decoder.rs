@@ -22,6 +22,11 @@ struct Pending {
 ///
 /// The input is bytes so non-UTF-8 input can receive the closed `invalid_utf8`
 /// refusal before XML tokenization or retained graph allocation.
+///
+/// # Errors
+///
+/// Returns [`CmlDecoderErrorV1`] for invalid XML, unsupported source features,
+/// invalid molecular facts, or limits exceeded by the source.
 pub fn decode_cml_bytes_v1(input: &[u8]) -> Result<CmlDecodedDocumentV1> {
     let input = input.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(input);
     if input.len() > MAX_INPUT_BYTES {

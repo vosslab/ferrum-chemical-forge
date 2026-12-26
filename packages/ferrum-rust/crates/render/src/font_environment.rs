@@ -1,4 +1,4 @@
-//! Verification and ownership of Ferrum's one bundled molecule-label face.
+//! Verification and role selection for Ferrum's bundled fonts.
 
 #[cfg(test)]
 use std::ffi::OsStr;
@@ -24,8 +24,31 @@ use crate::RenderError;
 use ferrum_render_contract::{MOLECULE_LABEL_RESOURCE_ID, MOLECULE_LABEL_SHA256};
 
 const MOLECULE_LABEL_BYTES: u64 = 65_068;
-const MOLECULE_LABEL_FAMILY: &str = "Atkinson Hyperlegible Next";
-const MOLECULE_LABEL_POSTSCRIPT_NAME: &str = "AtkinsonHyperlegibleNext-Regular";
+const MOLECULE_LABEL_ASSET: FontAssetIdentity = FontAssetIdentity {
+    resource_id: MOLECULE_LABEL_RESOURCE_ID,
+    bytes: MOLECULE_LABEL_BYTES,
+    sha256: MOLECULE_LABEL_SHA256,
+    family: "Atkinson Hyperlegible Next",
+    postscript_name: "AtkinsonHyperlegibleNext-Regular",
+    monospaced: false,
+};
+const FIXED_WIDTH_ASSET: FontAssetIdentity = FontAssetIdentity {
+    resource_id: "atkinson_hyperlegible_mono_ttf_regular",
+    bytes: 52_020,
+    sha256: "2c9a7b9fabebd5c746a808d8a1ef2f52e618850caad6ec4fd9f5c48f56e1c1af",
+    family: "Atkinson Hyperlegible Mono",
+    postscript_name: "AtkinsonHyperlegibleMono-Regular",
+    monospaced: true,
+};
+
+struct FontAssetIdentity {
+    resource_id: &'static str,
+    bytes: u64,
+    sha256: &'static str,
+    family: &'static str,
+    postscript_name: &'static str,
+    monospaced: bool,
+}
 
 /// Immutable facts identifying a verified bundled font asset.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -102,6 +125,16 @@ impl FerrumFontEnvironment {
     #[must_use]
     pub const fn molecule_label(&self) -> &FontAssetDescriptor {
         &self.molecule_label
+    }
+
+    /// Load and verify the embedded Atkinson Hyperlegible Mono Regular face for fixed-width views.
+    pub fn fixed_width() -> Result<FontAssetDescriptor, RenderError> {
+        verify_asset(
+            &FIXED_WIDTH_ASSET,
+            include_bytes!(
+                "../assets/fonts/atkinson_hyperlegible_mono/ttf/atkinson_hyperlegible_mono_regular.ttf"
+            ),
+        )
     }
 
     #[cfg(test)]
@@ -202,34 +235,50 @@ fn load_verified_descriptor(fd: OwnedFd) -> Result<FerrumFontEnvironment, Render
 
 /// Validate immutable bytes from either the compiled resource or a hardened test fixture.
 fn load_verified_bytes(bytes: &[u8]) -> Result<FerrumFontEnvironment, RenderError> {
-    if bytes.len() as u64 != MOLECULE_LABEL_BYTES {
-        return Err(RenderError::InvalidRequest(
-            "verified Atkinson Hyperlegible Next asset has an unexpected byte length".to_owned(),
-        ));
-    }
-    let digest = hex_digest(Sha256::digest(bytes).as_slice());
-    if digest != MOLECULE_LABEL_SHA256 {
-        return Err(RenderError::InvalidRequest(
-            "verified Atkinson Hyperlegible Next asset has an unexpected SHA-256 digest".to_owned(),
-        ));
-    }
-    verify_face_metadata(bytes)?;
     Ok(FerrumFontEnvironment {
-        molecule_label: FontAssetDescriptor {
-            resource_id: MOLECULE_LABEL_RESOURCE_ID,
-            bytes: MOLECULE_LABEL_BYTES,
-            sha256: MOLECULE_LABEL_SHA256.to_owned(),
-            family: MOLECULE_LABEL_FAMILY.to_owned(),
-            postscript_name: MOLECULE_LABEL_POSTSCRIPT_NAME.to_owned(),
-            data: Arc::from(bytes),
-        },
+        molecule_label: verify_asset(&MOLECULE_LABEL_ASSET, bytes)?,
     })
 }
 
-fn verify_face_metadata(bytes: &[u8]) -> Result<(), RenderError> {
+fn verify_asset(
+    identity: &FontAssetIdentity,
+    bytes: &[u8],
+) -> Result<FontAssetDescriptor, RenderError> {
+    let FontAssetIdentity {
+        resource_id,
+        bytes: byte_length,
+        sha256,
+        family,
+        postscript_name,
+        ..
+    } = *identity;
+    if bytes.len() as u64 != byte_length {
+        return Err(RenderError::InvalidRequest(format!(
+            "verified {family} asset has an unexpected byte length"
+        )));
+    }
+    let digest = hex_digest(Sha256::digest(bytes).as_slice());
+    if digest != sha256 {
+        return Err(RenderError::InvalidRequest(format!(
+            "verified {family} asset has an unexpected SHA-256 digest"
+        )));
+    }
+    verify_face_metadata(identity, bytes)?;
+    Ok(FontAssetDescriptor {
+        resource_id,
+        bytes: byte_length,
+        sha256: sha256.to_owned(),
+        family: family.to_owned(),
+        postscript_name: postscript_name.to_owned(),
+        data: Arc::from(bytes),
+    })
+}
+
+fn verify_face_metadata(identity: &FontAssetIdentity, bytes: &[u8]) -> Result<(), RenderError> {
     let face = Face::parse(bytes, 0).map_err(|error| {
         RenderError::InvalidRequest(format!(
-            "could not parse verified Atkinson Hyperlegible Next bytes: {error}"
+            "could not parse verified {} bytes: {error}",
+            identity.family
         ))
     })?;
     let family = face
@@ -242,13 +291,15 @@ fn verify_face_metadata(bytes: &[u8]) -> Result<(), RenderError> {
         .into_iter()
         .filter(|name| name.name_id == name_id::POST_SCRIPT_NAME)
         .find_map(|name| name.to_string());
-    if family.as_deref() != Some(MOLECULE_LABEL_FAMILY)
-        || postscript_name.as_deref() != Some(MOLECULE_LABEL_POSTSCRIPT_NAME)
+    if family.as_deref() != Some(identity.family)
+        || postscript_name.as_deref() != Some(identity.postscript_name)
+        || face.is_monospaced() != identity.monospaced
         || face.tables().kern.is_some()
     {
-        return Err(RenderError::InvalidRequest(
-            "verified Atkinson Hyperlegible Next asset has unexpected face metadata".to_owned(),
-        ));
+        return Err(RenderError::InvalidRequest(format!(
+            "verified {} asset has unexpected face metadata",
+            identity.family
+        )));
     }
     Ok(())
 }

@@ -15,8 +15,7 @@ use pyo3::prelude::*;
     hash,
     module = "ferrum_chem",
     name = "RenderInteractionCategoryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(super) enum PyCategory {
@@ -46,8 +45,7 @@ pub(super) enum PyCategory {
     hash,
     module = "ferrum_chem",
     name = "RenderInteractionRecoveryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(super) enum PyRecovery {
@@ -64,8 +62,7 @@ pub(super) enum PyRecovery {
     hash,
     module = "ferrum_chem",
     name = "RenderInteractionExclusionReasonV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(super) enum PyExclusionReason {
@@ -79,8 +76,7 @@ pub(super) enum PyExclusionReason {
     hash,
     module = "ferrum_chem",
     name = "RenderInteractionModifierV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(super) enum PyModifier {
@@ -93,8 +89,7 @@ pub(super) enum PyModifier {
     hash,
     module = "ferrum_chem",
     name = "RenderInteractionAxisV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(super) enum PyAxis {
@@ -108,8 +103,7 @@ pub(super) enum PyAxis {
     hash,
     module = "ferrum_chem",
     name = "RenderInteractionGridSnapPolicyV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(super) enum PyGridSnapPolicy {
@@ -122,8 +116,7 @@ pub(super) enum PyGridSnapPolicy {
     hash,
     module = "ferrum_chem",
     name = "StructureTargetKindV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(super) enum PyStructureTargetKind {
@@ -137,8 +130,7 @@ pub(super) enum PyStructureTargetKind {
     hash,
     module = "ferrum_chem",
     name = "TopLevelRootKindV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(super) enum PyRootKind {
@@ -159,8 +151,7 @@ pub(super) enum PyRootKind {
     hash,
     module = "ferrum_chem",
     name = "ReactionAuthoringChoiceKindV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(super) enum PyReactionChoiceKind {
@@ -175,8 +166,7 @@ pub(super) enum PyReactionChoiceKind {
     hash,
     module = "ferrum_chem",
     name = "ReactionAuthoringChoiceAvailabilityV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(super) enum PyReactionChoiceAvailability {
@@ -189,8 +179,7 @@ pub(super) enum PyReactionChoiceAvailability {
     hash,
     module = "ferrum_chem",
     name = "ReactionAuthoringExclusionReasonV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(super) enum PyReactionExclusionReason {
@@ -206,8 +195,7 @@ pub(super) enum PyReactionExclusionReason {
     hash,
     module = "ferrum_chem",
     name = "ReactionAuthoringExclusionRecoveryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(super) enum PyReactionExclusionRecovery {

@@ -18,6 +18,7 @@ use crate::{DocumentObjectIdV1, Point3V1, PositiveFiniteV1, Rgb24V1};
 pub(super) const BUILTIN_LINE_COLOR: &str = "#000000";
 pub(super) const BUILTIN_LINE_WIDTH: f64 = 1.0;
 
+/// Stable schema tag serialized with [PresentationStackProjectionV1].
 pub const PRESENTATION_STACK_PROJECTION_SCHEMA_V1: &str = "ferrum-presentation-stack-v1";
 
 /// Direct-root display targets from one revision-bound document snapshot.
@@ -65,6 +66,11 @@ impl PresentationStackProjectionV1 {
     /// The stack owns every projected root, pair, and issue. Construction
     /// refuses a root/pair mismatch so all consumers observe one internally
     /// consistent direct-root presentation view.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if roots reuse a durable identity, mismatch their
+    /// record kind, or disagree with the supplied round bracket pairs.
     pub fn new(
         revision: u64,
         digest: [u8; 32],
@@ -90,6 +96,7 @@ impl PresentationStackProjectionV1 {
         })
     }
 
+    /// Return the wire schema tag of this snapshot's presentation stack.
     pub fn schema(&self) -> &'static str {
         self.schema
     }
@@ -218,31 +225,69 @@ pub enum PresentationStackProjectionV1Error {
     RoundBracketPairMismatch,
 }
 
+/// Typed payload of a supported durable presentation root.
+///
+/// The variant selects the presentation semantics while the payload carries the
+/// target identity and source facts used for rendering. Document-wide paint
+/// positions come from [`crate::DocumentProjectionV1::direct_roots`].
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PresentationRootProjectionV1 {
-    /// A supported normal non-spline CDML arrow with semantic authored facts.
-    Arrow { arrow: ArrowProjectionV1 },
+    /// A supported CDML arrow with authored geometry and family-specific facts.
+    Arrow {
+        /// Authored arrow path, family, and stroke.
+        arrow: ArrowProjectionV1,
+    },
     /// A fixed-content plus sign with resolved source appearance facts.
-    Plus { plus: PlusProjectionV1 },
+    Plus {
+        /// Resolved glyph anchor and appearance for the plus sign.
+        plus: PlusProjectionV1,
+    },
     /// A free-form Text label with normalized authored formatting runs.
-    Text { text: TextProjectionV1 },
+    Text {
+        /// Text anchor, normalized runs, and resolved font and background.
+        text: TextProjectionV1,
+    },
     /// A non-spline CDML polyline with two or more ordered points.
-    Polyline { polyline: PolylineProjectionV1 },
+    Polyline {
+        /// Ordered vertices and stroke of the non-spline path.
+        polyline: PolylineProjectionV1,
+    },
     /// A Wavy CDML polyline rendered from its exact authored point path.
-    Wavy { polyline: PolylineProjectionV1 },
+    Wavy {
+        /// Ordered source vertices and stroke of the wavy path.
+        polyline: PolylineProjectionV1,
+    },
     /// One spline side of a structurally valid durable round bracket pair.
-    RoundBracket { polyline: PolylineProjectionV1 },
+    RoundBracket {
+        /// Bracket side path and its stroke.
+        polyline: PolylineProjectionV1,
+    },
     /// A CDML rectangle described by normalized finite source bounds.
-    Rectangle { shape: BoxShapeProjectionV1 },
+    Rectangle {
+        /// Rectangle bounds and resolved stroke and fill.
+        shape: BoxShapeProjectionV1,
+    },
     /// A CDML square described by normalized finite source bounds.
-    Square { shape: BoxShapeProjectionV1 },
+    Square {
+        /// Square bounds and resolved stroke and fill.
+        shape: BoxShapeProjectionV1,
+    },
     /// A CDML oval described by normalized finite source bounds.
-    Oval { shape: BoxShapeProjectionV1 },
+    Oval {
+        /// Oval bounds and resolved stroke and fill.
+        shape: BoxShapeProjectionV1,
+    },
     /// A CDML circle described by normalized finite source bounds.
-    Circle { shape: BoxShapeProjectionV1 },
+    Circle {
+        /// Circle bounds and resolved stroke and fill.
+        shape: BoxShapeProjectionV1,
+    },
     /// A CDML polygon with three or more ordered finite points.
-    Polygon { polygon: PolygonProjectionV1 },
+    Polygon {
+        /// Polygon vertices and resolved stroke and fill.
+        polygon: PolygonProjectionV1,
+    },
 }
 
 impl<'de> Deserialize<'de> for PresentationRootProjectionV1 {
@@ -256,22 +301,42 @@ impl<'de> Deserialize<'de> for PresentationRootProjectionV1 {
 }
 
 impl PresentationRootProjectionV1 {
-    /// Construct an Arrow root only for an Arrow target.
+    /// Construct an Arrow root.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::RootKindMismatch] unless
+    /// the payload names an Arrow target.
     pub fn arrow(arrow: ArrowProjectionV1) -> Result<Self, PresentationStackProjectionV1Error> {
         root_for_kind(Self::Arrow { arrow }, PresentationRecordKindV1::Arrow)
     }
 
-    /// Construct a Plus root only for a Plus target.
+    /// Construct a Plus root.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::RootKindMismatch] unless
+    /// the payload names a Plus target.
     pub fn plus(plus: PlusProjectionV1) -> Result<Self, PresentationStackProjectionV1Error> {
         root_for_kind(Self::Plus { plus }, PresentationRecordKindV1::Plus)
     }
 
-    /// Construct a Text root only for a Text target.
+    /// Construct a Text root.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::RootKindMismatch] unless
+    /// the payload names a Text target.
     pub fn text(text: TextProjectionV1) -> Result<Self, PresentationStackProjectionV1Error> {
         root_for_kind(Self::Text { text }, PresentationRecordKindV1::Text)
     }
 
-    /// Construct a normal polyline root only for a Polyline target.
+    /// Construct a normal polyline root.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::RootKindMismatch] unless
+    /// the payload names a Polyline target.
     pub fn polyline(
         polyline: PolylineProjectionV1,
     ) -> Result<Self, PresentationStackProjectionV1Error> {
@@ -281,14 +346,24 @@ impl PresentationRootProjectionV1 {
         )
     }
 
-    /// Construct a Wavy polyline root only for a Polyline target.
+    /// Construct a Wavy polyline root.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::RootKindMismatch] unless
+    /// the payload names a Polyline target.
     pub fn wavy(
         polyline: PolylineProjectionV1,
     ) -> Result<Self, PresentationStackProjectionV1Error> {
         root_for_kind(Self::Wavy { polyline }, PresentationRecordKindV1::Polyline)
     }
 
-    /// Construct a RoundBracket root only for a Polyline target.
+    /// Construct a RoundBracket root.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::RootKindMismatch] unless
+    /// the payload names a Polyline target.
     pub fn round_bracket(
         polyline: PolylineProjectionV1,
     ) -> Result<Self, PresentationStackProjectionV1Error> {
@@ -298,7 +373,12 @@ impl PresentationRootProjectionV1 {
         )
     }
 
-    /// Construct a rectangle root only for a Rectangle target.
+    /// Construct a rectangle root.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::RootKindMismatch] unless
+    /// the payload names a Rectangle target.
     pub fn rectangle(
         shape: BoxShapeProjectionV1,
     ) -> Result<Self, PresentationStackProjectionV1Error> {
@@ -308,22 +388,42 @@ impl PresentationRootProjectionV1 {
         )
     }
 
-    /// Construct a square root only for a Square target.
+    /// Construct a square root.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::RootKindMismatch] unless
+    /// the payload names a Square target.
     pub fn square(shape: BoxShapeProjectionV1) -> Result<Self, PresentationStackProjectionV1Error> {
         root_for_kind(Self::Square { shape }, PresentationRecordKindV1::Square)
     }
 
-    /// Construct an oval root only for an Oval target.
+    /// Construct an oval root.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::RootKindMismatch] unless
+    /// the payload names an Oval target.
     pub fn oval(shape: BoxShapeProjectionV1) -> Result<Self, PresentationStackProjectionV1Error> {
         root_for_kind(Self::Oval { shape }, PresentationRecordKindV1::Oval)
     }
 
-    /// Construct a circle root only for a Circle target.
+    /// Construct a circle root.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::RootKindMismatch] unless
+    /// the payload names a Circle target.
     pub fn circle(shape: BoxShapeProjectionV1) -> Result<Self, PresentationStackProjectionV1Error> {
         root_for_kind(Self::Circle { shape }, PresentationRecordKindV1::Circle)
     }
 
-    /// Construct a polygon root only for a Polygon target.
+    /// Construct a polygon root.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::RootKindMismatch] unless
+    /// the payload names a Polygon target.
     pub fn polygon(
         polygon: PolygonProjectionV1,
     ) -> Result<Self, PresentationStackProjectionV1Error> {
@@ -397,6 +497,12 @@ impl<'de> Deserialize<'de> for PolylineProjectionV1 {
 }
 
 impl PolylineProjectionV1 {
+    /// Construct one polyline-family display payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::RootKindMismatch] when the
+    /// target is a record other than a CDML polyline.
     pub fn new(
         target: PresentationTargetV1,
         path: PolylinePathV1,
@@ -411,7 +517,7 @@ impl PolylineProjectionV1 {
             .ok_or(PresentationStackProjectionV1Error::RootKindMismatch)
     }
 
-    /// Return the identity and direct-root ordering facts.
+    /// Return the durable target and its polyline record kind.
     #[must_use]
     pub fn target(&self) -> &PresentationTargetV1 {
         &self.target
@@ -472,7 +578,7 @@ impl PresentationTargetV1 {
     }
 }
 
-/// One renderable presentation root and its canonical paint order.
+/// One renderable root whose position is implicit in the presentation entry list.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PresentationStackEntryV1 {
     root: PresentationRootProjectionV1,
@@ -494,14 +600,23 @@ impl PresentationStackEntryV1 {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PresentationRecordKindV1 {
+    /// A CDML arrow root of any projected arrow family.
     Arrow,
+    /// A fixed-content CDML plus sign.
     Plus,
+    /// A free-form CDML text label.
     Text,
+    /// A CDML polyline, including specialized wavy and bracket sides.
     Polyline,
+    /// A rectangular shape stored as CDML rect.
     Rectangle,
+    /// A square shape stored as CDML square.
     Square,
+    /// An oval shape stored as CDML oval.
     Oval,
+    /// A circle shape stored as CDML circle.
     Circle,
+    /// A polygon shape stored as CDML polygon.
     Polygon,
 }
 
@@ -540,6 +655,12 @@ impl<'de> Deserialize<'de> for PolylinePathV1 {
 }
 
 impl PolylinePathV1 {
+    /// Retain the exact authored points of a polyline-family path.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::InvalidPolylinePath] when
+    /// the path contains fewer than two points.
     pub fn try_new(points: Vec<Point3V1>) -> Result<Self, PresentationStackProjectionV1Error> {
         (points.len() >= 2)
             .then_some(Self { points })
@@ -573,6 +694,12 @@ impl<'de> Deserialize<'de> for PresentationStrokeV1 {
 }
 
 impl PresentationStrokeV1 {
+    /// Combine resolved stroke appearance with its independent color and width sources.
+    ///
+    /// # Errors
+    ///
+    /// Returns [PresentationStackProjectionV1Error::InvalidStroke] when either value
+    /// is marked built-in and differs from its built-in value.
     pub fn new(
         color: Rgb24V1,
         color_provenance: PresentationFactProvenanceV1,
@@ -649,6 +776,7 @@ impl<'de> Deserialize<'de> for PresentationProjectionIssueV1 {
 }
 
 impl PresentationProjectionIssueV1 {
+    /// Record a stable issue code and diagnostic detail for a retained root.
     pub fn new(
         target: PresentationTargetV1,
         code: PresentationProjectionIssueCodeV1,

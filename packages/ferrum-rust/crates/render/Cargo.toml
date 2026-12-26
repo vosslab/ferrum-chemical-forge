@@ -5,7 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 documentation.workspace = true
 publish.workspace = true
 
@@ -24,15 +23,15 @@ ferrum-domain = { path = "../domain" }
 ferrum-document-projection = { path = "../document-projection" }
 ferrum-document-model = { path = "../document-model" }
 ferrum-render-contract = { path = "../render-contract" }
-serde = { version = "*", features = ["derive"] }
-serde_json = { version = "*", features = ["float_roundtrip"] }
-thiserror = { version = "*" }
-ttf-parser = { version = "*" }
-sha2 = { version = "*" }
-xot = { version = "*" }
-tiny-skia = { version = "*", default-features = false, features = ["std"] }
-png = { version = "*" }
-pdf-writer = { version = "*" }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+thiserror.workspace = true
+ttf-parser.workspace = true
+sha2.workspace = true
+xot.workspace = true
+tiny-skia = { workspace = true, default-features = false, features = ["std"] }
+png.workspace = true
+pdf-writer.workspace = true
 
 [dev-dependencies]
-rustix = { version = "*", features = ["fs"] }
+rustix = { workspace = true, features = ["fs"] }

@@ -47,6 +47,8 @@ mod inspect_interchange_graph_v1;
 use execution_presentation_author::execute_presentation_author;
 #[path = "execution_reaction.rs"]
 mod execution_reaction;
+#[path = "execution_reaction_animation.rs"]
+mod execution_reaction_animation;
 #[cfg(test)]
 #[path = "execution_tests.rs"]
 mod execution_tests;
@@ -63,6 +65,14 @@ use execution_placement::*;
 use execution_reaction::*;
 
 /// Execute one request-owned JSON operation without retaining session or path state.
+///
+/// Operations that require the native chemistry runtime return a typed refusal.
+///
+/// # Errors
+///
+/// Returns [`OperationProtocolInputErrorV1`] if the input exceeds the ingress
+/// byte limit or cannot be parsed as JSON. Once the JSON parses, protocol
+/// admission and operation failures are returned as error envelopes.
 pub fn execute_operation_v1(
     request_json: &str,
 ) -> Result<OperationProtocolEnvelopeV1, OperationProtocolInputErrorV1> {
@@ -275,6 +285,12 @@ fn execute_admitted_operation<R: ChemistryRuntimeV1>(
         OperationProtocolOperationV1::ReactionDeleteDefinition(request) => {
             execute_reaction_delete(request)
         }
+        OperationProtocolOperationV1::ReactionValidate(request) => {
+            execution_reaction_animation::execute_reaction_validate(request)
+        }
+        OperationProtocolOperationV1::ReactionInspect(request) => {
+            execution_reaction_animation::execute_reaction_inspect(request)
+        }
         OperationProtocolOperationV1::DocumentMoleculeReport(request) => {
             execute_document_molecule_report(request, runtime)
         }
@@ -345,9 +361,9 @@ pub(crate) fn admit_shared_response_budget_v1(
 
 /// Closed V1 admission policy for operations whose result volume is bounded.
 ///
-/// The current shared budget covers molecule reports, SMARTS result enumeration, oxidation
-/// observation, and both materialization receipts. Materialization returns canonical CDML, so
-/// sharing this envelope bound prevents one generic route from bypassing transport policy.
+/// The shared budget covers bounded observations and transition receipts.
+/// Reaction inspection can return a complete state for every step, so it
+/// also uses this envelope limit.
 const fn uses_shared_response_budget_v1(operation: ProtocolOperationKindV1) -> bool {
     matches!(
         operation,
@@ -360,6 +376,8 @@ const fn uses_shared_response_budget_v1(operation: ProtocolOperationKindV1) -> b
             | ProtocolOperationKindV1::DocumentCompactGroupMaterialize
             | ProtocolOperationKindV1::DocumentCompactGroupAttach
             | ProtocolOperationKindV1::InspectInterchangeGraph
+            | ProtocolOperationKindV1::ReactionValidate
+            | ProtocolOperationKindV1::ReactionInspect
     )
 }
 

@@ -218,6 +218,10 @@ uint32_t ferrum_chem::smarts_match_v1(
 		parameters.useChirality = true;
 		parameters.uniquify = true;
 		parameters.maxMatches = static_cast<unsigned int>(requested_rows);
+		// SMARTS hydrogen predicates read implicit valence. The decoded graph
+		// supplies atom and bond facts, so initialize the target's derived cache
+		// without applying the toolkit's full sanitization pipeline.
+		target.updatePropertyCache(false);
 		std::vector<RDKit::MatchVectType> matches = RDKit::SubstructMatch(target, *query, parameters);
 		if (!normalize_matches(&matches, query_atoms, target.getNumAtoms())) {
 			return emit_error(FERRUM_CHEM_SMARTS_MATCH_STATUS_NATIVE_FAILURE, kNativeFailure, response);

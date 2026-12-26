@@ -100,6 +100,9 @@ FERRUM_RDKIT_PROFILE = RdkitCapabilityProfile(
 		"-DCMAKE_BUILD_TYPE=Release", "-DBUILD_SHARED_LIBS=ON",
 		"-DRDK_INSTALL_STATIC_LIBS=OFF", "-DRDK_BUILD_PYTHON_WRAPPERS=OFF",
 		"-DRDK_BUILD_CPP_TESTS=OFF", "-DRDK_BUILD_THREADSAFE_SSS=ON",
+		# RDKit 2026.03.5's RealValueVect header uses std::vector without
+		# including <vector>. LLVM 23 exposes that missing direct include.
+		"-DCMAKE_CXX_FLAGS=-include vector",
 		# Preserve the one required optional capability and disable unused drawing.
 		"-DRDK_BUILD_FREETYPE_SUPPORT=OFF",
 		"-DRDK_BUILD_INCHI_SUPPORT=ON", "-DRDK_BUILD_COORDGEN_SUPPORT=OFF",

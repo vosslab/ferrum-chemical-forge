@@ -14,6 +14,14 @@ use crate::{
 /// Machine-readable schema emitted by InChI inspection.
 pub const INCHI_INSPECTION_SCHEMA_V1: &str = "ferrum-inchi-inspection-v1";
 const INCHI_CODEC_TEXT_LIMIT: NativeTextOutputLimit = NativeTextOutputLimit::ADAPTER_MAXIMUM;
+/// Return an InChIKey and atom-ordered molecular facts from one InChI line.
+///
+/// Supply the path to a trusted adapter as described in [`load_explicit_adapter`].
+///
+/// # Errors
+///
+/// Rejects malformed or oversized InChI before loading. Returns errors for a
+/// load failure, a refused InChI operation, or missing atom-aligned coordinates.
 pub fn inspect_inchi(
     adapter_path: &Path,
     inchi: &str,
@@ -29,6 +37,14 @@ pub fn inspect_inchi(
         molecule: molecule_inspection_facts(&molecule)?,
     })
 }
+/// Parse one SMILES and write the requested Standard or fixed-hydrogen InChI profile.
+///
+/// Supply the path to a trusted adapter as described in [`load_explicit_adapter`].
+///
+/// # Errors
+///
+/// Returns an error if the adapter cannot load or complete either the SMILES
+/// import or the bounded InChI writer.
 pub fn inchi_from_smiles(
     adapter_path: &Path,
     smiles: &str,
@@ -40,6 +56,7 @@ pub fn inchi_from_smiles(
         .molecule_to_inchi(molecule.molecule(), mode, INCHI_CODEC_TEXT_LIMIT)
         .map_err(InchiExportError::Chemistry)
 }
+/// Versioned serialization of an InChIKey, graph, and atom-aligned coordinates.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct InchiInspectionV1 {
@@ -48,19 +65,26 @@ pub struct InchiInspectionV1 {
     inchi_key: String,
     molecule: MoleculeInspectionFactsV1,
 }
+/// An InChI input could not be converted to an InChIKey and inspected molecule.
 #[derive(Debug, Error)]
 pub enum InchiInspectionError {
+    /// The selected adapter failed to load or establish ABI compatibility.
     #[error(transparent)]
     Adapter(#[from] ExplicitAdapterError),
+    /// Input validation, InChIKey generation, or molecule import failed.
     #[error(transparent)]
     Chemistry(#[from] ChemistryError),
+    /// The imported graph lacks the atom-aligned coordinates needed for inspection.
     #[error(transparent)]
     Molecule(#[from] SmilesInspectionError),
 }
+/// A SMILES input could not be converted to the requested InChI profile.
 #[derive(Debug, Error)]
 pub enum InchiExportError {
+    /// The selected adapter failed to load or establish ABI compatibility.
     #[error(transparent)]
     Adapter(#[from] ExplicitAdapterError),
+    /// The adapter refused the SMILES import or could not write the requested InChI.
     #[error(transparent)]
     Chemistry(#[from] ChemistryError),
 }

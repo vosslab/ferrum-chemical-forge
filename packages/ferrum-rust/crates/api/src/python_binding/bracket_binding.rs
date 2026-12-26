@@ -17,8 +17,7 @@ use super::document_error_binding::operation_validation_error;
     hash,
     module = "ferrum_chem",
     name = "DocumentBracketStyleV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyDocumentBracketStyleV1 {
@@ -72,12 +71,7 @@ impl PyDocumentBracketBoundsV1 {
 }
 
 /// One exact durable relationship between two bracket polylines.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "BracketPairProjectionV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "BracketPairProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyBracketPairProjectionV1 {
     #[pyo3(get)]
@@ -123,8 +117,7 @@ pub(crate) struct PyPreparedBracketInsertion {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentBracketPropertyChangeV1",
-    skip_from_py_object
+    name = "DocumentBracketPropertyChangeV1"
 )]
 #[derive(Clone)]
 pub(crate) struct PyDocumentBracketPropertyChangeV1 {

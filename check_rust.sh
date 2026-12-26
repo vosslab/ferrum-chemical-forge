@@ -13,7 +13,7 @@ Usage: ./check_rust.sh [-h|--help]
 
 Runs the complete local Cargo gate:
   1. rustfmt checks for the Rust workspace
-  2. normal workspace compilation, including the PyO3 extension crate
+  2. locked workspace resolution and compilation, including the PyO3 extension crate
   3. strict Clippy with warnings denied
   4. workspace unit, integration, and doc tests
   5. Rust API documentation builds
@@ -44,7 +44,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$SCRIPT_DIR"
 RUST_ROOT="$REPO_ROOT/packages/ferrum-rust"
 BUILD_ROOT="$REPO_ROOT/build"
-CHECK_CARGO_TARGET_DIR="$BUILD_ROOT/.cargo-check-target"
 
 if [ ! -f "$RUST_ROOT/Cargo.toml" ]; then
 	echo "ERROR: missing Rust workspace manifest: $RUST_ROOT/Cargo.toml" >&2
@@ -85,10 +84,11 @@ cleanup_check_cargo_state() {
 }
 
 mkdir -p "$BUILD_ROOT"
-cleanup_check_cargo_state
+CHECK_CARGO_TARGET_DIR="$(mktemp -d "${BUILD_ROOT}/.cargo-check-target.XXXXXX")"
 trap cleanup_check_cargo_state EXIT
 trap 'exit 1' INT TERM HUP
 export CARGO_TARGET_DIR="$CHECK_CARGO_TARGET_DIR"
+unset PYO3_BUILD_EXTENSION_MODULE
 
 RUST_HOST="$(rustc -vV | sed -n 's/^host: //p')"
 echo "Ferrum Rust verification"
@@ -98,8 +98,10 @@ echo "Disposable Cargo work area: $CARGO_TARGET_DIR"
 
 run_step "Workspace formatting" "$RUST_ROOT" \
 	cargo fmt --all -- --check
+run_step "Locked workspace resolution" "$RUST_ROOT" \
+	bash -c 'cargo metadata --locked --format-version 1 > /dev/null'
 run_step "Workspace check" "$RUST_ROOT" \
-	cargo check --workspace --locked
+	cargo check --workspace --all-targets --locked
 run_step "Workspace strict Clippy" "$RUST_ROOT" \
 	cargo clippy --workspace --all-targets --locked -- -D warnings
 run_step "Workspace tests" "$RUST_ROOT" \

@@ -43,16 +43,19 @@ pub struct DirectGlycosidicHaworthStyleV1 {
 }
 
 impl DirectGlycosidicHaworthStyleV1 {
+    /// Returns the resolved paint for direct Haworth strokes and wedges.
     #[must_use]
     pub fn paint(&self) -> RenderPaintV3 {
         self.paint.clone()
     }
 
+    /// Returns the ordinary bond stroke width in scene units.
     #[must_use]
     pub const fn line_width(&self) -> PositiveFinite {
         self.line_width
     }
 
+    /// Returns the full width of the Haworth shoulder wedge in scene units.
     #[must_use]
     pub const fn wedge_width(&self) -> PositiveFinite {
         self.wedge_width
@@ -60,6 +63,11 @@ impl DirectGlycosidicHaworthStyleV1 {
 }
 
 /// Resolve document-standard style facts for the closed direct-Haworth route.
+///
+/// # Errors
+///
+/// Returns a depiction issue when the source paint or width cannot be resolved
+/// into the required renderer facts.
 pub fn resolve_direct_glycosidic_haworth_style_v1(
     projection: &DocumentProjectionV1,
     profile: &DepictionProfileV1,
@@ -84,6 +92,12 @@ pub fn resolve_direct_glycosidic_haworth_style_v1(
 /// opens the verified resource, and applies the final normal-single clipping
 /// policy before returning an anchor that can commit without a later geometry
 /// disagreement.
+///
+/// # Errors
+///
+/// Returns an error if depiction facts or verified font geometry cannot be
+/// resolved, the release direction is degenerate, or no finite anchor can
+/// preserve both the release direction and the required label clearance.
 pub fn resolve_attached_compact_group_pose_v2(
     projection: &DocumentProjectionV1,
     atom: &ferrum_document_projection::AtomProjectionV1,

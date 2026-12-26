@@ -29,8 +29,7 @@ create_exception!(
     hash,
     module = "ferrum_chem",
     name = "AttachedCompactGroupCategoryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyAttachedCompactGroupCategoryV1 {
@@ -56,8 +55,7 @@ enum PyAttachedCompactGroupCategoryV1 {
     hash,
     module = "ferrum_chem",
     name = "AttachedCompactGroupAvailabilityCategoryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyAttachedCompactGroupAvailabilityCategoryV1 {
@@ -75,8 +73,7 @@ enum PyAttachedCompactGroupAvailabilityCategoryV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "AttachedCompactGroupChoiceFactsV1",
-    skip_from_py_object
+    name = "AttachedCompactGroupChoiceFactsV1"
 )]
 pub(crate) struct PyAttachedCompactGroupChoiceFactsV1 {
     #[pyo3(get)]
@@ -89,8 +86,7 @@ pub(crate) struct PyAttachedCompactGroupChoiceFactsV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "AttachedCompactGroupAvailabilityFactsV1",
-    skip_from_py_object
+    name = "AttachedCompactGroupAvailabilityFactsV1"
 )]
 pub(crate) struct PyAttachedCompactGroupAvailabilityFactsV1 {
     #[pyo3(get)]
@@ -118,12 +114,7 @@ pub(crate) struct PyPendingAttachedCompactGroupV1 {
 }
 
 /// Immutable renderer-issued compact-group overlay for native-tab paint-only replay.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "AttachedCompactGroupPreviewV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "AttachedCompactGroupPreviewV1")]
 pub(crate) struct PyAttachedCompactGroupPreviewV1 {
     #[pyo3(get)]
     overlay: PyDocumentPrecommitOverlayV1,
@@ -133,8 +124,7 @@ pub(crate) struct PyAttachedCompactGroupPreviewV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "AttachedCompactGroupCommitFactsV1",
-    skip_from_py_object
+    name = "AttachedCompactGroupCommitFactsV1"
 )]
 pub(crate) struct PyAttachedCompactGroupCommitFactsV1 {
     #[pyo3(get)]

@@ -41,8 +41,7 @@ create_exception!(ferrum_chem, ChemistryBoundary, ChemistryError);
     hash,
     module = "ferrum_chem",
     name = "SmilesAtomChiralityV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PySmilesAtomChiralityV1 {
@@ -59,8 +58,7 @@ enum PySmilesAtomChiralityV1 {
     hash,
     module = "ferrum_chem",
     name = "SmilesBondOrderV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PySmilesBondOrderV1 {
@@ -78,8 +76,7 @@ enum PySmilesBondOrderV1 {
     hash,
     module = "ferrum_chem",
     name = "SmilesBondStereoV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PySmilesBondStereoV1 {
@@ -99,8 +96,7 @@ enum PySmilesBondStereoV1 {
     hash,
     module = "ferrum_chem",
     name = "SmilesBondDirectionV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PySmilesBondDirectionV1 {
@@ -119,8 +115,7 @@ enum PySmilesBondDirectionV1 {
     hash,
     module = "ferrum_chem",
     name = "MolblockVersionV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyMolblockVersionV1 {
@@ -151,8 +146,7 @@ impl PyMolblockVersionV1 {
     hash,
     module = "ferrum_chem",
     name = "InchiModeV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyInchiModeV1 {
@@ -170,12 +164,7 @@ impl PyInchiModeV1 {
 }
 
 /// Immutable two-dimensional coordinate copied from an ABI-4 molecule.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "SmilesPoint2V1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "SmilesPoint2V1")]
 #[derive(Clone)]
 struct PySmilesPoint2V1 {
     #[pyo3(get)]
@@ -185,12 +174,7 @@ struct PySmilesPoint2V1 {
 }
 
 /// Immutable complete atom vocabulary copied from an ABI-4 molecule.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "SmilesAtomV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "SmilesAtomV1")]
 struct PySmilesAtomV1 {
     #[pyo3(get)]
     atomic_number: u8,
@@ -213,12 +197,7 @@ struct PySmilesAtomV1 {
 }
 
 /// Immutable complete bond vocabulary copied from an ABI-4 molecule.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "SmilesBondV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "SmilesBondV1")]
 struct PySmilesBondV1 {
     #[pyo3(get)]
     start: usize,
@@ -237,12 +216,7 @@ struct PySmilesBondV1 {
 }
 
 /// Frozen, native-handle-free molecule result from [`parse_smiles`].
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "SmilesMoleculeV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "SmilesMoleculeV1")]
 pub(crate) struct PySmilesMoleculeV1 {
     molecule: SmilesMolecule,
     #[pyo3(get)]
@@ -256,12 +230,7 @@ pub(crate) struct PySmilesMoleculeV1 {
 }
 
 /// Immutable coordinate-bearing molecule record prepared for SDF export.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "SdfRecordV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "SdfRecordV1")]
 struct PySdfRecordV1 {
     record: SdfRecord,
     #[pyo3(get)]

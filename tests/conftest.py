@@ -50,7 +50,13 @@ collect_ignore = ["e2e", "playwright"]
 #       "ascii_compliance": ["human_readable-*.html"],
 #       "pyflakes_code_lint": ["devel/scratch_*.py"],
 #   }
-REPO_HYGIENE_FILTERS = {}
+REPO_HYGIENE_FILTERS = {
+	# The font catalog verifies these upstream licenses byte for byte.
+	"whitespace": [
+		"packages/ferrum-rust/crates/render/assets/licenses/atkinson_hyperlegible_next_ofl_1_1.txt",
+		"packages/ferrum-rust/crates/render/assets/licenses/atkinson_hyperlegible_mono_ofl_1_1.txt",
+	],
+}
 
 # Explicit repository-local modules that support tracked code before the
 # helper itself enters the tracked-file discovery set. Each key must map to

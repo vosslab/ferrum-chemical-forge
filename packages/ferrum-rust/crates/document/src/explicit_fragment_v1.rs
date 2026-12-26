@@ -23,22 +23,27 @@ pub struct DocumentExplicitFragmentRecordV1 {
 }
 
 impl DocumentExplicitFragmentRecordV1 {
+    /// Persistent identifier of the metadata record.
     #[must_use]
     pub fn fragment_id(&self) -> &PersistentId {
         &self.fragment_id
     }
+    /// Stored display name of the fragment.
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
+    /// Durable identity of the molecule containing the selected members.
     #[must_use]
     pub fn molecule_id(&self) -> &DocumentObjectIdV1 {
         &self.molecule_id
     }
+    /// Persistent IDs of the selected explicit bonds.
     #[must_use]
     pub fn bond_ids(&self) -> &[PersistentId] {
         &self.bond_ids
     }
+    /// Persistent IDs of the fragment atoms, including selected bond endpoints.
     #[must_use]
     pub fn atom_ids(&self) -> &[PersistentId] {
         &self.atom_ids
@@ -53,10 +58,12 @@ pub struct DocumentExplicitFragmentObservationV1 {
 }
 
 impl DocumentExplicitFragmentObservationV1 {
+    /// Recognized fragment records collected from the retained source.
     #[must_use]
     pub fn records(&self) -> &[DocumentExplicitFragmentRecordV1] {
         &self.records
     }
+    /// Whether recognized fragment elements were retained outside the exact V1 profile.
     #[must_use]
     pub const fn has_retained_fragment_metadata(&self) -> bool {
         self.has_retained_fragment_metadata
@@ -66,26 +73,36 @@ impl DocumentExplicitFragmentObservationV1 {
 /// Candidate construction failures at the explicit-fragment boundary.
 #[derive(Debug, Error)]
 pub enum DocumentExplicitFragmentErrorV1 {
+    /// The requested name contains no non-whitespace characters.
     #[error("explicit fragment requires a nonblank name")]
     BlankName,
+    /// The request selects neither atoms nor bonds.
     #[error("explicit fragment requires at least one selected atom or bond")]
     EmptySelection,
+    /// A member ID occurs more than once in the selection.
     #[error("explicit fragment selection contains a duplicate member")]
     DuplicateSelection,
+    /// The molecule selector does not identify one recognized direct molecule.
     #[error("explicit fragment molecule selector is not one direct molecule")]
     InvalidMolecule,
     #[error(
         "explicit fragment member is not one direct ordinary atom or bond in that molecule: {0}"
     )]
+    /// The named member is outside the selected molecule's direct ordinary atoms and bonds.
     InvalidMember(PersistentId),
+    /// The named bond lacks supported direct endpoints in the selected molecule.
     #[error("explicit fragment bond has unsupported direct endpoints: {0}")]
     InvalidBond(PersistentId),
+    /// The requested fragment ID is already reserved in the retained document.
     #[error("explicit fragment identifier is already retained: {0}")]
     DuplicateFragmentId(PersistentId),
+    /// Allocation failed while reserving storage for derived fragment facts.
     #[error("explicit fragment could not reserve admitted document-derived storage")]
     ResourceExhausted,
+    /// The retained XML could not be processed as typed CDML.
     #[error(transparent)]
     Document(#[from] TypedDocumentError),
+    /// The source molecule could not be assigned a valid projection identity.
     #[error("explicit fragment observation requires a valid molecule identity: {0}")]
     Projection(#[source] ProjectionError),
 }
@@ -218,6 +235,10 @@ impl ExplicitFragmentCandidateV1 {
 }
 
 /// Observe only exact V1 records; all other retained fragment metadata is summarized.
+///
+/// # Errors
+///
+/// Returns a projection error if a typed molecule cannot be assigned an observation identity.
 pub fn observe_explicit_fragments_v1(
     document: &TypedDocument,
 ) -> Result<DocumentExplicitFragmentObservationV1, DocumentExplicitFragmentErrorV1> {

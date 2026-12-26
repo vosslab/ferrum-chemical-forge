@@ -18,6 +18,11 @@ fn refused<T>(reason: CmlEncoderRefusalReasonV1) -> Result<T> {
 ///
 /// This preserves the validated source molecule and atom identifiers because the
 /// value has never crossed Ferrum's durable document-identity boundary.
+///
+/// # Errors
+///
+/// Returns [`CmlEncoderErrorV1`] if the output exceeds the byte limit or the
+/// generated document falls outside the closed CML2 profile.
 pub fn encode_cml_decoded_document_v1(document: &CmlDecodedDocumentV1) -> Result<String> {
     if document.records().is_empty() {
         return refused(CmlEncoderRefusalReasonV1::EmptyDocument);
@@ -56,6 +61,11 @@ pub fn encode_cml_decoded_document_v1(document: &CmlDecodedDocumentV1) -> Result
 /// Generic records deliberately receive local XML atom identifiers.  Durable
 /// document identifiers, titles, and arbitrary interchange properties are not
 /// CML facts in this closed profile.
+///
+/// # Errors
+///
+/// Returns [`CmlEncoderErrorV1`] for empty inputs, unsupported record metadata
+/// or chemistry, invalid coordinates, or refusal of the generated CML2 text.
 pub fn encode_cml_interchange_records_v1(records: &[InterchangeRecordV1]) -> Result<String> {
     if records.is_empty() {
         return refused(CmlEncoderRefusalReasonV1::EmptyDocument);

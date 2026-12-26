@@ -29,6 +29,37 @@ fn bundled_molecule_label_asset_matches_its_closed_resource_contract() {
 }
 
 #[test]
+fn bundled_fixed_width_font_matches_its_catalog_identity_and_has_equal_ascii_advances() {
+    let asset = FerrumFontEnvironment::fixed_width().expect("bundled Mono Regular is verified");
+    assert_eq!(asset.family(), "Atkinson Hyperlegible Mono");
+    assert_eq!(asset.postscript_name(), "AtkinsonHyperlegibleMono-Regular");
+    let catalog: serde_json::Value =
+        serde_json::from_str(include_str!("../../assets/fonts/catalog.json"))
+            .expect("bundled font catalog");
+    assert_eq!(catalog["default_roles"]["fixed_width"], asset.resource_id());
+    let row = catalog["families"]
+        .as_array()
+        .expect("catalog families")
+        .iter()
+        .flat_map(|family| family["assets"].as_array().expect("catalog assets"))
+        .find(|row| row["id"] == asset.resource_id())
+        .expect("catalog describes the selected Mono resource");
+    assert_eq!(row["bytes"], asset.bytes());
+    assert_eq!(row["sha256"], asset.sha256());
+    let face = ttf_parser::Face::parse(asset.data(), 0).expect("Mono parses");
+    let mut advances = (' '..='~').map(|character| {
+        let glyph = face
+            .glyph_index(character)
+            .expect("Mono covers printable ASCII");
+        face.glyph_hor_advance(glyph)
+            .expect("Mono glyph has an advance")
+    });
+    let first_advance = advances.next().expect("printable ASCII has an advance");
+    assert!(first_advance > 0);
+    assert!(advances.all(|advance| advance == first_advance));
+}
+
+#[test]
 fn bundled_molecule_label_font_matches_the_shared_scalar_capability_table() {
     let environment =
         FerrumFontEnvironment::load().expect("bundled Atkinson Hyperlegible Next is verified");

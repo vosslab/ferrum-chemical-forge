@@ -5,7 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 documentation.workspace = true
 publish.workspace = true
 
@@ -13,7 +12,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-ferrum-catalog-placement = { path = "../catalog-placement" }
 ferrum-chemistry = { path = "../chemistry" }
 ferrum-core = { path = "../core" }
 ferrum-document = { path = "../document" }
@@ -21,4 +19,4 @@ ferrum-domain = { path = "../domain" }
 ferrum-geometry = { path = "../geometry" }
 ferrum-render = { path = "../render" }
 xmlparser = "*"
-thiserror = { version = "*" }
+thiserror.workspace = true

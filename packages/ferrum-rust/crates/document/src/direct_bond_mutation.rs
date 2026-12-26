@@ -8,6 +8,14 @@ use crate::DirectBondPoint2V1;
 /// deliberately outside this semantic input boundary.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DirectBondEndpointIntent {
-    ExistingAtom { atom: crate::DocumentObjectIdV1 },
-    NewAtomAt { raw_point: DirectBondPoint2V1 },
+    /// Join the start atom to an existing atom in the same molecule.
+    ExistingAtom {
+        /// Durable ID of the intended bond endpoint.
+        atom: crate::DocumentObjectIdV1,
+    },
+    /// Create a new atom at the endpoint selected by the gesture.
+    NewAtomAt {
+        /// Unsnapped pointer position in scene points.
+        raw_point: DirectBondPoint2V1,
+    },
 }

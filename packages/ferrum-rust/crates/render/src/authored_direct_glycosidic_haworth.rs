@@ -113,6 +113,7 @@ pub struct AuthoredDirectGlycosidicHaworthRenderPlanV1 {
 }
 
 impl AuthoredDirectGlycosidicHaworthRenderPlanV1 {
+    /// Returns the source revision and digest bound to the authored Haworth geometry.
     #[must_use]
     pub const fn provenance(&self) -> RenderProvenance {
         self.provenance
@@ -138,7 +139,12 @@ impl AuthoredDirectGlycosidicHaworthRenderPlanV1 {
     }
 }
 
-/// Lower durable authored facts without recreating a source-local depiction spec.
+/// Lower authored Haworth bond facts in ordinary, front-stroke, then front-wedge order.
+///
+/// # Errors
+///
+/// Returns an error for inconsistent canonical targets, unsupported authored bond
+/// geometry, or a failure to reserve drawing storage.
 pub fn lower_authored_direct_glycosidic_haworth_v1(
     request: AuthoredDirectGlycosidicHaworthRenderRequestV1<'_>,
 ) -> Result<AuthoredDirectGlycosidicHaworthRenderPlanV1, RenderError> {

@@ -28,6 +28,11 @@ pub struct SvgViewportV1 {
 
 impl SvgViewportV1 {
     /// Construct an explicit finite, positive SVG viewport.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SvgRenderError::InvalidViewport`] for nonfinite values or
+    /// nonpositive dimensions.
     pub fn new(x: f64, y: f64, width: f64, height: f64) -> Result<Self, SvgRenderError> {
         if ![x, y, width, height].into_iter().all(f64::is_finite) || width <= 0.0 || height <= 0.0 {
             return Err(SvgRenderError::InvalidViewport);
@@ -39,18 +44,22 @@ impl SvgViewportV1 {
             height: canonical_zero(height),
         })
     }
+    /// Returns the scene x coordinate of the left edge of the SVG viewBox.
     #[must_use]
     pub const fn x(self) -> f64 {
         self.x
     }
+    /// Returns the scene y coordinate of the top edge of the SVG viewBox.
     #[must_use]
     pub const fn y(self) -> f64 {
         self.y
     }
+    /// Returns the viewBox width in scene units.
     #[must_use]
     pub const fn width(self) -> f64 {
         self.width
     }
+    /// Returns the viewBox height in scene units.
     #[must_use]
     pub const fn height(self) -> f64 {
         self.height
@@ -62,10 +71,12 @@ impl SvgViewportV1 {
 pub struct SvgDocumentV1(String);
 
 impl SvgDocumentV1 {
+    /// Borrows the complete validated SVG markup.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
+    /// Consumes the document and returns its validated SVG markup.
     #[must_use]
     pub fn into_string(self) -> String {
         self.0
@@ -84,6 +95,10 @@ pub struct SvgOutputBudgetV1 {
 
 impl SvgOutputBudgetV1 {
     /// Construct a nonzero completed-artifact cap.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SvgRenderError::InvalidOutputBudget`] when the cap is zero.
     pub fn new(max_completed_bytes: usize) -> Result<Self, SvgRenderError> {
         if max_completed_bytes == 0 {
             return Err(SvgRenderError::InvalidOutputBudget);
@@ -103,27 +118,48 @@ impl SvgOutputBudgetV1 {
 /// A failure while lowering a validated plan to an owned SVG document.
 #[derive(Debug, Error)]
 pub enum SvgRenderError {
+    /// The supplied viewport has nonfinite coordinates or invalid extents.
     #[error("SVG viewport must use finite coordinates and positive extents")]
     InvalidViewport,
+    /// A draw primitive cannot be represented with finite SVG coordinates.
     #[error("SVG geometry could not be represented as finite numeric text")]
     NonFiniteGeometry,
+    /// The verified molecule-label face could not be parsed for outline lowering.
     #[error("could not parse verified Atkinson Hyperlegible Next outline face: {0}")]
     Font(String),
+    /// A required visible glyph has no usable outline.
     #[error("required Atkinson Hyperlegible Next glyph {glyph_index} has no usable outline")]
-    MissingGlyphOutline { glyph_index: u32 },
+    MissingGlyphOutline {
+        /// Glyph index in the verified molecule-label face.
+        glyph_index: u32,
+    },
+    /// The completed SVG failed XML parsing.
     #[error("generated SVG did not parse structurally: {0}")]
     Xml(#[from] xot::ParseError),
+    /// The renderer could not reserve storage to lower or serialize the draw stream.
     #[error("could not allocate SVG output")]
     ResourceExhausted,
+    /// The completed-artifact cap requested by the caller is zero.
     #[error("SVG output budget must be nonzero")]
     InvalidOutputBudget,
+    /// Appending SVG markup would exceed the requested cap.
     #[error(
         "generated SVG exceeds the completed-artifact cap of {limit} bytes ({attempted} bytes)"
     )]
-    OutputBudgetExceeded { limit: usize, attempted: usize },
+    OutputBudgetExceeded {
+        /// Caller-selected cap in UTF-8 bytes.
+        limit: usize,
+        /// UTF-8 byte length of the attempted output after the append.
+        attempted: usize,
+    },
 }
 
 /// Lower one validated molecule plan into an in-memory SVG document.
+///
+/// # Errors
+///
+/// Returns an error if the viewport is invalid, geometry or glyphs cannot be
+/// lowered, SVG storage cannot be reserved, or the generated XML fails to parse.
 pub fn render_plan_to_svg_v1(
     plan: &MoleculeRenderPlanV4,
     viewport: SvgViewportV1,
@@ -141,6 +177,11 @@ pub fn render_plan_to_svg_v1(
 }
 
 /// Lower one direct Haworth private-profile plan into a structurally validated SVG.
+///
+/// # Errors
+///
+/// Returns an error if the viewport is invalid, Haworth line or wedge geometry
+/// cannot be lowered, SVG storage cannot be reserved, or the XML fails to parse.
 pub fn render_direct_glycosidic_haworth_to_svg_v1(
     plan: &DirectGlycosidicHaworthRenderPlanV1,
     viewport: SvgViewportV1,
@@ -159,6 +200,11 @@ pub fn render_direct_glycosidic_haworth_to_svg_v1(
 }
 
 /// Lower one validated, page-scoped document plan into an in-memory SVG document.
+///
+/// # Errors
+///
+/// Returns an error if geometry or glyphs cannot be lowered, SVG storage cannot be
+/// reserved, or the generated XML fails to parse.
 pub fn render_document_plan_to_svg_v1(
     plan: &DocumentRenderPlanV1,
 ) -> Result<DocumentRenderArtifactV1<SvgDocumentV1>, SvgRenderError> {
@@ -169,6 +215,12 @@ pub fn render_document_plan_to_svg_v1(
 }
 
 /// Lower one page-scoped plan and withhold an oversized completed SVG.
+///
+/// # Errors
+///
+/// Has the same lowering errors as [`render_document_plan_to_svg_v1`] and also
+/// returns [`SvgRenderError::OutputBudgetExceeded`] if an append would exceed
+/// the caller's UTF-8 byte cap.
 pub fn render_document_plan_to_svg_with_budget_v1(
     plan: &DocumentRenderPlanV1,
     budget: SvgOutputBudgetV1,

@@ -27,8 +27,7 @@ create_exception!(
     hash,
     module = "ferrum_chem",
     name = "PresentationVectorKindV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyPresentationVectorKindV1 {
@@ -57,8 +56,7 @@ impl From<PyPresentationVectorKindV1> for PresentationVectorKindV1 {
     hash,
     module = "ferrum_chem",
     name = "PresentationVectorGestureCategoryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyPresentationVectorGestureCategoryV1 {
@@ -81,8 +79,7 @@ enum PyPresentationVectorGestureCategoryV1 {
     hash,
     module = "ferrum_chem",
     name = "PresentationVectorGestureRecoveryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyPresentationVectorGestureRecoveryV1 {

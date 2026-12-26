@@ -2,6 +2,7 @@
 
 use crate::glyph_metrics::{
     AtomLabelAttachmentCorridor, AtomLabelAttachmentGeometry, GlyphBounds, GlyphMetrics,
+    HydrogenLabelSide,
 };
 use crate::glyph_outline_support::GlyphOutlineSupport;
 use crate::render_target::RenderPlanEntryContextV1;
@@ -39,6 +40,7 @@ type BuiltAtomBatch = (
     Vec<GlyphBounds>,
 );
 
+/// Resolved face, size, paint, and optional knockout mask for an atom label.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AtomLabelFontProfile {
     face: FontFace,
@@ -102,12 +104,19 @@ pub struct AtomNumberLabelFacts {
 /// Closed semantic category for one atom-attached mark.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AtomMarkRenderKind {
+    /// Positive charge mark painted as a plus sign.
     Plus,
+    /// Negative charge mark painted as a minus sign.
     Minus,
+    /// One filled dot representing an unpaired electron.
     Radical,
+    /// Two filled dots representing a biradical mark.
     Biradical,
+    /// A short line representing an electron pair.
     Electronpair,
+    /// Two filled dots representing an electron pair.
     DottedElectronpair,
+    /// Paired lobe outlines representing a pz orbital.
     PzOrbital,
 }
 /// Explicit atom-local geometry and paint for one persistent mark.
@@ -277,6 +286,7 @@ pub struct AtomRenderTarget {
     pub(super) font: Option<AtomLabelFontProfile>,
     number_label: Option<AtomNumberLabelFacts>,
     marks: Vec<AtomMarkRenderFacts>,
+    hydrogen_side: Option<HydrogenLabelSide>,
 }
 impl AtomRenderTarget {
     /// Construct a valid atom target for this render slice.
@@ -299,6 +309,7 @@ impl AtomRenderTarget {
             font: None,
             number_label: None,
             marks: Vec::new(),
+            hydrogen_side: None,
         })
     }
 
@@ -332,6 +343,11 @@ impl AtomRenderTarget {
         self.marks = marks;
         self
     }
+
+    pub(crate) fn with_hydrogen_side(mut self, side: Option<HydrogenLabelSide>) -> Self {
+        self.hydrogen_side = side;
+        self
+    }
 }
 
 pub(super) fn build_atom_batch(
@@ -349,7 +365,9 @@ pub(super) fn build_atom_batch(
             }));
         }
     };
-    let layout = if attachment_corridors.is_empty() {
+    let has_left_hydrogen =
+        atom.label.explicit_hydrogens() > 0 && atom.hydrogen_side == Some(HydrogenLabelSide::Left);
+    let layout = if attachment_corridors.is_empty() && !has_left_hydrogen {
         layout
     } else {
         match layout.place_decorations_around_attachment_corridors(
@@ -357,6 +375,7 @@ pub(super) fn build_atom_batch(
             PositiveFinite::new(font.size.get() * 0.05)?,
             font.size,
             metrics,
+            atom.hydrogen_side,
         ) {
             Ok(layout) => layout,
             Err(error) => {

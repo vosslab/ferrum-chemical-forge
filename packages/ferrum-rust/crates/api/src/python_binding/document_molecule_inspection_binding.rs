@@ -25,8 +25,7 @@ const SELECTOR_TEXT_REASON: &str = "molecule selector must be valid UTF-8 text";
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentMoleculeElementCountV1",
-    skip_from_py_object
+    name = "DocumentMoleculeElementCountV1"
 )]
 pub(crate) struct PyDocumentMoleculeElementCountV1 {
     #[pyo3(get)]
@@ -36,12 +35,7 @@ pub(crate) struct PyDocumentMoleculeElementCountV1 {
 }
 
 /// One immutable normalized atom-coordinate bounds receipt.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentMoleculeBoundsV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentMoleculeBoundsV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentMoleculeBoundsV1 {
     #[pyo3(get)]
@@ -55,12 +49,7 @@ pub(crate) struct PyDocumentMoleculeBoundsV1 {
 }
 
 /// One immutable source-fact receipt for a durable direct-root molecule.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentMoleculeInspectionV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentMoleculeInspectionV1")]
 pub(crate) struct PyDocumentMoleculeInspectionV1 {
     #[pyo3(get)]
     schema: String,

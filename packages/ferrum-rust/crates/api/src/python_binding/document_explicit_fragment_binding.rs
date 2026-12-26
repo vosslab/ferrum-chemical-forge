@@ -18,8 +18,7 @@ const RESOURCE_REASON: &str = "explicit fragment could not reserve private input
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentExplicitFragmentRecordV1",
-    skip_from_py_object
+    name = "DocumentExplicitFragmentRecordV1"
 )]
 pub(crate) struct PyDocumentExplicitFragmentRecordV1 {
     #[pyo3(get)]
@@ -39,8 +38,7 @@ pub(crate) struct PyDocumentExplicitFragmentRecordV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentExplicitFragmentCreateResultV1",
-    skip_from_py_object
+    name = "DocumentExplicitFragmentCreateResultV1"
 )]
 pub(crate) struct PyDocumentExplicitFragmentCreateResultV1 {
     #[pyo3(get)]
@@ -52,8 +50,7 @@ pub(crate) struct PyDocumentExplicitFragmentCreateResultV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentExplicitFragmentObservationV1",
-    skip_from_py_object
+    name = "DocumentExplicitFragmentObservationV1"
 )]
 struct PyDocumentExplicitFragmentObservationV1 {
     #[pyo3(get)]

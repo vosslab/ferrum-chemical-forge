@@ -10,12 +10,7 @@ use super::binding::operation_validation_error;
 use super::document_session_binding::PyDocumentBondPresentationV1;
 
 /// One exact bond-property change accepted by a complete Rust patch.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentBondPropertyChangeV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentBondPropertyChangeV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentBondPropertyChangeV1 {
     pub(crate) change: BondPropertyChangeV1,

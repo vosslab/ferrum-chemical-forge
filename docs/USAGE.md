@@ -98,6 +98,37 @@ build/bin/ferrum render drawing.cdml --to png --output drawing.png
 Structural rewriting preserves admitted CDML structure and identity, not bytes.
 See [FILE_FORMATS.md](FILE_FORMATS.md) for the authoritative file contract.
 
+## Reaction animations
+
+Pass a `ferrum-reaction-v1` JSON script to the reaction commands. The script embeds
+starting CDML and gives an explicit timeline of edits, motion, and overlays. Run from
+the checkout root after building the local CLI.
+
+```bash
+build/bin/ferrum reaction schema
+build/bin/ferrum reaction validate examples/reactions/highlight_oxygen.json
+build/bin/ferrum reaction inspect examples/reactions/highlight_oxygen.json --json
+build/bin/ferrum reaction render examples/reactions/highlight_oxygen.json --at-ms 1500 \
+  -o halo.svg
+build/bin/ferrum reaction animate examples/reactions/highlight_oxygen.json -o ethanol.webp
+```
+
+- Pass a regular file directly. Use `-` to read piped UTF-8 JSON from standard input.
+  Named sources refuse symlinks and other nonregular paths.
+- Use `--at-ms` with `render` to select a single frame. A named `.svg` or `.png`
+  selects the still format, and `.webp` selects the animated format for `animate`.
+- With output omitted or `-o -`, use `--to svg`, `--to png`, or `--to webp` to select
+  bytes on standard output. Use the same flag for a named output with no recognized
+  extension. A recognized extension must agree with the explicit format.
+- Choose a new file for named output. The CLI publishes the complete artifact on success.
+- `validate` checks the starting CDML, authored transitions, and render geometry at every
+  animation sample. Use `--json` for `{"valid":true}`, or run `inspect --json` for the
+  typed timeline and state report. Failures produce a diagnostic on standard error and a
+  nonzero status. Use the operation protocol for versioned success and refusal envelopes.
+
+See [REACTION_COOKBOOK.md](REACTION_COOKBOOK.md) for progressive examples and
+[REACTION_API.md](REACTION_API.md) for authoring, limits, and the Rust API.
+
 ## Molecular interchange
 
 Convert one declared molecular-interchange source through the local program.
@@ -161,6 +192,7 @@ paths. The generated schema and closed request and response contracts are in
 - Declared molecular-interchange inputs are discovered with `formats` and used
   by `convert`, `open`, or `inspect-graph` according to their eligibility.
 - `render` writes complete SVG, PDF, or transparent PNG artifacts.
+- `reaction` accepts reaction JSON and writes SVG or PNG stills or looping WebP animations.
 - `open` writes a new CDML file; the desktop application's normal save path is
   also CDML.
 - `protocol run` accepts JSON and writes one JSON response envelope.

@@ -191,8 +191,10 @@ EOF
 
 #============================================
 build_local_program() {
-	local extension_source local_extension
+	local extension_source local_extension python_executable
 
+	python_executable="$(command -v python3)" || fail "CPython 3.12 is required on PATH"
+	"${python_executable}" "${LOCAL_RUNTIME_RECEIPT}" check-python
 	clean_noncurrent_owned_build_state
 	initialize_program_topology
 	cleanup_unreachable_programs
@@ -205,7 +207,8 @@ build_local_program() {
 		env CARGO_TARGET_DIR="${CARGO_TARGET_DIR}" \
 			cargo build --locked --release --package ferrum-api
 		# Extension-only link mode must not leak into workspace tests or binaries.
-		env CARGO_TARGET_DIR="${CARGO_TARGET_DIR}" PYO3_BUILD_EXTENSION_MODULE=1 \
+		env CARGO_TARGET_DIR="${CARGO_TARGET_DIR}" PYO3_PYTHON="${python_executable}" \
+			PYO3_BUILD_EXTENSION_MODULE=1 \
 			cargo build --locked --release --package ferrum-api-python
 	)
 	extension_source="${CARGO_TARGET_DIR}/release/libferrum_chem.dylib"
@@ -255,8 +258,8 @@ promote_local_program() {
 	if [[ "${FERRUM_BUILD_FAIL_AFTER_POINTER_STAGE:-}" == "1" ]]; then
 		fail "injected interruption after current-pointer staging"
 	fi
-	python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
-		"${CURRENT_POINTER_STAGING}" "${CURRENT_PROGRAM}"
+	# macOS mv -h replaces the current symlink itself in one rename.
+	/bin/mv -fh "${CURRENT_POINTER_STAGING}" "${CURRENT_PROGRAM}"
 	cleanup_inactive_programs "${program_root}"
 }
 

@@ -4,7 +4,7 @@ use crate::{FerrumFontEnvironment, RenderError};
 
 /// Return exact, verified, embedded Atkinson Hyperlegible Next Regular bytes and immutable resource facts.
 ///
-/// This is the only API route for a frontend font resource. It accepts neither a
+/// This is the frontend API route for the molecule-label resource. It accepts neither a
 /// path nor a family selector, and copies bytes only after the compiled asset passes
 /// the render crate's digest and metadata verification.
 pub fn verified_molecule_label_font() -> Result<VerifiedMoleculeLabelFont, RenderError> {

@@ -1,10 +1,23 @@
 //! CDML document storage, typed recognition, and session services.
 //!
-//! The crate retains one authoritative XML tree, offers a typed CDML view, and exposes
-//! revision-bound transactions, observations, and safe publication. The Rust
-//! session is the sole mutable state authority; frontend clients receive immutable
-//! values derived from accepted revisions. Its public API is intentionally
-//! independent from the private module tree.
+//! Use [`TypedDocument::parse`] to inspect retained CDML, including source constructs
+//! that Ferrum preserves as opaque XML. Use [`DocumentSession::load`] when subsequent
+//! edits must go through revision-bound transactions. Observations from a session own
+//! the source snapshot and the immutable projection derived from it.
+//!
+//! # Examples
+//!
+//! Open an empty document and observe its initial revision.
+//!
+//! ```
+//! use ferrum_document::{DocumentSession, DocumentSessionError};
+//!
+//! let session = DocumentSession::create_empty_document_v1()?;
+//! let observation = session.observe(0)?;
+//! assert!(observation.projection().molecules().is_empty());
+//! assert!(!observation.snapshot().is_dirty());
+//! # Ok::<(), DocumentSessionError>(())
+//! ```
 
 mod arrow_properties_patch_v1;
 pub mod artifact_publication_v1;

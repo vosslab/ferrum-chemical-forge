@@ -3,6 +3,7 @@
 // The byte protocol is deliberately private to this module. All callers see
 // only owned MolGraph values and typed ChemistryError variants.
 
+#[allow(unsafe_code)]
 mod adapter_boundary;
 mod codec_support;
 mod composition_wire;
@@ -19,17 +20,13 @@ mod text_response;
 #[cfg(test)]
 mod smiles_write_tests;
 
-use codec_support::{put_i32, put_u16, put_u32, Reader};
+use codec_support::{Reader, put_i32, put_u16, put_u32};
 
 use std::path::Path;
 
 use crate::{
     AtomChirality, AtomicNumber, BondDirection, BondOrder, BondStereo, ChemEngine, ChemistryError,
-    Coordinates, ImportedSdfRecord, InchiMode, KekulizeOptions, MolAtom, MolBond, MolGraph,
-    MolblockVersion, MoleculeComposition, NativeTextOutputLimit, Point2, SdfProperty, SdfRecord,
-    SmartsMatchOptions,
-    SmartsMatchResult, SmartsMatchUnavailableReason, SmilesMolecule,
-    FERRUM_CHEM_CALL_ALLOCATION_FAILURE, FERRUM_CHEM_COMPOSITION_ENTRY_BYTES,
+    Coordinates, FERRUM_CHEM_CALL_ALLOCATION_FAILURE, FERRUM_CHEM_COMPOSITION_ENTRY_BYTES,
     FERRUM_CHEM_COMPOSITION_FLAGS_NONE, FERRUM_CHEM_COMPOSITION_MAX_DETAIL_BYTES,
     FERRUM_CHEM_COMPOSITION_MAX_FORMULA_BYTES, FERRUM_CHEM_COMPOSITION_RESPONSE_HEADER_BYTES,
     FERRUM_CHEM_COMPOSITION_WIRE_VERSION, FERRUM_CHEM_COORDINATE_BYTES,
@@ -59,7 +56,10 @@ use crate::{
     FERRUM_CHEM_SDF_WIRE_VERSION, FERRUM_CHEM_SMILES_MAX_BYTES, FERRUM_CHEM_SMILES_WRITE_MAX_BYTES,
     FERRUM_CHEM_TEXT_FLAGS_NONE, FERRUM_CHEM_TEXT_RESPONSE_HEADER_BYTES,
     FERRUM_CHEM_TEXT_WIRE_VERSION, FERRUM_CHEM_TITLED_MOLBLOCK_REQUEST_HEADER_BYTES,
-    FERRUM_CHEM_TITLED_MOLBLOCK_WIRE_VERSION,
+    FERRUM_CHEM_TITLED_MOLBLOCK_WIRE_VERSION, ImportedSdfRecord, InchiMode, KekulizeOptions,
+    MolAtom, MolBond, MolGraph, MolblockVersion, MoleculeComposition, NativeTextOutputLimit,
+    Point2, SdfProperty, SdfRecord, SmartsMatchOptions, SmartsMatchResult,
+    SmartsMatchUnavailableReason, SmilesMolecule,
 };
 use adapter_boundary::{AdapterError, ChemistryAdapter};
 
@@ -119,6 +119,16 @@ pub struct NativeChemEngine {
 
 impl NativeChemEngine {
     /// Load the native adapter at an explicit filesystem path.
+    ///
+    /// Use a trusted Ferrum adapter build and trusted loader dependencies.
+    /// Loading a shared library can run its initialization code before the
+    /// ABI version check. The version and capability checks detect compatibility
+    /// errors in a trusted build. Use an absolute path to select a specific file.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ChemistryError`] if the loader fails, the ABI version differs,
+    /// or the adapter reports unsupported capabilities or lacks their symbols.
     pub fn load(library_path: &Path) -> Result<Self, ChemistryError> {
         ChemistryAdapter::load(library_path, crate::ADAPTER_ABI_VERSION)
             .map(|adapter| Self { adapter })
@@ -231,41 +241,60 @@ impl NativeChemEngine {
 
 /// Validate a SMILES request before it reaches the native adapter boundary.
 ///
-/// This keeps the ABI-4 nonempty, NUL, and byte-length contract available to
-/// callers that must reject malformed text before loading an adapter.
+/// # Errors
+///
+/// Returns [`ChemistryError::InvalidSmilesInput`] for empty text, embedded
+/// NUL, or input above [`NATIVE_SMILES_MAX_INPUT_BYTES`].
 pub fn validate_smiles_input(smiles: &str) -> Result<(), ChemistryError> {
     fcm1::validate_input(smiles)
 }
 
-/// Maximum UTF-8 SDF input accepted by the ABI-4 import operation.
+/// Maximum UTF-8 SDF input accepted by the native import operation.
 pub const SDF_MAX_INPUT_BYTES: usize = FERRUM_CHEM_MAX_RESPONSE_BYTES;
 
-/// Maximum UTF-8 molblock input accepted by the ABI-4 import operation.
+/// Maximum UTF-8 molblock input accepted by the native import operation.
 pub const MOLBLOCK_MAX_INPUT_BYTES: usize = FERRUM_CHEM_MAX_RESPONSE_BYTES;
 
-/// Maximum ASCII InChI input accepted by the ABI-4 operation.
+/// Maximum ASCII InChI input accepted by the native import operation.
 pub const INCHI_MAX_INPUT_BYTES: usize = FERRUM_CHEM_INCHI_MAX_BYTES;
 
 /// Validate SDF text before it reaches the native adapter boundary.
 ///
-/// This keeps the ABI-4 UTF-8, nonempty, NUL, and byte-length contract
-/// available to callers that must reject malformed text before loading an
-/// adapter.
+/// # Errors
+///
+/// Returns [`ChemistryError::InvalidSdfInput`] for empty text, embedded NUL,
+/// or input above [`SDF_MAX_INPUT_BYTES`].
 pub fn validate_sdf_input(input: &str) -> Result<(), ChemistryError> {
     sdf_import::validate_input(input)
 }
 
 /// Validate one V2000 or V3000 molblock before loading a native adapter.
+///
+/// # Errors
+///
+/// Returns [`ChemistryError::InvalidMolblockInput`] for invalid framing,
+/// embedded NUL, or input above [`MOLBLOCK_MAX_INPUT_BYTES`]. The framing
+/// includes a version marker and one `M  END` terminator without trailing data.
 pub fn validate_molblock_input(input: &str) -> Result<(), ChemistryError> {
     molblock_import::validate_input(input)
 }
 
 /// Validate an exact first-line Molfile title before loading a native adapter.
+///
+/// # Errors
+///
+/// Returns [`ChemistryError`] for titles containing NUL, CR, or LF, or whose
+/// byte length exceeds the wire field's capacity.
 pub fn validate_molblock_title(title: &str) -> Result<(), ChemistryError> {
     molblock_wire::validate_title(title)
 }
 
 /// Validate one InChI line before loading or calling a native adapter.
+///
+/// # Errors
+///
+/// Returns [`ChemistryError::InvalidInchiInput`] for empty or oversized input,
+/// a missing InChI version prefix, or non-ASCII, whitespace, or control bytes.
 pub fn validate_inchi_input(input: &str) -> Result<(), ChemistryError> {
     inchi_wire::validate_input(input)
 }

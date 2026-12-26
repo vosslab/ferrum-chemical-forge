@@ -1,4 +1,4 @@
-//! Bounded CDML input shared by the human-oriented verbs.
+//! Bounded CDML and text input shared by the human-oriented verbs.
 
 use std::fs::File;
 use std::io::{self, Read};
@@ -20,7 +20,7 @@ pub(crate) struct VerbDocumentInput {
     pub(crate) retained_source: Option<RetainedSourceFileGuardV1>,
 }
 
-/// A bounded UTF-8 interchange source and its retained file identity.
+/// A bounded UTF-8 source and its retained file identity.
 pub(crate) struct VerbTextInput {
     pub(crate) text: String,
     pub(crate) retained_source: Option<RetainedSourceFileGuardV1>,
@@ -52,9 +52,8 @@ pub(crate) fn read_document(
 
 /// Read one bounded UTF-8 source without interpreting it outside the protocol.
 ///
-/// The protocol's own format-aware codec remains the sole semantic validator.
-/// Retaining a named source preserves the safe no-follow replacement guarantee
-/// when a successful verb writes back to the same path.
+/// The format-aware caller validates the source after it is read. Retaining the
+/// named input identity lets the publisher refuse destinations that alias it.
 pub(crate) fn read_text(
     input: &Path,
     stdin: &mut dyn Read,
@@ -87,7 +86,7 @@ pub(crate) fn read_text(
     })
 }
 
-fn read_utf8_bounded(
+pub(super) fn read_utf8_bounded(
     reader: &mut dyn Read,
     input: &str,
     limit: usize,
@@ -96,7 +95,7 @@ fn read_utf8_bounded(
     reader
         .take(
             u64::try_from(limit)
-                .expect("Ferrum interchange input limit fits u64")
+                .expect("Ferrum input limit fits u64")
                 .saturating_add(1),
         )
         .read_to_end(&mut bytes)

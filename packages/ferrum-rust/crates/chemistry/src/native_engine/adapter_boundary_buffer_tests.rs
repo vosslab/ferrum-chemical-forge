@@ -2,10 +2,10 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use super::adapter_boundary_buffer::{
-    checked_length, finish_call, FerrumChemOwnedBuffer, OutputBuffer,
-};
 use super::AdapterError;
+use super::adapter_boundary_buffer::{
+    FerrumChemOwnedBuffer, OutputBuffer, checked_length, finish_call,
+};
 use crate::FERRUM_CHEM_MAX_RESPONSE_BYTES;
 
 static FREE_CALLS: AtomicUsize = AtomicUsize::new(0);
@@ -62,21 +62,12 @@ fn reports_a_release_operation_that_fails_to_clear_ownership() {
 }
 
 #[test]
-fn rejects_lengths_outside_usize() {
-    if usize::BITS < u64::BITS {
-        let error = checked_length(u64::MAX).expect_err("length must fit usize");
-        assert!(matches!(
-            error,
-            AdapterError::BufferTooLarge { length: u64::MAX }
-        ));
-    }
-}
-
-#[test]
 fn rejects_an_oversized_foreign_length_before_forming_a_slice() {
-    let error = checked_length((FERRUM_CHEM_MAX_RESPONSE_BYTES + 1) as u64)
-        .expect_err("the public output limit is checked before any foreign read");
-    assert!(matches!(error, AdapterError::ResponseTooLarge { .. }));
+    for length in [(FERRUM_CHEM_MAX_RESPONSE_BYTES + 1) as u64, u64::MAX] {
+        let error = checked_length(length)
+            .expect_err("the public output limit is checked before any foreign read");
+        assert!(matches!(error, AdapterError::ResponseTooLarge { .. }));
+    }
 }
 
 unsafe extern "C" fn unused_buffer_free(output: *mut FerrumChemOwnedBuffer) {

@@ -61,22 +61,27 @@ pub struct DocumentBondCapacitySourceV1 {
     authored_name: Option<String>,
 }
 impl DocumentBondCapacitySourceV1 {
+    /// Durable object ID of the selected direct-root molecule.
     #[must_use]
     pub fn molecule_id(&self) -> &DocumentObjectIdV1 {
         &self.molecule_id
     }
+    /// Document-local key used to correlate the projected molecule.
     #[must_use]
     pub fn projection_key(&self) -> &str {
         &self.projection_key
     }
+    /// Literal source `id` of the molecule root.
     #[must_use]
     pub fn source_id(&self) -> &str {
         &self.source_id
     }
+    /// Paint position of the molecule across all direct roots.
     #[must_use]
     pub const fn document_paint_order(&self) -> u32 {
         self.document_paint_order
     }
+    /// Authored molecule name, if the source declares one.
     #[must_use]
     pub fn authored_name(&self) -> Option<&str> {
         self.authored_name.as_deref()
@@ -88,14 +93,17 @@ impl DocumentBondCapacitySourceV1 {
 pub enum DocumentBondCapacityOutcomeV1 {
     /// Every supported atom was at or below the finite neutral table.
     WithinCapacity {
+        /// Per-atom neutral capacity records for the complete checked molecule.
         atoms: Vec<NeutralBondCapacityAtomRecordV1>,
     },
     /// At least one supported atom exceeded the finite neutral table.
     ExceedsCapacity {
+        /// Per-atom neutral capacity records, including the atoms above capacity.
         atoms: Vec<NeutralBondCapacityAtomRecordV1>,
     },
     /// This complete root needs a broader representation model.
     NotChecked {
+        /// Profile exclusion that prevented a complete capacity check.
         reason: DocumentBondCapacityNotCheckedReasonV1,
     },
 }
@@ -103,12 +111,19 @@ pub enum DocumentBondCapacityOutcomeV1 {
 /// Stable closed-profile refusal categories.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DocumentBondCapacityNotCheckedReasonV1 {
+    /// The molecule contains a group, text, or query vertex.
     NonAtomVertex,
+    /// A formal charge places an atom outside the neutral profile.
     NonNeutralCharge,
+    /// An authored atom capacity override is outside the finite table's inputs.
     AuthoredAtomCapacityFact,
+    /// An atom's element is outside the finite neutral table.
     UnsupportedElement,
+    /// A bond endpoint does not resolve to a supported atom.
     UnsupportedBondEndpoint,
+    /// A bond order is missing or outside the neutral profile.
     UnsupportedBondOrder,
+    /// An atom or bond carries aromaticity facts.
     AromaticFact,
 }
 
@@ -119,10 +134,12 @@ pub struct DocumentBondCapacityRecordV1 {
     outcome: DocumentBondCapacityOutcomeV1,
 }
 impl DocumentBondCapacityRecordV1 {
+    /// Identity and display facts for the checked molecule root.
     #[must_use]
     pub const fn source(&self) -> &DocumentBondCapacitySourceV1 {
         &self.source
     }
+    /// Complete-root checking outcome.
     #[must_use]
     pub const fn outcome(&self) -> &DocumentBondCapacityOutcomeV1 {
         &self.outcome
@@ -138,18 +155,22 @@ pub struct DocumentBondCapacityV1 {
     records: Vec<DocumentBondCapacityRecordV1>,
 }
 impl DocumentBondCapacityV1 {
+    /// Versioned schema identifier for the capacity receipt.
     #[must_use]
     pub const fn schema(&self) -> &'static str {
         self.schema
     }
+    /// Revision of the frozen observation used for all records.
     #[must_use]
     pub const fn source_revision(&self) -> u64 {
         self.source_revision
     }
+    /// Retained CDML digest paired with that revision.
     #[must_use]
     pub const fn source_digest(&self) -> &[u8; 32] {
         &self.source_digest
     }
+    /// Capacity records for the selected roots.
     #[must_use]
     pub fn records(&self) -> &[DocumentBondCapacityRecordV1] {
         &self.records
@@ -342,25 +363,35 @@ fn copied_id(
         .map_err(|_| DocumentBondCapacityErrorV1::OpaqueIdInvariant)
 }
 
+/// Invalid selection supplied to the neutral bond capacity request.
 #[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
 pub enum DocumentBondCapacityRequestErrorV1 {
+    /// No direct-root molecule selectors were supplied.
     #[error("bond capacity requires at least one selected molecule")]
     EmptySelection,
+    /// The same durable molecule was selected more than once.
     #[error("bond capacity selection repeats a durable molecule")]
     DuplicateMolecule,
 }
+/// Failure to authenticate or calculate bond capacity for the selected roots.
 #[derive(Debug, Error)]
 pub enum DocumentBondCapacityErrorV1 {
+    /// The observation or direct-root molecule could not be verified.
     #[error(transparent)]
     Inspection(#[from] DocumentMoleculeInspectionErrorV1),
+    /// The retained CDML could not be admitted as a typed document.
     #[error(transparent)]
     Document(#[from] crate::TypedDocumentError),
+    /// The typed CDML could not produce core molecule facts.
     #[error(transparent)]
     CoreProjection(#[from] crate::CoreProjectionError),
+    /// The complete graph failed the neutral domain capacity calculation.
     #[error(transparent)]
     Domain(#[from] ferrum_domain::NeutralBondCapacityErrorV1),
+    /// Receipt storage could not be reserved for the selected roots.
     #[error("bond capacity could not reserve owned receipt storage")]
     ResourceAllocation,
+    /// A validated opaque selector could not be reconstructed as a durable ID.
     #[error("validated opaque molecule selector could not be reconstructed")]
     OpaqueIdInvariant,
 }

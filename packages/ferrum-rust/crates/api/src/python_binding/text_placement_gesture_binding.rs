@@ -24,8 +24,7 @@ create_exception!(
     hash,
     module = "ferrum_chem",
     name = "TextPlacementErrorCategoryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyTextPlacementErrorCategoryV1 {
@@ -47,8 +46,7 @@ enum PyTextPlacementErrorCategoryV1 {
     hash,
     module = "ferrum_chem",
     name = "TextPlacementRecoveryV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 enum PyTextPlacementRecoveryV1 {

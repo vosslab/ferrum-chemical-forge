@@ -202,13 +202,23 @@ fn curved_terminal_arrow_root(
     let [start, control, end] = path.points() else {
         return invalid_arrow("curved terminal arrow requires three source points");
     };
-    let (ux, uy, _) = unit(*control, *end, "curved terminal arrow terminal tangent")?;
     let shape = ArrowHeadShapeV1::new(8.0, 10.0, 3.0)
         .expect("fixed curved-terminal head dimensions are valid");
+    lower_curved_terminal_arrow(stroke, *start, *control, *end, shape)
+}
+
+pub(crate) fn lower_curved_terminal_arrow(
+    stroke: &StrokeV1,
+    start: Point3V1,
+    control: Point3V1,
+    end: Point3V1,
+    shape: ArrowHeadShapeV1,
+) -> Result<DocumentVectorRootV1, RenderError> {
+    let (ux, uy, _) = unit(control, end, "curved terminal arrow terminal tangent")?;
     cubic_arrow_geometry_root(
         stroke,
-        &[quadratic_cubic(*start, *control, *end)?],
-        &[head(*end, ux, uy, shape)?],
+        &[quadratic_cubic(start, control, end)?],
+        &[head(end, ux, uy, shape)?],
         "curved terminal",
     )
 }

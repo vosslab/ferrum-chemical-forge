@@ -8,7 +8,7 @@ use ferrum_render::{
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 
-#[pyclass(frozen, name = "RenderPointV1", skip_from_py_object)]
+#[pyclass(frozen, name = "RenderPointV1")]
 #[derive(Clone)]
 pub(crate) struct PyRenderPointV1 {
     #[pyo3(get)]
@@ -26,7 +26,7 @@ impl From<RenderPoint> for PyRenderPointV1 {
     }
 }
 
-#[pyclass(frozen, name = "RenderTargetV1", skip_from_py_object)]
+#[pyclass(frozen, name = "RenderTargetV1")]
 #[derive(Clone)]
 pub(crate) struct PyRenderTargetV1 {
     #[pyo3(get)]
@@ -53,7 +53,7 @@ impl From<&PresentationTargetV1> for PyRenderTargetV1 {
     }
 }
 
-#[pyclass(frozen, name = "AtomLocalSpaceV1", skip_from_py_object)]
+#[pyclass(frozen, name = "AtomLocalSpaceV1")]
 #[derive(Clone)]
 pub(crate) struct PyAtomLocalSpaceV1 {
     #[pyo3(get)]
@@ -62,14 +62,14 @@ pub(crate) struct PyAtomLocalSpaceV1 {
     pub(crate) anchor: PyRenderPointV1,
 }
 
-#[pyclass(frozen, name = "SceneSpaceV1", skip_from_py_object)]
+#[pyclass(frozen, name = "SceneSpaceV1")]
 #[derive(Clone)]
 pub(crate) struct PySceneSpaceV1 {
     #[pyo3(get)]
     pub(crate) kind: String,
 }
 
-#[pyclass(frozen, name = "GlyphPlacementV1", skip_from_py_object)]
+#[pyclass(frozen, name = "GlyphPlacementV1")]
 #[derive(Clone)]
 pub(crate) struct PyGlyphPlacementV1 {
     #[pyo3(get)]
@@ -78,7 +78,7 @@ pub(crate) struct PyGlyphPlacementV1 {
     pub(crate) origin: PyRenderPointV1,
 }
 
-#[pyclass(frozen, name = "TextRunV1", skip_from_py_object)]
+#[pyclass(frozen, name = "TextRunV1")]
 #[derive(Clone)]
 pub(crate) struct PyTextRunV1 {
     #[pyo3(get)]
@@ -100,7 +100,7 @@ impl PyTextRunV1 {
     }
 }
 
-#[pyclass(frozen, name = "TextOpV1", skip_from_py_object)]
+#[pyclass(frozen, name = "TextOpV1")]
 #[derive(Clone)]
 pub(crate) struct PyTextOpV1 {
     #[pyo3(get)]
@@ -124,7 +124,7 @@ impl PyTextOpV1 {
     }
 }
 
-#[pyclass(frozen, name = "LineOpV1", skip_from_py_object)]
+#[pyclass(frozen, name = "LineOpV1")]
 #[derive(Clone)]
 pub(crate) struct PyLineOpV1 {
     #[pyo3(get)]
@@ -139,7 +139,7 @@ pub(crate) struct PyLineOpV1 {
     pub(crate) z: i32,
 }
 
-#[pyclass(frozen, name = "MaskOpV1", skip_from_py_object)]
+#[pyclass(frozen, name = "MaskOpV1")]
 #[derive(Clone)]
 pub(crate) struct PyMaskOpV1 {
     #[pyo3(get)]
@@ -154,7 +154,7 @@ pub(crate) struct PyMaskOpV1 {
     pub(crate) z: i32,
 }
 
-#[pyclass(frozen, name = "EllipseOpV1", skip_from_py_object)]
+#[pyclass(frozen, name = "EllipseOpV1")]
 #[derive(Clone)]
 pub(crate) struct PyEllipseOpV1 {
     #[pyo3(get)]
@@ -175,7 +175,7 @@ pub(crate) struct PyEllipseOpV1 {
     pub(crate) z: i32,
 }
 
-#[pyclass(frozen, name = "PathOpV3", skip_from_py_object)]
+#[pyclass(frozen, name = "PathOpV3")]
 #[derive(Clone)]
 pub(crate) struct PyPathOpV3 {
     commands: Vec<PyScenePathCommandV3>,
@@ -191,7 +191,7 @@ pub(crate) struct PyPathOpV3 {
     pub(crate) z: i32,
 }
 
-#[pyclass(frozen, name = "ScenePathCommandV3", skip_from_py_object)]
+#[pyclass(frozen, name = "ScenePathCommandV3")]
 #[derive(Clone)]
 pub(crate) struct PyScenePathCommandV3 {
     #[pyo3(get)]
@@ -212,7 +212,7 @@ impl PyPathOpV3 {
     }
 }
 
-#[pyclass(frozen, name = "RenderPaintV3", skip_from_py_object)]
+#[pyclass(frozen, name = "RenderPaintV3")]
 #[derive(Clone)]
 pub(crate) struct PyRenderPaintV3 {
     #[pyo3(get)]
@@ -225,7 +225,7 @@ pub(crate) struct PyRenderPaintV3 {
     pub(crate) element: Option<String>,
 }
 
-#[pyclass(frozen, name = "RenderOperationV3", skip_from_py_object)]
+#[pyclass(frozen, name = "RenderOperationV3")]
 #[derive(Clone)]
 pub(crate) struct PyRenderOperationV3 {
     #[pyo3(get)]

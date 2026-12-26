@@ -37,16 +37,19 @@ pub struct DocumentPrecommitPaintPrimitiveV1 {
 }
 
 impl DocumentPrecommitPaintPrimitiveV1 {
+    /// Returns the coordinate frame for painting the operation, including any atom-local anchor.
     #[must_use]
     pub const fn coordinate_space(&self) -> &BatchSpace {
         &self.coordinate_space
     }
 
+    /// Returns the renderer layer for composing this primitive with the other overlay paint.
     #[must_use]
     pub const fn display_layer(&self) -> RenderDisplayLayerV1 {
         self.display_layer
     }
 
+    /// Returns the already-resolved geometry or text operation to paint.
     #[must_use]
     pub const fn operation(&self) -> &RenderOp {
         &self.operation

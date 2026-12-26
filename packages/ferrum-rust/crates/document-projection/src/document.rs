@@ -23,6 +23,7 @@ pub struct DocumentProjectionProvenanceV1 {
 }
 
 impl DocumentProjectionProvenanceV1 {
+    /// Capture the revision, digest, and unsaved-change status of the same source snapshot.
     #[must_use]
     pub const fn new(revision: u64, digest: [u8; 32], is_dirty: bool) -> Self {
         Self {
@@ -32,16 +33,19 @@ impl DocumentProjectionProvenanceV1 {
         }
     }
 
+    /// Return the source revision for correlating observations within a document session.
     #[must_use]
     pub const fn revision(&self) -> u64 {
         self.revision
     }
 
+    /// Return the digest supplied by the owning document snapshot.
     #[must_use]
     pub const fn digest(&self) -> &[u8; 32] {
         &self.digest
     }
 
+    /// Return whether the source snapshot has unsaved changes.
     #[must_use]
     pub const fn is_dirty(&self) -> bool {
         self.is_dirty
@@ -51,29 +55,45 @@ impl DocumentProjectionProvenanceV1 {
 /// Failure while composing immutable values from one snapshot.
 #[derive(Clone, Debug, Eq, Error, PartialEq)]
 pub enum DocumentProjectionV1Error {
+    /// The presentation stack refers to a different revision.
     #[error("presentation stack revision differs from document projection provenance")]
     PresentationRevisionMismatch,
+    /// The presentation stack carries a different snapshot digest.
     #[error("presentation stack digest differs from document projection provenance")]
     PresentationDigestMismatch,
     #[error(
         "document direct-root paint order must strictly increase: {previous_paint_order} before {paint_order}"
     )]
+    /// The document-wide paint sequence repeated a position or moved backwards.
     UnorderedDirectRootPaintOrder {
+        /// Paint position of the preceding root.
         previous_paint_order: u32,
+        /// Paint position of the first out-of-order root.
         paint_order: u32,
     },
+    /// A durable target appears more than once in the direct-root inventory.
     #[error("document direct-root durable target is duplicated: {document_object_id}")]
-    DuplicateDirectRootDocumentObjectId { document_object_id: String },
+    DuplicateDirectRootDocumentObjectId {
+        /// Stable wire spelling of the repeated durable target.
+        document_object_id: String,
+    },
+    /// The requested carrier marks refer to a molecule absent from this projection.
     #[error("stereo depiction names a molecule outside this projection: {molecule_id}")]
-    StereoDepictionMoleculeMissing { molecule_id: String },
+    StereoDepictionMoleculeMissing {
+        /// Stable wire spelling of the requested molecule ID.
+        molecule_id: String,
+    },
 }
 
 /// Closed direct-root category assigned by the document-wide ordering authority.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DocumentDirectRootKindV1 {
+    /// A molecular structure directly under the document root.
     Molecule,
+    /// A supported presentation root with a projected display record.
     Presentation(PresentationRecordKindV1),
+    /// A retained presentation root whose display projection was rejected.
     RejectedPresentation(PresentationProjectionIssueCodeV1),
 }
 
@@ -86,6 +106,7 @@ pub struct DocumentDirectRootV1 {
 }
 
 impl DocumentDirectRootV1 {
+    /// Pair a durable direct-root identity with its assigned paint position and category.
     #[must_use]
     pub const fn new(
         document_object_id: DocumentObjectIdV1,
@@ -99,16 +120,19 @@ impl DocumentDirectRootV1 {
         }
     }
 
+    /// Return the durable ID used for operations on this root.
     #[must_use]
     pub const fn document_object_id(&self) -> &DocumentObjectIdV1 {
         &self.document_object_id
     }
 
+    /// Return the position across both structure and presentation roots.
     #[must_use]
     pub const fn paint_order(&self) -> u32 {
         self.paint_order
     }
 
+    /// Return the projection outcome for this direct root.
     #[must_use]
     pub const fn kind(&self) -> DocumentDirectRootKindV1 {
         self.kind
@@ -130,6 +154,12 @@ pub struct DocumentProjectionV1 {
 
 impl DocumentProjectionV1 {
     /// Construct one complete immutable projection with a single snapshot provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the presentation stack's revision or digest differs from
+    /// the supplied provenance or if the direct-root list repeats an ID or fails to
+    /// increase strictly in paint order.
     pub fn try_new(
         provenance: DocumentProjectionProvenanceV1,
         drawing_standard: Option<DrawingStandardV1>,
@@ -158,36 +188,44 @@ impl DocumentProjectionV1 {
         })
     }
 
+    /// Return the schema tag serialized with this projection.
     #[must_use]
     pub const fn schema(&self) -> &'static str {
         self.schema
     }
 
+    /// Return the source revision for correlating related observations.
     #[must_use]
     pub const fn revision(&self) -> u64 {
         self.provenance.revision()
     }
 
+    /// Return the source digest for checking snapshot provenance.
     #[must_use]
     pub const fn digest(&self) -> &[u8; 32] {
         self.provenance.digest()
     }
 
+    /// Return whether the source snapshot has unsaved changes.
     #[must_use]
     pub const fn is_dirty(&self) -> bool {
         self.provenance.is_dirty()
     }
 
+    /// Return the extracted drawing standard, if the snapshot supplies one.
     #[must_use]
     pub fn drawing_standard(&self) -> Option<&DrawingStandardV1> {
         self.drawing_standard.as_ref()
     }
 
+    /// Return the snapshot's resolved paper attributes and scene page geometry.
     #[must_use]
     pub const fn paper_layout(&self) -> &PaperLayoutProjectionV1 {
         &self.paper_layout
     }
 
+    /// Return the projected molecular structures. Use [Self::direct_roots] for paint
+    /// order across structures and presentation records.
     #[must_use]
     pub fn molecules(&self) -> &[MoleculeProjectionV1] {
         &self.molecules
@@ -199,17 +237,24 @@ impl DocumentProjectionV1 {
         &self.direct_roots
     }
 
+    /// Return the snapshot's presentation roots, bracket pairs, and rendering issues.
     #[must_use]
     pub const fn presentation_stack(&self) -> &PresentationStackProjectionV1 {
         &self.presentation_stack
     }
 
+    /// Return general source diagnostics outside the presentation stack's issue list.
     #[must_use]
     pub fn issues(&self) -> &[ProjectionIssueV1] {
         &self.issues
     }
 
     /// Attach resolved E/Z drawing facts to one existing molecule projection.
+    ///
+    /// # Errors
+    ///
+    /// Returns [DocumentProjectionV1Error::StereoDepictionMoleculeMissing] when
+    /// the supplied durable ID is absent from the projected molecule inventory.
     pub fn with_molecule_double_bond_carrier_marks(
         mut self,
         molecule_id: &crate::DocumentObjectIdV1,

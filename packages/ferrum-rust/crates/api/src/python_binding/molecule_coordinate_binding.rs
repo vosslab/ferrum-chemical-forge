@@ -26,12 +26,7 @@ const MOLECULE_OPERATION: &str = "prepare_molecule_coordinates_v1";
 const CLEAN_OPERATION: &str = "prepare_clean_geometry_v1";
 
 /// Immutable native-handle-free coordinates prepared from one exact observation.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "PreparedMoleculeCoordinatesV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "PreparedMoleculeCoordinatesV1")]
 pub(crate) struct PyPreparedMoleculeCoordinatesV1 {
     update: MoleculeCoordinateUpdateV1,
 }
@@ -66,12 +61,7 @@ impl PyPreparedMoleculeCoordinatesV1 {
 }
 
 /// Immutable native-handle-free clean geometry prepared for one exact observation.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "PreparedCleanGeometryV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "PreparedCleanGeometryV1")]
 pub(crate) struct PyPreparedCleanGeometryV1 {
     update: CleanGeometryUpdateV1,
 }

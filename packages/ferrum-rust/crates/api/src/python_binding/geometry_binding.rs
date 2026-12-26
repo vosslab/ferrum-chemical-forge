@@ -16,12 +16,7 @@ use super::binding::FerrumError;
 create_exception!(ferrum_chem, GeometryError, FerrumError);
 
 /// One immutable validated molecule-insertion placement request.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "InsertionPlacementV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "InsertionPlacementV1")]
 pub(crate) struct PyInsertionPlacementV1 {
     placement: MoleculePlacementV1,
 }

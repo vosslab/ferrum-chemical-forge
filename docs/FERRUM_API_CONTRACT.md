@@ -49,6 +49,8 @@ The V1 operation set is closed:
 | `document.molecule.smarts.query.v1` | admitted document and bounded raw or selected SMARTS query | bounded, non-redeemable query summary |
 | `document.atom.oxidation.observe.v1` | fenced `document`, durable direct-root `molecule_id`, durable `atom_id` | one fenced accepted oxidation number or closed unavailable reason |
 | `document.compact-group.materialize.v1` | fenced `document`, opaque direct-root `molecule_id`, opaque `compact_group_id` | source receipt, committed document, next fence, replacement focus |
+| `reaction.validate.v1` | `reaction`, one `ferrum-reaction-v1` object | `valid: true` |
+| `reaction.inspect.v1` | `reaction`, one `ferrum-reaction-v1` object | `inspection` with the admitted timeline and committed states |
 
 The closed interchange format names are `smiles`, `inchi_standard`, `inchi_fixed_h`,
 `molblock_v2000`, `molblock_v3000`, `sdf_v2000`, `sdf_v3000`, and `cdml`. Render formats are `svg`,
@@ -96,6 +98,23 @@ the fixed 1 MiB budget is replaced before delivery with the typed
 `resource_limit` / `response_size_exceeded` refusal. It carries no partial rows or query result.
 The generated [ferrum-operation-v1.schema.json](../packages/ferrum-rust/crates/api/protocol/ferrum-operation-v1.schema.json)
 defines the current request and response fields for the closed operation set.
+
+### Reaction animation
+
+For either reaction animation operation, put the entire reaction object in
+`operation.reaction` and set `operation.kind` to `reaction.validate.v1` or
+`reaction.inspect.v1`. Both run the same preparation as `ferrum_api::reaction` and the
+reaction CLI. Validation also checks frame geometry at every animation sample time.
+The supplied CDML remains a starting snapshot. A successful inspection includes initial
+and committed endpoint states, ordered step timings and changes, and authored overlays.
+The report's duration includes the final hold.
+
+An operation shape that fails decoding uses `invalid_request`. Invalid reaction input
+uses `document_invalid` with the preparation diagnostic. A render geometry failure
+uses `render_failed`. These operations use the 1 MiB canonical response budget, so an
+oversized response is refused as
+`resource_limit` with `response_size_exceeded`, with no partial inspection. Use
+[REACTION_API.md](REACTION_API.md) for authoring, sampling, and rendering.
 
 ### Molecule report
 
@@ -344,10 +363,14 @@ corresponding requests. The named document commands
 `document command document.molecule.report.v1`, and
 `document command document.compact-group.materialize.v1` accept one
 complete operation JSON object, just as `protocol run` does, so a script can use the fence from
-`document.inspect` without an in-process session. `--json` emits the complete envelope. `ferrum open --json` emits the same `document.molecule.interchange.import.v1` success or typed-refusal envelope as the named protocol operation, with the verb-owned opaque request ID `ferrum-cli`. An admitted CML refusal writes exactly one error envelope to standard output, leaves standard error empty, exits `1`, and publishes no CDML artifact. Other completed unsuccessful human-oriented verb outcomes likewise exit `1` after exactly one diagnostic or JSON envelope. Named protocol subcommands retain their separate protocol exit contract. Without
+`document.inspect` without an in-process session. `--json` emits the complete envelope. `ferrum open --json` emits the same `document.molecule.interchange.import.v1` success or typed-refusal envelope as the named protocol operation, with the verb-owned opaque request ID `ferrum-cli`. An admitted CML refusal writes exactly one error envelope to standard output, leaves standard error empty, exits `1`, and publishes no CDML artifact. Other completed unsuccessful human-oriented verb outcomes likewise exit `1` after exactly one diagnostic or JSON envelope. Without
 `--json`, inspection and validation print their reports while result-producing commands emit raw
 text or artifact bytes. Named output uses safe publication and cannot replace a retained source or
 observed hard-link alias.
+
+The standalone `ferrum reaction validate` and `ferrum reaction inspect` commands read bare
+`ferrum-reaction-v1` JSON. Their `--json` output is the validation result or inspection
+object. Use `ferrum protocol run` when the caller needs operation envelopes.
 
 `ferrum document-atom-oxidation-observe --request PATH` accepts one complete
 `ferrum-operation-request-v1` envelope for `document.atom.oxidation.observe.v1`; `--request -`
@@ -355,12 +378,11 @@ reads that envelope from standard input. It writes one canonical JSON success or
 envelope and a trailing newline to standard output. An accepted result and a typed domain refusal
 both exit `0`; malformed, unreadable, over-budget, or invalid UTF-8 input is a transport failure.
 
-For human-oriented CLI verbs, exit `0` means a completed success; completed unsuccessful outcomes,
-including JSON output, exit `1` after exactly one diagnostic or envelope. Named protocol
-subcommands retain their separate contract: exit `0` covers a completed success or typed refusal;
-exit `1` is an input, processing, or confirmed publication failure; exit `2` is a usage failure;
-exit `3` means publication may have occurred but cannot be confirmed. The protocol runner also uses
-safe publication for a named JSON response and rejects `--output -`.
+Human-oriented CLI verbs and the generic and named protocol runners exit `0` on success.
+A completed refusal exits `1` after delivering the complete diagnostic or error envelope.
+Input, processing, and confirmed publication failures also exit `1`. Exit `2` is a usage
+failure. Exit `3` means publication may have occurred but cannot be confirmed. The protocol
+runner uses safe publication for a named JSON response and rejects `--output -`.
 
 ## Python boundary
 

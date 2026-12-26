@@ -18,11 +18,13 @@ pub struct RendererTranslationSnapDeltaV1 {
 }
 
 impl RendererTranslationSnapDeltaV1 {
+    /// Return the horizontal movement from the authored anchor to the snapped point.
     #[must_use]
     pub const fn dx(self) -> f64 {
         self.dx
     }
 
+    /// Return the vertical movement from the authored anchor to the snapped point.
     #[must_use]
     pub const fn dy(self) -> f64 {
         self.dy
@@ -32,12 +34,16 @@ impl RendererTranslationSnapDeltaV1 {
 /// Why document-owned translation snapping cannot issue a renderer delta.
 #[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
 pub enum RendererTranslationSnapRefusalV1 {
+    /// The requested revision no longer identifies the live document.
     #[error("translation gesture revision is stale")]
     StaleRevision,
+    /// The selection does not resolve to complete transformable direct roots.
     #[error("translation selection is not a complete transformable root set")]
     Selection,
+    /// Adding the raw offset to the authored anchor produced a non-finite point.
     #[error("translation delta must remain finite")]
     NonFiniteDelta,
+    /// The supplied grid could not snap the translated anchor.
     #[error("renderer grid cannot snap the translation anchor")]
     Grid,
 }
@@ -48,6 +54,11 @@ impl DocumentSession {
     /// The document retains the authored anchor and all selection validation. The
     /// explicit renderer-admission namespace exposes only the snapped movement,
     /// so no outer layer can reuse source geometry or fabricate an anchor receipt.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a stale revision, an invalid root selection,
+    /// a non-finite translated point, or a failed grid snap.
     pub fn snap_top_level_translation_for_renderer_v1(
         &self,
         expected_revision: u64,

@@ -10,13 +10,20 @@ use thiserror::Error;
 /// Failure while indexing durable molecule roots by document-wide paint position.
 #[derive(Debug, Error)]
 pub enum DocumentDirectRootIndexErrorV1 {
+    /// Allocation failed while reserving storage for root IDs or paint positions.
     #[error("document direct-root index could not reserve owned storage")]
     ResourceAllocation,
+    /// A projected molecule and the direct-root paint list disagree on identity or occurrence.
     #[error("document projection has inconsistent durable molecule direct roots")]
     ProjectionMismatch,
 }
 
 /// Map every durable molecule root to its exact document-wide paint position.
+///
+/// # Errors
+///
+/// Returns an error if the projection's molecule and direct-root lists disagree
+/// about identity or occurrence or the map cannot reserve storage.
 pub fn document_direct_root_paint_orders_v1(
     projection: &DocumentProjectionV1,
 ) -> Result<HashMap<&DocumentObjectIdV1, u32>, DocumentDirectRootIndexErrorV1> {

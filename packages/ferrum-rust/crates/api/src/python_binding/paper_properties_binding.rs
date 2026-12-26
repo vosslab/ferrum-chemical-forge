@@ -17,8 +17,7 @@ use super::binding::operation_validation_error;
     hash,
     module = "ferrum_chem",
     name = "PaperOrientationV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyPaperOrientationV1 {
@@ -51,8 +50,7 @@ impl From<PaperOrientationV1> for PyPaperOrientationV1 {
     hash,
     module = "ferrum_chem",
     name = "PaperPageIssueV1",
-    rename_all = "snake_case",
-    skip_from_py_object
+    rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(crate) enum PyPaperPageIssueV1 {
@@ -72,12 +70,7 @@ impl From<PaperPageIssueV1> for PyPaperPageIssueV1 {
 }
 
 /// Backend-issued physical page and exact scene rectangle.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "PaperPageV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "PaperPageV1")]
 #[derive(Clone)]
 pub(crate) struct PyPaperPageV1 {
     #[pyo3(get)]
@@ -111,12 +104,7 @@ impl From<PaperPageV1> for PyPaperPageV1 {
 }
 
 /// Exact recognized fields from one direct core paper record.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "PaperAttributesV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "PaperAttributesV1")]
 #[derive(Clone)]
 pub(crate) struct PyPaperAttributesV1 {
     #[pyo3(get)]
@@ -156,12 +144,7 @@ impl From<&PaperAttributesV1> for PyPaperAttributesV1 {
 }
 
 /// Exact recognized fields from one direct core viewport record.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "ViewportAttributesV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "ViewportAttributesV1")]
 #[derive(Clone)]
 pub(crate) struct PyViewportAttributesV1 {
     #[pyo3(get)]
@@ -180,12 +163,7 @@ impl From<&ViewportAttributesV1> for PyViewportAttributesV1 {
 }
 
 /// Frozen paper-layout facts copied from one document observation.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "PaperLayoutProjectionV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "PaperLayoutProjectionV1")]
 #[derive(Clone)]
 pub(crate) struct PyPaperLayoutProjectionV1 {
     #[pyo3(get)]
@@ -232,12 +210,7 @@ impl From<&PaperLayoutProjectionV1> for PyPaperLayoutProjectionV1 {
 }
 
 /// One exact paper-property change accepted by a complete Rust patch.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentPaperPropertyChangeV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentPaperPropertyChangeV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentPaperPropertyChangeV1 {
     pub(crate) change: PaperPropertyChangeV1,

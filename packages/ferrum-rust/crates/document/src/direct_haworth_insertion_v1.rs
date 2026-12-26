@@ -16,15 +16,20 @@ use super::{
 /// Closed persisted direct-Haworth bond token.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DocumentDirectHaworthBondTokenV1 {
+    /// Persisted `q1` token used for the distinguished front ring edge.
     Q1,
+    /// Persisted `w1` token for a wedge depiction.
     W1,
+    /// Persisted `n1` token for an ordinary single bond.
     N1,
 }
 
 /// Explicit graph role for a direct-Haworth bond.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DocumentDirectHaworthBondRoleV1 {
+    /// Edge within a sugar ring.
     Ring,
+    /// Edge in the glycosidic connection between the sugar rings.
     Bridge,
 }
 

@@ -1,0 +1,361 @@
+{
+  "schema": "ferrum-reaction-v1",
+  "document": "<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.07\">\n  <molecule id=\"acetaldehyde\">\n    <atom id=\"methyl\" name=\"C\" explicit_hydrogens=\"3\"><point x=\"452\" y=\"332\"/></atom>\n    <atom id=\"carbonyl_carbon\" name=\"C\" explicit_hydrogens=\"0\"><point x=\"570\" y=\"332\"/></atom>\n    <atom id=\"aldehyde_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"629\" y=\"434\"/></atom>\n    <atom id=\"carbonyl_oxygen\" name=\"O\" explicit_hydrogens=\"0\"><point x=\"629\" y=\"230\"/></atom>\n    <bond id=\"acetaldehyde_b1\" start=\"methyl\" end=\"carbonyl_carbon\" type=\"n1\"/>\n    <bond id=\"acetaldehyde_b2\" start=\"carbonyl_carbon\" end=\"aldehyde_hydrogen\" type=\"n1\"/>\n    <bond id=\"acetaldehyde_b3\" start=\"carbonyl_carbon\" end=\"carbonyl_oxygen\" type=\"n2\"/>\n  </molecule>\n  <molecule id=\"acid\">\n    <atom id=\"oxygen\" name=\"O\" explicit_hydrogens=\"2\" charge=\"1\"><point x=\"871\" y=\"147\"/></atom>\n    <atom id=\"transferred_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"766\" y=\"166\"/></atom>\n    <bond id=\"acid_b1\" start=\"oxygen\" end=\"transferred_hydrogen\" type=\"n1\"/>\n  </molecule>\n  <molecule id=\"attacking_water\">\n    <atom id=\"nucleophilic_oxygen\" name=\"O\" explicit_hydrogens=\"1\"><point x=\"943\" y=\"424\"/></atom>\n    <atom id=\"leaving_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"1001\" y=\"322\"/></atom>\n    <bond id=\"attacking_water_b1\" start=\"nucleophilic_oxygen\" end=\"leaving_hydrogen\" type=\"n1\"/>\n  </molecule>\n</cdml>",
+  "canvas": {
+    "width": 1280,
+    "height": 640,
+    "background": "#ffffff"
+  },
+  "timing": {
+    "fps": 25,
+    "end_hold_ms": 1800
+  },
+  "steps": [
+    {
+      "duration_ms": 1040
+    },
+    {
+      "duration_ms": 1160,
+      "motions": [
+        {
+          "kind": "translate_group",
+          "atoms": [
+            "acid/oxygen",
+            "acid/transferred_hydrogen"
+          ],
+          "by": {
+            "x": -57,
+            "y": -5
+          }
+        }
+      ]
+    },
+    {
+      "duration_ms": 1640,
+      "highlights": [
+        {
+          "kind": "atom",
+          "atom": "acetaldehyde/carbonyl_oxygen",
+          "color": "#a8d9ed"
+        },
+        {
+          "kind": "bond",
+          "bond": {
+            "a": "acid/oxygen",
+            "b": "acid/transferred_hydrogen"
+          },
+          "color": "#f5c88d"
+        }
+      ],
+      "arrows": [
+        {
+          "from": {
+            "kind": "atom",
+            "atom": "acetaldehyde/carbonyl_oxygen"
+          },
+          "to": {
+            "kind": "forming_bond",
+            "bond": {
+              "a": "acetaldehyde/carbonyl_oxygen",
+              "b": "acid/transferred_hydrogen"
+            }
+          },
+          "control": {
+            "x": 614,
+            "y": 145
+          }
+        },
+        {
+          "from": {
+            "kind": "bond",
+            "bond": {
+              "a": "acid/oxygen",
+              "b": "acid/transferred_hydrogen"
+            }
+          },
+          "to": {
+            "kind": "atom",
+            "atom": "acid/oxygen"
+          },
+          "control": {
+            "x": 774,
+            "y": 91
+          }
+        }
+      ],
+      "edits": [
+        {
+          "kind": "break_bond",
+          "bond": {
+            "a": "acid/oxygen",
+            "b": "acid/transferred_hydrogen"
+          }
+        },
+        {
+          "kind": "form_bond",
+          "bond": {
+            "a": "acetaldehyde/carbonyl_oxygen",
+            "b": "acid/transferred_hydrogen"
+          },
+          "order": 1
+        },
+        {
+          "kind": "set_charge",
+          "atom": "acid/oxygen",
+          "charge": 0
+        },
+        {
+          "kind": "set_charge",
+          "atom": "acetaldehyde/carbonyl_oxygen",
+          "charge": 1
+        }
+      ]
+    },
+    {
+      "duration_ms": 920
+    },
+    {
+      "duration_ms": 1600,
+      "motions": [
+        {
+          "kind": "translate_group",
+          "atoms": [
+            "attacking_water/nucleophilic_oxygen",
+            "attacking_water/leaving_hydrogen"
+          ],
+          "by": {
+            "x": -244,
+            "y": -58
+          },
+          "control": {
+            "x": -120,
+            "y": -10
+          }
+        },
+        {
+          "kind": "move_atom",
+          "atom": "acid/oxygen",
+          "to": {
+            "x": 867,
+            "y": 235
+          },
+          "control": {
+            "x": 897,
+            "y": 150
+          }
+        }
+      ]
+    },
+    {
+      "duration_ms": 1800,
+      "highlights": [
+        {
+          "kind": "atom",
+          "atom": "attacking_water/nucleophilic_oxygen",
+          "color": "#a8d9ed"
+        },
+        {
+          "kind": "bond",
+          "bond": {
+            "a": "acetaldehyde/carbonyl_oxygen",
+            "b": "acetaldehyde/carbonyl_carbon"
+          },
+          "color": "#a8d9ed"
+        }
+      ],
+      "arrows": [
+        {
+          "from": {
+            "kind": "atom",
+            "atom": "attacking_water/nucleophilic_oxygen"
+          },
+          "to": {
+            "kind": "forming_bond",
+            "bond": {
+              "a": "attacking_water/nucleophilic_oxygen",
+              "b": "acetaldehyde/carbonyl_carbon"
+            }
+          },
+          "control": {
+            "x": 686,
+            "y": 308
+          }
+        },
+        {
+          "from": {
+            "kind": "bond",
+            "bond": {
+              "a": "acetaldehyde/carbonyl_carbon",
+              "b": "acetaldehyde/carbonyl_oxygen"
+            }
+          },
+          "to": {
+            "kind": "atom",
+            "atom": "acetaldehyde/carbonyl_oxygen"
+          },
+          "control": {
+            "x": 557,
+            "y": 230
+          }
+        }
+      ],
+      "edits": [
+        {
+          "kind": "set_bond_order",
+          "bond": {
+            "a": "acetaldehyde/carbonyl_carbon",
+            "b": "acetaldehyde/carbonyl_oxygen"
+          },
+          "order": 1
+        },
+        {
+          "kind": "form_bond",
+          "bond": {
+            "a": "acetaldehyde/carbonyl_carbon",
+            "b": "attacking_water/nucleophilic_oxygen"
+          },
+          "order": 1
+        },
+        {
+          "kind": "set_charge",
+          "atom": "acetaldehyde/carbonyl_oxygen",
+          "charge": 0
+        },
+        {
+          "kind": "set_charge",
+          "atom": "attacking_water/nucleophilic_oxygen",
+          "charge": 1
+        }
+      ]
+    },
+    {
+      "duration_ms": 1440,
+      "motions": [
+        {
+          "kind": "translate_group",
+          "atoms": [
+            "acetaldehyde/carbonyl_oxygen",
+            "acid/transferred_hydrogen"
+          ],
+          "by": {
+            "x": -59,
+            "y": -16
+          }
+        },
+        {
+          "kind": "move_atom",
+          "atom": "acetaldehyde/aldehyde_hydrogen",
+          "to": {
+            "x": 532,
+            "y": 442
+          },
+          "control": {
+            "x": 581,
+            "y": 462
+          }
+        }
+      ]
+    },
+    {
+      "duration_ms": 1800,
+      "highlights": [
+        {
+          "kind": "atom",
+          "atom": "acid/oxygen",
+          "color": "#a8d9ed"
+        },
+        {
+          "kind": "bond",
+          "bond": {
+            "a": "attacking_water/nucleophilic_oxygen",
+            "b": "attacking_water/leaving_hydrogen"
+          },
+          "color": "#f5c88d"
+        }
+      ],
+      "arrows": [
+        {
+          "from": {
+            "kind": "atom",
+            "atom": "acid/oxygen"
+          },
+          "to": {
+            "kind": "forming_bond",
+            "bond": {
+              "a": "acid/oxygen",
+              "b": "attacking_water/leaving_hydrogen"
+            }
+          },
+          "control": {
+            "x": 836,
+            "y": 175
+          }
+        },
+        {
+          "from": {
+            "kind": "bond",
+            "bond": {
+              "a": "attacking_water/nucleophilic_oxygen",
+              "b": "attacking_water/leaving_hydrogen"
+            }
+          },
+          "to": {
+            "kind": "atom",
+            "atom": "attacking_water/nucleophilic_oxygen"
+          },
+          "control": {
+            "x": 659,
+            "y": 312
+          }
+        }
+      ],
+      "edits": [
+        {
+          "kind": "break_bond",
+          "bond": {
+            "a": "attacking_water/nucleophilic_oxygen",
+            "b": "attacking_water/leaving_hydrogen"
+          }
+        },
+        {
+          "kind": "form_bond",
+          "bond": {
+            "a": "acid/oxygen",
+            "b": "attacking_water/leaving_hydrogen"
+          },
+          "order": 1
+        },
+        {
+          "kind": "set_charge",
+          "atom": "attacking_water/nucleophilic_oxygen",
+          "charge": 0
+        },
+        {
+          "kind": "set_charge",
+          "atom": "acid/oxygen",
+          "charge": 1
+        }
+      ]
+    },
+    {
+      "duration_ms": 1320,
+      "motions": [
+        {
+          "kind": "translate_group",
+          "atoms": [
+            "acid/oxygen",
+            "attacking_water/leaving_hydrogen"
+          ],
+          "by": {
+            "x": 97,
+            "y": -67
+          },
+          "control": {
+            "x": 43,
+            "y": -30
+          }
+        }
+      ]
+    }
+  ]
+}

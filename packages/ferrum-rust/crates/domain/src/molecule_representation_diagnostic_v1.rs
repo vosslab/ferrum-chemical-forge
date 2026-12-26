@@ -11,6 +11,10 @@ use crate::{
 ///
 /// The returned findings preserve the molecule's text, group, then bond source
 /// order. The scanner borrows its input and neither normalizes nor repairs it.
+///
+/// # Errors
+///
+/// Returns an allocation error when storage for the findings cannot be reserved.
 pub fn diagnose_molecule_representation_v1(
     molecule: &Molecule,
 ) -> Result<Vec<MoleculeDiagnosticFindingV1>, MoleculeDiagnosticFindingErrorV1> {

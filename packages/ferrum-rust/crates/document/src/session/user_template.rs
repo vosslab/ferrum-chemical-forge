@@ -29,16 +29,19 @@ pub struct PreparedDocumentUserTemplatePublicationV1 {
 }
 
 impl PreparedDocumentUserTemplatePublicationV1 {
+    /// Return the live document revision captured at publication preparation.
     #[must_use]
     pub const fn revision(&self) -> u64 {
         self.revision
     }
 
+    /// Return the CDML digest captured at publication preparation.
     #[must_use]
     pub const fn digest(&self) -> &[u8; 32] {
         &self.digest
     }
 
+    /// Return the optional name retained by the template molecule.
     #[must_use]
     pub fn display_name(&self) -> Option<&str> {
         self.display_name.as_deref()
@@ -70,14 +73,17 @@ pub struct DocumentUserTemplateResultV1 {
 }
 
 impl DocumentUserTemplateResultV1 {
+    /// Borrow the authoritative post-insertion operation observation.
     #[must_use]
     pub fn operation_result(&self) -> &SessionOperationResultV1 {
         &self.operation
     }
+    /// Take the post-insertion operation result for further session processing.
     #[must_use]
     pub fn into_operation_result(self) -> SessionOperationResultV1 {
         self.operation
     }
+    /// Return the identity and placement facts of the inserted molecule.
     #[must_use]
     pub fn inserted_molecule(&self) -> &DocumentUserTemplateInsertedMoleculeV1 {
         &self.inserted_molecule
@@ -87,8 +93,12 @@ impl DocumentUserTemplateResultV1 {
 impl DocumentSession {
     /// Prepare a one-use, exact-fence receipt for publishing the live document.
     ///
-    /// Eligibility is derived from the retained typed document directly. No
-    /// frontend snapshot, CDML string, or external-template plan participates.
+    /// Eligibility comes from the retained typed document.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the current document does not meet the requirements
+    /// for a reusable molecule template.
     pub fn prepare_document_user_template_publication_v1(
         &self,
     ) -> Result<PreparedDocumentUserTemplatePublicationV1, DocumentUserTemplatePublicationErrorV1>
@@ -109,6 +119,11 @@ impl DocumentSession {
     ///
     /// A failed pre-replacement publication releases the receipt for a safe retry.
     /// Any completed replacement, including directory-entry uncertainty, consumes it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a foreign, consumed, or stale receipt, or if the CDML
+    /// snapshot cannot be produced or published.
     pub fn publish_document_user_template_v1(
         &self,
         prepared: &PreparedDocumentUserTemplatePublicationV1,
@@ -140,6 +155,11 @@ impl DocumentSession {
     }
 
     /// Place one immutable user template through renderer admission.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a stale revision or digest, invalid insertion
+    /// geometry or identity allocation, or renderer refusal.
     pub fn insert_document_user_template_v1(
         &mut self,
         expected_revision: u64,

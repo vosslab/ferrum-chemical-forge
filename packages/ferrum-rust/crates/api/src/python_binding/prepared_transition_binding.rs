@@ -90,12 +90,7 @@ pub(crate) struct PyPreparedSessionTransitionPresentationV1 {
 }
 
 /// Renderer-owned, identifier-free paint subset for one prepared transition.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DocumentPrecommitOverlayV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentPrecommitOverlayV1")]
 #[derive(Clone)]
 pub(crate) struct PyDocumentPrecommitOverlayV1 {
     primitives: Vec<PyDocumentPrecommitPaintPrimitiveV1>,
@@ -113,8 +108,7 @@ impl PyDocumentPrecommitOverlayV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentPrecommitOverlayCoordinateSpaceV1",
-    skip_from_py_object
+    name = "DocumentPrecommitOverlayCoordinateSpaceV1"
 )]
 #[derive(Clone)]
 pub(crate) struct PyDocumentPrecommitOverlayCoordinateSpaceV1 {
@@ -128,8 +122,7 @@ pub(crate) struct PyDocumentPrecommitOverlayCoordinateSpaceV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentPrecommitPaintPrimitiveV1",
-    skip_from_py_object
+    name = "DocumentPrecommitPaintPrimitiveV1"
 )]
 #[derive(Clone)]
 pub(crate) struct PyDocumentPrecommitPaintPrimitiveV1 {

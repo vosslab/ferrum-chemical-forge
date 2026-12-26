@@ -10,12 +10,7 @@ use pyo3::types::{PyAny, PyBool, PyFloat, PyInt, PyString, PyTuple};
 use super::binding::operation_validation_error;
 
 /// Authored fields from the first direct document drawing standard.
-#[pyclass(
-    frozen,
-    module = "ferrum_chem",
-    name = "DrawingStandardV1",
-    skip_from_py_object
-)]
+#[pyclass(frozen, module = "ferrum_chem", name = "DrawingStandardV1")]
 #[derive(Clone)]
 pub(crate) struct PyDrawingStandardV1 {
     #[pyo3(get)]
@@ -64,8 +59,7 @@ impl From<&DrawingStandardV1> for PyDrawingStandardV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "DocumentDrawingStandardPropertyChangeV1",
-    skip_from_py_object
+    name = "DocumentDrawingStandardPropertyChangeV1"
 )]
 #[derive(Clone)]
 pub(crate) struct PyDocumentDrawingStandardPropertyChangeV1 {
