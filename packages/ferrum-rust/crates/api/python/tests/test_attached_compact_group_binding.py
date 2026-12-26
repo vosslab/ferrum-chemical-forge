@@ -236,7 +236,10 @@ def test_generic_nitro_attachment_preserves_projected_and_materialized_charge_ch
 	session = _session()
 	committed = session._commit_attach_compact_group_v1(_begin(session, "nitro"))
 	molecule = session.observe(session.snapshot().revision).projection.molecules[0]
-	group = next(group for group in molecule.compact_groups if group.document_object_id == committed.compact_group_object_id)
+	group = next(
+		group for group in molecule.compact_groups
+		if group.document_object_id == committed.compact_group_object_id
+	)
 
 	assert (group.catalog_key, group.label) == ("nitro", "NO2")
 	materialized = _materialize(session, molecule.document_object_id, group.document_object_id)

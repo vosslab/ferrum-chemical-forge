@@ -53,13 +53,20 @@ orphaned declared ink. Reports contain JSON metrics, annotated overlays, and a
 contact sheet. A threshold may only be changed against this fixed corpus, never
 against a newly generated output.
 
+Reaction transition frames use `measure_stack.animation`. A declared `split`
+state permits a center gap only. The normal endpoint, centerline, full-label,
+third-label, and footprint checks remain active for both glyph-facing terminal
+strokes. The transition audit separately rejects center bridge ink during a
+split. This keeps an intentional snapping gap from weakening Ferrum's strict
+bond-glyph alignment policy.
+
 ## Permanent tests versus rebuild evidence
 
 `source source_me.sh && python3 -m pytest measure_stack/tests -q` is the
-permanent 17-test lane. It uses inline/generated arrays and `tmp_path`, stays
+permanent 21-test lane. It uses inline/generated arrays and `tmp_path`, stays
 offline, completes in under one second, and tests manifest rejection, content
 hashing, pure metric behavior, parallel optical-clearance rejection, style
-classification, framing behavior, and nonfinite JSON refusal. It does not
+classification, transition-center separation, framing behavior, and nonfinite JSON refusal. It does not
 assert the exact fixture inventory, render
 Qt scenes, or publish contact sheets.
 
@@ -92,6 +99,54 @@ inventory. It exits nonzero for any finding.
 
 ```bash
 devel/run_measure_stack_rust.sh
+```
+
+Run the archival reaction-animation final-ink audit after building the staged
+CLI. It samples every encoded WebP display time, isolates actual SVG
+source-order atom and bond batches, and rasterizes those batches independently.
+It measures every changing bond's glyph-facing terminals. A formation or break
+must have no component crossing the isolated bond footprint's own projected
+center. Bond-order changes remain connected and retain their normal
+lane-topology checks. The molecular manifest contains only declared atom and
+bond batches, so presentation overlays are never mistaken for unexplained
+molecular ink. For each sampled time, the decoded WebP is also compared with
+Ferrum's native PNG rendition of the full presentation.
+
+For repeatable CDML evidence, first capture public Rust API SVG/JSON with
+`reaction_audit`. That Rust example skips SMILES sources because it deliberately
+does not select a native chemistry engine. The archival audit falls back to the
+staged CLI for an uncaptured script such as `smiles_pose.json`.
+
+```bash
+./build.sh
+(
+  cd packages/ferrum-rust
+  audit_target=/private/tmp/ferrum-reaction-audit-target
+  CARGO_TARGET_DIR="$audit_target" cargo build --release --locked -p ferrum-api \
+    --example reaction_audit
+  "$audit_target/release/examples/reaction_audit" ../../examples/reactions \
+    /private/tmp/ferrum-reaction-capture
+)
+```
+
+```bash
+source source_me.sh && python3 -m measure_stack.reaction_animation_audit \
+  --input-dir examples/reactions \
+  --capture-dir /private/tmp/ferrum-reaction-capture \
+  --output-dir output_reaction_animation_alignment
+```
+
+The rapid playback companion consumes that capture and a matching gallery
+directory. It rasterizes each full SVG through `resvg_py`, decodes the WebP,
+and maps every captured SVG sample to the WebP display interval that contains
+it. Consecutive byte-identical held SVGs reuse their independent molecular
+measurement while each sample remains represented in the JSON receipt.
+
+```bash
+source source_me.sh && python3 -m measure_stack.reaction_playback \
+  --capture-dir /private/tmp/ferrum-reaction-capture \
+  --webp-dir output_reactions \
+  --output /private/tmp/ferrum-reaction-playback.json
 ```
 
 After `./build.sh`, run the real offscreen Qt consumer strict gate. It captures

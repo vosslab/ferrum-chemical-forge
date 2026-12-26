@@ -267,7 +267,8 @@ class FerrumNativeMoleculeExportsMixin:
 			return None
 		choices = tab.durable_molecule_choices()
 		if not choices:
-			self._show_edit_refusal(self._unavailable_edit_refusal("This document has no durable molecule that Rust can export."))
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				"This document has no durable molecule that Rust can export."))
 			return None
 		choice = choices[0]
 		if len(choices) > 1:
@@ -595,7 +596,8 @@ class FerrumNativeMoleculeExportsMixin:
 			self._report_molecule_file_publication_error(label, destination, exc)
 			return
 		if type(publication) is not engine.DocumentMoleculeExportPublication:
-			self._show_edit_refusal(self._unavailable_edit_refusal("Ferrum returned an unexpected publication value. Inspect the destination "
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				"Ferrum returned an unexpected publication value. Inspect the destination "
 				"because Rust may already have written it."))
 			return
 		if publication.directory_entry_confirmed:
@@ -603,7 +605,8 @@ class FerrumNativeMoleculeExportsMixin:
 				self.tr("%s file exported: %s") % (label, destination), 5000,
 			)
 			return
-		self._show_edit_refusal(self._unavailable_edit_refusal("The exact %s file is present at %s, but directory-entry durability "
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"The exact %s file is present at %s, but directory-entry durability "
 			"needs verification. Inspect the destination before relying on it."
 			% (label, destination)))
 
@@ -737,7 +740,8 @@ class FerrumNativeMoleculeExportsMixin:
 		intent = self._molecule_export_intent
 		if intent is None or intent.tab is not tab:
 			return False
-		self._show_edit_refusal(self._unavailable_edit_refusal("Cancel the molecule export and wait for the current operation before closing."))
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"Cancel the molecule export and wait for the current operation before closing."))
 		return True
 
 	#============================================
@@ -746,5 +750,6 @@ class FerrumNativeMoleculeExportsMixin:
 		if self._molecule_export_intent is None:
 			return False
 		self._cancel_document_molecule_export()
-		self._show_edit_refusal(self._unavailable_edit_refusal("Ferrum cancelled delivery; close again after the current operation finishes."))
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"Ferrum cancelled delivery; close again after the current operation finishes."))
 		return True

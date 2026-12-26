@@ -721,7 +721,8 @@ class FerrumNativeMoleculeImportsMixin:
 			("Supported Peptide Sequence", self._peptide_import_intent),
 		):
 			if intent is not None and intent.tab is tab:
-				self._show_edit_refusal(self._unavailable_edit_refusal(f"Cancel the {label} import and wait for the current operation before closing."))
+				self._show_edit_refusal(self._unavailable_edit_refusal(
+					f"Cancel the {label} import and wait for the current operation before closing."))
 				return True
 		return False
 

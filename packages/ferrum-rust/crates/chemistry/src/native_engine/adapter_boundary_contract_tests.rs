@@ -12,7 +12,8 @@ use crate::{
     FERRUM_CHEM_CAPABILITY_INCHI, FERRUM_CHEM_CAPABILITY_KEKULIZE, FERRUM_CHEM_CAPABILITY_MOLFILE,
     FERRUM_CHEM_CAPABILITY_MOLFILE_READ, FERRUM_CHEM_CAPABILITY_MOLFILE_TITLE,
     FERRUM_CHEM_CAPABILITY_SDF_READ, FERRUM_CHEM_CAPABILITY_SDF_WRITE,
-    FERRUM_CHEM_CAPABILITY_SMARTS, FERRUM_CHEM_CAPABILITY_SMILES_WRITE,
+    FERRUM_CHEM_CAPABILITY_SMARTS, FERRUM_CHEM_CAPABILITY_SMILES_MOLECULE_RETAIN_HYDROGENS,
+    FERRUM_CHEM_CAPABILITY_SMILES_WRITE,
     FERRUM_CHEM_MAX_RESPONSE_BYTES,
 };
 
@@ -180,6 +181,18 @@ fn abi4_loader_requires_each_advertised_operation_symbol() {
 fn abi4_loader_requires_the_advertised_smiles_writer_symbol() {
     let fixture = SyntheticAdapter::build_with_capabilities(
         FERRUM_CHEM_CAPABILITY_KEKULIZE | FERRUM_CHEM_CAPABILITY_SMILES_WRITE,
+    );
+    let result = ChemistryAdapter::load(fixture.library_path(), ADAPTER_ABI_VERSION);
+
+    assert!(matches!(result, Err(AdapterError::Load(_))));
+}
+
+#[test]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn abi6_loader_requires_the_advertised_hydrogen_retaining_smiles_symbol() {
+    let fixture = SyntheticAdapter::build_with_capabilities(
+        FERRUM_CHEM_CAPABILITY_KEKULIZE
+            | FERRUM_CHEM_CAPABILITY_SMILES_MOLECULE_RETAIN_HYDROGENS,
     );
     let result = ChemistryAdapter::load(fixture.library_path(), ADAPTER_ABI_VERSION);
 

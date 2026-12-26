@@ -12,12 +12,20 @@ use std::collections::BTreeSet;
 use ferrum_document_projection::Rgb24V1;
 
 use super::{
-    BondRef, Highlight, PreparedReaction, ReactionDocument, ReactionError, ReactionFrame,
-    ReactionStep, arrows, export, frames, input,
+    BondRef, Edit, Highlight, PreparedReaction, ReactionDocument, ReactionError, ReactionFrame,
+    ReactionSources, ReactionStep, StructureSource, arrows, export, frames, mapping,
+    sources::SourceCache, trajectory,
 };
 pub(super) use chemistry::nonbonding_electrons;
 pub(super) use graph::Graph;
 pub(super) use limits::{animation_timestamps, validate_render_frame};
+
+struct PreparationContext<'cache, 'sources, 'resolver, 'canvas> {
+    source_cache: &'cache mut SourceCache,
+    sources: &'sources ReactionSources<'resolver>,
+    canvas: &'canvas super::ReactionCanvas,
+    cached_facts: &'cache mut usize,
+}
 
 /// Validate an authored reaction and prepare its initial and post-step endpoints.
 ///
@@ -29,31 +37,58 @@ pub(super) use limits::{animation_timestamps, validate_render_frame};
 /// Returns [`ReactionError::Invalid`] for unsupported input, timing, or state changes.
 /// Returns [`ReactionError::Render`] if a fixed hydrogen label side cannot be
 /// assigned across the endpoints.
-pub fn prepare_reaction(mut input: ReactionDocument) -> Result<PreparedReaction, ReactionError> {
+pub fn prepare_reaction(
+    mut input: ReactionDocument,
+    sources: &ReactionSources<'_>,
+) -> Result<PreparedReaction, ReactionError> {
     let step_times = limits::validate_document(&input)?;
     validate_colors(&mut input)?;
 
-    let initial = input::initial_frame(&input)?;
+    let mut source_cache = SourceCache::new();
+    let initial = source_cache.frame(&input.initial, &input.canvas, sources)?;
+    let mut previous_source_was_unmapped = source_cache.unmapped(&input.initial);
     let mut cached_facts = 0;
     limits::add_endpoint(&initial, &mut cached_facts)?;
     chemistry::validate_initial(&Graph::new(&initial)?)?;
 
     let mut endpoints = vec![initial];
-    for (index, (step, at_ms)) in input.steps.iter().zip(&step_times[1..]).enumerate() {
+    let mut trajectories = Vec::with_capacity(input.steps.len());
+    let mut context = PreparationContext {
+        source_cache: &mut source_cache,
+        sources,
+        canvas: &input.canvas,
+        cached_facts: &mut cached_facts,
+    };
+    for (index, (step, at_ms)) in input.steps.iter_mut().zip(&step_times[1..]).enumerate() {
         let before = &endpoints[index];
-        let after =
-            prepare_step(before, step, *at_ms, &mut cached_facts).map_err(|error| match error {
-                ReactionError::Invalid(detail) => {
-                    ReactionError::Invalid(format!("step {}: {detail}", index + 1))
-                }
-                other => other,
-            })?;
+        let (after, trajectory) = prepare_step(
+            before,
+            step,
+            *at_ms,
+            previous_source_was_unmapped,
+            &mut context,
+        )
+        .map_err(|error| match error {
+            ReactionError::Invalid(detail) => {
+                ReactionError::Invalid(format!("step {}: {detail}", index + 1))
+            }
+            other => other,
+        })?;
         endpoints.push(after);
+        trajectories.push(trajectory);
+        if let Some(source) = &step.to {
+            previous_source_was_unmapped = context.source_cache.unmapped(source);
+        }
     }
 
     validate_global_highlights(&endpoints, &input.highlights)?;
-    frames::assign_hydrogen_sides(&mut endpoints)?;
-    Ok(PreparedReaction { input, endpoints })
+    let mut prepared = PreparedReaction {
+        input,
+        endpoints,
+        trajectories,
+    };
+    frames::assign_hydrogen_sides(&mut prepared)?;
+    Ok(prepared)
 }
 
 /// Admit the native render plan at every distinct pose of the animation playback.
@@ -64,17 +99,12 @@ pub fn prepare_reaction(mut input: ReactionDocument) -> Result<PreparedReaction,
 /// # Errors
 /// Returns a contextual error if a sampled state cannot be rendered.
 pub fn validate_reaction(plan: &PreparedReaction) -> Result<(), ReactionError> {
-    let mut previous_index = None;
     for at_ms in animation_timestamps(plan) {
         let index = plan
             .endpoints()
             .partition_point(|frame| frame.at_ms <= at_ms)
             - 1;
         let step = plan.input().steps.get(index);
-        if previous_index == Some(index) && step.is_none_or(|step| step.motions.is_empty()) {
-            continue;
-        }
-
         let result = frames::sample_reaction(plan, at_ms)
             .and_then(|frame| export::render_plan(&frame).map(drop));
         result.map_err(|error| {
@@ -95,17 +125,33 @@ pub fn validate_reaction(plan: &PreparedReaction) -> Result<(), ReactionError> {
                 }
             }
         })?;
-        previous_index = Some(index);
     }
     Ok(())
 }
 
 fn prepare_step(
     before: &ReactionFrame,
-    step: &ReactionStep,
+    step: &mut ReactionStep,
     at_ms: u32,
-    cached_facts: &mut usize,
-) -> Result<ReactionFrame, ReactionError> {
+    previous_source_was_unmapped: bool,
+    context: &mut PreparationContext<'_, '_, '_, '_>,
+) -> Result<(ReactionFrame, trajectory::Trajectory), ReactionError> {
+    if let Some(target_source) = step.to.clone() {
+        return prepare_target_step(
+            before,
+            step,
+            at_ms,
+            previous_source_was_unmapped,
+            &target_source,
+            context,
+        );
+    }
+    if !step.atom_map.is_empty() {
+        return Err(ReactionError::Invalid(
+            "atom_map requires a target structure".to_owned(),
+        ));
+    }
+    step.animation.resolve_default_style(!step.edits.is_empty());
     let before_graph = Graph::new(before)?;
     for highlight in &step.highlights {
         match highlight {
@@ -129,8 +175,121 @@ fn prepare_step(
     arrows::consume_spent_marks(&mut after, step);
     chemistry::validate_marks(&after.atoms, &after_bond_orders)?;
     frames::update_bounds(&mut after)?;
-    limits::add_endpoint(&after, cached_facts)?;
-    Ok(after)
+    limits::add_endpoint(&after, context.cached_facts)?;
+    let trajectory = trajectory::prepare(before, &after, step)?;
+    Ok((after, trajectory))
+}
+
+fn prepare_target_step(
+    before: &ReactionFrame,
+    step: &mut ReactionStep,
+    at_ms: u32,
+    previous_source_was_unmapped: bool,
+    target_source: &StructureSource,
+    context: &mut PreparationContext<'_, '_, '_, '_>,
+) -> Result<(ReactionFrame, trajectory::Trajectory), ReactionError> {
+    if !step.edits.is_empty() || !step.motions.is_empty() {
+        return Err(ReactionError::Invalid(
+            "a target structure defines chemistry and positions, so it cannot also contain edits or motions"
+                .to_owned(),
+        ));
+    }
+    let mut target = context
+        .source_cache
+        .frame(target_source, context.canvas, context.sources)?;
+    if (previous_source_was_unmapped || context.source_cache.unmapped(target_source))
+        && step.atom_map.is_empty()
+    {
+        return Err(ReactionError::Invalid(
+            "a transition involving unmapped SMILES requires a complete atom_map".to_owned(),
+        ));
+    }
+    target = mapping::normalize_target(before, target, &step.atom_map)?;
+    if matches!(target_source, StructureSource::Smiles { .. }) {
+        trajectory::register_smiles(before, &mut target)?;
+    }
+    target.at_ms = at_ms;
+    frames::update_bounds(&mut target)?;
+
+    let before_graph = Graph::new(before)?;
+    let after_graph = Graph::new(&target)?;
+    chemistry::validate_transition(&before_graph, &after_graph)?;
+    chemistry::validate_marks(&target.atoms, &after_graph.bond_orders)?;
+    let derived_edits = derive_edits(before, &target)?;
+    step.animation
+        .resolve_default_style(!derived_edits.is_empty());
+    let mut arrow_step = step.clone();
+    arrow_step.edits = derived_edits;
+    arrows::validate_arrows(before, &target, &arrow_step)?;
+    validate_step_highlights(before, &target, step)?;
+    limits::add_endpoint(&target, context.cached_facts)?;
+    let trajectory = trajectory::prepare(before, &target, step)?;
+    Ok((target, trajectory))
+}
+
+fn derive_edits(before: &ReactionFrame, after: &ReactionFrame) -> Result<Vec<Edit>, ReactionError> {
+    let before_graph = Graph::new(before)?;
+    let after_graph = Graph::new(after)?;
+    let mut edits = Vec::new();
+    let mut bonds = BTreeSet::new();
+    for bond in before.bonds.iter().chain(&after.bonds) {
+        bonds.insert(graph::bond_key(&bond.bond));
+    }
+    for (first, second) in bonds {
+        let bond = BondRef {
+            a: first.clone(),
+            b: second.clone(),
+        };
+        match (
+            before_graph.existing_bond_order(&bond),
+            after_graph.existing_bond_order(&bond),
+        ) {
+            (Some(_), None) => edits.push(Edit::BreakBond { bond }),
+            (None, Some(order)) => edits.push(Edit::FormBond { bond, order }),
+            (Some(old), Some(new)) if old != new => {
+                edits.push(Edit::SetBondOrder { bond, order: new });
+            }
+            (None | Some(_), None | Some(_)) => {}
+        }
+    }
+    for (before_atom, after_atom) in before.atoms.iter().zip(&after.atoms) {
+        if before_atom.charge != after_atom.charge {
+            edits.push(Edit::SetCharge {
+                atom: before_atom.id.clone(),
+                charge: after_atom.charge,
+            });
+        }
+    }
+    Ok(edits)
+}
+
+fn validate_step_highlights(
+    before: &ReactionFrame,
+    after: &ReactionFrame,
+    step: &ReactionStep,
+) -> Result<(), ReactionError> {
+    let before_graph = Graph::new(before)?;
+    let after_graph = Graph::new(after)?;
+    for highlight in &step.highlights {
+        match highlight {
+            Highlight::Atom { atom, .. } => {
+                before_graph.atom_index(atom)?;
+            }
+            Highlight::Bond { bond, .. } => {
+                before_graph.atom_index(&bond.a)?;
+                before_graph.atom_index(&bond.b)?;
+                if before_graph.existing_bond_order(bond).is_none()
+                    && after_graph.existing_bond_order(bond).is_none()
+                {
+                    return Err(ReactionError::Invalid(format!(
+                        "step highlight bond {}-{} is absent at both endpoints",
+                        bond.a, bond.b
+                    )));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 fn validate_colors(input: &mut ReactionDocument) -> Result<(), ReactionError> {

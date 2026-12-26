@@ -1,0 +1,31 @@
+{
+  "schema": "ferrum-reaction-v2",
+  "initial": {"cdml_file": "structures/proton_transfer.cdml"},
+  "canvas": {"width": 1280, "height": 640, "background": "#ffffff"},
+  "timing": {"fps": 25, "end_hold_ms": 1200},
+  "steps": [
+    {
+      "duration_ms": 1800,
+      "to": {"cdml_file": "structures/mapped_proton_transfer_intermediate.cdml"},
+      "atom_map": {
+        "methoxide/methyl": "products/methyl",
+        "methoxide/alkoxide_oxygen": "products/alkoxide_oxygen",
+        "hydronium/transferred_hydrogen": "products/transferred_hydrogen",
+        "hydronium/oxygen": "products/oxygen"
+      },
+      "animation": {"style": "energetic", "intensity": 0.8, "commit_ms": 900},
+      "paths": [{"atom": "hydronium/transferred_hydrogen", "waypoints": [{"at_ms": 500, "x": 635, "y": 255}, {"at_ms": 900, "x": 552, "y": 315}]}]
+    },
+    {
+      "duration_ms": 1400,
+      "to": {"cdml_file": "structures/mapped_proton_transfer_product.cdml"},
+      "atom_map": {
+        "methoxide/methyl": "products/methyl",
+        "methoxide/alkoxide_oxygen": "products/alkoxide_oxygen",
+        "hydronium/transferred_hydrogen": "products/transferred_hydrogen",
+        "hydronium/oxygen": "products/oxygen"
+      },
+      "animation": {"style": "smooth", "intensity": 0.0}
+    }
+  ]
+}

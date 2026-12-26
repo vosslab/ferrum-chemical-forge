@@ -623,7 +623,7 @@ impl MolGraph {
     ///
     /// # Errors
     ///
-    /// Returns [`MolGraphError`] if an aromatic bond already has a Kekulé order
+    /// Returns [`MolGraphError`] if an aromatic bond already has a Kekule order
     /// or its order, flag, and endpoints disagree.
     pub fn validate_kekulize_input(&self) -> Result<(), MolGraphError> {
         for bond in &self.bonds {
@@ -661,7 +661,7 @@ pub enum MolGraphError {
     /// The value does not identify a supported element.
     #[error("unsupported atomic number: {value}")]
     UnsupportedAtomicNumber {
-        /// Atomic number outside the supported 1–118 range.
+        /// Atomic number outside the supported 1-118 range.
         value: u8,
     },
     /// The value is not one of the 118 canonical case-sensitive element symbols.

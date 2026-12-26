@@ -11,6 +11,7 @@ mod document_request_parse_v1;
 pub(crate) mod document_smarts_snapshot;
 mod dto;
 pub use dto::InspectGraphNormalizationV1;
+pub use runtime::{ChemistryRuntimeErrorV1, ChemistryRuntimeV1};
 mod execution;
 mod frozen_document_snapshot_v1;
 #[cfg(feature = "python-binding")]
@@ -89,13 +90,12 @@ pub use dto::{
     ProtocolPresentationPathKindV1, ProtocolPresentationVectorAppearancePolicyV1,
     ProtocolPresentationVectorKindV1, ProtocolReactionDefinitionDispositionV1,
     ProtocolRequestSchemaV1, ProtocolResourceLimitReasonV1, ProtocolResponseSchemaV1,
-    ProtocolValidationLevelV1, ReactionAnimationRequestV1, ReactionMemberSummaryV1,
+    ProtocolValidationLevelV1, ReactionAnimationRequestV2, ReactionMemberSummaryV1,
     ReactionObservationRequestV1, ReactionObservationSummaryV1, ReactionObserveRequestV1,
     SourceFactV1,
 };
 #[cfg(feature = "python-binding")]
 pub(crate) use execution::execute_admitted_operation_v1;
-pub use execution::execute_operation_v1;
 #[cfg(test)]
 pub(crate) use execution::execute_operation_with_runtime_and_smarts_response_limit_for_test;
 pub(crate) use execution::{
@@ -103,4 +103,5 @@ pub(crate) use execution::{
     execute_operation_with_runtime_v1, interchange_import_refusal_envelope_v1,
     interchange_import_success_envelope_v1, response_size_exceeded_envelope_v1,
 };
+pub use execution::{execute_operation_v1, execute_operation_with_reaction_resolver_v2};
 pub use schema::{generated_operation_protocol_schema_v1, operation_protocol_schema_v1};

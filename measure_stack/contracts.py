@@ -331,7 +331,12 @@ def load_raster_manifest_v2(manifest_path: pathlib.Path) -> SceneLayers:
     if sum(path.stat().st_size for path in paths) > _MAX_TOTAL_BYTES:
         raise ValueError("V2 image files exceed the total byte limit")
     composite = _read_composite(composite_path)
-    layers = [composite, *(atom.core_mask for atom in atoms.values()), *(atom.full_label_mask for atom in atoms.values()), *(bond.footprint_mask for bond in bonds)]
+    layers = [
+        composite,
+        *(atom.core_mask for atom in atoms.values()),
+        *(atom.full_label_mask for atom in atoms.values()),
+        *(bond.footprint_mask for bond in bonds),
+    ]
     if any(layer is None or layer.shape != composite.shape for layer in layers):
         raise ValueError("all V2 image layers must have identical dimensions")
     if composite.shape != (profile.pixel_height, profile.pixel_width):

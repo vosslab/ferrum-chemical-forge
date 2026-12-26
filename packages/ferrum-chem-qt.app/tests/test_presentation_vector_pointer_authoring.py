@@ -53,7 +53,11 @@ def test_rectangle_drag_commits_the_document_style_and_undo_removes_it(
 	window = ferrum_qt.main_window.MainWindow(
 		ferrum_qt.themes.theme_manager.ThemeManager(qapp),
 	)
-	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(_CDML, "vectors.cdml", ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
+	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
+		_CDML,
+		"vectors.cdml",
+		ferrum_qt.themes.theme_loader.get_document_display_palette("light"),
+	)
 	try:
 		window._register_native_tab(tab, activate=True)
 		window.show()

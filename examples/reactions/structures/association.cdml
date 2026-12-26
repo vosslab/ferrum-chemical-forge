@@ -1,0 +1,8 @@
+<cdml xmlns="urn:ferrum:cdml" version="26.07">
+  <molecule id="ammonia">
+    <atom id="nitrogen" name="N" explicit_hydrogens="3"><point x="460" y="320"/></atom>
+  </molecule>
+  <molecule id="proton">
+    <atom id="hydrogen" name="H" explicit_hydrogens="0" charge="1"><point x="820" y="320"/></atom>
+  </molecule>
+</cdml>

@@ -1,0 +1,32 @@
+# label	script	mode
+Ferrum CLI verb E2E	e2e_ferrum_verb_cli.py	cli
+Ferrum CLI operation protocol E2E	e2e_ferrum_protocol_v1.py	cli
+Ferrum CLI molecule report E2E	e2e_document_molecule_report_cli.py	cli
+Ferrum CLI compact-group materialization E2E	e2e_compact_group_materialization_cli.py	cli
+Ferrum CLI compact-group attachment E2E	e2e_compact_group_attachment_cli.py	cli
+Ferrum CLI template catalog E2E	e2e_template_catalog_cli.py	cli
+Ferrum document SDF export E2E	e2e_document_export_sdf_cli.py	cli
+Ferrum singular selected-root export E2E	e2e_document_molecule_export_cli.py	cli
+Ferrum CLI CDXML open E2E	e2e_cdxml_open_cli.py	cli
+Ferrum Qt CDXML open E2E	e2e_cdxml_open_qt.py	qt
+Ferrum Qt SDF import E2E	e2e_sdf_import.py	qt
+Ferrum Qt peptide sequence import E2E	e2e_peptide_sequence_import.py	qt
+Ferrum Qt render interaction E2E	e2e_render_interaction_selection.py	qt
+Ferrum installed Rust-to-Qt atom-label alignment corpus E2E	e2e_atom_label_bond_alignment.py	qt
+Ferrum Qt attached-cyclohexane renderer admission E2E	e2e_attached_cyclohexane_renderer_admission.py	qt
+Ferrum Qt atom oxidation observation E2E	e2e_atom_oxidation_observation.py	qt
+Ferrum Qt attached-Me authoring and materialization E2E	e2e_compact_group_author_to_materialize.py	qt
+Ferrum Qt attached-Me unavailable-anchor recovery E2E	e2e_compact_group_unavailable_anchor_recovery.py	qt
+Ferrum Qt attached-NO2 authoring and materialization E2E	e2e_attached_no2_materialization.py	qt
+Ferrum Qt attached-OMe authoring and materialization E2E	e2e_attached_methoxy_materialization.py	qt
+Ferrum Qt attached-Me compact-group deletion and Undo E2E	e2e_compact_group_delete.py	qt
+Ferrum Qt free-Me compact-group placement and materialization E2E	e2e_free_compact_group_placement.py	qt
+Ferrum Qt Check Structure diagnostics and compact-group recovery E2E	e2e_molecule_diagnostics.py	qt
+Ferrum Qt E/Z carrier-mark projection E2E	e2e_ez_carrier_mark_projection.py	qt
+Ferrum Qt arrow authoring E2E	e2e_arrow_authoring.py	qt
+Ferrum Qt reaction authoring, inspection, editing, movement, and deletion E2E	e2e_reaction_workflow.py	qt
+Ferrum Qt presentation vector authoring E2E	e2e_presentation_vector_authoring.py	qt
+Ferrum Qt template catalog authoring E2E	e2e_template_catalog_authoring.py	qt
+Ferrum Qt SMARTS partial-result warning E2E	e2e_smarts_partial_result_warning.py	qt
+Ferrum installed PyO3 SMARTS receipt E2E	e2e_installed_pyo3_smarts_receipts.py	qt
+Ferrum Qt Local Document Open terminal lifecycle E2E	e2e_local_document_open_lifecycle.py	qt

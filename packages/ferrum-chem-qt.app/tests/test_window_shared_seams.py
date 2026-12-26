@@ -27,6 +27,12 @@ import ferrum_qt.widgets.property_dock
 import ferrum_qt.widgets.status_bar
 
 
+_SINGLE_ATOM_CDML = (
+	"<cdml xmlns='urn:ferrum:cdml'><molecule id='mol-1'><atom id='a1' name='C'>"
+	"<point x='10' y='10'/></atom></molecule></cdml>"
+)
+
+
 #============================================
 def _add_atom_through_active_canvas(
 		qapp: PySide6.QtWidgets.QApplication,
@@ -420,7 +426,7 @@ def test_native_atom_input_dispatches_to_rust_mutation_through_window_mode_sync(
 	"""One native canvas click follows adapter, controller, and Add Atom to Rust."""
 	window = main_window
 	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
-		"<cdml xmlns='urn:ferrum:cdml'><molecule id='mol-1'><atom id='a1' name='C'><point x='10' y='10'/></atom></molecule></cdml>",
+		_SINGLE_ATOM_CDML,
 		"atom-dispatch.cdml",
 	ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
 	try:
@@ -447,7 +453,11 @@ def test_native_structure_selection_preserves_shift_additive_targets(
 	"""Visible native clicks retain ordinary and Shift-toggle Rust structure selection."""
 	window = main_window
 	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
-		"<cdml xmlns='urn:ferrum:cdml'><molecule id='mol-1'><atom id='a1' name='C'><point x='10' y='10'/></atom><atom id='a2' name='O'><point x='70' y='10'/></atom></molecule></cdml>",
+		(
+			"<cdml xmlns='urn:ferrum:cdml'><molecule id='mol-1'>"
+			"<atom id='a1' name='C'><point x='10' y='10'/></atom>"
+			"<atom id='a2' name='O'><point x='70' y='10'/></atom></molecule></cdml>"
+		),
 		"structure-shift-selection.cdml",
 	ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
 	try:
@@ -475,11 +485,17 @@ def test_controller_viewport_input_releases_on_tab_switch_and_close(
 	"""A controller mode cannot receive stale viewport clicks after its tab leaves."""
 	window = main_window
 	first = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
-		"<cdml xmlns='urn:ferrum:cdml'><molecule id='first'><atom id='a' name='C'><point x='10' y='10'/></atom></molecule></cdml>",
+		(
+			"<cdml xmlns='urn:ferrum:cdml'><molecule id='first'><atom id='a' name='C'>"
+			"<point x='10' y='10'/></atom></molecule></cdml>"
+		),
 		"first.cdml",
 	ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
 	second = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
-		"<cdml xmlns='urn:ferrum:cdml'><molecule id='second'><atom id='b' name='C'><point x='10' y='10'/></atom></molecule></cdml>",
+		(
+			"<cdml xmlns='urn:ferrum:cdml'><molecule id='second'><atom id='b' name='C'>"
+			"<point x='10' y='10'/></atom></molecule></cdml>"
+		),
 		"second.cdml",
 	ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
 	try:
@@ -516,7 +532,7 @@ def test_explicit_discard_closes_a_real_dirty_tab_without_mutating_its_dirty_sta
 	"""A lifecycle caller can discard real Rust changes without a prompt or save."""
 	window = main_window
 	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
-		"<cdml xmlns='urn:ferrum:cdml'><molecule id='mol-1'><atom id='a1' name='C'><point x='10' y='10'/></atom></molecule></cdml>",
+		_SINGLE_ATOM_CDML,
 		"discard-close.cdml",
 	ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
 	window._register_native_tab(tab, activate=True)
@@ -572,7 +588,7 @@ def test_explicit_save_closes_dirty_tab_through_real_native_save(
 	window = main_window
 	destination = tmp_path / "typed-close-save.cdml"
 	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
-		"<cdml xmlns='urn:ferrum:cdml'><molecule id='mol-1'><atom id='a1' name='C'><point x='10' y='10'/></atom></molecule></cdml>",
+		_SINGLE_ATOM_CDML,
 		"typed-close-save.cdml",
 	ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
 	window._register_native_tab(tab, activate=True)
@@ -595,7 +611,7 @@ def test_explicit_save_failure_retains_dirty_tab(
 	"""A refused save reports its typed result and preserves the active tab."""
 	window = main_window
 	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
-		"<cdml xmlns='urn:ferrum:cdml'><molecule id='mol-1'><atom id='a1' name='C'><point x='10' y='10'/></atom></molecule></cdml>",
+		_SINGLE_ATOM_CDML,
 		"typed-close-save-failed.cdml",
 	ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
 	window._register_native_tab(tab, activate=True)
@@ -617,7 +633,7 @@ def test_explicit_keep_open_retains_dirty_tab_without_prompt(
 	"""An explicit Cancel-equivalent decision preserves unsaved native work."""
 	window = main_window
 	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
-		"<cdml xmlns='urn:ferrum:cdml'><molecule id='mol-1'><atom id='a1' name='C'><point x='10' y='10'/></atom></molecule></cdml>",
+		_SINGLE_ATOM_CDML,
 		"typed-close-keep-open.cdml",
 	ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
 	window._register_native_tab(tab, activate=True)
@@ -672,7 +688,7 @@ def test_armed_catalog_close_preserves_the_ordinary_dirty_decision(
 	"""Catalog cleanup precedes, but never bypasses, an unsaved-work decision."""
 	window = main_window
 	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
-		"<cdml xmlns='urn:ferrum:cdml'><molecule id='mol-1'><atom id='a1' name='C'><point x='10' y='10'/></atom></molecule></cdml>",
+		_SINGLE_ATOM_CDML,
 		"catalog-dirty-close.cdml",
 	ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
 	window._register_native_tab(tab, activate=True)
@@ -821,7 +837,7 @@ def test_programmatic_tool_transitions_dispatch_to_newly_active_selection_featur
 	"""Programmatic QAction selection cancels prior tools and drives Structure input."""
 	window = main_window
 	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
-		"<cdml xmlns='urn:ferrum:cdml'><molecule id='mol-1'><atom id='a1' name='C'><point x='10' y='10'/></atom></molecule></cdml>",
+		_SINGLE_ATOM_CDML,
 		"programmatic-mode-transitions.cdml",
 	ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
 	try:
@@ -829,7 +845,11 @@ def test_programmatic_tool_transitions_dispatch_to_newly_active_selection_featur
 		bond = window._action_registry.get_qt_action("draw.bond")
 		text = window._action_registry.get_qt_action("draw.text")
 		selection = window._action_registry.get_qt_action("draw.selection.structure")
-		assert bond is window._draw_bond_action and text is window._insert_text_action and selection is window._select_structure_action
+		assert (
+			bond is window._draw_bond_action
+			and text is window._insert_text_action
+			and selection is window._select_structure_action
+		)
 		assert window._window_mode_sync.select_action(bond)
 		assert window._window_mode_sync.select_action(text)
 		assert not bond.isChecked() and text.isChecked()

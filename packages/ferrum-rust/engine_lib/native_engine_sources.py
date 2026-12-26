@@ -10,10 +10,24 @@ import uuid
 import zipfile
 from pathlib import Path
 
-from engine_lib.native_engine_download import ArchiveExtractionError, HttpsOnlyRedirectHandler, safe_extract as extract_tar, safe_extract_zip as extract_zip, safe_extract_zip_members as extract_zip_members, validated_https_url
-from engine_lib.native_engine_profile import BOOST_VERSION, FERRUM_RDKIT_PROFILE, RDKIT_CLOSURE_LIBRARY_INSTALL_NAMES, RDKIT_SHA256, RDKIT_TAG, RDKIT_URL, PinnedSource, minimal_rdkit_options as profile_rdkit_options
-from engine_lib.native_engine_receipt import NativeReceiptError, sha256, source_archive_path, validate_native_input_manifest, write_native_input_manifest
-from engine_lib.native_engine_model import DOWNLOAD_ATTEMPTS, NativeBuildError, REPO_ROOT, RdkitLayout, pinned_boost_headers, rdkit_layout_from_output_root, validate_materialized_source
+from engine_lib.native_engine_download import (
+	ArchiveExtractionError, HttpsOnlyRedirectHandler, safe_extract as extract_tar,
+	safe_extract_zip as extract_zip, safe_extract_zip_members as extract_zip_members,
+	validated_https_url,
+)
+from engine_lib.native_engine_profile import (
+	BOOST_VERSION, FERRUM_RDKIT_PROFILE, RDKIT_CLOSURE_LIBRARY_INSTALL_NAMES,
+	RDKIT_SHA256, RDKIT_TAG, RDKIT_URL, PinnedSource,
+	minimal_rdkit_options as profile_rdkit_options,
+)
+from engine_lib.native_engine_receipt import (
+	NativeReceiptError, sha256, source_archive_path, validate_native_input_manifest,
+	write_native_input_manifest,
+)
+from engine_lib.native_engine_model import (
+	DOWNLOAD_ATTEMPTS, NativeBuildError, REPO_ROOT, RdkitLayout, pinned_boost_headers,
+	rdkit_layout_from_output_root, validate_materialized_source,
+)
 
 
 def reuse_sealed_native_inputs(output_root: Path, sealed_root: Path) -> RdkitLayout:

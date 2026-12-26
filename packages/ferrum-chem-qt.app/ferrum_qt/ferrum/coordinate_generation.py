@@ -198,7 +198,9 @@ class FerrumNativeCoordinateGenerationWindowMixin:
 			return
 		choices = tab.durable_molecule_choices()
 		if not choices:
-			self._show_edit_refusal(self._unavailable_edit_refusal("This document has no durable molecule that Rust can regenerate."))
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				"This document has no durable molecule that Rust can regenerate.",
+			))
 			return
 		choice = choices[0]
 		if len(choices) > 1:
@@ -291,5 +293,7 @@ class FerrumNativeCoordinateGenerationWindowMixin:
 		intent = self._coordinate_generation_intent
 		if intent is None or intent.tab is not tab:
 			return False
-		self._show_edit_refusal(self._unavailable_edit_refusal("Cancel coordinate generation and wait for the current operation before closing."))
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"Cancel coordinate generation and wait for the current operation before closing.",
+		))
 		return True

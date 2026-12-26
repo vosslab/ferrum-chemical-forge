@@ -71,6 +71,26 @@ pub struct ReactionSceneBond {
     pub second: String,
     /// Normal bond order, from 1 through 3.
     pub order: u8,
+    /// Optional animated visual transition for this committed bond.
+    ///
+    /// The bond remains part of the chemical scene while this transition is
+    /// drawn.  A zero order denotes the absent side of a formation or
+    /// cleavage, while `progress` runs from zero through one.
+    pub transition: Option<ReactionBondTransition>,
+}
+
+/// One time-varying normal-bond presentation.
+///
+/// This is presentation data only. The reaction evaluator remains the owner
+/// of the chemically committed bond graph.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ReactionBondTransition {
+    /// Bond order at the transition start. Zero means absent.
+    pub from_order: u8,
+    /// Bond order at the transition end. Zero means absent.
+    pub to_order: u8,
+    /// Normalized transition completion from zero through one.
+    pub progress: f64,
 }
 
 /// A highlight anchored to measured atom or bond ink.

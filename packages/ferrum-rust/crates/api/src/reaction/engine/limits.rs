@@ -3,11 +3,10 @@
 use std::collections::BTreeSet;
 
 use super::super::{
-    Motion, PreparedReaction, REACTION_SCHEMA_V1, ReactionCanvas, ReactionDocument, ReactionError,
-    ReactionFrame, ReactionStep,
+    AnimationStyle, Motion, PreparedReaction, REACTION_SCHEMA_V2, ReactionCanvas, ReactionDocument,
+    ReactionError, ReactionFrame, ReactionStep,
 };
 
-const MAX_DOCUMENT_BYTES: usize = 1_048_576;
 const MAX_DIMENSION: u32 = 4096;
 const MAX_FPS: u32 = 60;
 const MAX_END_HOLD_MS: u32 = 60_000;
@@ -20,14 +19,9 @@ const MAX_ANNOTATIONS: usize = 256;
 const MAX_ENDPOINT_FACTS: usize = 65_536;
 
 pub(super) fn validate_document(input: &ReactionDocument) -> Result<Vec<u32>, ReactionError> {
-    if input.schema != REACTION_SCHEMA_V1 {
+    if input.schema != REACTION_SCHEMA_V2 {
         return Err(ReactionError::Invalid(format!(
-            "schema must be {REACTION_SCHEMA_V1}"
-        )));
-    }
-    if input.document.len() > MAX_DOCUMENT_BYTES {
-        return Err(ReactionError::Invalid(format!(
-            "CDML source exceeds {MAX_DOCUMENT_BYTES} bytes"
+            "schema must be {REACTION_SCHEMA_V2}"
         )));
     }
     validate_canvas(&input.canvas)?;
@@ -66,7 +60,14 @@ pub(super) fn validate_document(input: &ReactionDocument) -> Result<Vec<u32>, Re
     if regular_count >= MAX_FRAMES {
         return Err(frame_limit_error());
     }
-    let frame_count = sample_times(times.iter().copied(), regular_count, fps).len() as u64;
+    let landmarks = timeline_landmarks(input, &times)?;
+    let frame_count = sample_times(
+        times.iter().copied(),
+        landmarks.into_iter(),
+        regular_count,
+        fps,
+    )
+    .len() as u64;
     if frame_count > MAX_FRAMES {
         return Err(frame_limit_error());
     }
@@ -97,6 +98,7 @@ fn validate_step_size(step: &ReactionStep, step_number: usize) -> Result<(), Rea
     }
     if step.edits.len() > MAX_ATOMS + MAX_BONDS
         || step.motions.len() > MAX_ATOMS
+        || step.paths.len() > MAX_ATOMS
         || step.highlights.len() > MAX_ANNOTATIONS
         || step.arrows.len() > MAX_ANNOTATIONS
     {
@@ -116,6 +118,80 @@ fn validate_step_size(step: &ReactionStep, step_number: usize) -> Result<(), Rea
         return Err(ReactionError::Invalid(format!(
             "step {step_number} exceeds {MAX_ATOMS} motion targets"
         )));
+    }
+    if !step.animation.intensity.is_finite() || !(0.0..=1.0).contains(&step.animation.intensity) {
+        return Err(ReactionError::Invalid(format!(
+            "step {step_number} animation intensity must be finite and in 0..=1"
+        )));
+    }
+    if step.animation.style == AnimationStyle::Instant {
+        if !step.paths.is_empty() || !step.motions.is_empty() {
+            return Err(ReactionError::Invalid(format!(
+                "step {step_number} instant choreography cannot contain paths or motions"
+            )));
+        }
+        if step
+            .animation
+            .commit_ms
+            .is_some_and(|commit_ms| commit_ms != step.duration_ms)
+        {
+            return Err(ReactionError::Invalid(format!(
+                "step {step_number} instant choreography commits at the step endpoint"
+            )));
+        }
+    }
+    let chemical_transition = step.to.is_some() || !step.edits.is_empty();
+    if matches!(
+        step.animation.style,
+        AnimationStyle::Auto | AnimationStyle::Energetic | AnimationStyle::Smooth
+    ) && chemical_transition
+        && (step.commit_ms() == 0 || step.commit_ms() >= step.duration_ms)
+    {
+        return Err(ReactionError::Invalid(format!(
+            "step {step_number} chemical commit must be inside an animated transition"
+        )));
+    }
+    if let Some(commit_ms) = step.animation.commit_ms
+        && commit_ms > step.duration_ms
+    {
+        return Err(ReactionError::Invalid(format!(
+            "step {step_number} chemical commit must be within its duration"
+        )));
+    }
+    let mut previous_waypoint = BTreeSet::new();
+    for path in &step.paths {
+        if path.waypoints.is_empty() {
+            return Err(ReactionError::Invalid(format!(
+                "step {step_number} path for {} has no waypoints",
+                path.atom
+            )));
+        }
+        if !previous_waypoint.insert(path.atom.clone()) {
+            return Err(ReactionError::Invalid(format!(
+                "step {step_number} defines more than one path for {}",
+                path.atom
+            )));
+        }
+        let mut previous_ms = None;
+        for waypoint in &path.waypoints {
+            if waypoint.at_ms == 0
+                || waypoint.at_ms >= step.duration_ms
+                || !waypoint.x.is_finite()
+                || !waypoint.y.is_finite()
+            {
+                return Err(ReactionError::Invalid(format!(
+                    "step {step_number} path for {} has an invalid waypoint",
+                    path.atom
+                )));
+            }
+            if previous_ms.is_some_and(|previous| waypoint.at_ms <= previous) {
+                return Err(ReactionError::Invalid(format!(
+                    "step {step_number} path for {} must have strictly increasing times",
+                    path.atom
+                )));
+            }
+            previous_ms = Some(waypoint.at_ms);
+        }
     }
     Ok(())
 }
@@ -163,9 +239,52 @@ pub(in crate::reaction) fn animation_timestamps(prepared: &PreparedReaction) -> 
     let fps = prepared.input.timing.fps;
     let endpoint_times = prepared.endpoints.iter().map(|frame| frame.at_ms);
     let end = prepared.endpoints.last().map_or(0, |frame| frame.at_ms);
-    sample_times(endpoint_times, regular_count(end, fps), fps)
+    let step_starts = prepared.endpoints.iter().map(|frame| frame.at_ms);
+    let landmarks = prepared
+        .input
+        .steps
+        .iter()
+        .zip(step_starts)
+        .flat_map(|(step, start)| {
+            super::super::choreography::landmarks(step)
+                .into_iter()
+                .chain(
+                    step.paths
+                        .iter()
+                        .flat_map(|path| path.waypoints.iter().map(|waypoint| waypoint.at_ms)),
+                )
+                .filter_map(move |relative| start.checked_add(relative))
+        });
+    sample_times(endpoint_times, landmarks, regular_count(end, fps), fps)
         .into_iter()
         .collect()
+}
+
+fn timeline_landmarks(
+    input: &ReactionDocument,
+    endpoint_times: &[u32],
+) -> Result<Vec<u32>, ReactionError> {
+    let mut landmarks = Vec::new();
+    for (step, start) in input.steps.iter().zip(endpoint_times.iter().copied()) {
+        for relative in super::super::choreography::landmarks(step)
+            .into_iter()
+            .chain(
+                step.paths
+                    .iter()
+                    .flat_map(|path| path.waypoints.iter().map(|waypoint| waypoint.at_ms)),
+            )
+        {
+            if relative > step.duration_ms {
+                return Err(ReactionError::Invalid(
+                    "generated animation landmark is outside its step".to_owned(),
+                ));
+            }
+            landmarks.push(start.checked_add(relative).ok_or_else(|| {
+                ReactionError::Invalid("animation landmark overflows the timeline".to_owned())
+            })?);
+        }
+    }
+    Ok(landmarks)
 }
 
 fn regular_count(end: u32, fps: u32) -> u64 {
@@ -174,11 +293,15 @@ fn regular_count(end: u32, fps: u32) -> u64 {
 
 fn sample_times(
     endpoint_times: impl Iterator<Item = u32>,
+    landmarks: impl Iterator<Item = u32>,
     regular_count: u64,
     fps: u32,
 ) -> BTreeSet<u32> {
     let regular_times = (0..regular_count).map(|index| (index * 1000 / u64::from(fps)) as u32);
-    regular_times.chain(endpoint_times).collect()
+    regular_times
+        .chain(endpoint_times)
+        .chain(landmarks)
+        .collect()
 }
 
 fn frame_limit_error() -> ReactionError {

@@ -12,7 +12,7 @@ use super::{
     catalog_reaction_dto::*, document_compact_group_attachment_v1::*, document_general_dto::*,
     document_interchange_dto::*, document_molecule_diagnostics_dto::*, document_observation_dto::*,
     document_report_dto::*, dto_errors::*, presentation_author_dto::*,
-    reaction_animation_dto::ReactionAnimationRequestV1,
+    reaction_animation_dto::ReactionAnimationRequestV2,
 };
 use crate::reaction::ReactionInspection;
 
@@ -134,11 +134,11 @@ pub enum OperationProtocolOperationV1 {
     #[serde(rename = "reaction.delete-definition.v1")]
     ReactionDeleteDefinition(ReactionObserveRequestV1),
     /// Validate one authored reaction animation document.
-    #[serde(rename = "reaction.validate.v1")]
-    ReactionValidate(ReactionAnimationRequestV1),
+    #[serde(rename = "reaction.validate.v2")]
+    ReactionValidate(ReactionAnimationRequestV2),
     /// Inspect one authored reaction animation timeline.
-    #[serde(rename = "reaction.inspect.v1")]
-    ReactionInspect(ReactionAnimationRequestV1),
+    #[serde(rename = "reaction.inspect.v2")]
+    ReactionInspect(ReactionAnimationRequestV2),
     /// Read bounded composition and authored-fact reports for direct molecule roots.
     #[serde(rename = "document.molecule.report.v1")]
     DocumentMoleculeReport(DocumentMoleculeReportRequestV1),
@@ -381,14 +381,14 @@ pub enum OperationProtocolOutcomeV1 {
         digest_hex: String,
     },
     /// Confirmation that the authored reaction and its scheduled frames passed validation.
-    #[serde(rename = "reaction.validate.v1")]
+    #[serde(rename = "reaction.validate.v2")]
     ReactionValidate {
         /// True when every scheduled frame has an admitted native render plan.
         #[schemars(extend("const" = true))]
         valid: bool,
     },
     /// Admitted reaction states and observed step changes.
-    #[serde(rename = "reaction.inspect.v1")]
+    #[serde(rename = "reaction.inspect.v2")]
     ReactionInspect {
         /// Timeline facts derived by Ferrum.
         inspection: ReactionInspection,

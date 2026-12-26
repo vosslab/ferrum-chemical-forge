@@ -2,20 +2,23 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use ferrum_core::{BondOrder, Molecule, RecordId, RecordKind, VertexRef};
+use ferrum_core::{Molecule, RecordId, RecordKind};
 use serde::{Deserialize, Serialize};
 
 use crate::haworth::{
-    BondDepiction, HaworthDepiction, HaworthError, HaworthLayoutRequest, HaworthPoint,
-    HaworthTopology, layout_single_ring,
+    BondDepiction, HaworthError, HaworthLayoutRequest, HaworthPoint, HaworthTopology,
+    layout_single_ring,
 };
+
+mod assembly;
+mod integrity;
+mod validation;
 
 /// Largest deliberately advertised Haworth tree accepted by this profile.
 ///
 /// The representation and traversal are N-ring rather than cardinality-specific.
 /// This ceiling bounds validation, collision checks, and serialized response size.
 pub const MAX_TREE_RINGS: usize = 32;
-const CLEARANCE_FACTOR: f64 = 0.32;
 
 /// One ring node in an explicitly selected glycosidic tree.
 #[derive(Clone, Debug, PartialEq)]
@@ -234,18 +237,19 @@ impl HaworthFragment {
         if coordinates.is_empty()
             || coordinates
                 .iter()
-                .any(|(id, point)| id.kind() != RecordKind::Atom || !finite(*point))
+                .any(|(id, point)| id.kind() != RecordKind::Atom || !integrity::finite(*point))
             || ring_bonds
                 .iter()
                 .any(|(id, _)| id.kind() != RecordKind::Bond)
             || bond_geometry.iter().any(|(id, endpoints)| {
-                id.kind() != RecordKind::Bond || endpoints.iter().any(|point| !finite(*point))
+                id.kind() != RecordKind::Bond
+                    || endpoints.iter().any(|point| !integrity::finite(*point))
             })
             || links.iter().any(|(id, link)| {
                 id.kind() != RecordKind::Bond
-                    || !finite(link.parent)
-                    || !finite(link.child)
-                    || !finite(link.label_anchor)
+                    || !integrity::finite(link.parent)
+                    || !integrity::finite(link.child)
+                    || !integrity::finite(link.label_anchor)
             })
             || links.keys().any(|id| ring_bonds.contains_key(id))
             || link_topology.len() != links.len()
@@ -274,8 +278,10 @@ impl HaworthFragment {
             ));
         }
         let expected_bounds =
-            fragment_bounds(&coordinates, &links).map_err(serde::de::Error::custom)?;
-        if wire.bounds != expected_bounds || !wire.bounds.iter().all(|point| finite(*point)) {
+            integrity::fragment_bounds(&coordinates, &links).map_err(serde::de::Error::custom)?;
+        if wire.bounds != expected_bounds
+            || !wire.bounds.iter().all(|point| integrity::finite(*point))
+        {
             return Err(serde::de::Error::custom(
                 "fragment bounds must be finite and derived",
             ));
@@ -296,7 +302,7 @@ impl HaworthFragment {
                 "fragment Haworth face and edge facts are invalid",
             ));
         }
-        let expected_fingerprint = fingerprint(FingerprintFacts {
+        let expected_fingerprint = integrity::fingerprint(integrity::FingerprintFacts {
             points: &coordinates,
             bonds: &ring_bonds,
             bond_geometry: &bond_geometry,
@@ -419,11 +425,11 @@ pub fn layout_tree(request: &HaworthTreeRequest) -> Result<HaworthFragment, Hawo
             "tree ring count is outside this profile",
         ));
     }
-    let ring_map = index_rings(&request.rings)?;
+    let ring_map = validation::index_rings(&request.rings)?;
     if !ring_map.contains_key(&request.root) {
         return Err(HaworthError::InvalidSpec("tree root must name a ring node"));
     }
-    let children = validate_tree(request, &ring_map)?;
+    let children = validation::validate_tree(request, &ring_map)?;
     let mut placements = BTreeMap::new();
     placements.insert(request.root, (0.0, 0.0));
     let mut queue = VecDeque::from([request.root]);
@@ -437,12 +443,12 @@ pub fn layout_tree(request: &HaworthTreeRequest) -> Result<HaworthFragment, Hawo
             continue;
         };
         for (rank, link) in outgoing.iter().enumerate() {
-            let parent_anchor = point_for(&parent_depiction, &link.parent.atom)?;
+            let parent_anchor = assembly::point_for(&parent_depiction, &link.parent.atom)?;
             let child_base = layout_single_ring(&HaworthLayoutRequest {
                 topology: ring_map[&link.child.node_id].topology.clone(),
                 scale: request.scale,
             })?;
-            let child_anchor = point_for(&child_base, &link.child.atom)?;
+            let child_anchor = assembly::point_for(&child_base, &link.child.atom)?;
             let translation = crate::haworth::placement::find_translation(
                 request,
                 &ring_map,
@@ -461,436 +467,7 @@ pub fn layout_tree(request: &HaworthTreeRequest) -> Result<HaworthFragment, Hawo
             "tree must be connected to its root",
         ));
     }
-    assemble_fragment(request, &ring_map, &placements)
-}
-
-fn index_rings(rings: &[HaworthRingNode]) -> Result<BTreeMap<u32, &HaworthRingNode>, HaworthError> {
-    let mut result = BTreeMap::new();
-    for ring in rings {
-        if result.insert(ring.node_id, ring).is_some() {
-            return Err(HaworthError::InvalidSpec(
-                "tree ring node ids must be unique",
-            ));
-        }
-    }
-    Ok(result)
-}
-
-fn validate_tree<'a>(
-    request: &'a HaworthTreeRequest,
-    rings: &BTreeMap<u32, &'a HaworthRingNode>,
-) -> Result<BTreeMap<u32, Vec<&'a GlycosidicLink>>, HaworthError> {
-    if request.links.len() + 1 != rings.len() {
-        return Err(HaworthError::UnsupportedTopology(
-            "tree must have exactly one fewer link than rings",
-        ));
-    }
-    let mut children = BTreeMap::<u32, Vec<&GlycosidicLink>>::new();
-    let mut incoming = BTreeSet::new();
-    let mut used_attachment = BTreeSet::new();
-    let mut bonds = BTreeSet::new();
-    let ring_bonds: BTreeSet<_> = rings
-        .values()
-        .flat_map(|ring| ring.topology.bond_ids().iter().cloned())
-        .collect();
-    for link in &request.links {
-        if link.bond.kind() != RecordKind::Bond
-            || ring_bonds.contains(&link.bond)
-            || !bonds.insert(link.bond.clone())
-        {
-            return Err(HaworthError::InvalidSpec(
-                "tree links require unique non-ring bond identities",
-            ));
-        }
-        if link.parent.node_id == link.child.node_id {
-            return Err(HaworthError::UnsupportedTopology(
-                "tree links cannot join a ring to itself",
-            ));
-        }
-        for attachment in [&link.parent, &link.child] {
-            let Some(ring) = rings.get(&attachment.node_id) else {
-                return Err(HaworthError::StaleTopology(
-                    "link names an absent ring node",
-                ));
-            };
-            if attachment.atom.kind() != RecordKind::Atom
-                || !ring
-                    .topology
-                    .vertices()
-                    .iter()
-                    .any(|vertex| vertex.atom == attachment.atom)
-            {
-                return Err(HaworthError::StaleTopology(
-                    "link attachment is not a selected ring atom",
-                ));
-            }
-            if !used_attachment.insert((attachment.node_id, attachment.atom.clone())) {
-                return Err(HaworthError::UnsupportedTopology(
-                    "attachment vertices cannot be reused",
-                ));
-            }
-        }
-        if !incoming.insert(link.child.node_id) {
-            return Err(HaworthError::UnsupportedTopology(
-                "each child ring requires one parent",
-            ));
-        }
-        children.entry(link.parent.node_id).or_default().push(link);
-    }
-    validate_selected_graph(request, rings, &bonds)?;
-    if incoming.contains(&request.root) || incoming.len() + 1 != rings.len() {
-        return Err(HaworthError::UnsupportedTopology(
-            "tree must have one explicit root and one parent per child",
-        ));
-    }
-    for links in children.values_mut() {
-        links.sort_by_key(|link| (link.child.node_id, link.bond.clone()));
-    }
-    Ok(children)
-}
-
-/// Prove that declarations describe all and only the inter-ring bonds in the
-/// immutable graph snapshot. The proof is deliberately rebuilt per request so
-/// no caller-controlled cache can become stale.
-fn validate_selected_graph(
-    request: &HaworthTreeRequest,
-    rings: &BTreeMap<u32, &HaworthRingNode>,
-    declared_links: &BTreeSet<RecordId>,
-) -> Result<(), HaworthError> {
-    let by_identity: BTreeMap<_, _> = request
-        .molecule
-        .bonds()
-        .iter()
-        .map(|bond| (bond.identity().clone(), bond))
-        .collect();
-    let mut atom_nodes = BTreeMap::new();
-    let mut declared_ring_bonds = BTreeSet::new();
-    for (node, ring) in rings {
-        for vertex in ring.topology.vertices() {
-            if atom_nodes.insert(vertex.atom.clone(), *node).is_some() {
-                return Err(HaworthError::UnsupportedTopology(
-                    "rings cannot share atom identities",
-                ));
-            }
-        }
-        for (index, bond_id) in ring.topology.bond_ids().iter().enumerate() {
-            let Some(bond) = by_identity.get(bond_id) else {
-                return Err(HaworthError::StaleTopology(
-                    "selected ring bond is absent from molecule snapshot",
-                ));
-            };
-            let start = &ring.topology.vertices()[index].atom;
-            let end = &ring.topology.vertices()[(index + 1) % ring.topology.vertices().len()].atom;
-            if !matches!((bond.start(), bond.end()), (VertexRef::Atom(actual_start), VertexRef::Atom(actual_end)) if (actual_start == start && actual_end == end) || (actual_start == end && actual_end == start))
-                || bond.order() != Some(BondOrder::Single)
-                || bond.aromatic() != Some(false)
-                || !declared_ring_bonds.insert(bond_id.clone())
-            {
-                return Err(HaworthError::StaleTopology(
-                    "selected ring edge does not match molecule snapshot",
-                ));
-            }
-        }
-    }
-    let mut actual_links = BTreeSet::new();
-    for bond in request.molecule.bonds() {
-        let (VertexRef::Atom(start), VertexRef::Atom(end)) = (bond.start(), bond.end()) else {
-            continue;
-        };
-        let (Some(start_node), Some(end_node)) = (atom_nodes.get(start), atom_nodes.get(end))
-        else {
-            continue;
-        };
-        if start_node == end_node {
-            if !declared_ring_bonds.contains(bond.identity()) {
-                return Err(HaworthError::StaleTopology(
-                    "molecule has an undeclared selected-ring bond",
-                ));
-            }
-            continue;
-        }
-        if bond.order() != Some(BondOrder::Single) || bond.aromatic() != Some(false) {
-            return Err(HaworthError::UnsupportedTopology(
-                "inter-ring links must be explicit non-aromatic single bonds",
-            ));
-        }
-        actual_links.insert(bond.identity().clone());
-        let declared = request
-            .links
-            .iter()
-            .find(|link| link.bond == *bond.identity())
-            .ok_or(HaworthError::StaleTopology(
-                "molecule has an undeclared inter-ring bond",
-            ))?;
-        let endpoints_match = matches!(
-            (bond.start(), bond.end()),
-            (VertexRef::Atom(a), VertexRef::Atom(b))
-                if (a == &declared.parent.atom && b == &declared.child.atom)
-                    || (a == &declared.child.atom && b == &declared.parent.atom)
-        );
-        if !endpoints_match {
-            return Err(HaworthError::StaleTopology(
-                "declared link endpoints do not match graph bond",
-            ));
-        }
-    }
-    if &actual_links != declared_links {
-        return Err(HaworthError::StaleTopology(
-            "declared links do not match complete selected graph topology",
-        ));
-    }
-    Ok(())
-}
-
-fn point_for(depiction: &HaworthDepiction, atom: &RecordId) -> Result<HaworthPoint, HaworthError> {
-    depiction
-        .coordinates()
-        .get(atom)
-        .copied()
-        .ok_or(HaworthError::StaleTopology(
-            "attachment coordinate is absent",
-        ))
-}
-
-fn assemble_fragment(
-    request: &HaworthTreeRequest,
-    rings: &BTreeMap<u32, &HaworthRingNode>,
-    placements: &BTreeMap<u32, (f64, f64)>,
-) -> Result<HaworthFragment, HaworthError> {
-    let mut coordinates = BTreeMap::new();
-    let mut ring_bonds = BTreeMap::new();
-    let mut bond_geometry = BTreeMap::new();
-    let mut ring_cycles = Vec::new();
-    let mut ring_topology = Vec::new();
-    let mut ring_edges = BTreeMap::new();
-    for (id, ring) in rings {
-        let depiction =
-            crate::haworth::placement::placed_depiction(ring, request.scale, placements[id])?;
-        for (atom, point) in depiction.coordinates() {
-            if coordinates.insert(atom.clone(), *point).is_some() {
-                return Err(HaworthError::UnsupportedTopology(
-                    "rings cannot share atom identities",
-                ));
-            }
-        }
-        for (index, bond) in ring.topology.bond_ids().iter().enumerate() {
-            let start = depiction.coordinates()[&ring.topology.vertices()[index].atom];
-            let end = depiction.coordinates()
-                [&ring.topology.vertices()[(index + 1) % ring.topology.vertices().len()].atom];
-            ring_bonds.insert(bond.clone(), depiction.bonds()[bond]);
-            bond_geometry.insert(bond.clone(), [start, end]);
-            ring_edges.insert(
-                bond.clone(),
-                [
-                    ring.topology.vertices()[index].atom.clone(),
-                    ring.topology.vertices()[(index + 1) % ring.topology.vertices().len()]
-                        .atom
-                        .clone(),
-                ],
-            );
-        }
-        ring_cycles.push(ring.topology.bond_ids().to_vec());
-        ring_topology.push(HaworthRingTopology {
-            node_id: *id,
-            ring_form: ring.topology.ring_form(),
-            oxygen_atom: ring.topology.vertices()[0].atom.clone(),
-            anomeric_atom: ring.topology.vertices()[ring.topology.vertices().len() - 1]
-                .atom
-                .clone(),
-            atoms: ring
-                .topology
-                .vertices()
-                .iter()
-                .map(|vertex| vertex.atom.clone())
-                .collect(),
-            bonds: ring.topology.bond_ids().to_vec(),
-        });
-    }
-    if !clearance_ok(&coordinates, request.scale) {
-        return Err(HaworthError::Unplaceable(
-            "nonbonded ring atoms violate the tree clearance",
-        ));
-    }
-    let mut links = BTreeMap::new();
-    let mut link_topology = BTreeMap::new();
-    let mut label_anchors = BTreeMap::new();
-    let selected_bonds: BTreeSet<_> = ring_bonds
-        .keys()
-        .chain(request.links.iter().map(|link| &link.bond))
-        .cloned()
-        .collect();
-    let source_orders = request
-        .molecule
-        .bonds()
-        .iter()
-        .enumerate()
-        .filter_map(|(index, bond)| {
-            selected_bonds
-                .contains(bond.identity())
-                .then_some((bond.identity().clone(), index as u32))
-        })
-        .collect::<BTreeMap<_, _>>();
-    if source_orders.len() != selected_bonds.len() {
-        return Err(HaworthError::StaleTopology(
-            "selected bond is absent from molecule snapshot",
-        ));
-    }
-    for link in &request.links {
-        let parent = coordinates[&link.parent.atom];
-        let child = coordinates[&link.child.atom];
-        let anchor = HaworthPoint {
-            x: (parent.x + child.x) / 2.0,
-            y: (parent.y + child.y) / 2.0,
-        };
-        if !finite(parent) || !finite(child) || !finite(anchor) {
-            return Err(HaworthError::Unplaceable(
-                "tree link geometry is not finite",
-            ));
-        }
-        links.insert(
-            link.bond.clone(),
-            HaworthLinkGeometry {
-                parent,
-                child,
-                label_anchor: anchor,
-            },
-        );
-        link_topology.insert(
-            link.bond.clone(),
-            HaworthLinkTopology {
-                parent_ring: link.parent.node_id,
-                child_ring: link.child.node_id,
-                parent_atom: link.parent.atom.clone(),
-                child_atom: link.child.atom.clone(),
-            },
-        );
-        label_anchors.insert(link.bond.clone(), anchor);
-    }
-    let bounds = fragment_bounds(&coordinates, &links)?;
-    if !crate::haworth::wire_validation::validate_fragment_topology(
-        crate::haworth::wire_validation::WireTopologyFacts {
-            coordinates: &coordinates,
-            bonds: &ring_bonds,
-            geometry: &bond_geometry,
-            cycles: &ring_cycles,
-            edges: &ring_edges,
-            rings: &ring_topology,
-            links: &links,
-            link_topology: &link_topology,
-        },
-    ) {
-        return Err(HaworthError::InvalidSpec(
-            "assembled Haworth face or geometry semantics are invalid",
-        ));
-    }
-    Ok(HaworthFragment {
-        graph_fingerprint: fingerprint(FingerprintFacts {
-            points: &coordinates,
-            bonds: &ring_bonds,
-            bond_geometry: &bond_geometry,
-            ring_cycles: &ring_cycles,
-            ring_topology: &ring_topology,
-            ring_edges: &ring_edges,
-            links: &links,
-            link_topology: &link_topology,
-            label_anchors: &label_anchors,
-            source_orders: &source_orders,
-        }),
-        coordinates,
-        ring_bonds,
-        ring_cycles,
-        ring_topology,
-        ring_edges,
-        bond_geometry,
-        links,
-        link_topology,
-        label_anchors,
-        source_orders,
-        bounds,
-    })
-}
-
-fn clearance_ok(points: &BTreeMap<RecordId, HaworthPoint>, scale: f64) -> bool {
-    let clearance_sq = (scale * CLEARANCE_FACTOR).powi(2);
-    let values: Vec<_> = points.values().copied().collect();
-    values.iter().enumerate().all(|(index, point)| {
-        values[index + 1..].iter().all(|other| {
-            let dx = point.x - other.x;
-            let dy = point.y - other.y;
-            dx.mul_add(dx, dy * dy) >= clearance_sq
-        })
-    })
-}
-
-fn fragment_bounds(
-    points: &BTreeMap<RecordId, HaworthPoint>,
-    links: &BTreeMap<RecordId, HaworthLinkGeometry>,
-) -> Result<[HaworthPoint; 2], HaworthError> {
-    let mut values: Vec<_> = points.values().copied().collect();
-    values.extend(
-        links
-            .values()
-            .flat_map(|link| [link.parent, link.child, link.label_anchor]),
-    );
-    let Some(first) = values.first().copied() else {
-        return Err(HaworthError::Unplaceable("fragment has no points"));
-    };
-    if values.iter().any(|point| !finite(*point)) {
-        return Err(HaworthError::Unplaceable(
-            "fragment contains non-finite points",
-        ));
-    }
-    let (mut min_x, mut min_y, mut max_x, mut max_y) = (first.x, first.y, first.x, first.y);
-    for point in values {
-        min_x = min_x.min(point.x);
-        min_y = min_y.min(point.y);
-        max_x = max_x.max(point.x);
-        max_y = max_y.max(point.y);
-    }
-    Ok([
-        HaworthPoint { x: min_x, y: min_y },
-        HaworthPoint { x: max_x, y: max_y },
-    ])
-}
-
-fn finite(point: HaworthPoint) -> bool {
-    point.x.is_finite() && point.y.is_finite()
-}
-
-struct FingerprintFacts<'a> {
-    points: &'a BTreeMap<RecordId, HaworthPoint>,
-    bonds: &'a BTreeMap<RecordId, BondDepiction>,
-    bond_geometry: &'a BTreeMap<RecordId, [HaworthPoint; 2]>,
-    ring_cycles: &'a [Vec<RecordId>],
-    ring_topology: &'a [HaworthRingTopology],
-    ring_edges: &'a BTreeMap<RecordId, [RecordId; 2]>,
-    links: &'a BTreeMap<RecordId, HaworthLinkGeometry>,
-    link_topology: &'a BTreeMap<RecordId, HaworthLinkTopology>,
-    label_anchors: &'a BTreeMap<RecordId, HaworthPoint>,
-    source_orders: &'a BTreeMap<RecordId, u32>,
-}
-
-fn fingerprint(facts: FingerprintFacts<'_>) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    for value in format!(
-        "{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
-        facts.points,
-        facts.bonds,
-        facts.bond_geometry,
-        facts.ring_cycles,
-        facts.ring_topology,
-        facts.ring_edges,
-        facts.links,
-        facts.link_topology,
-        facts.label_anchors,
-        facts.source_orders
-    )
-    .bytes()
-    {
-        hash ^= u64::from(value);
-        hash = hash.wrapping_mul(0x100_0000_01b3);
-    }
-    hash
+    assembly::assemble_fragment(request, &ring_map, &placements)
 }
 
 #[cfg(test)]
@@ -904,7 +481,7 @@ pub(crate) fn refresh_wire_fingerprint(value: &mut serde_json::Value) {
     let link_topology = wire.link_topology.into_iter().collect();
     let anchors = wire.label_anchors.into_iter().collect();
     let orders = wire.source_orders.into_iter().collect();
-    let fingerprint = fingerprint(FingerprintFacts {
+    let fingerprint = integrity::fingerprint(integrity::FingerprintFacts {
         points: &coordinates,
         bonds: &bonds,
         bond_geometry: &geometry,

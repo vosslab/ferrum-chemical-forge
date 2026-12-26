@@ -11,8 +11,10 @@ tree-sitter-rust  # Rust grammar for the Graphify cfg(test) prune step
 # === LOCAL DEVELOPMENT DEPENDENCIES === [ADD REPOSITORY-SPECIFIC DEPENDENCIES HERE]
 
 # Development dependencies
+defusedxml  # safe XML parsing for SVG measurement fixtures
 pytest-qt  # PySide6 Qt lifecycle fixtures used by the test suite
 lxml  # package-test XML assertions
 maturin  # build the Ferrum-Chem PyO3 native wheel
 numpy  # bounded pixel-array measurement for developer visual evidence
 opencv-python  # bounded raster ingestion and diagnostics for developer visual evidence
+resvg_py  # independent in-process SVG rasterization for reaction playback evidence

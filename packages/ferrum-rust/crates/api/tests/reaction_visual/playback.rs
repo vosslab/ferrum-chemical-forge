@@ -1,10 +1,22 @@
-use ferrum_api::reaction;
+use std::collections::BTreeMap;
+
+use ferrum_api::reaction::{self, PreparedReaction, ReactionDocument, ReactionSources};
 use resvg::tiny_skia::Pixmap;
 use serde_json::json;
 use webp_animation::Decoder;
 
 use super::pixels::{self, Pixel, Pixels};
 use super::{CANVAS, prepare};
+
+const EXAMPLE_CANVAS: (u32, u32) = (1280, 640);
+const HCL_REACTANT: &str =
+    include_str!("../../../../../../examples/reactions/structures/hcl_cleavage.cdml");
+const HCL_PRODUCT: &str =
+    include_str!("../../../../../../examples/reactions/structures/hcl_cleavage_product.cdml");
+const ASSOCIATION_REACTANT: &str =
+    include_str!("../../../../../../examples/reactions/structures/association.cdml");
+const ASSOCIATION_PRODUCT: &str =
+    include_str!("../../../../../../examples/reactions/structures/association_product.cdml");
 
 const WATER_AND_HYDROXIDE: &str = r#"
 <cdml xmlns="urn:ferrum:cdml" version="1.0">
@@ -27,6 +39,7 @@ fn decoded_proton_transfer_shows_bond_and_charge_changes_at_the_authored_boundar
         170,
         json!([{
             "duration_ms": 250,
+            "animation": {"style": "instant"},
             "edits": [
                 {"kind": "break_bond", "bond": old_bond},
                 {"kind": "form_bond", "bond": new_bond, "order": 1},
@@ -90,6 +103,270 @@ fn decoded_proton_transfer_shows_bond_and_charge_changes_at_the_authored_boundar
     assert_eq!(
         starts_at, 420,
         "250ms reaction plus 170ms of final product hold"
+    );
+}
+
+#[test]
+fn energetic_transfer_exposes_split_and_growing_bonds_only_around_its_commit() {
+    let old_bond = json!({"a": "water/donor", "b": "water/proton"});
+    let new_bond = json!({"a": "water/proton", "b": "hydroxide/acceptor"});
+    let plan = prepare(
+        WATER_AND_HYDROXIDE,
+        100,
+        json!([{
+            "duration_ms": 400,
+            "animation": {"style": "energetic", "intensity": 1.0, "commit_ms": 200},
+            "edits": [
+                {"kind": "break_bond", "bond": old_bond},
+                {"kind": "form_bond", "bond": new_bond, "order": 1},
+                {"kind": "set_charge", "atom": "water/donor", "charge": -1},
+                {"kind": "set_charge", "atom": "hydroxide/acceptor", "charge": 0}
+            ]
+        }]),
+    );
+
+    let breaking = reaction::sample_reaction(&plan, 100).expect("sample split bond");
+    assert!(
+        breaking
+            .bonds
+            .iter()
+            .any(|bond| bond.bond.a.0 == "water/donor" || bond.bond.b.0 == "water/donor")
+    );
+    let split = breaking
+        .transitions
+        .iter()
+        .find(|transition| transition.from_order == 1 && transition.to_order == 0)
+        .expect("breaking bond has transient visual geometry");
+    assert!(split.progress > 0.0 && split.progress < 1.0);
+    let split_svg = reaction::render_reaction_svg(&breaking).expect("render split bond");
+    let split_raster = pixels::decode_svg(&split_svg, CANVAS, 1);
+    let split_pixels = Pixels::new(split_raster.data(), CANVAS);
+    assert!(
+        split_pixels.count(125..150, 151..160, pixels::is_dark) > 0,
+        "the donor-side stroke remains attached during the split"
+    );
+    assert!(
+        split_pixels.count(175..225, 151..160, pixels::is_dark) == 0,
+        "the bond center opens before the chemical graph commits"
+    );
+
+    let forming = reaction::sample_reaction(&plan, 260).expect("sample growing bond");
+    assert!(forming.bonds.iter().any(|bond| {
+        (bond.bond.a.0 == "water/proton" && bond.bond.b.0 == "hydroxide/acceptor")
+            || (bond.bond.b.0 == "water/proton" && bond.bond.a.0 == "hydroxide/acceptor")
+    }));
+    let growing = forming
+        .transitions
+        .iter()
+        .find(|transition| transition.from_order == 0 && transition.to_order == 1)
+        .expect("forming bond has transient visual geometry");
+    assert!(growing.progress > 0.0 && growing.progress < 1.0);
+    let forming_svg = reaction::render_reaction_svg(&forming).expect("render growing bond");
+    let forming_raster = pixels::decode_svg(&forming_svg, CANVAS, 1);
+    let forming_pixels = Pixels::new(forming_raster.data(), CANVAS);
+    assert!(
+        forming_pixels.count(274..283, 151..160, pixels::is_dark) > 0
+            && forming_pixels.count(415..423, 151..160, pixels::is_dark) > 0,
+        "the forming stroke grows from both clipped glyph endpoints"
+    );
+    assert_eq!(
+        forming_pixels.count(300..390, 151..160, pixels::is_dark),
+        0,
+        "the forming-bond center remains open until the stroke reaches it"
+    );
+    let committed = reaction::sample_reaction(&plan, 200).expect("sample commit");
+    assert_eq!(
+        committed
+            .atoms
+            .iter()
+            .find(|atom| atom.id.0 == "water/donor")
+            .expect("donor remains present")
+            .charge,
+        -1
+    );
+    assert_eq!(
+        committed
+            .atoms
+            .iter()
+            .find(|atom| atom.id.0 == "hydroxide/acceptor")
+            .expect("acceptor remains present")
+            .charge,
+        0
+    );
+    assert!(committed.highlights.is_empty() && committed.arrows.is_empty());
+}
+
+#[test]
+fn real_examples_keep_two_clipped_strokes_visible_adjacent_to_the_commit() {
+    let hcl = external_example_plan(
+        "hcl_cleavage.cdml",
+        [
+            ("hcl_cleavage.cdml", HCL_REACTANT),
+            ("hcl_cleavage_product.cdml", HCL_PRODUCT),
+        ],
+        json!({
+            "duration_ms": 1500,
+            "to": {"cdml_file": "hcl_cleavage_product.cdml"},
+            "animation": {"style": "energetic", "intensity": 1.0, "commit_ms": 750}
+        }),
+    );
+    assert!(
+        hcl.sample_times_ms().contains(&720),
+        "the retained 25 fps playback frame must sample the pre-commit split"
+    );
+    let breaking = reaction::sample_reaction(&hcl, 720).expect("sample H-Cl split");
+    assert_visible_clipped_halves(&breaking, EXAMPLE_CANVAS, "H-Cl split at 720 ms");
+
+    let association = external_example_plan(
+        "association.cdml",
+        [
+            ("association.cdml", ASSOCIATION_REACTANT),
+            ("association_product.cdml", ASSOCIATION_PRODUCT),
+        ],
+        json!({
+            "duration_ms": 1500,
+            "to": {"cdml_file": "association_product.cdml"},
+            "atom_map": {
+                "ammonia/nitrogen": "ammonia/nitrogen",
+                "proton/hydrogen": "ammonia/hydrogen"
+            },
+            "animation": {"style": "energetic", "intensity": 0.9, "commit_ms": 750}
+        }),
+    );
+    assert!(
+        association.sample_times_ms().contains(&760),
+        "the retained 25 fps playback frame must sample the post-commit growth"
+    );
+    let forming = reaction::sample_reaction(&association, 760).expect("sample N-H growth");
+    assert_visible_clipped_halves(&forming, EXAMPLE_CANVAS, "N-H growth at 760 ms");
+}
+
+fn external_example_plan(
+    initial: &str,
+    sources: [(&str, &str); 2],
+    step: serde_json::Value,
+) -> PreparedReaction {
+    let sources = sources
+        .into_iter()
+        .map(|(name, source)| (name.to_owned(), source.to_owned()))
+        .collect::<BTreeMap<_, _>>();
+    let document: ReactionDocument = serde_json::from_value(json!({
+        "schema": "ferrum-reaction-v2",
+        "initial": {"cdml_file": initial},
+        "canvas": {
+            "width": EXAMPLE_CANVAS.0,
+            "height": EXAMPLE_CANVAS.1,
+            "background": "#ffffff"
+        },
+        "timing": {"fps": 25, "end_hold_ms": 900},
+        "steps": [step]
+    }))
+    .expect("real example fixture decodes");
+    reaction::prepare_reaction(document, &ReactionSources::new(&sources))
+        .expect("real example fixture prepares")
+}
+
+fn assert_visible_clipped_halves(
+    frame: &reaction::ReactionFrame,
+    canvas: (u32, u32),
+    description: &str,
+) {
+    let transition = frame
+        .transitions
+        .first()
+        .expect("active reaction frame has exactly one visible transition");
+    assert!(
+        transition.progress > 0.0 && transition.progress < 1.0,
+        "{description} has a positive, incomplete visual transition"
+    );
+
+    let split_svg = reaction::render_reaction_svg(frame).expect("render transition SVG");
+    let mut full_frame = frame.clone();
+    full_frame.transitions.clear();
+    let full_svg = reaction::render_reaction_svg(&full_frame).expect("render full bond SVG");
+    let split = source_order_zero_lines(&split_svg);
+    let full = source_order_zero_lines(&full_svg);
+    assert_eq!(full.len(), 1, "{description} has one full native bond line");
+    assert_eq!(
+        split.len(),
+        2,
+        "{description} keeps two nonzero glyph-facing transition halves"
+    );
+    let [
+        (left_start, left_end, left_y),
+        (right_start, right_end, right_y),
+    ] = split.as_slice()
+    else {
+        unreachable!("the length assertion above establishes two split lines")
+    };
+    let [(full_start, full_end, full_y)] = full.as_slice() else {
+        unreachable!("the length assertion above establishes one full line")
+    };
+    assert_close(*left_start, *full_start, description);
+    assert_close(*right_end, *full_end, description);
+    assert_close(*left_y, *full_y, description);
+    assert_close(*right_y, *full_y, description);
+    assert!(
+        left_end < right_start,
+        "{description} retains an open center between the two halves"
+    );
+    assert!(
+        left_end - left_start >= 4.5 && right_end - right_start >= 4.5,
+        "{description} retains resolvable halves instead of dot-length fragments"
+    );
+
+    let raster = pixels::decode_svg(&split_svg, canvas, 1);
+    let pixels = Pixels::new(raster.data(), canvas);
+    let center_start = left_end.ceil() as u32;
+    let center_end = right_start.floor() as u32;
+    let line_y = full_y.round() as u32;
+    assert_eq!(
+        pixels.count(
+            center_start..center_end,
+            line_y.saturating_sub(1)..line_y + 2,
+            pixels::is_dark
+        ),
+        0,
+        "{description} has no raster bridge through its open center"
+    );
+}
+
+fn source_order_zero_lines(svg: &[u8]) -> Vec<(f64, f64, f64)> {
+    let svg = std::str::from_utf8(svg).expect("reaction SVG is UTF-8");
+    let (_, after_start) = svg
+        .split_once("data-ferrum-source-order=\"0\"")
+        .expect("reaction SVG retains the first bond batch");
+    let batch = after_start
+        .split_once("data-ferrum-source-order=\"")
+        .map_or(after_start, |(batch, _)| batch);
+    batch
+        .split("<line ")
+        .skip(1)
+        .map(|line| {
+            (
+                svg_number(line, "x1"),
+                svg_number(line, "x2"),
+                svg_number(line, "y1"),
+            )
+        })
+        .collect()
+}
+
+fn svg_number(element: &str, name: &str) -> f64 {
+    let marker = format!("{name}=\"");
+    let (_, value) = element
+        .split_once(&marker)
+        .expect("SVG line carries required geometry");
+    let (value, _) = value
+        .split_once('"')
+        .expect("SVG line closes the attribute");
+    value.parse().expect("SVG geometry is finite")
+}
+
+fn assert_close(actual: f64, expected: f64, description: &str) {
+    assert!(
+        (actual - expected).abs() <= 0.001,
+        "{description} changed a native clipped endpoint: {actual} versus {expected}"
     );
 }
 

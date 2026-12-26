@@ -2,7 +2,7 @@ use std::io::Cursor;
 use std::num::NonZeroU32;
 
 use crate::{
-    AtomMarkRenderKind, BondRenderOpV1, PngBackgroundV1, PngPixelSizeV1, PositiveFinite,
+    AtomMarkRenderKind, BondRenderOpV1, LineOp, PngBackgroundV1, PngPixelSizeV1, PositiveFinite,
     RenderBatchContentV4, local_png_render_request_v1, render_document_plan_to_png_v1,
     render_document_plan_to_svg_v1,
 };
@@ -60,6 +60,7 @@ fn scene() -> ReactionScene {
             first: "one/oxygen".to_owned(),
             second: "one/carbon".to_owned(),
             order: 2,
+            transition: None,
         }],
         highlights: vec![
             ReactionSceneHighlight::Atom {
@@ -259,4 +260,322 @@ fn infeasible_arrows_and_canvas_extents_return_typed_diagnostics() {
             height: 640
         })
     ));
+}
+
+fn scene_bond_lines(scene: &ReactionScene) -> Vec<LineOp> {
+    let plan = render_reaction_scene(scene).expect("renderable transition scene");
+    let molecule = plan
+        .outcomes()
+        .iter()
+        .find_map(|outcome| {
+            let DocumentRenderOutcomeV1::Root(root) = outcome else {
+                return None;
+            };
+            let DocumentRenderContentV1::Molecule(molecule) = root.content() else {
+                return None;
+            };
+            Some(molecule)
+        })
+        .expect("expected molecule content");
+    let Some(bond) = molecule.batches().iter().find_map(|batch| {
+        let RenderBatchContentV4::Bond(bond) = batch.content() else {
+            return None;
+        };
+        Some(bond)
+    }) else {
+        return Vec::new();
+    };
+    bond.operations()
+        .iter()
+        .map(|operation| match operation {
+            BondRenderOpV1::Line(line) => line.clone(),
+            _ => panic!("animated normal bond must issue only lines"),
+        })
+        .collect()
+}
+
+fn curved_glyph_scene() -> ReactionScene {
+    let mut scene = scene();
+    scene.highlights.clear();
+    scene.arrows.clear();
+    scene.atoms[0].explicit_hydrogens = 0;
+    scene.atoms[1] = atom("two/oxygen", "O", point(270.0, 240.0));
+    scene.bonds[0].second = "two/oxygen".to_owned();
+    scene
+}
+
+fn line_length(line: &LineOp) -> f64 {
+    point_distance(line.start(), line.end())
+}
+
+fn point_distance(first: RenderPoint, second: RenderPoint) -> f64 {
+    (first.x() - second.x()).hypot(first.y() - second.y())
+}
+
+fn assert_native_terminal_range(lines: &[LineOp]) {
+    for line in lines {
+        assert!(
+            line_length(line) >= line.width().get() * 2.5,
+            "partial fragments must retain a readable attached terminal"
+        );
+        assert!(
+            line.start().x() > 160.0 && line.end().x() < 270.0,
+            "every visible terminal must remain inside the native O-glyph clipping corridor"
+        );
+    }
+}
+
+#[test]
+fn split_and_growing_bonds_keep_the_native_glyph_endpoints() {
+    let mut scene = scene();
+    scene.highlights.clear();
+    scene.arrows.clear();
+    scene.bonds[0].order = 1;
+    let full = scene_bond_lines(&scene);
+
+    scene.bonds[0].transition = Some(ReactionBondTransition {
+        from_order: 1,
+        to_order: 0,
+        progress: 0.5,
+    });
+    let split = scene_bond_lines(&scene);
+    assert_eq!(split.len(), 2);
+    assert_eq!(split[0].start(), full[0].start());
+    assert_eq!(split[1].end(), full[0].end());
+    assert!(split[0].end().x() < split[1].start().x());
+
+    scene.bonds[0].transition = Some(ReactionBondTransition {
+        from_order: 0,
+        to_order: 1,
+        progress: 0.5,
+    });
+    let growing = scene_bond_lines(&scene);
+    assert_eq!(growing.len(), 2);
+    assert_eq!(growing[0].start(), full[0].start());
+    assert_eq!(growing[1].end(), full[0].end());
+}
+
+#[test]
+fn positive_split_and_growing_strokes_keep_two_readable_native_tips() {
+    let mut scene = curved_glyph_scene();
+    scene.bonds[0].order = 1;
+    let full = scene_bond_lines(&scene);
+
+    for &(from_order, to_order) in &[(1, 0), (0, 1)] {
+        for progress in [0.000_001, 0.01, 0.5, 0.99, 0.999_999] {
+            scene.bonds[0].transition = Some(ReactionBondTransition {
+                from_order,
+                to_order,
+                progress,
+            });
+            let halves = scene_bond_lines(&scene);
+            assert_eq!(halves.len(), 2, "positive transition at {progress}");
+            assert_eq!(halves[0].start(), full[0].start());
+            assert_eq!(halves[1].end(), full[0].end());
+            assert!(
+                line_length(&halves[0]) >= halves[0].width().get() * 2.5,
+                "left terminal must remain readable at {progress}",
+            );
+            assert!(
+                line_length(&halves[1]) >= halves[1].width().get() * 2.5,
+                "right terminal must remain readable at {progress}",
+            );
+            assert!(
+                point_distance(halves[0].end(), halves[1].start()) >= halves[0].width().get(),
+                "center gap must stay open at {progress}",
+            );
+        }
+    }
+}
+
+#[test]
+fn order_transition_lanes_are_symmetric_and_native_at_endpoints() {
+    let mut scene = scene();
+    scene.highlights.clear();
+    scene.arrows.clear();
+    scene.bonds[0].order = 1;
+    let single = scene_bond_lines(&scene);
+
+    for &(from, to) in &[(1, 2), (2, 1)] {
+        scene.bonds[0].transition = Some(ReactionBondTransition {
+            from_order: from,
+            to_order: to,
+            progress: 0.5,
+        });
+        let double_midpoint = scene_bond_lines(&scene);
+        assert_eq!(double_midpoint.len(), 2);
+        assert!(double_midpoint[0].start().y() < double_midpoint[1].start().y());
+    }
+    scene.bonds[0].transition = Some(ReactionBondTransition {
+        from_order: 1,
+        to_order: 2,
+        progress: 0.0,
+    });
+    assert_eq!(scene_bond_lines(&scene), single);
+
+    for &(from, to) in &[(2, 3), (3, 2)] {
+        scene.bonds[0].transition = Some(ReactionBondTransition {
+            from_order: from,
+            to_order: to,
+            progress: 0.5,
+        });
+        let lines = scene_bond_lines(&scene);
+        assert!(lines.len() >= 2);
+        for line in lines {
+            assert!(line.start().x() > 160.0);
+            assert!(line.end().x() < 270.0);
+        }
+        for &(progress, order) in &[(0.0, from), (1.0, to)] {
+            scene.bonds[0]
+                .transition
+                .as_mut()
+                .expect("transition")
+                .progress = progress;
+            let animated = scene_bond_lines(&scene);
+            let mut endpoint_scene = scene.clone();
+            endpoint_scene.bonds[0].order = order;
+            endpoint_scene.bonds[0].transition = None;
+            assert_eq!(animated, scene_bond_lines(&endpoint_scene));
+        }
+    }
+}
+
+#[test]
+fn dense_transition_sweep_keeps_curved_glyph_tips_clipped_and_lanes_symmetric() {
+    for &(from, to) in &[
+        (0, 1),
+        (1, 0),
+        (1, 2),
+        (2, 1),
+        (1, 3),
+        (3, 1),
+        (2, 3),
+        (3, 2),
+    ] {
+        let mut animated = curved_glyph_scene();
+        animated.bonds[0].order = from.max(to);
+
+        for sample in 0..=100 {
+            let progress = f64::from(sample) / 100.0;
+            animated.bonds[0].transition = Some(ReactionBondTransition {
+                from_order: from,
+                to_order: to,
+                progress,
+            });
+            let lines = scene_bond_lines(&animated);
+
+            if sample == 0 || sample == 100 {
+                let endpoint_order = if sample == 0 { from } else { to };
+                if endpoint_order == 0 {
+                    assert!(lines.is_empty(), "an absent endpoint must emit no bond ink");
+                    continue;
+                }
+                let mut endpoint = animated.clone();
+                endpoint.bonds[0].order = endpoint_order;
+                endpoint.bonds[0].transition = None;
+                assert_eq!(lines, scene_bond_lines(&endpoint));
+                continue;
+            }
+
+            assert_native_terminal_range(&lines);
+            if from == 0 || to == 0 {
+                assert_eq!(lines.len() % 2, 0, "each partial lane must have two halves");
+                let (pairs, []) = lines.as_chunks::<2>() else {
+                    panic!("each partial lane must contain exactly two halves");
+                };
+                for halves in pairs {
+                    assert!(
+                        halves[0].end().x() < halves[1].start().x(),
+                        "split halves must keep an intentional center gap"
+                    );
+                }
+                continue;
+            }
+
+            let mut lane_y = lines
+                .iter()
+                .map(|line| line.start().y())
+                .collect::<Vec<_>>();
+            lane_y.sort_by(f64::total_cmp);
+            let center_lanes = lane_y
+                .iter()
+                .filter(|lane| (**lane - 240.0).abs() < 0.000_001)
+                .count();
+            assert!(
+                lane_y
+                    .first()
+                    .zip(lane_y.last())
+                    .is_some_and(|(low, high)| { (*low + *high - 480.0).abs() < 0.000_001 }),
+                "outer lanes must stay symmetric around the bond axis"
+            );
+            if from == 1 && to == 2 || from == 2 && to == 1 {
+                assert_eq!(lines.len(), 2);
+                assert_eq!(center_lanes, 0);
+            } else {
+                assert!(
+                    center_lanes == 0 || center_lanes >= 2,
+                    "the native center lane is either omitted while shorter than a stroke or has both halves"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn order_transition_parallel_lanes_reveal_continuously_in_both_directions() {
+    let mut scene = curved_glyph_scene();
+    scene.bonds[0].order = 2;
+
+    let mut separation = |from_order, to_order, progress| {
+        scene.bonds[0].transition = Some(ReactionBondTransition {
+            from_order,
+            to_order,
+            progress,
+        });
+        let lines = scene_bond_lines(&scene);
+        let mut lane_positions = lines
+            .iter()
+            .map(|line| line.start().y())
+            .collect::<Vec<_>>();
+        lane_positions.sort_by(f64::total_cmp);
+        lane_positions
+            .last()
+            .expect("reaction order transition has a top lane")
+            - lane_positions
+                .first()
+                .expect("reaction order transition has a bottom lane")
+    };
+
+    for &(from_order, to_order, increasing) in &[(1, 2, true), (2, 1, false)] {
+        let near_start = separation(from_order, to_order, 0.000_001);
+        let middle = separation(from_order, to_order, 0.5);
+        let near_end = separation(from_order, to_order, 0.999_999);
+        if increasing {
+            assert!(
+                near_start < middle && middle < near_end,
+                "{from_order}->{to_order} must reveal its parallel lanes continuously"
+            );
+        } else {
+            assert!(
+                near_start > middle && middle > near_end,
+                "{from_order}->{to_order} must merge its parallel lanes continuously"
+            );
+        }
+    }
+}
+
+#[test]
+fn hydrogen_layout_survives_an_omitted_finished_bond_batch() {
+    let mut scene = scene();
+    scene.highlights.clear();
+    scene.arrows.clear();
+    scene.bonds[0].order = 1;
+    scene.bonds[0].transition = Some(ReactionBondTransition {
+        from_order: 1,
+        to_order: 0,
+        progress: 1.0,
+    });
+    let sides = reaction_hydrogen_sides(&scene).expect("hydrogen label remains measurable");
+    assert!(!sides["one/oxygen"].is_empty());
+    render_reaction_scene(&scene).expect("bond-free terminal scene remains renderable");
 }

@@ -26,7 +26,11 @@ def _window_with_selected_root(
 		) -> tuple[object, object, str]:
 	"""Return one real window whose current selection belongs to one direct root."""
 	window = ferrum_qt.ferrum.main_window.FerrumNativeMainWindow()
-	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(_CDML, "diagnostics.cdml", ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
+	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
+		_CDML,
+		"diagnostics.cdml",
+		ferrum_qt.themes.theme_loader.get_document_display_palette("light"),
+	)
 	window._register_native_tab(tab, activate=True)
 	molecule = tab.current_document_observation().projection.molecules[0]
 	tab.select_atom(molecule.atoms[0].document_object_id)

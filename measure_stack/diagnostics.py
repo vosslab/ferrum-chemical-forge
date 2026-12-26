@@ -69,7 +69,14 @@ def write_diagnostics(scene: SceneLayers, report: Mapping[str, object], output: 
         failures[bond.footprint_mask] = (0, 0, 220) if bond.bond_id in failed_ids else (0, 140, 0)
         declared |= bond.footprint_mask
     unexplained[scene.composite & ~declared] = (0, 0, 255)
-    panels = (("composite", composite), ("target cores", cores), ("full labels", labels), ("bond footprints", bonds), ("unexplained foreground", unexplained), ("violations", failures))
+    panels = (
+        ("composite", composite),
+        ("target cores", cores),
+        ("full labels", labels),
+        ("bond footprints", bonds),
+        ("unexplained foreground", unexplained),
+        ("violations", failures),
+    )
     rendered: list[numpy.ndarray] = []
     for title, image in panels:
         panel = image.copy()
@@ -81,6 +88,9 @@ def write_diagnostics(scene: SceneLayers, report: Mapping[str, object], output: 
     # ``violations()`` emits an explicit ``measurement is nonfinite`` category
     # before this serializer converts an unrepresentable raw numeric value to
     # null.  The report stays strict JSON while retaining the failure signal.
-    metrics.write_text(json.dumps(_json_safe(report), sort_keys=True, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    metrics.write_text(
+        json.dumps(_json_safe(report), sort_keys=True, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
     if not metrics.is_file() or metrics.stat().st_size == 0:
         raise OSError("could not write measurement JSON")

@@ -6,18 +6,17 @@
 
 use super::{
     AuthoringCapabilityIssuerV1, DocumentSession, DocumentSessionError, RendererAdmittedPending,
-    RevisionState, SessionDocumentObservationV1, SessionOperation, SessionOperationError,
-    SessionOperationResultV1,
+    RevisionState, SessionDocumentObservationV1, SessionOperation, SessionOperationResultV1,
 };
 use crate::{
-    AuthoringCapabilityAccessErrorV1, AuthoringCapabilityClaimV1, AuthoringCapabilityV1,
-    IndexedDocument,
-    session_operation::{
-        Candidate, CatalogMoleculePlacementOutcomeV1, CreatedPresentationRootKindV1,
-        CreatedPresentationRootOutcomeV1, DirectBondOperationOutcomeV1, SessionOperationOutcomeV1,
-        SessionOperationV1,
-    },
+    AuthoringCapabilityClaimV1, AuthoringCapabilityV1,
+    session_operation::CreatedPresentationRootKindV1,
 };
+
+#[cfg(test)]
+use super::SessionOperationError;
+#[cfg(test)]
+use crate::session_operation::{Candidate, SessionOperationOutcomeV1};
 
 use super::ProvisionalToken;
 

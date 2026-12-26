@@ -1,5 +1,10 @@
 # Plan: Ferrum Rust reaction animation
 
+> Superseded by [ferrum_reaction_choreography.md](ferrum_reaction_choreography.md),
+> which defines the implemented V2 external-CDML and optional-SMILES reaction
+> animation contract. Its completion record is
+> [ferrum_reaction_choreography_progress.md](ferrum_reaction_choreography_progress.md).
+
 ## Context
 
 Ferrum already owns CDML documents, projection, font verification, and native static rendering.

@@ -1,0 +1,7 @@
+{
+  "schema": "ferrum-reaction-v2",
+  "initial": {"smiles": "[CH3:1][OH:2]"},
+  "canvas": {"width": 640, "height": 360, "background": "#ffffff"},
+  "timing": {"fps": 30, "end_hold_ms": 600},
+  "steps": [{"duration_ms": 1200, "animation": {"style": "smooth", "intensity": 0.0}, "motions": [{"kind": "translate_group", "atoms": ["smiles/1", "smiles/2"], "by": {"x": 140, "y": -30}, "control": {"x": 70, "y": -80}}]}]
+}

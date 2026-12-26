@@ -142,12 +142,18 @@ class FerrumNativeHaworthToolMixin:
 			name = "beta" if beta.isChecked() else "alpha"
 			form_name = "glucofuranose" if furanose.isChecked() else "glucopyranose"
 			summary.setText(f"{name}-D-{form_name}")
-		for control in (pyranose, furanose, alpha, beta): control.toggled.connect(update_summary)
-		update_summary(); layout.addWidget(summary)
+		for control in (pyranose, furanose, alpha, beta):
+			control.toggled.connect(update_summary)
+		update_summary()
+		layout.addWidget(summary)
 		buttons = PySide6.QtWidgets.QDialogButtonBox(
-			PySide6.QtWidgets.QDialogButtonBox.StandardButton.Ok | PySide6.QtWidgets.QDialogButtonBox.StandardButton.Cancel, dialog,
+			PySide6.QtWidgets.QDialogButtonBox.StandardButton.Ok
+			| PySide6.QtWidgets.QDialogButtonBox.StandardButton.Cancel,
+			dialog,
 		)
-		buttons.accepted.connect(dialog.accept); buttons.rejected.connect(dialog.reject); layout.addWidget(buttons)
+		buttons.accepted.connect(dialog.accept)
+		buttons.rejected.connect(dialog.reject)
+		layout.addWidget(buttons)
 		finalize_dialog_accessibility(dialog)
 		dialog.finished.connect(
 			lambda result: self._finish_haworth_choice(
@@ -178,16 +184,33 @@ class FerrumNativeHaworthToolMixin:
 	def eventFilter(self, watched: object, event: PySide6.QtCore.QEvent) -> bool:
 		intent = self._haworth_intent
 		if intent is not None and watched is intent.viewport:
-			if event.type() == PySide6.QtCore.QEvent.Type.KeyPress and event.key() == PySide6.QtCore.Qt.Key.Key_Escape:
-				self._cancel_haworth_intent(); return True
-			if event.type() == PySide6.QtCore.QEvent.Type.MouseButtonPress and event.button() == PySide6.QtCore.Qt.MouseButton.LeftButton:
-				self._place_haworth(intent, event); return True
+			if (
+				event.type() == PySide6.QtCore.QEvent.Type.KeyPress
+				and event.key() == PySide6.QtCore.Qt.Key.Key_Escape
+			):
+				self._cancel_haworth_intent()
+				return True
+			if (
+				event.type() == PySide6.QtCore.QEvent.Type.MouseButtonPress
+				and event.button() == PySide6.QtCore.Qt.MouseButton.LeftButton
+			):
+				self._place_haworth(intent, event)
+				return True
 		return super().eventFilter(watched, event)
 
 	def _place_haworth(self, intent: _HaworthIntent, event: PySide6.QtGui.QMouseEvent) -> None:
-		if self._haworth_intent is not intent or intent.tab.current_snapshot.revision != intent.revision or intent.tab.current_snapshot.digest != intent.digest:
-			self._cancel_haworth_intent(); self._show_edit_refusal(self._unavailable_edit_refusal("The document changed; choose the Haworth drawing again.")); return
-		point = event.position().toPoint(); raw = intent.tab.view.mapToScene(point)
+		if (
+				self._haworth_intent is not intent
+				or intent.tab.current_snapshot.revision != intent.revision
+				or intent.tab.current_snapshot.digest != intent.digest
+		):
+			self._cancel_haworth_intent()
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				"The document changed; choose the Haworth drawing again.",
+			))
+			return
+		point = event.position().toPoint()
+		raw = intent.tab.view.mapToScene(point)
 		anchor = intent.tab.view.snap_authored_scene_point(raw)
 		if (
 			intent.tab.durable_structure_at_viewport_point(point) is not None
@@ -196,7 +219,10 @@ class FerrumNativeHaworthToolMixin:
 			) is not None
 			or _projected_structure_occupies_haworth_location(intent.tab, point, anchor)
 		):
-			self.statusBar().showMessage(self.tr("Choose an empty page location to insert a separate Haworth drawing."), 5000); return
+			self.statusBar().showMessage(self.tr(
+				"Choose an empty page location to insert a separate Haworth drawing.",
+			), 5000)
+			return
 		try:
 			request = intent.tab.resolve_standalone_haworth_transition(
 				intent.recipe, float(anchor.x()), float(anchor.y()),

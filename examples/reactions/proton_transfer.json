@@ -1,6 +1,5 @@
 {
-  "schema": "ferrum-reaction-v1",
-  "document": "<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.07\">\n  <molecule id=\"methoxide\">\n    <atom id=\"methyl\" name=\"C\" explicit_hydrogens=\"3\"><point x=\"350\" y=\"315\"/></atom>\n    <atom id=\"alkoxide_oxygen\" name=\"O\" explicit_hydrogens=\"0\" charge=\"-1\"><point x=\"476\" y=\"315\"/></atom>\n    <bond id=\"methoxide_b1\" start=\"methyl\" end=\"alkoxide_oxygen\" type=\"n1\"/>\n  </molecule>\n  <molecule id=\"hydronium\">\n    <atom id=\"oxygen\" name=\"O\" explicit_hydrogens=\"2\" charge=\"1\"><point x=\"806\" y=\"315\"/></atom>\n    <atom id=\"transferred_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"684\" y=\"315\"/></atom>\n    <bond id=\"hydronium_b1\" start=\"oxygen\" end=\"transferred_hydrogen\" type=\"n1\"/>\n  </molecule>\n</cdml>",
+  "schema": "ferrum-reaction-v2",
   "canvas": {
     "width": 1280,
     "height": 640,
@@ -96,7 +95,12 @@
           "atom": "methoxide/alkoxide_oxygen",
           "charge": 0
         }
-      ]
+      ],
+      "animation": {
+        "style": "energetic",
+        "intensity": 0.8,
+        "commit_ms": 560
+      }
     },
     {
       "duration_ms": 1320,
@@ -142,5 +146,8 @@
         }
       ]
     }
-  ]
+  ],
+  "initial": {
+    "cdml_file": "structures/proton_transfer.cdml"
+  }
 }

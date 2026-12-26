@@ -26,9 +26,25 @@ use super::dto::*;
 use super::runtime::{ChemistryRuntimeErrorV1, ChemistryRuntimeV1, NoChemistryRuntimeV1};
 #[cfg(test)]
 use super::schema::generated_operation_protocol_schema_v1;
+use crate::reaction::{ReactionError, ReactionResolver};
 use crate::{
     PresentationVectorGestureCategoryV1, PresentationVectorKindV1, RenderInteractionSessionV1,
 };
+
+/// Source resolver used by the portable executor.
+///
+/// Reaction animation files are intentionally outside protocol JSON. Embedders
+/// that own a source package use [`execute_operation_with_reaction_resolver_v2`]
+/// to provide a resolver.
+struct UnavailableReactionResolverV2;
+
+impl ReactionResolver for UnavailableReactionResolverV2 {
+    fn resolve_cdml(&self, name: &str) -> Result<String, ReactionError> {
+        Err(ReactionError::Invalid(format!(
+            "reaction CDML source {name:?} requires an out-of-band source resolver"
+        )))
+    }
+}
 
 #[path = "document_molecule_export_v1.rs"]
 mod document_molecule_export_v1;
@@ -79,6 +95,29 @@ pub fn execute_operation_v1(
     execute_operation_with_runtime_v1(request_json, &NoChemistryRuntimeV1)
 }
 
+/// Execute one JSON operation with caller-owned animation source resolution.
+///
+/// The resolver stays outside the JSON protocol. It may load a relative CDML
+/// asset from a local package or return caller-owned source text from memory.
+/// Inline SMILES still requires the supplied chemistry runtime.
+///
+/// # Errors
+///
+/// Returns [`OperationProtocolInputErrorV1`] when JSON transport admission
+/// fails. Admitted operation failures are returned in a typed envelope.
+pub fn execute_operation_with_reaction_resolver_v2<R: ChemistryRuntimeV1>(
+    request_json: &str,
+    runtime: &R,
+    resolver: &dyn ReactionResolver,
+) -> Result<OperationProtocolEnvelopeV1, OperationProtocolInputErrorV1> {
+    execute_operation_with_runtime_and_shared_response_budget_v1(
+        request_json,
+        runtime,
+        resolver,
+        OPERATION_PROTOCOL_RESPONSE_UTF8_BYTES_V1,
+    )
+}
+
 /// Execute one request-owned JSON operation with an out-of-band chemistry capability.
 ///
 /// The protocol stays portable because the capability and any adapter location
@@ -93,6 +132,7 @@ pub(crate) fn execute_operation_with_runtime_v1<R: ChemistryRuntimeV1>(
     execute_operation_with_runtime_and_shared_response_budget_v1(
         request_json,
         runtime,
+        &UnavailableReactionResolverV2,
         OPERATION_PROTOCOL_RESPONSE_UTF8_BYTES_V1,
     )
 }
@@ -108,6 +148,7 @@ pub(crate) fn execute_operation_with_runtime_and_smarts_response_limit_for_test<
     execute_operation_with_runtime_and_shared_response_budget_v1(
         request_json,
         runtime,
+        &UnavailableReactionResolverV2,
         response_limit,
     )
 }
@@ -115,6 +156,7 @@ pub(crate) fn execute_operation_with_runtime_and_smarts_response_limit_for_test<
 fn execute_operation_with_runtime_and_shared_response_budget_v1<R: ChemistryRuntimeV1>(
     request_json: &str,
     runtime: &R,
+    resolver: &dyn ReactionResolver,
     shared_response_budget: usize,
 ) -> Result<OperationProtocolEnvelopeV1, OperationProtocolInputErrorV1> {
     let request = match admit_operation_request_v1(request_json)? {
@@ -125,6 +167,7 @@ fn execute_operation_with_runtime_and_shared_response_budget_v1<R: ChemistryRunt
         execute_admitted_operation_with_runtime_and_shared_response_budget_v1(
             request,
             runtime,
+            resolver,
             shared_response_budget,
         ),
     )
@@ -142,6 +185,7 @@ pub(crate) fn execute_admitted_operation_v1(
     execute_admitted_operation_with_runtime_and_shared_response_budget_v1(
         request,
         &NoChemistryRuntimeV1,
+        &UnavailableReactionResolverV2,
         OPERATION_PROTOCOL_RESPONSE_UTF8_BYTES_V1,
     )
 }
@@ -149,10 +193,12 @@ pub(crate) fn execute_admitted_operation_v1(
 fn execute_admitted_operation_with_runtime_and_shared_response_budget_v1<R: ChemistryRuntimeV1>(
     request: OperationProtocolRequestV1,
     runtime: &R,
+    resolver: &dyn ReactionResolver,
     shared_response_budget: usize,
 ) -> OperationProtocolEnvelopeV1 {
     let operation_kind = request.operation.kind();
-    let envelope = execute_admitted_operation(request.request_id, request.operation, runtime);
+    let envelope =
+        execute_admitted_operation(request.request_id, request.operation, runtime, resolver);
     admit_shared_response_budget_v1(envelope, operation_kind, shared_response_budget)
 }
 
@@ -229,6 +275,7 @@ fn execute_admitted_operation<R: ChemistryRuntimeV1>(
     request_id: String,
     operation: OperationProtocolOperationV1,
     runtime: &R,
+    resolver: &dyn ReactionResolver,
 ) -> OperationProtocolEnvelopeV1 {
     let kind = operation.kind();
     let result = match operation {
@@ -286,10 +333,10 @@ fn execute_admitted_operation<R: ChemistryRuntimeV1>(
             execute_reaction_delete(request)
         }
         OperationProtocolOperationV1::ReactionValidate(request) => {
-            execution_reaction_animation::execute_reaction_validate(request)
+            execution_reaction_animation::execute_reaction_validate(request, runtime, resolver)
         }
         OperationProtocolOperationV1::ReactionInspect(request) => {
-            execution_reaction_animation::execute_reaction_inspect(request)
+            execution_reaction_animation::execute_reaction_inspect(request, runtime, resolver)
         }
         OperationProtocolOperationV1::DocumentMoleculeReport(request) => {
             execute_document_molecule_report(request, runtime)

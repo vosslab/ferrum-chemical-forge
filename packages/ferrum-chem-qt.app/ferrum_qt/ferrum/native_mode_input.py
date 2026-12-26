@@ -137,10 +137,10 @@ def dispatch_line_mode_intent(owner: object, context: ferrum_qt.modes.base_mode.
 				or active.terminal_arrow is not None
 			)
 		):
-			owner._append_click_presentation_point(event)
+			owner._append_click_presentation_point(active, event)
 			return
 		owner._start_line_gesture(event)
 	elif operation == "move":
 		owner._update_line_gesture(event)
 	elif active.tool not in owner._draw_path_actions:
-		owner._complete_line_gesture(event)
+		owner._complete_line_gesture(active, event)

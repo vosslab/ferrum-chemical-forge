@@ -92,7 +92,11 @@ def _axis(target: numpy.ndarray, other: numpy.ndarray) -> tuple[numpy.ndarray, f
 
 
 # ============================================
-def _endpoint_pixels(footprint: numpy.ndarray, target: numpy.ndarray, other: numpy.ndarray) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
+def _endpoint_pixels(
+    footprint: numpy.ndarray,
+    target: numpy.ndarray,
+    other: numpy.ndarray,
+) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]:
     """Select final ink local to a directed endpoint and return projections."""
     unit, length = _axis(target, other)
     rows, columns = numpy.where(footprint)
@@ -105,7 +109,14 @@ def _endpoint_pixels(footprint: numpy.ndarray, target: numpy.ndarray, other: num
 
 
 # ============================================
-def _endpoint_metrics(footprint: numpy.ndarray, core: numpy.ndarray, full: numpy.ndarray, target: numpy.ndarray, other: numpy.ndarray, combine_parallel_lanes: bool) -> tuple[float, float, int, int]:
+def _endpoint_metrics(
+    footprint: numpy.ndarray,
+    core: numpy.ndarray,
+    full: numpy.ndarray,
+    target: numpy.ndarray,
+    other: numpy.ndarray,
+    combine_parallel_lanes: bool,
+) -> tuple[float, float, int, int]:
     """Measure directed gap and local medial-axis deviation from final pixels."""
     points, unit, projections = _endpoint_pixels(footprint, target, other)
     core_overlap = int(numpy.count_nonzero(footprint & core))
@@ -206,7 +217,10 @@ def _wavy_turns(mask: numpy.ndarray, start: numpy.ndarray, end: numpy.ndarray) -
     segment_count = max(4, int(length // 3))
     samples = []
     for index in range(segment_count):
-        values = lateral[(longitudinal >= length * index / segment_count) & (longitudinal < length * (index + 1) / segment_count)]
+        values = lateral[
+            (longitudinal >= length * index / segment_count)
+            & (longitudinal < length * (index + 1) / segment_count)
+        ]
         if len(values):
             samples.append(float(numpy.median(values)))
     signs = [int(numpy.sign(value)) for value in numpy.diff(samples) if abs(value) >= 0.5]
@@ -346,14 +360,36 @@ def _endpoint_report(scene: SceneLayers, bond: BondLayer, target_id: str, other_
         bond.footprint_mask, core, full, target_center, other_center,
         bond.style in {"double", "triple"},
     )
-    third_collision = sum(int(numpy.count_nonzero(bond.footprint_mask & _full_label_mask(atom))) for atom_id, atom in scene.atoms.items() if atom_id not in {target_id, other_id})
+    third_collision = sum(
+        int(numpy.count_nonzero(bond.footprint_mask & _full_label_mask(atom)))
+        for atom_id, atom in scene.atoms.items()
+        if atom_id not in {target_id, other_id}
+    )
     height = _glyph_height(core, target_id)
     stroke = _stroke_width(bond.footprint_mask)
-    return {"target_atom": target_id, "target_element": target.element, "glyph_height_px": height, "bond_stroke_width_px": stroke, "signed_gap_px": gap, "signed_gap_strokes": gap / stroke, "signed_gap_glyph_height": gap / height, "perpendicular_error_px": perpendicular, "perpendicular_error_glyph_height": perpendicular / height, "own_core_collision_pixels": core_collision, "own_full_label_collision_pixels": full_collision, "third_full_label_collision_pixels": third_collision}
+    return {
+        "target_atom": target_id,
+        "target_element": target.element,
+        "glyph_height_px": height,
+        "bond_stroke_width_px": stroke,
+        "signed_gap_px": gap,
+        "signed_gap_strokes": gap / stroke,
+        "signed_gap_glyph_height": gap / height,
+        "perpendicular_error_px": perpendicular,
+        "perpendicular_error_glyph_height": perpendicular / height,
+        "own_core_collision_pixels": core_collision,
+        "own_full_label_collision_pixels": full_collision,
+        "third_full_label_collision_pixels": third_collision,
+    }
 
 
 # ============================================
-def _endpoint_neighborhood(footprint: numpy.ndarray, target: numpy.ndarray, target_center: numpy.ndarray, other_center: numpy.ndarray) -> dict[str, object]:
+def _endpoint_neighborhood(
+    footprint: numpy.ndarray,
+    target: numpy.ndarray,
+    target_center: numpy.ndarray,
+    other_center: numpy.ndarray,
+) -> dict[str, object]:
     """Diagnose declared endpoint proximity with full-label pixels."""
     points, _, _ = _endpoint_pixels(footprint, target_center, other_center)
     if len(points) == 0:
@@ -374,7 +410,12 @@ def _composition(scene: SceneLayers) -> dict[str, object] | None:
     foreground = scene.composite
     left, top, right, bottom = _bbox(foreground, "composite")
     height, width = foreground.shape
-    margins = {"left": left / width, "top": top / height, "right": (width - right - 1) / width, "bottom": (height - bottom - 1) / height}
+    margins = {
+        "left": left / width,
+        "top": top / height,
+        "right": (width - right - 1) / width,
+        "bottom": (height - bottom - 1) / height,
+    }
     expected = numpy.zeros_like(foreground)
     for atom in scene.atoms.values():
         expected |= _full_label_mask(atom)
@@ -390,7 +431,12 @@ def _composition(scene: SceneLayers) -> dict[str, object] | None:
         degrees[bond.end_atom] += 1
         for target_id, other_id in ((bond.start_atom, bond.end_atom), (bond.end_atom, bond.start_atom)):
             atom = scene.atoms[target_id]
-            relation = _endpoint_neighborhood(bond.footprint_mask, _full_label_mask(atom), _center(atom.core_mask, target_id), _center(scene.atoms[other_id].core_mask, other_id))
+            relation = _endpoint_neighborhood(
+                bond.footprint_mask,
+                _full_label_mask(atom),
+                _center(atom.core_mask, target_id),
+                _center(scene.atoms[other_id].core_mask, other_id),
+            )
             connections.append({"bond_id": bond.bond_id, "target_atom": target_id, **relation})
             if relation["connected"]:
                 connected.add(target_id)
@@ -401,7 +447,28 @@ def _composition(scene: SceneLayers) -> dict[str, object] | None:
         "horizontal": 1.0 - margins["left"] - margins["right"],
         "vertical": 1.0 - margins["top"] - margins["bottom"],
     }
-    return {"scene_evaluation": scene_evaluation, "occupancy_fraction": float(numpy.count_nonzero(foreground) / foreground.size), "axis_occupancy_fraction": axis_occupancy, "dominant_axis_occupancy_fraction": float(max(axis_occupancy.values())), "margins_fraction": margins, "minimum_margin_fraction": float(min(margins.values())), "declared_ink_components": _component_count(expected), "composite_ink_components": _component_count(foreground), "expected_layer_pixels": int(numpy.count_nonzero(expected)), "unexplained_foreground_pixels": int(numpy.count_nonzero(unexpected)), "unexplained_foreground_fraction": float(numpy.count_nonzero(unexpected) / foreground.size), "missing_declared_pixels": int(numpy.count_nonzero(missing)), "missing_declared_fraction": float(numpy.count_nonzero(missing) / max(1, numpy.count_nonzero(expected))), "expected_endpoint_connections": connections, "missing_expected_endpoint_connections": missing_endpoints, "orphaned_atom_cores": orphaned}
+    return {
+        "scene_evaluation": scene_evaluation,
+        "occupancy_fraction": float(numpy.count_nonzero(foreground) / foreground.size),
+        "axis_occupancy_fraction": axis_occupancy,
+        "dominant_axis_occupancy_fraction": float(max(axis_occupancy.values())),
+        "margins_fraction": margins,
+        "minimum_margin_fraction": float(min(margins.values())),
+        "declared_ink_components": _component_count(expected),
+        "composite_ink_components": _component_count(foreground),
+        "expected_layer_pixels": int(numpy.count_nonzero(expected)),
+        "unexplained_foreground_pixels": int(numpy.count_nonzero(unexpected)),
+        "unexplained_foreground_fraction": float(
+            numpy.count_nonzero(unexpected) / foreground.size
+        ),
+        "missing_declared_pixels": int(numpy.count_nonzero(missing)),
+        "missing_declared_fraction": float(
+            numpy.count_nonzero(missing) / max(1, numpy.count_nonzero(expected))
+        ),
+        "expected_endpoint_connections": connections,
+        "missing_expected_endpoint_connections": missing_endpoints,
+        "orphaned_atom_cores": orphaned,
+    }
 
 
 # ============================================
@@ -413,8 +480,25 @@ def measure_scene(scene: SceneLayers) -> dict[str, object]:
         coverage = float(numpy.count_nonzero(bond.footprint_mask & scene.composite) / pixels) if pixels else 0.0
         start = _center(scene.atoms[bond.start_atom].core_mask, bond.start_atom)
         end = _center(scene.atoms[bond.end_atom].core_mask, bond.end_atom)
-        bonds.append({"bond_id": bond.bond_id, "style": bond.style, "final_footprint_pixels": pixels, "final_footprint_coverage": coverage, "connectivity_components": _component_count(bond.footprint_mask), "style_topology": _style_topology(bond, start, end), "endpoints": [_endpoint_report(scene, bond, bond.start_atom, bond.end_atom), _endpoint_report(scene, bond, bond.end_atom, bond.start_atom)]})
-    return {"schema": REPORT_SCHEMA, "input_schema": scene.schema, "pixel_scale": scene.pixel_scale, "bonds": bonds, "composition": _composition(scene)}
+        bonds.append({
+            "bond_id": bond.bond_id,
+            "style": bond.style,
+            "final_footprint_pixels": pixels,
+            "final_footprint_coverage": coverage,
+            "connectivity_components": _component_count(bond.footprint_mask),
+            "style_topology": _style_topology(bond, start, end),
+            "endpoints": [
+                _endpoint_report(scene, bond, bond.start_atom, bond.end_atom),
+                _endpoint_report(scene, bond, bond.end_atom, bond.start_atom),
+            ],
+        })
+    return {
+        "schema": REPORT_SCHEMA,
+        "input_schema": scene.schema,
+        "pixel_scale": scene.pixel_scale,
+        "bonds": bonds,
+        "composition": _composition(scene),
+    }
 
 
 # ============================================
@@ -431,7 +515,12 @@ def violations(report: Mapping[str, object], policy: MeasurementPolicy) -> list[
             failures.append(f"{bond_id}: final footprint style topology is invalid")
         for endpoint in bond["endpoints"]:
             label = f"{bond_id}:{endpoint['target_atom']}"
-            names = [name for name, value in endpoint.items() if name.endswith(("_px", "_strokes", "_glyph_height")) and isinstance(value, (int, float))]
+            names = [
+                name
+                for name, value in endpoint.items()
+                if name.endswith(("_px", "_strokes", "_glyph_height"))
+                and isinstance(value, (int, float))
+            ]
             nonfinite = [name for name in names if not math.isfinite(endpoint[name])]
             if nonfinite:
                 failures.append(f"{label}: measurement is nonfinite ({', '.join(nonfinite)})")
@@ -443,7 +532,10 @@ def violations(report: Mapping[str, object], policy: MeasurementPolicy) -> list[
             )
             if endpoint["signed_gap_strokes"] < minimum_gap:
                 failures.append(f"{label}: bond overlaps or touches target label")
-            if endpoint["signed_gap_strokes"] > policy.max_gap_strokes or endpoint["signed_gap_glyph_height"] > policy.max_gap_glyph_height:
+            if (
+                endpoint["signed_gap_strokes"] > policy.max_gap_strokes
+                or endpoint["signed_gap_glyph_height"] > policy.max_gap_glyph_height
+            ):
                 failures.append(f"{label}: bond is visibly detached from target character")
             if endpoint["perpendicular_error_glyph_height"] > policy.max_perpendicular_glyph_height:
                 failures.append(f"{label}: bond misses target-character centerline")

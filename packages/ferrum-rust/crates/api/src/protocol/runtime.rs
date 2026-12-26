@@ -24,7 +24,7 @@ pub enum ChemistryRuntimeErrorV1 {
 ///
 /// The generic callback prevents protocol code from retaining a foreign engine
 /// handle. Implementations must finish the callback before returning.
-pub(crate) trait ChemistryRuntimeV1 {
+pub trait ChemistryRuntimeV1 {
     /// Load or borrow an engine for exactly one owned protocol operation.
     fn with_engine<T>(
         &self,

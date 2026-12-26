@@ -5,10 +5,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::reaction::ReactionDocument;
 
-/// A reaction animation document submitted to the stateless protocol.
+/// A version-two reaction animation document submitted to the stateless protocol.
 #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ReactionAnimationRequestV1 {
+pub struct ReactionAnimationRequestV2 {
     /// The complete authored reaction to prepare.
     pub reaction: ReactionDocument,
 }

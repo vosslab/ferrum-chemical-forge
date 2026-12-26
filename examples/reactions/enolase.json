@@ -1,6 +1,5 @@
 {
-  "schema": "ferrum-reaction-v1",
-  "document": "<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.07\">\n  <molecule id=\"phosphoglycerate\">\n    <atom id=\"carboxyl_carbon\" name=\"C\" explicit_hydrogens=\"0\"><point x=\"446\" y=\"320\"/></atom>\n    <atom id=\"carboxyl_oxygen\" name=\"O\" explicit_hydrogens=\"0\"><point x=\"389\" y=\"215\"/></atom>\n    <atom id=\"carboxylate_oxygen\" name=\"O\" explicit_hydrogens=\"0\" charge=\"-1\"><point x=\"388\" y=\"425\"/></atom>\n    <atom id=\"carbon_2\" name=\"C\" explicit_hydrogens=\"0\"><point x=\"569\" y=\"320\"/></atom>\n    <atom id=\"carbon_3\" name=\"C\" explicit_hydrogens=\"2\"><point x=\"628\" y=\"422\"/></atom>\n    <atom id=\"transferred_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"516\" y=\"426\"/></atom>\n    <atom id=\"hydroxyl_oxygen\" name=\"O\" explicit_hydrogens=\"1\"><point x=\"605\" y=\"537\"/></atom>\n    <atom id=\"phosphate_bridge\" name=\"O\" explicit_hydrogens=\"0\"><point x=\"628\" y=\"218\"/></atom>\n    <atom id=\"phosphorus\" name=\"P\" explicit_hydrogens=\"0\"><point x=\"748\" y=\"218\"/></atom>\n    <atom id=\"phosphoryl_oxygen\" name=\"O\" explicit_hydrogens=\"0\"><point x=\"806\" y=\"116\"/></atom>\n    <atom id=\"phosphate_oxygen_right\" name=\"O\" explicit_hydrogens=\"0\" charge=\"-1\"><point x=\"868\" y=\"218\"/></atom>\n    <atom id=\"phosphate_oxygen_bottom\" name=\"O\" explicit_hydrogens=\"0\" charge=\"-1\"><point x=\"806\" y=\"320\"/></atom>\n    <bond id=\"phosphoglycerate_b1\" start=\"carboxyl_carbon\" end=\"carboxyl_oxygen\" type=\"n2\"/>\n    <bond id=\"phosphoglycerate_b2\" start=\"carboxyl_carbon\" end=\"carboxylate_oxygen\" type=\"n1\"/>\n    <bond id=\"phosphoglycerate_b3\" start=\"carboxyl_carbon\" end=\"carbon_2\" type=\"n1\"/>\n    <bond id=\"phosphoglycerate_b4\" start=\"carbon_2\" end=\"carbon_3\" type=\"n1\"/>\n    <bond id=\"phosphoglycerate_b5\" start=\"carbon_2\" end=\"transferred_hydrogen\" type=\"n1\"/>\n    <bond id=\"phosphoglycerate_b6\" start=\"carbon_3\" end=\"hydroxyl_oxygen\" type=\"n1\"/>\n    <bond id=\"phosphoglycerate_b7\" start=\"carbon_2\" end=\"phosphate_bridge\" type=\"n1\"/>\n    <bond id=\"phosphoglycerate_b8\" start=\"phosphate_bridge\" end=\"phosphorus\" type=\"n1\"/>\n    <bond id=\"phosphoglycerate_b9\" start=\"phosphorus\" end=\"phosphoryl_oxygen\" type=\"n2\"/>\n    <bond id=\"phosphoglycerate_b10\" start=\"phosphorus\" end=\"phosphate_oxygen_right\" type=\"n1\"/>\n    <bond id=\"phosphoglycerate_b11\" start=\"phosphorus\" end=\"phosphate_oxygen_bottom\" type=\"n1\"/>\n  </molecule>\n</cdml>",
+  "schema": "ferrum-reaction-v2",
   "canvas": {
     "width": 1280,
     "height": 640,
@@ -110,7 +109,12 @@
           },
           "order": 2
         }
-      ]
+      ],
+      "animation": {
+        "style": "energetic",
+        "intensity": 0.8,
+        "commit_ms": 620
+      }
     },
     {
       "duration_ms": 1680,
@@ -153,5 +157,8 @@
     {
       "duration_ms": 1440
     }
-  ]
+  ],
+  "initial": {
+    "cdml_file": "structures/enolase.cdml"
+  }
 }

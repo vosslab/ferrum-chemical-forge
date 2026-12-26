@@ -15,8 +15,8 @@ const DOCUMENT: &str = r#"<cdml xmlns="urn:ferrum:cdml" version="26.07">
 
 fn reaction() -> Value {
     json!({
-        "schema": "ferrum-reaction-v1",
-        "document": DOCUMENT,
+        "schema": "ferrum-reaction-v2",
+        "initial": {"cdml_file": "molecule.cdml"},
         "canvas": {"width": 200, "height": 120},
         "timing": {"fps": 5, "end_hold_ms": 200},
         "steps": [{
@@ -35,6 +35,8 @@ fn invoke(arguments: &[&str], input: Option<&str>) -> Output {
         .stderr(Stdio::piped());
     match input {
         Some(input) => {
+            let base_dir = stdin_source_root();
+            command.arg("--base-dir").arg(base_dir);
             let mut child = command
                 .stdin(Stdio::piped())
                 .spawn()
@@ -49,6 +51,16 @@ fn invoke(arguments: &[&str], input: Option<&str>) -> Output {
         }
         None => command.stdin(Stdio::null()).output().expect("ferrum runs"),
     }
+}
+
+fn stdin_source_root() -> PathBuf {
+    let directory = std::env::temp_dir()
+        .canonicalize()
+        .expect("temporary root resolves")
+        .join(format!("ferrum-reaction-cli-{}-stdin", std::process::id()));
+    fs::create_dir_all(&directory).expect("stdin fixture directory is created");
+    fs::write(directory.join("molecule.cdml"), DOCUMENT).expect("stdin CDML fixture is written");
+    directory
 }
 
 fn success(output: Output) -> Vec<u8> {
@@ -77,6 +89,7 @@ fn test_directory(label: &str) -> PathBuf {
             std::process::id()
         ));
     fs::create_dir(&directory).expect("test directory is created");
+    fs::write(directory.join("molecule.cdml"), DOCUMENT).expect("CDML fixture is written");
     directory
 }
 
@@ -94,7 +107,7 @@ fn reaction_help_lists_five_commands_and_schema_uses_the_public_contract() {
     assert_eq!(schema, ferrum_api::reaction::reaction_schema());
     assert_eq!(
         schema["properties"]["schema"]["const"],
-        "ferrum-reaction-v1"
+        "ferrum-reaction-v2"
     );
 }
 
@@ -117,7 +130,7 @@ fn reaction_validation_and_inspection_report_admitted_timeline_facts() {
     let inspection: Value =
         serde_json::from_slice(&success(invoke(&["inspect", "-", "--json"], Some(&input))))
             .expect("inspection is JSON");
-    assert_eq!(inspection["schema"], "ferrum-reaction-v1");
+    assert_eq!(inspection["schema"], "ferrum-reaction-v2");
     assert_eq!(inspection["duration_ms"], 600);
     assert_eq!(inspection["steps"][0]["end_ms"], 400);
     assert_eq!(inspection["initial"]["atoms"][0]["id"], "m/o");
@@ -125,6 +138,28 @@ fn reaction_validation_and_inspection_report_admitted_timeline_facts() {
         inspection["steps"][0]["state"]["atoms"][0]["position"]["x"],
         70.0
     );
+    let sampled: Value = serde_json::from_slice(&success(invoke(
+        &["inspect", "-", "--at-ms", "200", "--json"],
+        Some(&input),
+    )))
+    .expect("sampled inspection is JSON");
+    assert_eq!(sampled["at_ms"], 200);
+    assert_eq!(sampled["atoms"].as_array().map(Vec::len), Some(2));
+}
+
+#[test]
+fn reaction_named_input_uses_its_current_directory_as_the_cdml_root() {
+    let directory = test_directory("current-directory");
+    fs::write(directory.join("reaction.json"), reaction().to_string())
+        .expect("reaction fixture is written");
+    let output = Command::new(env!("CARGO_BIN_EXE_ferrum"))
+        .current_dir(&directory)
+        .args(["reaction", "validate", "reaction.json"])
+        .stdin(Stdio::null())
+        .output()
+        .expect("ferrum runs in fixture directory");
+    assert_eq!(success(output), b"Reaction is valid.\n");
+    fs::remove_dir_all(directory).expect("test directory is cleaned");
 }
 
 #[test]
@@ -214,7 +249,7 @@ fn reaction_infers_named_formats_and_refuses_to_replace_destinations() {
         fs::read_dir(&directory)
             .expect("test directory reads")
             .count(),
-        5
+        6
     );
     fs::remove_dir_all(directory).expect("test directory is cleaned");
 }

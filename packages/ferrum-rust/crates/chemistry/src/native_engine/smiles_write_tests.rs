@@ -75,3 +75,13 @@ fn unavailable_engine_reports_only_the_missing_smiles_writer() {
         })
     ));
 }
+
+#[test]
+fn unavailable_engine_reports_missing_hydrogen_retaining_smiles_support() {
+    assert!(matches!(
+        UnavailableChemEngine.smiles_to_molecule_preserving_hydrogens("[H:1][O:2][H:3]"),
+        Err(ChemistryError::OperationUnavailable {
+            operation: "smiles_to_molecule_preserving_hydrogens"
+        })
+    ));
+}

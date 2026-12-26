@@ -5,11 +5,12 @@
 import json
 import argparse
 import pathlib
+import shutil
 import subprocess
-import xml.etree.ElementTree
 
 CARBON = "methanol/c1"
 OXYGEN = "methanol/o1"
+SVG_NAMESPACE = b'xmlns="http://www.w3.org/2000/svg"'
 
 
 def parse_args() -> argparse.Namespace:
@@ -26,19 +27,15 @@ def parse_args() -> argparse.Namespace:
 
 
 def methanol_reaction(highlight_atom: str) -> bytes:
-	cdml_path = pathlib.Path(__file__).with_name("rust_consumer") / "methanol.cdml"
 	document = {
-		"schema": "ferrum-reaction-v1",
-		"document": cdml_path.read_text(encoding="utf-8"),
+		"schema": "ferrum-reaction-v2",
+		"initial": {"cdml_file": "methanol_initial.cdml"},
 		"canvas": {"width": 200, "height": 120, "background": "#ffffff"},
 		"timing": {"fps": 25, "end_hold_ms": 200},
 		"steps": [{
 			"duration_ms": 400,
-			"motions": [{
-				"kind": "translate_group",
-				"atoms": [CARBON, OXYGEN],
-				"by": {"x": 60, "y": -20},
-			}],
+			"to": {"cdml_file": "methanol_product.cdml"},
+			"animation": {"style": "smooth"},
 			"highlights": [{"kind": "atom", "atom": highlight_atom, "color": "#00aaff"}],
 		}],
 	}
@@ -69,21 +66,22 @@ def check_pose(frame: dict, carbon: tuple[float, float], oxygen: tuple[float, fl
 
 
 def check_inspection(inspection: dict) -> None:
-	if inspection["schema"] != "ferrum-reaction-v1" or inspection["duration_ms"] != 600:
-		raise ValueError("Expected a 600 ms version-one reaction")
+	if inspection["schema"] != "ferrum-reaction-v2" or inspection["duration_ms"] != 600:
+		raise ValueError("Expected a 600 ms version-two reaction")
 	(step,) = inspection["steps"]
 	if (step["start_ms"], step["end_ms"]) != (0, 400):
-		raise ValueError("Expected motion from 0 to 400 ms")
+		raise ValueError("Expected interpolation from 0 to 400 ms")
 	if step["highlights"] != [{"kind": "atom", "atom": OXYGEN, "color": "#00aaff"}]:
-		raise ValueError("Expected an oxygen highlight during motion")
+		raise ValueError("Expected an oxygen highlight during interpolation")
 	check_pose(inspection["initial"], (45, 70), (85, 70))
 	check_pose(step["state"], (105, 50), (145, 50))
 
 
-def check_invalid_reference(ferrum: pathlib.Path) -> None:
+def check_invalid_reference(ferrum: pathlib.Path, input_path: pathlib.Path) -> None:
 	bad_atom = "methanol/missing"
+	input_path.write_bytes(methanol_reaction(bad_atom))
 	result = run_reaction(
-		ferrum, "validate", "-", "--json", payload=methanol_reaction(bad_atom), check=False,
+		ferrum, "validate", str(input_path), "--json", check=False,
 	)
 	diagnostic = result.stderr.decode("utf-8", errors="replace").strip()
 	if result.returncode == 0 or result.stdout:
@@ -93,14 +91,21 @@ def check_invalid_reference(ferrum: pathlib.Path) -> None:
 	print(f"Expected validation error: {diagnostic}")
 
 
-def write_artifacts(ferrum: pathlib.Path, input_path: pathlib.Path, payload: bytes) -> None:
+def copy_sources(output_dir: pathlib.Path) -> None:
+	source_dir = pathlib.Path(__file__).with_name("consumer")
+	for filename in ("methanol_initial.cdml", "methanol_product.cdml"):
+		shutil.copyfile(source_dir / filename, output_dir / filename)
+
+
+def write_artifacts(ferrum: pathlib.Path, input_path: pathlib.Path) -> None:
 	render = ("render", str(input_path), "--to", "svg")
 	first_svg = run_reaction(ferrum, *render, "--at-ms", "0").stdout
 	endpoint_svg = run_reaction(ferrum, *render, "--at-ms", "400").stdout
-	webp = run_reaction(ferrum, "animate", "-", "--to", "webp", payload=payload).stdout
+	webp = run_reaction(ferrum, "animate", str(input_path), "--to", "webp").stdout
 
 	for svg in (first_svg, endpoint_svg):
-		if xml.etree.ElementTree.fromstring(svg).tag != "{http://www.w3.org/2000/svg}svg":
+		root = svg.split(b">", maxsplit=1)[0]
+		if not root.startswith(b"<svg ") or SVG_NAMESPACE not in root:
 			raise ValueError("Expected an SVG image")
 	if first_svg == endpoint_svg:
 		raise ValueError("Expected motion to produce different SVG frames")
@@ -119,14 +124,20 @@ def main() -> None:
 	args = parse_args()
 	ferrum = args.ferrum.resolve()
 	args.output_dir.mkdir(parents=True, exist_ok=True)
+	copy_sources(args.output_dir)
 	input_path = args.output_dir / "methanol.json"
 	payload = methanol_reaction(OXYGEN)
 	input_path.write_bytes(payload)
 
 	inspection = run_reaction(ferrum, "inspect", str(input_path), "--json")
 	check_inspection(json.loads(inspection.stdout))
-	check_invalid_reference(ferrum)
-	write_artifacts(ferrum, input_path, payload)
+	midpoint = run_reaction(ferrum, "inspect", str(input_path), "--at-ms", "200", "--json")
+	midpoint_frame = json.loads(midpoint.stdout)
+	check_pose(midpoint_frame, (75, 60), (115, 60))
+	if midpoint_frame["highlights"] != [{"kind": "atom", "atom": OXYGEN, "color": "#00aaff"}]:
+		raise ValueError("Expected oxygen highlight at the midpoint")
+	check_invalid_reference(ferrum, args.output_dir / "invalid_methanol.json")
+	write_artifacts(ferrum, input_path)
 	print(f"Verified and wrote methanol animation to {args.output_dir}")
 
 

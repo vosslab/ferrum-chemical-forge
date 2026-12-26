@@ -1,214 +1,156 @@
-use std::fmt::Write as _;
+use std::collections::BTreeMap;
 
-use ferrum_api::reaction::{ReactionDocument, inspect_reaction, prepare_reaction, reaction_schema};
+use ferrum_api::reaction::ReactionResolver;
 use ferrum_api::{
-    OperationProtocolEnvelopeV1, execute_operation_v1, generated_operation_protocol_schema_v1,
+    ChemistryRuntimeErrorV1, ChemistryRuntimeV1, OperationProtocolEnvelopeV1, execute_operation_v1,
+    execute_operation_with_reaction_resolver_v2, generated_operation_protocol_schema_v1,
+    operation_protocol_schema_v1,
 };
+use ferrum_chemistry::ChemEngine;
 use serde_json::{Value, json};
 
-const DONOR_AND_ACCEPTOR: &str = r#"
+const WATER: &str = r#"
 <cdml xmlns="urn:ferrum:cdml">
-  <molecule id="donor">
-    <atom id="o" name="O" explicit_hydrogens="1"><point x="100" y="80"/></atom>
-    <atom id="h" name="H"><point x="160" y="80"/></atom>
-    <bond id="oh" start="o" end="h" type="n1"/>
-  </molecule>
-  <molecule id="acceptor">
-    <atom id="o" name="O" charge="-1" explicit_hydrogens="1"><point x="280" y="80"/></atom>
+  <molecule id="water">
+    <atom id="o" name="O"><point x="120" y="80"/></atom>
   </molecule>
 </cdml>
 "#;
 
-fn mechanism() -> Value {
+struct NoRuntime;
+
+impl ChemistryRuntimeV1 for NoRuntime {
+    fn with_engine<T>(
+        &self,
+        _operation: impl FnOnce(&dyn ChemEngine) -> Result<T, ChemistryRuntimeErrorV1>,
+    ) -> Result<T, ChemistryRuntimeErrorV1> {
+        Err(ChemistryRuntimeErrorV1::Unavailable)
+    }
+}
+
+fn animation() -> Value {
     json!({
-        "schema": "ferrum-reaction-v1",
-        "document": DONOR_AND_ACCEPTOR.trim(),
+        "schema": "ferrum-reaction-v2",
+        "initial": {"cdml_file": "water.cdml"},
         "timing": {"fps": 25, "end_hold_ms": 60},
-        "highlights": [{"kind": "atom", "atom": "donor/h", "color": "#ff9900"}],
-        "steps": [{
-            "duration_ms": 120,
-            "motions": [{"kind": "move_atom", "atom": "donor/h", "to": {"x": 220, "y": 80}}],
-            "highlights": [{"kind": "atom", "atom": "acceptor/o", "color": "#4499ff"}],
-            "edits": [
-                {"kind": "break_bond", "bond": {"a": "donor/o", "b": "donor/h"}},
-                {"kind": "form_bond", "bond": {"a": "donor/h", "b": "acceptor/o"}, "order": 1},
-                {"kind": "set_charge", "atom": "donor/o", "charge": -1},
-                {"kind": "set_charge", "atom": "acceptor/o", "charge": 0}
-            ]
-        }]
+        "steps": [{"duration_ms": 120}]
     })
 }
 
-fn request(kind: &str, reaction: &Value) -> Value {
+fn smiles_animation() -> Value {
+    json!({
+        "schema": "ferrum-reaction-v2",
+        "initial": {"smiles": "O"},
+        "timing": {"fps": 25, "end_hold_ms": 60},
+        "steps": [{"duration_ms": 120}]
+    })
+}
+
+fn request(kind: &str, reaction: &Value) -> String {
     json!({
         "schema": "ferrum-operation-request-v1",
-        "request_id": "mechanism review",
-        "operation": {"kind": kind, "reaction": reaction},
+        "request_id": "reaction animation",
+        "operation": {"kind": kind, "reaction": reaction}
     })
+    .to_string()
 }
 
-fn execute(kind: &str, reaction: &Value) -> Value {
-    let input = request(kind, reaction);
-    let envelope = execute_operation_v1(&input.to_string()).expect("JSON input");
-    serde_json::to_value(envelope).expect("envelope serializes")
+fn resolver() -> BTreeMap<String, String> {
+    BTreeMap::from([("water.cdml".to_owned(), WATER.trim().to_owned())])
 }
 
 #[test]
-fn prepare_validate_and_inspect_agree_on_admitted_reaction_facts() {
-    let input = mechanism();
-    let protocol = generated_operation_protocol_schema_v1();
-    let response_schema = jsonschema::validator_for(&protocol).expect("response schema compiles");
-    for kind in ["reaction.validate.v1", "reaction.inspect.v1"] {
-        let response = execute(kind, &input);
-        assert_eq!(response["request_id"], "mechanism review");
-        assert_eq!(response["outcome"]["kind"], kind, "{response}");
-        assert!(response_schema.is_valid(&response), "{response}");
-    }
-    assert_eq!(
-        execute("reaction.validate.v1", &input)["outcome"]["valid"],
-        true
-    );
+fn protocol_uses_out_of_band_cdml_sources() {
+    let sources = resolver();
+    let response = execute_operation_with_reaction_resolver_v2(
+        &request("reaction.validate.v2", &animation()),
+        &NoRuntime,
+        &sources,
+    )
+    .expect("protocol input decodes");
+    let wire = serde_json::to_value(response).expect("response serializes");
+    assert_eq!(wire["outcome"]["kind"], "reaction.validate.v2");
+    assert_eq!(wire["outcome"]["valid"], true);
+}
 
-    let document = serde_json::from_value::<ReactionDocument>(input.clone()).expect("reaction");
-    let prepared = prepare_reaction(document).expect("mechanism validates");
-    let inspection = inspect_reaction(&prepared);
-    let wire = execute("reaction.inspect.v1", &input)["outcome"]["inspection"].clone();
-    assert_eq!(
-        wire,
-        serde_json::to_value(inspection).expect("inspection serializes")
-    );
-
-    assert_eq!(wire["duration_ms"], 180);
-    assert_eq!(wire["highlights"][0]["atom"], "donor/h");
-    assert_eq!(wire["initial"]["at_ms"], 0);
-    let step = &wire["steps"][0];
-    assert_eq!(step["index"], 0);
-    assert_eq!(step["start_ms"], 0);
-    assert_eq!(step["end_ms"], 120);
-    assert_eq!(step["state"]["at_ms"], 120);
-    assert_eq!(step["highlights"][0]["atom"], "acceptor/o");
-    assert_eq!(
-        step["bond_changes"],
-        json!([
-            {"bond": {"a": "acceptor/o", "b": "donor/h"}, "before": null, "after": 1},
-            {"bond": {"a": "donor/h", "b": "donor/o"}, "before": 1, "after": null}
-        ]),
-    );
-    assert_eq!(
-        step["charge_changes"],
-        json!([
-            {"atom": "acceptor/o", "before": -1, "after": 0},
-            {"atom": "donor/o", "before": 0, "after": -1}
-        ]),
-    );
-    let hydrogen = |frame: &Value| {
-        frame["atoms"]
-            .as_array()
-            .expect("frame contains atoms")
-            .iter()
-            .find(|atom| atom["id"] == "donor/h")
-            .expect("hydrogen identity persists")
-            .clone()
+#[test]
+fn path_free_executor_refuses_unresolved_cdml_source() {
+    let response = execute_operation_v1(&request("reaction.inspect.v2", &animation()))
+        .expect("protocol input decodes");
+    let OperationProtocolEnvelopeV1::Error(response) = response else {
+        panic!("a path-free protocol executor cannot load a CDML file");
     };
-    assert_eq!(
-        hydrogen(&wire["initial"])["position"],
-        json!({"x": 160.0, "y": 80.0})
-    );
-    assert_eq!(
-        hydrogen(&step["state"])["position"],
-        json!({"x": 220.0, "y": 80.0})
+    let wire = serde_json::to_value(response).expect("response serializes");
+    assert_eq!(wire["error"]["operation"], "reaction.inspect.v2");
+    assert_eq!(wire["error"]["category"], "document_invalid");
+    assert!(
+        wire["error"]["message"]
+            .as_str()
+            .expect("message")
+            .contains("out-of-band source resolver")
     );
 }
 
 #[test]
-fn both_operations_reject_unresolved_targets_with_step_context() {
-    let mut input = mechanism();
-    input["steps"][0]["motions"][0]["atom"] = json!("missing/h");
-    for kind in ["reaction.validate.v1", "reaction.inspect.v1"] {
-        let envelope =
-            execute_operation_v1(&request(kind, &input).to_string()).expect("JSON input");
-        let OperationProtocolEnvelopeV1::Error(response) = envelope else {
-            panic!("unknown atom must be refused");
-        };
-        let wire = serde_json::to_value(response).expect("refusal serializes");
-        assert_eq!(wire["request_id"], "mechanism review");
-        assert_eq!(wire["error"]["operation"], kind);
-        assert_eq!(wire["error"]["category"], "document_invalid");
-        let message = wire["error"]["message"].as_str().expect("error message");
-        assert!(message.contains("step 1"), "{message}");
-        assert!(message.contains("missing/h"), "{message}");
-    }
+fn inline_smiles_requires_a_trusted_chemistry_runtime() {
+    let response = execute_operation_v1(&request("reaction.validate.v2", &smiles_animation()))
+        .expect("protocol input decodes");
+    let OperationProtocolEnvelopeV1::Error(response) = response else {
+        panic!("path-free execution cannot prepare inline SMILES");
+    };
+    let wire = serde_json::to_value(response).expect("response serializes");
+    assert_eq!(wire["error"]["operation"], "reaction.validate.v2");
+    assert_eq!(wire["error"]["category"], "chemistry_unavailable");
 }
 
 #[test]
-fn protocol_validation_preflights_intermediate_ink() {
-    let input = json!({
-        "schema": "ferrum-reaction-v1",
-        "document": r#"<cdml xmlns="urn:ferrum:cdml"><molecule id="m"><atom id="o" name="O"><point x="100" y="80"/></atom></molecule></cdml>"#,
-        "steps": [{
-            "duration_ms": 80,
-            "motions": [{
-                "kind": "move_atom", "atom": "m/o", "to": {"x": 100, "y": 80},
-                "control": {"x": -98, "y": 80}
-            }]
-        }],
+fn protocol_rejects_embedded_cdml() {
+    let malformed = json!({
+        "schema": "ferrum-reaction-v2",
+        "document": WATER,
+        "steps": []
     });
-    let inspection = execute("reaction.inspect.v1", &input);
-    assert_eq!(inspection["outcome"]["kind"], "reaction.inspect.v1");
-
-    let response = execute("reaction.validate.v1", &input);
-    assert_eq!(response["error"]["operation"], "reaction.validate.v1");
-    assert_eq!(response["error"]["category"], "render_failed", "{response}");
-    assert!(response.get("outcome").is_none());
+    let response = execute_operation_v1(&request("reaction.validate.v2", &malformed))
+        .expect("protocol input decodes");
+    let wire = serde_json::to_value(response).expect("response serializes");
+    assert_eq!(wire["error"]["category"], "invalid_request");
 }
 
 #[test]
-fn protocol_inspection_respects_the_shared_response_limit() {
-    let mut cdml = String::from(r#"<cdml xmlns="urn:ferrum:cdml"><molecule id="water">"#);
-    for index in 0..100 {
-        write!(
-            cdml,
-            r#"<atom id="o{index}" name="O"><point x="{}" y="80"/></atom>"#,
-            20 + index * 10
-        )
-        .expect("append atom");
-    }
-    cdml.push_str("</molecule></cdml>");
-    let input = json!({
-        "schema": "ferrum-reaction-v1",
-        "document": cdml,
-        "steps": vec![json!({"duration_ms": 40}); 100],
-    });
-    let document = serde_json::from_value::<ReactionDocument>(input.clone()).expect("reaction");
-    prepare_reaction(document).expect("the inspection input prepares within reaction limits");
-    let response = execute("reaction.inspect.v1", &input);
-    assert_eq!(response["request_id"], "mechanism review");
-    assert_eq!(response["error"]["operation"], "reaction.inspect.v1");
-    assert_eq!(response["error"]["category"], "resource_limit");
-    assert_eq!(
-        response["error"]["resource_limit"]["reason"],
-        "response_size_exceeded"
-    );
-    assert!(response.get("outcome").is_none());
-}
-
-#[test]
-fn generated_schemas_include_the_closed_reaction_document() {
-    let reaction = reaction_schema();
-    let validator = jsonschema::validator_for(&reaction).expect("reaction schema compiles");
-    assert!(validator.is_valid(&mechanism()));
-    let mut malformed = mechanism();
-    malformed["schema"] = json!("ferrum-unknown");
-    assert!(!validator.is_valid(&malformed));
-
+fn generated_schema_admits_v2_and_excludes_v1_operations() {
     let protocol = generated_operation_protocol_schema_v1();
     let request_schema = json!({
         "$schema": protocol["$schema"],
         "$defs": protocol["$defs"],
-        "$ref": protocol["x-ferrum-roots"]["request"]["$ref"],
+        "$ref": protocol["x-ferrum-roots"]["request"]["$ref"]
     });
-    let request_validator =
-        jsonschema::validator_for(&request_schema).expect("request schema compiles");
-    assert!(request_validator.is_valid(&request("reaction.inspect.v1", &mechanism())));
-    assert!(!request_validator.is_valid(&request("reaction.inspect.v1", &malformed)));
+    let validator = jsonschema::validator_for(&request_schema).expect("schema compiles");
+    assert!(
+        validator.is_valid(
+            &serde_json::from_str::<Value>(&request("reaction.inspect.v2", &animation()))
+                .expect("request JSON")
+        )
+    );
+    assert!(
+        !validator.is_valid(
+            &serde_json::from_str::<Value>(&request("reaction.inspect.v1", &animation()))
+                .expect("request JSON")
+        )
+    );
+}
+
+#[test]
+fn checked_in_schema_matches_generated_v2_contract() {
+    let checked_in: Value =
+        serde_json::from_str(operation_protocol_schema_v1()).expect("checked-in schema is JSON");
+    assert_eq!(checked_in, generated_operation_protocol_schema_v1());
+}
+
+#[test]
+fn resolver_is_a_public_rust_capability() {
+    let sources = resolver();
+    assert_eq!(
+        sources.resolve_cdml("water.cdml").expect("source"),
+        WATER.trim()
+    );
 }

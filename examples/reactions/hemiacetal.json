@@ -1,6 +1,5 @@
 {
-  "schema": "ferrum-reaction-v1",
-  "document": "<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.07\">\n  <molecule id=\"acetaldehyde\">\n    <atom id=\"methyl\" name=\"C\" explicit_hydrogens=\"3\"><point x=\"452\" y=\"332\"/></atom>\n    <atom id=\"carbonyl_carbon\" name=\"C\" explicit_hydrogens=\"0\"><point x=\"570\" y=\"332\"/></atom>\n    <atom id=\"aldehyde_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"629\" y=\"434\"/></atom>\n    <atom id=\"carbonyl_oxygen\" name=\"O\" explicit_hydrogens=\"0\"><point x=\"629\" y=\"230\"/></atom>\n    <bond id=\"acetaldehyde_b1\" start=\"methyl\" end=\"carbonyl_carbon\" type=\"n1\"/>\n    <bond id=\"acetaldehyde_b2\" start=\"carbonyl_carbon\" end=\"aldehyde_hydrogen\" type=\"n1\"/>\n    <bond id=\"acetaldehyde_b3\" start=\"carbonyl_carbon\" end=\"carbonyl_oxygen\" type=\"n2\"/>\n  </molecule>\n  <molecule id=\"methanol\">\n    <atom id=\"oxygen\" name=\"O\" explicit_hydrogens=\"0\"><point x=\"971\" y=\"361\"/></atom>\n    <atom id=\"transferred_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"1017\" y=\"247\"/></atom>\n    <atom id=\"alkoxy_methyl\" name=\"C\" explicit_hydrogens=\"3\"><point x=\"1084\" y=\"406\"/></atom>\n    <bond id=\"methanol_b1\" start=\"oxygen\" end=\"alkoxy_methyl\" type=\"n1\"/>\n    <bond id=\"methanol_b2\" start=\"oxygen\" end=\"transferred_hydrogen\" type=\"n1\"/>\n  </molecule>\n</cdml>",
+  "schema": "ferrum-reaction-v2",
   "canvas": {
     "width": 1280,
     "height": 640,
@@ -92,7 +91,12 @@
           },
           "order": 1
         }
-      ]
+      ],
+      "animation": {
+        "style": "energetic",
+        "intensity": 0.8,
+        "commit_ms": 520
+      }
     },
     {
       "duration_ms": 1240,
@@ -163,5 +167,8 @@
     {
       "duration_ms": 1200
     }
-  ]
+  ],
+  "initial": {
+    "cdml_file": "structures/hemiacetal.cdml"
+  }
 }

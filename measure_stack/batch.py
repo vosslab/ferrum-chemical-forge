@@ -93,7 +93,12 @@ def main() -> int:
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(json.dumps({"status": "error", "error": str(error)}, sort_keys=True))
         return 1
-    print(json.dumps({"status": "ok", "fixtures": summary["fixture_count"], "violations": summary["violation_count"]}, sort_keys=True))
+    result = {
+        "status": "ok",
+        "fixtures": summary["fixture_count"],
+        "violations": summary["violation_count"],
+    }
+    print(json.dumps(result, sort_keys=True))
     return 1 if arguments.fail_on_violation and summary["violation_count"] else 0
 
 

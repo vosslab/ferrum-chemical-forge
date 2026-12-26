@@ -226,7 +226,10 @@ def test_action_placement_projection_refuses_unresolved_ribbon_action() -> None:
 	})
 	with pytest.raises(
 			ferrum_qt.declarative_resources.DeclarativeResourceError,
-			match=r"ribbon_layout\.yaml\.tabs\[0\]\.groups\[0\]\.entries\[0\]\.action references unresolved action 'draw\.unbound'\.",
+			match=(
+				r"ribbon_layout\.yaml\.tabs\[0\]\.groups\[0\]\.entries\[0\]\.action "
+				r"references unresolved action 'draw\.unbound'\."
+			),
 		):
 		ferrum_qt.declarative_resources._build_action_placement_projection(
 			_menu([{"action": "draw.bond"}]), ribbon_data,

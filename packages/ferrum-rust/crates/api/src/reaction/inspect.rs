@@ -6,8 +6,9 @@ use schemars::{JsonSchema, schema_for};
 use serde::Serialize;
 
 use super::{
-    AtomId, BondRef, ElectronArrow, FrameBond, FrameBounds, Highlight, PreparedReaction,
-    REACTION_SCHEMA_V1, ReactionCanvas, ReactionDocument, ReactionFrame, ReactionTiming,
+    AnimationStyle, AtomId, BondRef, ElectronArrow, FrameBond, FrameBounds, Highlight,
+    PreparedReaction, REACTION_SCHEMA_V2, ReactionCanvas, ReactionDocument, ReactionFrame,
+    ReactionTiming,
 };
 
 /// The authored reaction's admitted states, step changes, and playback settings.
@@ -15,7 +16,7 @@ use super::{
 #[serde(deny_unknown_fields)]
 pub struct ReactionInspection {
     /// Schema identifier of the admitted reaction.
-    #[schemars(extend("const" = REACTION_SCHEMA_V1))]
+    #[schemars(extend("const" = REACTION_SCHEMA_V2))]
     pub schema: &'static str,
     /// Fixed output canvas shared by the timeline.
     pub canvas: ReactionCanvas,
@@ -41,9 +42,13 @@ pub struct ReactionStepInspection {
     pub index: usize,
     /// Start of the step's active interval, inclusive.
     pub start_ms: u32,
-    /// End of the step's active interval, when the changes commit.
+    /// End of the step's active interval.
     pub end_ms: u32,
-    /// Published state immediately after the step commits, before overlay sampling.
+    /// Absolute timestamp when the step's chemical graph commits.
+    pub commit_ms: u32,
+    /// Visual behavior selected for the step.
+    pub style: AnimationStyle,
+    /// Prepared endpoint after this step's movement and chemistry complete.
     pub state: ReactionFrame,
     /// Net bond changes sorted by their undirected atom pairs.
     pub bond_changes: Vec<ReactionBondChange>,
@@ -111,6 +116,8 @@ pub fn inspect_reaction(prepared: &PreparedReaction) -> ReactionInspection {
                 index,
                 start_ms: previous.at_ms,
                 end_ms: state.at_ms,
+                commit_ms: previous.at_ms + step.commit_ms(),
+                style: step.animation.style,
                 state: state.clone(),
                 bond_changes: bond_changes(previous, state),
                 charge_changes: charge_changes(previous, state),
@@ -120,7 +127,7 @@ pub fn inspect_reaction(prepared: &PreparedReaction) -> ReactionInspection {
         })
         .collect();
     ReactionInspection {
-        schema: REACTION_SCHEMA_V1,
+        schema: REACTION_SCHEMA_V2,
         canvas: prepared.input().canvas.clone(),
         timing: prepared.input().timing,
         duration_ms: prepared.duration_ms(),
@@ -136,7 +143,10 @@ fn bond_key(bond: &FrameBond) -> (&AtomId, &AtomId) {
     (a.min(b), a.max(b))
 }
 
-fn bond_changes(previous: &ReactionFrame, state: &ReactionFrame) -> Vec<ReactionBondChange> {
+pub(super) fn bond_changes(
+    previous: &ReactionFrame,
+    state: &ReactionFrame,
+) -> Vec<ReactionBondChange> {
     let mut orders = BTreeMap::<_, (Option<u8>, Option<u8>)>::new();
     for bond in &previous.bonds {
         orders.entry(bond_key(bond)).or_default().0 = Some(bond.order);
@@ -158,7 +168,10 @@ fn bond_changes(previous: &ReactionFrame, state: &ReactionFrame) -> Vec<Reaction
         .collect()
 }
 
-fn charge_changes(previous: &ReactionFrame, state: &ReactionFrame) -> Vec<ReactionChargeChange> {
+pub(super) fn charge_changes(
+    previous: &ReactionFrame,
+    state: &ReactionFrame,
+) -> Vec<ReactionChargeChange> {
     let old: BTreeMap<_, _> = previous
         .atoms
         .iter()

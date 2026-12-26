@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Ferrum reaction animation gallery</title>
+  <style>
+    @font-face {
+      font-family: "Atkinson Hyperlegible Next";
+      font-style: normal;
+      font-weight: 400 800;
+      src: url("../packages/ferrum-rust/crates/render/assets/fonts/atkinson_hyperlegible_next/webfonts/atkinson_hyperlegible_next_variable.woff2") format("woff2");
+    }
+
+    :root {
+      --ink: #14213d;
+      --muted: #526277;
+      --paper: #f6f7fb;
+      --panel: #ffffff;
+      --line: #dce2ec;
+      --accent: #be4d25;
+      --accent-dark: #8c3319;
+      --focus: #005fcc;
+      font-family: "Atkinson Hyperlegible Next", Atkinson Hyperlegible, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    a { color: var(--accent-dark); }
+    a:hover { color: var(--ink); }
+
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+    }
+
+    .page {
+      margin: 0 auto;
+      max-width: 1280px;
+      padding: clamp(1.25rem, 4vw, 4rem) clamp(1rem, 4vw, 2.5rem) 3rem;
+    }
+
+    header {
+      border-bottom: 2px solid var(--ink);
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: 1fr auto;
+      padding-bottom: 1.5rem;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(2rem, 5vw, 3.7rem); letter-spacing: -0.035em; line-height: 1; }
+    h2 { font-size: clamp(1.35rem, 3vw, 2rem); line-height: 1.15; }
+    h3 { font-size: 1.15rem; line-height: 1.2; }
+    .eyebrow { color: var(--accent-dark); font-size: .88rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .lede { color: var(--muted); font-size: clamp(1rem, 2vw, 1.2rem); max-width: 47rem; }
+
+    .documentation {
+      align-self: start;
+      border: 1px solid var(--line);
+      border-radius: .75rem;
+      color: var(--ink);
+      font-weight: 700;
+      padding: .7rem .9rem;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .documentation:hover { background: var(--ink); color: white; }
+
+    .viewer {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 1.1rem;
+      box-shadow: 0 1rem 2.5rem rgba(20, 33, 61, .08);
+      margin-top: 2rem;
+      overflow: hidden;
+    }
+
+    .viewer-image {
+      aspect-ratio: 2 / 1;
+      background: #eef2f8;
+      display: grid;
+      place-items: center;
+    }
+    .viewer-image img { display: block; height: 100%; max-width: 100%; object-fit: contain; width: 100%; }
+
+    .viewer-details {
+      align-items: start;
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: 1fr auto;
+      padding: clamp(1rem, 3vw, 1.6rem);
+    }
+    .viewer-summary { color: var(--muted); margin-top: .35rem; max-width: 58rem; }
+    .duration { color: var(--accent-dark); font-size: .92rem; font-weight: 800; white-space: nowrap; }
+
+    .controls { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+    button {
+      background: white;
+      border: 1px solid var(--ink);
+      border-radius: .5rem;
+      color: var(--ink);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+      padding: .55rem .8rem;
+    }
+    button:hover, button[aria-pressed="true"] { background: var(--ink); color: white; }
+    .resource-links { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1rem; }
+
+    .gallery-heading { margin: 3rem 0 1rem; }
+    .gallery-heading p { color: var(--muted); margin-top: .35rem; }
+    .gallery { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: .8rem;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      overflow: hidden;
+    }
+    .card button {
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      padding: 0;
+      text-align: left;
+    }
+    .card button[aria-pressed="true"] { box-shadow: inset 0 0 0 4px var(--accent); }
+    .card img { display: block; height: auto; width: 100%; }
+    .card-content { display: grid; gap: .6rem; padding: 1rem; }
+    .card-content p { color: var(--muted); font-size: .94rem; }
+    .card-links { display: flex; gap: .9rem; font-size: .9rem; font-weight: 700; }
+
+    footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .92rem; margin-top: 3rem; padding-top: 1rem; }
+
+    @media (max-width: 620px) {
+      header, .viewer-details { grid-template-columns: 1fr; }
+      .documentation { justify-self: start; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div>
+        <p class="eyebrow">Ferrum reaction renderer</p>
+        <h1>Reaction animation gallery</h1>
+        <p class="lede">Twelve local reaction studies, from a single atom halo to mapped multi-step chemistry. Choose a study below; use the still button to pause on its SVG frame.</p>
+      </div>
+      <a class="documentation" href="../docs/REACTION_API.md">Reaction API docs</a>
+    </header>
+
+    <section class="viewer" aria-labelledby="viewer-title">
+      <div class="viewer-image">
+        <img id="viewer-image" src="hcl_cleavage.webp" alt="Looping animation: an energetic target-derived bond cleavage with split strokes and recoil.">
+      </div>
+      <div class="viewer-details">
+        <div>
+          <p class="eyebrow">Now viewing</p>
+          <h2 id="viewer-title">H-Cl cleavage</h2>
+          <p class="viewer-summary" id="viewer-summary">An energetic target-derived bond cleavage with split strokes and recoil.</p>
+          <div class="controls" aria-label="Preview controls">
+            <button id="play-button" type="button" aria-pressed="true">Play loop</button>
+            <button id="still-button" type="button" aria-pressed="false">Show SVG still</button>
+          </div>
+          <p class="resource-links"><a id="json-link" href="../examples/reactions/hcl_cleavage.json">JSON source</a><a id="svg-link" href="hcl_cleavage.svg">Open SVG still</a></p>
+        </div>
+        <p class="duration" id="viewer-duration">2.4 seconds</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="gallery-title">
+      <div class="gallery-heading">
+        <h2 id="gallery-title">Studies</h2>
+        <p>Each card opens its looping WebP in the main viewer. Durations include the final hold; the SVG still offers a stable inspection frame.</p>
+      </div>
+      <div class="gallery" id="gallery"></div>
+    </section>
+
+    <footer>
+      Local preview only. The animation renderer uses a 25 fps timeline; see the JSON and <a href="../docs/REACTION_API.md">REACTION_API.md</a> for authored steps, timing, and rendering details.
+    </footer>
+  </main>
+
+  <script>
+    const studies = [
+      { id: "hcl_cleavage", title: "H-Cl cleavage", duration: "2.4 seconds", summary: "An energetic target-derived bond cleavage with split strokes and recoil." },
+      { id: "association", title: "Ammonia association", duration: "2.4 seconds", summary: "Mapped structures approach and form a bond from glyph-aligned ends." },
+      { id: "structure_interpolation", title: "Structure interpolation", duration: "2.7 seconds", summary: "Two hand-authored water drawings register into one smooth motion." },
+      { id: "mapped_proton_transfer", title: "Mapped proton transfer", duration: "4.4 seconds", summary: "Three external drawings and an authored proton waypoint choreograph a multistep mechanism." },
+      { id: "highlight_oxygen", title: "Oxygen highlight", duration: "4.24 seconds", summary: "One atom halo picks out ethanol's oxygen." },
+      { id: "highlight_carbonyl", title: "Carbonyl highlight", duration: "5.12 seconds", summary: "An oxygen halo leads into a highlight on the whole carbonyl group in acetaldehyde." },
+      { id: "rigid_water_motion", title: "Rigid water motion", duration: "6.56 seconds", summary: "A curved translation and a rotation preserve the water molecule's bond lengths and angle." },
+      { id: "proton_transfer", title: "Proton transfer", duration: "6.52 seconds", summary: "The mapped hydrogen moves from hydronium to methoxide, yielding water and methanol." },
+      { id: "bond_order_change", title: "Bond-order change", duration: "7.04 seconds", summary: "Net ethene hydrogenation changes the C=C to a single bond as two C-H bonds form." },
+      { id: "carbonyl_hydration", title: "Carbonyl hydration", duration: "14.52 seconds", summary: "Protonation, water attack, and deprotonation form the geminal diol and regenerate hydronium." },
+      { id: "hemiacetal", title: "Hemiacetal formation", duration: "9 seconds", summary: "Acetaldehyde and methanol form 1-methoxyethan-1-ol in one net reaction event." },
+      { id: "enolase", title: "Enolase", duration: "9 seconds", summary: "2-Phosphoglycerate loses water and gains the double bond in phosphoenolpyruvate." }
+    ];
+
+    const gallery = document.querySelector("#gallery");
+    const viewerImage = document.querySelector("#viewer-image");
+    const viewerTitle = document.querySelector("#viewer-title");
+    const viewerSummary = document.querySelector("#viewer-summary");
+    const viewerDuration = document.querySelector("#viewer-duration");
+    const jsonLink = document.querySelector("#json-link");
+    const svgLink = document.querySelector("#svg-link");
+    const playButton = document.querySelector("#play-button");
+    const stillButton = document.querySelector("#still-button");
+    let activeStudy = studies[0];
+    let showingStill = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function imagePath(study, still) {
+      return study.id + (still ? ".svg" : ".webp");
+    }
+
+    function updateViewer() {
+      viewerImage.src = imagePath(activeStudy, showingStill);
+      viewerImage.alt = (showingStill ? "SVG still: " : "Looping animation: ") + activeStudy.summary;
+      viewerTitle.textContent = activeStudy.title;
+      viewerSummary.textContent = activeStudy.summary;
+      viewerDuration.textContent = activeStudy.duration;
+      jsonLink.href = "../examples/reactions/" + activeStudy.id + ".json";
+      svgLink.href = activeStudy.id + ".svg";
+      playButton.setAttribute("aria-pressed", String(!showingStill));
+      stillButton.setAttribute("aria-pressed", String(showingStill));
+      document.querySelectorAll(".study-select").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.study === activeStudy.id));
+      });
+    }
+
+    studies.forEach((study) => {
+      const card = document.createElement("article");
+      card.className = "card";
+      card.innerHTML = `<button class="study-select" type="button" data-study="${study.id}" aria-pressed="false" aria-label="View ${study.title}"><img src="${study.id}.svg" alt="Still preview: ${study.summary}"></button><div class="card-content"><h3>${study.title}</h3><p>${study.summary}</p><p class="duration">${study.duration}</p><p class="card-links"><a href="../examples/reactions/${study.id}.json">JSON</a><a href="${study.id}.svg">SVG</a></p></div>`;
+      gallery.append(card);
+    });
+
+    gallery.addEventListener("click", (event) => {
+      const button = event.target.closest(".study-select");
+      if (!button) return;
+      activeStudy = studies.find((study) => study.id === button.dataset.study);
+      updateViewer();
+      const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+      document.querySelector(".viewer").scrollIntoView({ behavior, block: "start" });
+    });
+
+    playButton.addEventListener("click", () => { showingStill = false; updateViewer(); });
+    stillButton.addEventListener("click", () => { showingStill = true; updateViewer(); });
+    updateViewer();
+  </script>
+</body>
+</html>

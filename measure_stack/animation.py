@@ -1,0 +1,202 @@
+"""Independent final-ink checks for Ferrum reaction transition frames."""
+
+# Standard Library
+import dataclasses
+from collections.abc import Mapping, Sequence
+
+# PIP3 modules
+import cv2
+import numpy
+
+# Local modules
+import measure_stack.contracts
+import measure_stack.measure
+
+
+ANIMATION_REPORT_SCHEMA = "ferrum-measure-stack-animation-report-v1"
+_STATES = frozenset(("full", "split", "order_1_2", "order_1_3", "order_2_3"))
+
+
+@dataclasses.dataclass(frozen=True)
+class TransitionExpectation:
+	"""Fixture-owned visual state of one changing bond at one sample."""
+
+	bond_id: str
+	state: str
+
+
+# ============================================
+def _bond(scene: measure_stack.contracts.SceneLayers, bond_id: str) -> object:
+	"""Find one final-ink layer by its stable fixture identity."""
+	matches = [bond for bond in scene.bonds if bond.bond_id == bond_id]
+	if len(matches) != 1:
+		raise ValueError(f"transition bond {bond_id} must occur exactly once")
+	return matches[0]
+
+
+# ============================================
+def _bridge_at_bond_center(mask: numpy.ndarray) -> bool:
+	"""Return whether one bond-ink component crosses its own projected center.
+
+	Atom glyph centers are unsuitable here. Wide glyphs, clipped tips, and moving
+	labels can shift those centers away from the bond's actual geometric middle.
+	The test therefore derives its axis and midpoint only from isolated bond ink.
+	A full lane crosses that midpoint. The two terminal components of a split lane
+	do not. The result also catches a detached bridge island placed at the center.
+	"""
+	rows, columns = numpy.where(mask)
+	if len(rows) < 2:
+		return False
+	points = numpy.column_stack((rows, columns)).astype(numpy.float64)
+	center = points.mean(axis=0)
+	centered = points - center
+	covariance = centered.T @ centered
+	_values, vectors = numpy.linalg.eigh(covariance)
+	axis = vectors[:, -1]
+	projections = centered @ axis
+	middle = (float(projections.min()) + float(projections.max())) / 2.0
+	count, labels = cv2.connectedComponents(mask.astype(numpy.uint8), connectivity=8)
+	for component in range(1, count):
+		component_projection = projections[labels[rows, columns] == component]
+		if len(component_projection) and (
+			component_projection.min() <= middle <= component_projection.max()
+		):
+			return True
+	return False
+
+
+# ============================================
+def _without_transition_topology(
+		violations: list[str], transition_ids: set[str],
+		) -> list[str]:
+	"""Keep static topology strict except for declared in-flight split strokes."""
+	return [
+		violation for violation in violations
+		if not any(
+			violation == f"{bond_id}: final footprint style topology is invalid"
+			for bond_id in transition_ids
+		)
+	]
+
+
+# ============================================
+def transition_state(from_order: int, to_order: int) -> str:
+	"""Return the required visible topology for an in-flight bond transition."""
+	if from_order == 0 or to_order == 0:
+		return "split"
+	orders = tuple(sorted((from_order, to_order)))
+	if orders == (1, 2):
+		return "order_1_2"
+	if orders == (1, 3):
+		return "order_1_3"
+	if orders == (2, 3):
+		return "order_2_3"
+	return "full"
+
+
+# ============================================
+def transition_visibility(transition: object) -> str:
+	"""Return whether a declared transition must be absent, full, or in flight.
+
+	A formation is absent only at zero progress and a cleavage is absent only at
+	unit progress. Order changes always retain a visible bond. This shared
+	classification keeps both SVG audit paths from applying different endpoint
+	rules.
+	"""
+	if not isinstance(transition, Mapping):
+		raise ValueError("transition must be an object")
+	from_order = transition.get("from_order")
+	to_order = transition.get("to_order")
+	progress = transition.get("progress")
+	if type(from_order) is not int or type(to_order) is not int:
+		raise ValueError("transition orders must be integers")
+	if from_order < 0 or to_order < 0 or (from_order == 0 and to_order == 0):
+		raise ValueError("transition must change at least one positive bond order")
+	if type(progress) not in {int, float} or not numpy.isfinite(progress):
+		raise ValueError("transition progress must be finite")
+	if not 0.0 <= progress <= 1.0:
+		raise ValueError("transition progress must be inside its closed interval")
+	if (from_order == 0 and progress == 0.0) or (to_order == 0 and progress == 1.0):
+		return "absent"
+	if 0.0 < progress < 1.0:
+		return "in_flight"
+	return "full"
+
+
+# ============================================
+def is_zero_length_transition(transition: object) -> bool:
+	"""Return whether a formation or cleavage is exactly at its absent endpoint."""
+	try:
+		visibility = transition_visibility(transition)
+	except ValueError:
+		return False
+	return visibility == "absent"
+
+
+# ============================================
+def _order_transition_topology(
+		bond: object, topology: Mapping[str, object], state: str,
+		) -> list[str]:
+	"""Require renderer-specific connected lanes during an order transition."""
+	components = topology["components"]
+	lanes = topology["midpoint_lane_count"]
+	bridge = _bridge_at_bond_center(bond.footprint_mask)
+	if state == "order_1_2":
+		if bridge and components in {1, 2} and lanes in {1, 2}:
+			return []
+		return [f"{bond.bond_id}: 1<->2 transition lacks one or two connected lanes"]
+	if state in {"order_1_3", "order_2_3"}:
+		if bridge and components == 4 and lanes == 2:
+			return []
+		return [f"{bond.bond_id}: triple-order transition lacks two outer lanes and split center lane"]
+	return []
+
+
+# ============================================
+def measure_animation_frame(
+		scene: measure_stack.contracts.SceneLayers,
+		expectations: Sequence[TransitionExpectation],
+		policy: measure_stack.measure.MeasurementPolicy | None = None,
+		) -> dict[str, object]:
+	"""Measure a transition frame without relaxing terminal alignment policy."""
+	policy = measure_stack.measure.MeasurementPolicy() if policy is None else policy
+	for expectation in expectations:
+		if expectation.state not in _STATES:
+			raise ValueError(f"transition {expectation.bond_id} has unsupported state")
+	report = measure_stack.measure.measure_scene(scene)
+	# Only deliberately severed strokes lack ordinary final-bond topology. A
+	# changing 1<->2 or 2<->3 bond stays chemically connected and must continue to
+	# satisfy the configured lane predicate on every rendered frame.
+	topology_exception_ids = {
+		expectation.bond_id for expectation in expectations
+		if expectation.state == "split" or expectation.state.startswith("order_")
+	}
+	failures = _without_transition_topology(
+		measure_stack.measure.violations(report, policy), topology_exception_ids,
+	)
+	reports_by_bond = {item["bond_id"]: item for item in report["bonds"]}
+	for expectation in expectations:
+		bond = _bond(scene, expectation.bond_id)
+		bond_report = reports_by_bond[expectation.bond_id]
+		pixels = int(numpy.count_nonzero(bond.footprint_mask))
+		bridge = _bridge_at_bond_center(bond.footprint_mask)
+		if expectation.state == "full" and not bridge:
+			failures.append(f"{expectation.bond_id}: full transition has no center ink")
+		if expectation.state == "split" and bridge:
+			failures.append(f"{expectation.bond_id}: split transition has center bridge ink")
+		if expectation.state == "split" and pixels == 0:
+			failures.append(f"{expectation.bond_id}: split transition lost both terminal strokes")
+		if expectation.state.startswith("order_"):
+			failures.extend(_order_transition_topology(
+				bond, bond_report["style_topology"], expectation.state,
+			))
+			if bond_report["style_topology"]["midpoint_lane_count"] > 1:
+				for endpoint in bond_report["endpoints"]:
+					if endpoint["signed_gap_strokes"] < policy.min_parallel_gap_strokes:
+						failures.append(
+							f"{expectation.bond_id}: parallel transition lane overlaps or touches target label",
+						)
+	report["schema"] = ANIMATION_REPORT_SCHEMA
+	report["transitions"] = [dataclasses.asdict(expectation) for expectation in expectations]
+	report["violations"] = failures
+	return report

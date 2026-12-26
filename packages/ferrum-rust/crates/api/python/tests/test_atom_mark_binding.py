@@ -236,7 +236,10 @@ def test_live_atom_adapters_refuse_invalid_durable_targets_without_mutation() ->
 		session.delete_atom_v1(before.revision, before.digest, "first", "first-c")
 
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		session.set_atom_element_v1(before.revision, before.digest, first.document_object_id, foreign_atom.document_object_id, "N")
+		session.set_atom_element_v1(
+			before.revision, before.digest, first.document_object_id,
+			foreign_atom.document_object_id, "N",
+		)
 	with pytest.raises(ferrum_chem.OperationValidationError):
 		session.set_atom_position_v1(
 			before.revision, before.digest, first.document_object_id, foreign_atom.document_object_id, 3.0, 4.0, 0.0,

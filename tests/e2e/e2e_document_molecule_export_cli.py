@@ -333,11 +333,36 @@ def check_named_refusals(ferrum: Path, workspace: Path, fence: dict[str, object]
 	}
 	refusals = (
 		("snapshot-not-admitted", export_operation(stale_fence, MOLECULE_ID, "canonical_smiles"), "snapshot_not_admitted"),
-		("pointless-document", export_operation(pointless_fence, POINTLESS_MOLECULE_ID, "canonical_smiles", POINTLESS_CDML), "snapshot_not_admitted"),
-		("unknown-root", export_operation(fence, "ferrum-document-object-v1/00000000000000000000000000000099", "canonical_smiles"), "unknown_or_non_direct_root"),
+		(
+			"pointless-document",
+			export_operation(pointless_fence, POINTLESS_MOLECULE_ID, "canonical_smiles", POINTLESS_CDML),
+			"snapshot_not_admitted",
+		),
+		(
+			"unknown-root",
+			export_operation(
+				fence, "ferrum-document-object-v1/00000000000000000000000000000099",
+				"canonical_smiles",
+			),
+			"unknown_or_non_direct_root",
+		),
 		("non-direct-root", export_operation(fence, ATOM_ID, "canonical_smiles"), "unknown_or_non_direct_root"),
-		("unexpanded-group-molfile", export_operation(unexpanded_group_fence, UNEXPANDED_GROUP_MOLECULE_ID, "molfile_v2000", UNEXPANDED_GROUP_CDML), "representation_unsupported"),
-		("unexpanded-group-sdf", export_operation(unexpanded_group_fence, UNEXPANDED_GROUP_MOLECULE_ID, "sdf_v2000", UNEXPANDED_GROUP_CDML), "representation_unsupported"),
+		(
+			"unexpanded-group-molfile",
+			export_operation(
+				unexpanded_group_fence, UNEXPANDED_GROUP_MOLECULE_ID, "molfile_v2000",
+				UNEXPANDED_GROUP_CDML,
+			),
+			"representation_unsupported",
+		),
+		(
+			"unexpanded-group-sdf",
+			export_operation(
+				unexpanded_group_fence, UNEXPANDED_GROUP_MOLECULE_ID, "sdf_v2000",
+				UNEXPANDED_GROUP_CDML,
+			),
+			"representation_unsupported",
+		),
 	)
 	for request_id, operation, category in refusals:
 		result = named_export(ferrum, request(request_id, operation))

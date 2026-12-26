@@ -148,7 +148,15 @@ def _reverse_footprint_direction(scene: SceneLayers) -> SceneLayers:
     return dataclasses.replace(
         scene,
         composite=composite,
-        bonds=(BondLayer(bond.bond_id, bond.start_atom, bond.end_atom, bond.style, footprint),),
+        bonds=(
+            BondLayer(
+                bond.bond_id,
+                bond.start_atom,
+                bond.end_atom,
+                bond.style,
+                footprint,
+            ),
+        ),
     )
 
 
@@ -156,7 +164,9 @@ def _reverse_footprint_direction(scene: SceneLayers) -> SceneLayers:
 def test_wedge_topology_is_independent_of_declared_endpoint_order() -> None:
     """A wedge may widen toward either source endpoint without becoming invalid."""
     for style in ("solid-wedge", "haworth-front-wedge"):
-        reverse = measure_scene(_reverse_footprint_direction(_style_scene(style, good=True)))
+        reverse = measure_scene(
+            _reverse_footprint_direction(_style_scene(style, good=True))
+        )
         assert reverse["bonds"][0]["style_topology"]["style_topology_pass"], style
 
 
@@ -176,7 +186,10 @@ def test_parallel_endpoint_axis_is_not_weighted_by_lane_raster_area() -> None:
         bonds=(dataclasses.replace(scene.bonds[0], footprint_mask=footprint),),
     )
     endpoints = measure_scene(altered)["bonds"][0]["endpoints"]
-    assert max(endpoint["perpendicular_error_glyph_height"] for endpoint in endpoints) < 0.03
+    assert (
+        max(endpoint["perpendicular_error_glyph_height"] for endpoint in endpoints)
+        < 0.03
+    )
 
 
 # ============================================
@@ -345,7 +358,10 @@ def test_raw_final_ink_profile_omits_viewport_framing_but_keeps_integrity_checks
         ),
     )
     report = measure_scene(raw_scene)
-    assert not any("scene occupancy" in item or "under-framed" in item for item in violations(report, MeasurementPolicy()))
+    assert not any(
+        "scene occupancy" in item or "under-framed" in item
+        for item in violations(report, MeasurementPolicy())
+    )
     broken_composite = raw_scene.composite.copy()
     broken_composite[2:12, 2:12] = True
     broken = dataclasses.replace(raw_scene, composite=broken_composite)

@@ -7,10 +7,24 @@ import sys
 from pathlib import Path
 
 from engine_lib.native_engine_macho import otool_dependencies
-from engine_lib.native_engine_policy import NativePolicyError, apple_sdk, audit_cmake_provenance, cmake_cxx_toolchain_options, cmake_toolchain_options, homebrew_cmake, homebrew_llvm, native_tool_environment, toolchain_receipt
-from engine_lib.native_engine_profile import validate_rdkit_configuration as validate_profile_configuration, validate_resolved_rdkit_configuration as validate_profile_cache
-from engine_lib.native_engine_model import ADAPTER_BUILD_TYPES, NativeBuildError, NATIVE_SOURCE, RdkitLayout, rdkit_layout_from_output_root
-from engine_lib.native_engine_sources import install_pinned_inchi_source, materialize_boost_headers_config, materialize_retained_rdkit_inputs, minimal_rdkit_options, prepare_source, publish_native_input_manifest, stage_rdkit_inputs
+from engine_lib.native_engine_policy import (
+	NativePolicyError, apple_sdk, audit_cmake_provenance, cmake_cxx_toolchain_options,
+	cmake_toolchain_options, homebrew_cmake, homebrew_llvm, native_tool_environment,
+	toolchain_receipt,
+)
+from engine_lib.native_engine_profile import (
+	validate_rdkit_configuration as validate_profile_configuration,
+	validate_resolved_rdkit_configuration as validate_profile_cache,
+)
+from engine_lib.native_engine_model import (
+	ADAPTER_BUILD_TYPES, NativeBuildError, NATIVE_SOURCE, RdkitLayout,
+	rdkit_layout_from_output_root,
+)
+from engine_lib.native_engine_sources import (
+	install_pinned_inchi_source, materialize_boost_headers_config,
+	materialize_retained_rdkit_inputs, minimal_rdkit_options, prepare_source,
+	publish_native_input_manifest, stage_rdkit_inputs,
+)
 
 
 def run(*command: str, cwd: Path | None = None, env: dict[str, str] | None = None) -> None:

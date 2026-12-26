@@ -5,7 +5,9 @@ mod pixels;
 #[path = "reaction_visual/playback.rs"]
 mod playback;
 
-use ferrum_api::reaction::{self, PreparedReaction, ReactionDocument};
+use std::collections::BTreeMap;
+
+use ferrum_api::reaction::{self, PreparedReaction, ReactionDocument, ReactionSources};
 use serde_json::{Value, json};
 use webp_animation::Decoder;
 
@@ -27,15 +29,17 @@ const METHANOL_AND_HYDROGEN: &str = r#"
 </cdml>"#;
 
 fn prepare(document: &str, end_hold_ms: u32, steps: Value) -> PreparedReaction {
+    let sources = BTreeMap::from([("fixture.cdml".to_owned(), document.to_owned())]);
     let input: ReactionDocument = serde_json::from_value(json!({
-        "schema": "ferrum-reaction-v1",
-        "document": document,
+        "schema": "ferrum-reaction-v2",
+        "initial": {"cdml_file": "fixture.cdml"},
         "canvas": {"width": CANVAS.0, "height": CANVAS.1, "background": "#ffffff"},
         "timing": {"fps": 10, "end_hold_ms": end_hold_ms},
         "steps": steps,
     }))
-    .expect("inline reaction decodes");
-    reaction::prepare_reaction(input).expect("inline reaction prepares")
+    .expect("reaction fixture decodes");
+    reaction::prepare_reaction(input, &ReactionSources::new(&sources))
+        .expect("reaction fixture prepares")
 }
 
 /// Use the same optical tolerance for C/O overshoot and raster rounding.
@@ -143,6 +147,7 @@ fn lossless_webp_keeps_glyph_and_bond_geometry_through_rigid_motion() {
         170,
         json!([{
             "duration_ms": 400,
+            "animation": {"style": "smooth"},
             "motions": [{
                 "kind": "translate_group", "atoms": ["methanol/c", "methanol/o"],
                 "by": { "x": 80, "y": 24 }

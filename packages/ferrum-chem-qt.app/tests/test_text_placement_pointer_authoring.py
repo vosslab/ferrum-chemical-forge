@@ -15,7 +15,10 @@ import ferrum_qt.main_window
 import ferrum_qt.themes.theme_manager
 
 
-_CDML = "<cdml xmlns='urn:ferrum:cdml'><molecule id='m'><atom id='a' name='C'><point x='10' y='20'/></atom></molecule></cdml>"
+_CDML = (
+	"<cdml xmlns='urn:ferrum:cdml'><molecule id='m'><atom id='a' name='C'>"
+	"<point x='10' y='20'/></atom></molecule></cdml>"
+)
 
 
 #============================================
@@ -94,7 +97,11 @@ def test_text_click_commits_exact_runs_selects_and_remains_movable(
 	window = ferrum_qt.main_window.MainWindow(
 		ferrum_qt.themes.theme_manager.ThemeManager(qapp),
 	)
-	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(_CDML, "text.cdml", ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
+	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
+		_CDML,
+		"text.cdml",
+		ferrum_qt.themes.theme_loader.get_document_display_palette("light"),
+	)
 	try:
 		refusals = []
 		monkeypatch.setattr(window, "_show_edit_refusal", lambda request: refusals.append(request))
@@ -132,7 +139,11 @@ def test_text_cancel_and_preview_failure_leave_cdml_unchanged(
 	window = ferrum_qt.main_window.MainWindow(
 		ferrum_qt.themes.theme_manager.ThemeManager(qapp),
 	)
-	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(_CDML, "text-cancel.cdml", ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
+	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
+		_CDML,
+		"text-cancel.cdml",
+		ferrum_qt.themes.theme_loader.get_document_display_palette("light"),
+	)
 	try:
 		monkeypatch.setattr(window, "_show_edit_refusal", lambda _request: None)
 		window._register_native_tab(tab, activate=True)
@@ -166,7 +177,11 @@ def test_text_escape_focus_loss_and_tool_change_cancel_coherently(
 	window = ferrum_qt.main_window.MainWindow(
 		ferrum_qt.themes.theme_manager.ThemeManager(qapp),
 	)
-	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(_CDML, "text-lifecycle.cdml", ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
+	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
+		_CDML,
+		"text-lifecycle.cdml",
+		ferrum_qt.themes.theme_loader.get_document_display_palette("light"),
+	)
 	try:
 		window._register_native_tab(tab, activate=True)
 		window.show()
@@ -200,7 +215,11 @@ def test_text_popup_focus_handoff_retains_the_same_armed_intent(
 	window = ferrum_qt.main_window.MainWindow(
 		ferrum_qt.themes.theme_manager.ThemeManager(qapp),
 	)
-	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(_CDML, "text-focus-handoff.cdml", ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
+	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
+		_CDML,
+		"text-focus-handoff.cdml",
+		ferrum_qt.themes.theme_loader.get_document_display_palette("light"),
+	)
 	try:
 		window._register_native_tab(tab, activate=True)
 		window.show()
@@ -227,7 +246,11 @@ def test_text_stale_focus_callback_cannot_cancel_a_replacement_intent(
 	window = ferrum_qt.main_window.MainWindow(
 		ferrum_qt.themes.theme_manager.ThemeManager(qapp),
 	)
-	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(_CDML, "text-stale-focus.cdml", ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
+	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
+		_CDML,
+		"text-stale-focus.cdml",
+		ferrum_qt.themes.theme_loader.get_document_display_palette("light"),
+	)
 	try:
 		window._register_native_tab(tab, activate=True)
 		window.show()
@@ -254,7 +277,11 @@ def test_text_stale_focus_restoration_cannot_touch_a_replacement_intent(
 	window = ferrum_qt.main_window.MainWindow(
 		ferrum_qt.themes.theme_manager.ThemeManager(qapp),
 	)
-	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(_CDML, "text-stale-restore.cdml", ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
+	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
+		_CDML,
+		"text-stale-restore.cdml",
+		ferrum_qt.themes.theme_loader.get_document_display_palette("light"),
+	)
 	try:
 		window._register_native_tab(tab, activate=True)
 		window.show()
@@ -284,7 +311,11 @@ def test_text_commit_selection_failure_reports_recovery_after_rust_acceptance(
 	window = ferrum_qt.main_window.MainWindow(
 		ferrum_qt.themes.theme_manager.ThemeManager(qapp),
 	)
-	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(_CDML, "text-recovery.cdml", ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
+	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
+		_CDML,
+		"text-recovery.cdml",
+		ferrum_qt.themes.theme_loader.get_document_display_palette("light"),
+	)
 	try:
 		refusals = []
 		monkeypatch.setattr(window, "_show_edit_refusal", lambda request: refusals.append(request))

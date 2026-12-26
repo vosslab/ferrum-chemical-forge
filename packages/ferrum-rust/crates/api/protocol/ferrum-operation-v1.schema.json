@@ -1,5 +1,58 @@
 {
   "$defs": {
+    "Animation": {
+      "additionalProperties": false,
+      "description": "Per-step controls for automatically generated choreography.",
+      "properties": {
+        "commit_ms": {
+          "default": null,
+          "description": "Optional step-relative chemistry commit time.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "intensity": {
+          "default": 1.0,
+          "description": "Normalized reaction-motion strength.",
+          "format": "double",
+          "type": "number"
+        },
+        "style": {
+          "$ref": "#/$defs/AnimationStyle",
+          "default": "auto",
+          "description": "Generated reaction motion style."
+        }
+      },
+      "type": "object"
+    },
+    "AnimationStyle": {
+      "description": "Visual behavior around a changing chemical structure.",
+      "oneOf": [
+        {
+          "const": "auto",
+          "description": "Select energetic chemistry or smooth position-only motion during preparation.",
+          "type": "string"
+        },
+        {
+          "const": "energetic",
+          "description": "Tension, snapping, recoil, connection, and settling.",
+          "type": "string"
+        },
+        {
+          "const": "smooth",
+          "description": "Smooth endpoint interpolation without reaction effects.",
+          "type": "string"
+        },
+        {
+          "const": "instant",
+          "description": "Movement and chemistry occur at the step endpoint.",
+          "type": "string"
+        }
+      ]
+    },
     "ArrowSource": {
       "description": "Starting anchor of a curved electron arrow.",
       "oneOf": [
@@ -116,6 +169,28 @@
       "description": "Stable atom identity in the form `molecule_id/atom_id`.",
       "type": "string"
     },
+    "AtomPath": {
+      "additionalProperties": false,
+      "description": "One explicitly timed spatial route for a persistent atom.",
+      "properties": {
+        "atom": {
+          "$ref": "#/$defs/AtomId",
+          "description": "Persistent atom identity to move."
+        },
+        "waypoints": {
+          "description": "Ordered positions relative to this step's start.",
+          "items": {
+            "$ref": "#/$defs/Waypoint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "atom",
+        "waypoints"
+      ],
+      "type": "object"
+    },
     "BondRef": {
       "additionalProperties": false,
       "description": "The two atom identities of an undirected bond. Selectors accept either order.",
@@ -132,6 +207,42 @@
       "required": [
         "a",
         "b"
+      ],
+      "type": "object"
+    },
+    "BondTransition": {
+      "additionalProperties": false,
+      "description": "Visible transition state for one bond during an active reaction step.",
+      "properties": {
+        "bond": {
+          "$ref": "#/$defs/BondRef",
+          "description": "Persistent atom pair whose visible stroke is changing."
+        },
+        "from_order": {
+          "description": "Bond order before the chemistry commit, or zero for a forming bond.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "progress": {
+          "description": "Normalized transition progress from zero through one.",
+          "format": "double",
+          "type": "number"
+        },
+        "to_order": {
+          "description": "Bond order after the chemistry commit, or zero for a breaking bond.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bond",
+        "from_order",
+        "to_order",
+        "progress"
       ],
       "type": "object"
     },
@@ -4145,7 +4256,7 @@
           "description": "Validate one authored reaction animation document.",
           "properties": {
             "kind": {
-              "const": "reaction.validate.v1",
+              "const": "reaction.validate.v2",
               "type": "string"
             },
             "reaction": {
@@ -4164,7 +4275,7 @@
           "description": "Inspect one authored reaction animation timeline.",
           "properties": {
             "kind": {
-              "const": "reaction.inspect.v1",
+              "const": "reaction.inspect.v2",
               "type": "string"
             },
             "reaction": {
@@ -5041,7 +5152,7 @@
           "description": "Confirmation that the authored reaction and its scheduled frames passed validation.",
           "properties": {
             "kind": {
-              "const": "reaction.validate.v1",
+              "const": "reaction.validate.v2",
               "type": "string"
             },
             "valid": {
@@ -5065,7 +5176,7 @@
               "description": "Timeline facts derived by Ferrum."
             },
             "kind": {
-              "const": "reaction.inspect.v1",
+              "const": "reaction.inspect.v2",
               "type": "string"
             }
           },
@@ -6173,13 +6284,13 @@
           "type": "string"
         },
         {
-          "const": "reaction.validate.v1",
-          "description": "`reaction.validate.v1`.",
+          "const": "reaction.validate.v2",
+          "description": "`reaction.validate.v2`.",
           "type": "string"
         },
         {
-          "const": "reaction.inspect.v1",
-          "description": "`reaction.inspect.v1`.",
+          "const": "reaction.inspect.v2",
+          "description": "`reaction.inspect.v2`.",
           "type": "string"
         },
         {
@@ -6696,7 +6807,7 @@
     },
     "ReactionDocument": {
       "additionalProperties": false,
-      "description": "A reaction animation script and the initial CDML snapshot it acts on.",
+      "description": "A reaction animation script and its initial chemical structure.",
       "properties": {
         "canvas": {
           "$ref": "#/$defs/ReactionCanvas",
@@ -6707,10 +6818,6 @@
           },
           "description": "Output canvas shared by every frame."
         },
-        "document": {
-          "description": "Complete starting document encoded as CDML text.",
-          "type": "string"
-        },
         "highlights": {
           "default": [],
           "description": "Halos displayed throughout the reaction while their targets exist.",
@@ -6719,8 +6826,12 @@
           },
           "type": "array"
         },
+        "initial": {
+          "$ref": "#/$defs/StructureSource",
+          "description": "Source for the initial structure. CDML stays in a separate file."
+        },
         "schema": {
-          "const": "ferrum-reaction-v1",
+          "const": "ferrum-reaction-v2",
           "description": "Version of this reaction document's wire format.",
           "type": "string"
         },
@@ -6742,7 +6853,7 @@
       },
       "required": [
         "schema",
-        "document",
+        "initial",
         "steps"
       ],
       "type": "object"
@@ -6792,6 +6903,13 @@
             "$ref": "#/$defs/Highlight"
           },
           "type": "array"
+        },
+        "transitions": {
+          "description": "Temporary visual geometry for changing bonds.",
+          "items": {
+            "$ref": "#/$defs/BondTransition"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -6835,7 +6953,7 @@
           "description": "Initial state before any step commits or overlays are sampled."
         },
         "schema": {
-          "const": "ferrum-reaction-v1",
+          "const": "ferrum-reaction-v2",
           "description": "Schema identifier of the admitted reaction.",
           "type": "string"
         },
@@ -6952,15 +7070,31 @@
     },
     "ReactionStep": {
       "additionalProperties": false,
-      "description": "Changes and overlays for one interval of the reaction timeline.",
+      "description": "Changes, structure targets, and overlays for one interval of the reaction timeline.",
       "properties": {
+        "animation": {
+          "$ref": "#/$defs/Animation",
+          "default": {
+            "commit_ms": null,
+            "intensity": 1.0,
+            "style": "auto"
+          },
+          "description": "Choreography controls for generated motion and changing bonds."
+        },
         "arrows": {
           "default": [],
-          "description": "Curved electron arrows from this step's start until its edits commit.",
+          "description": "Curved electron arrows shown while this step is active.",
           "items": {
             "$ref": "#/$defs/ElectronArrow"
           },
           "type": "array"
+        },
+        "atom_map": {
+          "additionalProperties": {
+            "$ref": "#/$defs/AtomId"
+          },
+          "description": "Persistent initial-to-target atom mapping for a targeted transition.",
+          "type": "object"
         },
         "duration_ms": {
           "description": "Length of this interval in milliseconds.",
@@ -6970,7 +7104,7 @@
         },
         "edits": {
           "default": [],
-          "description": "Graph changes committed at the end of this interval.",
+          "description": "Graph changes committed at the step's chemistry commit time.",
           "items": {
             "$ref": "#/$defs/Edit"
           },
@@ -6978,7 +7112,7 @@
         },
         "highlights": {
           "default": [],
-          "description": "Additional halos from this step's start until its edits commit.",
+          "description": "Additional halos shown while this step is active.",
           "items": {
             "$ref": "#/$defs/Highlight"
           },
@@ -6991,6 +7125,24 @@
             "$ref": "#/$defs/Motion"
           },
           "type": "array"
+        },
+        "paths": {
+          "description": "Timed atom paths that override generated trajectories.",
+          "items": {
+            "$ref": "#/$defs/AtomPath"
+          },
+          "type": "array"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StructureSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional target structure at the end of this interval."
         }
       },
       "required": [
@@ -7023,8 +7175,14 @@
           },
           "type": "array"
         },
+        "commit_ms": {
+          "description": "Absolute timestamp when the step's chemical graph commits.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "end_ms": {
-          "description": "End of the step's active interval, when the changes commit.",
+          "description": "End of the step's active interval.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -7050,13 +7208,19 @@
         },
         "state": {
           "$ref": "#/$defs/ReactionFrame",
-          "description": "Published state immediately after the step commits, before overlay sampling."
+          "description": "Prepared endpoint after this step's movement and chemistry complete."
+        },
+        "style": {
+          "$ref": "#/$defs/AnimationStyle",
+          "description": "Visual behavior selected for the step."
         }
       },
       "required": [
         "index",
         "start_ms",
         "end_ms",
+        "commit_ms",
+        "style",
         "state",
         "bond_changes",
         "charge_changes",
@@ -7234,6 +7398,67 @@
           "type": "object"
         }
       ]
+    },
+    "StructureSource": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "description": "A CDML file relative to the animation script.",
+          "properties": {
+            "cdml_file": {
+              "description": "Relative path to an authored CDML drawing.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "cdml_file"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A SMILES string decoded by the trusted chemistry engine.",
+          "properties": {
+            "smiles": {
+              "description": "Chemical structure encoded as SMILES.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "smiles"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "One complete chemical drawing used by an animation endpoint."
+    },
+    "Waypoint": {
+      "additionalProperties": false,
+      "description": "One point on an authored atom route.",
+      "properties": {
+        "at_ms": {
+          "description": "Milliseconds after this step starts.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "x": {
+          "description": "Absolute horizontal document coordinate.",
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "description": "Absolute vertical document coordinate.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "at_ms",
+        "x",
+        "y"
+      ],
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -1,0 +1,7 @@
+{
+  "schema": "ferrum-reaction-v2",
+  "initial": {"cdml_file": "structures/association.cdml"},
+  "canvas": {"width": 1280, "height": 640, "background": "#ffffff"},
+  "timing": {"fps": 25, "end_hold_ms": 900},
+  "steps": [{"duration_ms": 1500, "to": {"cdml_file": "structures/association_product.cdml"}, "atom_map": {"ammonia/nitrogen": "ammonia/nitrogen", "proton/hydrogen": "ammonia/hydrogen"}, "animation": {"style": "energetic", "intensity": 0.9, "commit_ms": 750}}]
+}

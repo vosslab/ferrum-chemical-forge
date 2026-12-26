@@ -5,81 +5,20 @@
 //! envelope together with an installable result only when that session changed.
 
 use ferrum_document::{
-    DocumentCompactGroupMaterializationRefusalV1, DocumentMoleculeHydrogenMaterializationRefusalV1,
-    DocumentObjectIdV1, DocumentSession, DocumentSessionError, SessionOperation,
-    SessionOperationError, SessionOperationOutcomeV1, SessionOperationResultV1,
-    SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+    DocumentMoleculeHydrogenMaterializationRefusalV1, DocumentSession, SessionOperationResultV1,
 };
-use serde::{Deserialize, Serialize};
 
-use super::document_compact_group_materialization_v1::{
-    CompactGroupMaterializationOutcomePartsV1, compact_group_materialization_outcome,
-    compact_refusal, execute_document_compact_group_materialize_transition_on_session,
-};
 use super::document_hydrogen_materialization_v1::execute_document_molecule_hydrogen_materialize_on_session;
-use super::document_request_parse_v1::parse_sha256_hex;
 use super::execution::{
     ExecutionFailureV1, OperationProtocolAdmissionV1, admit_operation_request_v1,
-    admit_shared_response_budget_v1, canonical_protocol_envelope_json_v1, hex_digest,
-    operation_error_response,
+    admit_shared_response_budget_v1, canonical_protocol_envelope_json_v1, operation_error_response,
 };
 use super::*;
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct LiveDocumentCompactGroupOperationEnvelopeV1 {
-    #[serde(rename = "schema")]
-    _schema: ProtocolRequestSchemaV1,
-    request_id: String,
-    operation: LiveDocumentCompactGroupMaterializationRequestV1,
-}
-
-#[derive(Deserialize)]
-#[serde(tag = "kind", deny_unknown_fields)]
-enum LiveDocumentCompactGroupMaterializationRequestV1 {
-    #[serde(rename = "document.compact-group.materialize.v1")]
-    Materialize {
-        expected_revision: u64,
-        expected_digest_hex: String,
-        molecule_object_id: String,
-        compact_group_object_id: String,
-    },
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct LiveDocumentCompactGroupMaterializationAvailabilityRequestV1 {
-    expected_revision: u64,
-    expected_digest_hex: String,
-    molecule_object_id: String,
-    compact_group_object_id: String,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-enum CompactGroupMaterializationAvailabilityV1 {
-    Eligible,
-    StaleDocumentFence,
-    UnknownOrForeignTarget,
-    IneligibleTarget,
-    RendererPreparationRefused,
-    InvalidDocumentState,
-}
-
-#[derive(Serialize)]
-struct LiveDocumentCompactGroupMaterializationAvailabilityResponseV1 {
-    schema: &'static str,
-    document_fence: LiveDocumentCompactGroupMaterializationAvailabilityFenceV1,
-    molecule_object_id: String,
-    compact_group_object_id: String,
-    availability: CompactGroupMaterializationAvailabilityV1,
-}
-
-#[derive(Serialize)]
-struct LiveDocumentCompactGroupMaterializationAvailabilityFenceV1 {
-    expected_revision: u64,
-    expected_digest_hex: String,
-}
+#[path = "live_document_compact_group_availability_v1.rs"]
+mod live_document_compact_group_availability_v1;
+#[path = "live_document_compact_group_materialization_v1.rs"]
+mod live_document_compact_group_materialization_v1;
 
 /// Owned result of one authenticated live-document operation.
 pub(crate) struct LiveDocumentOperationReceiptV1 {
@@ -135,104 +74,12 @@ pub(crate) fn query_live_compact_group_materialization_availability_v1(
     LiveDocumentCompactGroupMaterializationAvailabilityReceiptV1,
     OperationProtocolInputErrorV1,
 > {
-    let request: LiveDocumentCompactGroupMaterializationAvailabilityRequestV1 =
-        serde_json::from_str(request_json).map_err(OperationProtocolInputErrorV1::InvalidJson)?;
-    let availability = compact_group_materialization_availability(session, &request);
-    let response = LiveDocumentCompactGroupMaterializationAvailabilityResponseV1 {
-        schema: "ferrum-live-document-compact-group-materialization-availability-v1",
-        document_fence: LiveDocumentCompactGroupMaterializationAvailabilityFenceV1 {
-            expected_revision: request.expected_revision,
-            expected_digest_hex: request.expected_digest_hex,
-        },
-        molecule_object_id: request.molecule_object_id,
-        compact_group_object_id: request.compact_group_object_id,
-        availability,
-    };
-    let response_json = serde_json::to_string(&response).map_err(internal_input_error)?;
+    let response_json =
+        live_document_compact_group_availability_v1::query_availability_response_json(
+            session,
+            request_json,
+        )?;
     Ok(LiveDocumentCompactGroupMaterializationAvailabilityReceiptV1 { response_json })
-}
-
-fn compact_group_materialization_availability(
-    session: &mut DocumentSession,
-    request: &LiveDocumentCompactGroupMaterializationAvailabilityRequestV1,
-) -> CompactGroupMaterializationAvailabilityV1 {
-    let snapshot = match session.snapshot() {
-        Ok(snapshot) => snapshot,
-        Err(_) => return CompactGroupMaterializationAvailabilityV1::InvalidDocumentState,
-    };
-    if request.expected_revision != snapshot.revision()
-        || request.expected_digest_hex != hex_digest(snapshot.digest())
-    {
-        return CompactGroupMaterializationAvailabilityV1::StaleDocumentFence;
-    }
-    let molecule_object_id = match DocumentObjectIdV1::parse(&request.molecule_object_id) {
-        Ok(value) => value,
-        Err(_) => return CompactGroupMaterializationAvailabilityV1::UnknownOrForeignTarget,
-    };
-    let compact_group_object_id = match DocumentObjectIdV1::parse(&request.compact_group_object_id)
-    {
-        Ok(value) => value,
-        Err(_) => return CompactGroupMaterializationAvailabilityV1::UnknownOrForeignTarget,
-    };
-    let observation = match session.observe(snapshot.revision()) {
-        Ok(observation) => observation,
-        Err(_) => return CompactGroupMaterializationAvailabilityV1::InvalidDocumentState,
-    };
-    let target_is_owned_by_molecule = observation
-        .projection()
-        .molecules()
-        .iter()
-        .find(|molecule| molecule.document_object_id() == &molecule_object_id)
-        .is_some_and(|molecule| {
-            molecule
-                .compact_groups()
-                .iter()
-                .any(|compact_group| compact_group.document_object_id() == &compact_group_object_id)
-        });
-    if !target_is_owned_by_molecule {
-        return CompactGroupMaterializationAvailabilityV1::UnknownOrForeignTarget;
-    }
-    let transition = SessionOperationTransitionRequestV1::new(
-        request.expected_revision,
-        SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(
-            ferrum_document::DocumentCompactGroupMaterializationRequestV1::new(
-                request.expected_revision,
-                *snapshot.digest(),
-                molecule_object_id,
-                compact_group_object_id,
-            ),
-        )),
-        TransitionAuthorizationV1::none(),
-    );
-    match session.prepare_session_operation_transition_v1(transition) {
-        Ok(_) => CompactGroupMaterializationAvailabilityV1::Eligible,
-        Err(error) => availability_from_prepare_error(error),
-    }
-}
-
-fn availability_from_prepare_error(
-    error: DocumentSessionError,
-) -> CompactGroupMaterializationAvailabilityV1 {
-    match error {
-        DocumentSessionError::RevisionConflict { .. }
-        | DocumentSessionError::Operation(SessionOperationError::CompactGroupMaterialization(
-            DocumentCompactGroupMaterializationRefusalV1::StaleObservation
-            | DocumentCompactGroupMaterializationRefusalV1::DigestMismatch,
-        )) => CompactGroupMaterializationAvailabilityV1::StaleDocumentFence,
-        DocumentSessionError::Operation(SessionOperationError::CompactGroupMaterialization(
-            DocumentCompactGroupMaterializationRefusalV1::RendererAdmission,
-        ))
-        | DocumentSessionError::RendererAdmission => {
-            CompactGroupMaterializationAvailabilityV1::RendererPreparationRefused
-        }
-        DocumentSessionError::Operation(SessionOperationError::CompactGroupMaterialization(
-            DocumentCompactGroupMaterializationRefusalV1::InvalidTarget
-            | DocumentCompactGroupMaterializationRefusalV1::UnsupportedRecipe
-            | DocumentCompactGroupMaterializationRefusalV1::InvalidTopology
-            | DocumentCompactGroupMaterializationRefusalV1::InvalidCandidate,
-        )) => CompactGroupMaterializationAvailabilityV1::IneligibleTarget,
-        _ => CompactGroupMaterializationAvailabilityV1::InvalidDocumentState,
-    }
 }
 
 /// Execute one registered mutation against an existing live session.
@@ -241,7 +88,10 @@ pub(crate) fn execute_live_document_operation_v1(
     request_json: &str,
 ) -> Result<LiveDocumentOperationReceiptV1, OperationProtocolInputErrorV1> {
     if live_compact_group_operation_requested(request_json)? {
-        return execute_live_compact_group_materialization_v1(session, request_json);
+        return live_document_compact_group_materialization_v1::execute_materialization(
+            session,
+            request_json,
+        );
     }
     let request = match admit_operation_request_v1(request_json)? {
         OperationProtocolAdmissionV1::Request(request) => request,
@@ -317,118 +167,6 @@ fn live_compact_group_operation_requested(
         == Some("document.compact-group.materialize.v1"))
 }
 
-fn execute_live_compact_group_materialization_v1(
-    session: &mut DocumentSession,
-    request_json: &str,
-) -> Result<LiveDocumentOperationReceiptV1, OperationProtocolInputErrorV1> {
-    let request: LiveDocumentCompactGroupOperationEnvelopeV1 =
-        serde_json::from_str(request_json).map_err(OperationProtocolInputErrorV1::InvalidJson)?;
-    let LiveDocumentCompactGroupMaterializationRequestV1::Materialize {
-        expected_revision,
-        expected_digest_hex,
-        molecule_object_id,
-        compact_group_object_id,
-    } = request.operation;
-    let source = session.snapshot().map_err(internal_input_error)?;
-    let kind = ProtocolOperationKindV1::DocumentCompactGroupMaterialize;
-    let request_id = request.request_id;
-    let (envelope, mutation_result) = match parse_live_compact_group_targets(
-        expected_revision,
-        &expected_digest_hex,
-        &molecule_object_id,
-        &compact_group_object_id,
-    ) {
-        Ok(document_request) => {
-            match execute_document_compact_group_materialize_transition_on_session(
-                session,
-                document_request,
-            ) {
-                Ok(result) => {
-                    let SessionOperationOutcomeV1::CompactGroupMaterializedV1(materialization) =
-                        result.outcome()
-                    else {
-                        return Err(internal_input_error(
-                            "generic compact-group transition returned an unexpected outcome",
-                        ));
-                    };
-                    let snapshot = session.snapshot().map_err(internal_input_error)?;
-                    let outcome = compact_group_materialization_outcome(
-                        CompactGroupMaterializationOutcomePartsV1 {
-                            source_revision: expected_revision,
-                            source_digest_hex: expected_digest_hex,
-                            molecule_id: molecule_object_id,
-                            compact_group_id: compact_group_object_id,
-                            replacement_focus_atom_id: materialization
-                                .focus_atom_id()
-                                .as_str()
-                                .to_owned(),
-                            document: snapshot.cdml().to_owned(),
-                            document_revision: snapshot.revision(),
-                            document_digest_hex: hex_digest(snapshot.digest()),
-                        },
-                    );
-                    (
-                        OperationProtocolEnvelopeV1::Success(Box::new(
-                            OperationProtocolResponseV1 {
-                                schema: ProtocolResponseSchemaV1::V1,
-                                request_id,
-                                outcome,
-                            },
-                        )),
-                        Some(result),
-                    )
-                }
-                Err(error) => (
-                    operation_error_response(Some(request_id), Some(kind), error),
-                    None,
-                ),
-            }
-        }
-        Err(error) => (
-            operation_error_response(Some(request_id), Some(kind), error),
-            None,
-        ),
-    };
-    let envelope =
-        admit_shared_response_budget_v1(envelope, kind, OPERATION_PROTOCOL_RESPONSE_UTF8_BYTES_V1);
-    receipt_from_parts(
-        source.revision(),
-        *source.digest(),
-        envelope,
-        mutation_result,
-    )
-}
-
-fn parse_live_compact_group_targets(
-    expected_revision: u64,
-    expected_digest_hex: &str,
-    molecule_object_id: &str,
-    compact_group_object_id: &str,
-) -> Result<ferrum_document::DocumentCompactGroupMaterializationRequestV1, ExecutionFailureV1> {
-    let molecule_object_id = DocumentObjectIdV1::parse(molecule_object_id).map_err(|_| {
-        compact_refusal(
-            ProtocolCompactGroupMaterializationCategoryV1::UnknownOrForeignTarget,
-            ProtocolCompactGroupMaterializationRecoveryV1::CorrectTarget,
-        )
-    })?;
-    let compact_group_object_id =
-        DocumentObjectIdV1::parse(compact_group_object_id).map_err(|_| {
-            compact_refusal(
-                ProtocolCompactGroupMaterializationCategoryV1::UnknownOrForeignTarget,
-                ProtocolCompactGroupMaterializationRecoveryV1::CorrectTarget,
-            )
-        })?;
-    let expected_digest = parse_sha256_hex(expected_digest_hex)?;
-    Ok(
-        ferrum_document::DocumentCompactGroupMaterializationRequestV1::new(
-            expected_revision,
-            expected_digest,
-            molecule_object_id,
-            compact_group_object_id,
-        ),
-    )
-}
-
 fn receipt_from_envelope(
     session: &DocumentSession,
     envelope: OperationProtocolEnvelopeV1,
@@ -437,7 +175,7 @@ fn receipt_from_envelope(
     receipt_from_parts(source.revision(), *source.digest(), envelope, None)
 }
 
-fn receipt_from_parts(
+pub(super) fn receipt_from_parts(
     source_revision: u64,
     source_digest: [u8; 32],
     envelope: OperationProtocolEnvelopeV1,
@@ -455,7 +193,7 @@ fn receipt_from_parts(
     })
 }
 
-fn internal_input_error(error: impl std::fmt::Display) -> OperationProtocolInputErrorV1 {
+pub(super) fn internal_input_error(error: impl std::fmt::Display) -> OperationProtocolInputErrorV1 {
     OperationProtocolInputErrorV1::InvalidJson(serde_json::Error::io(std::io::Error::other(
         error.to_string(),
     )))
@@ -463,6 +201,7 @@ fn internal_input_error(error: impl std::fmt::Display) -> OperationProtocolInput
 
 #[cfg(test)]
 mod tests {
+    use super::super::execution::hex_digest;
     use ferrum_document::{
         MoleculeInsertionAtomV1, MoleculeInsertionV1, Point3V1, SessionOperation,
         SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,

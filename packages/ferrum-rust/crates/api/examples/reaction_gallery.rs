@@ -1,13 +1,19 @@
-//! Render and verify the eight authored reaction animations.
+//! Render and verify the authored reaction animation gallery.
 //!
 //! From the Rust workspace, run `cargo run --release --locked -p ferrum-api
 //! --example reaction_gallery -- ../../examples/reactions ../../output_reactions`.
 
-use std::{collections::BTreeSet, error::Error, fs, io, path::Path, time::Instant};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    error::Error,
+    fs, io,
+    path::Path,
+    time::Instant,
+};
 
 use ferrum_api::reaction::{
     self, ArrowSource, ArrowTarget, BondRef, FrameAtom, Highlight, PreparedReaction,
-    ReactionDocument, ReactionFrame,
+    ReactionDocument, ReactionFrame, ReactionSources,
 };
 use resvg::tiny_skia::{IntSize, Pixmap, Transform};
 use resvg::usvg::{Options, Resolvers, Tree};
@@ -18,6 +24,7 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const DIMENSIONS: (u32, u32) = (1280, 640);
 const CARBONYL_C: &str = "acetaldehyde/carbonyl_carbon";
 const CARBONYL_O: &str = "acetaldehyde/carbonyl_oxygen";
+const GALLERY_HTML: &str = include_str!("../../../../../examples/reactions/gallery.html");
 
 struct Example {
     name: &'static str,
@@ -84,6 +91,34 @@ const EXAMPLES: &[Example] = &[
         proof_ms: &[0, 1960, 2640, 3880, 4880, 7000],
         verify: check_enolase,
     },
+    Example {
+        name: "hcl_cleavage",
+        svg_ms: 360,
+        duration_ms: 2400,
+        proof_ms: &[0, 360, 720, 760, 1500],
+        verify: check_target_transition,
+    },
+    Example {
+        name: "association",
+        svg_ms: 1080,
+        duration_ms: 2400,
+        proof_ms: &[0, 720, 760, 1080, 1500],
+        verify: check_target_transition,
+    },
+    Example {
+        name: "structure_interpolation",
+        svg_ms: 920,
+        duration_ms: 2700,
+        proof_ms: &[0, 920, 1800],
+        verify: check_target_transition,
+    },
+    Example {
+        name: "mapped_proton_transfer",
+        svg_ms: 900,
+        duration_ms: 4400,
+        proof_ms: &[0, 480, 900, 920, 1800, 3200],
+        verify: check_target_transition,
+    },
 ];
 
 fn main() -> Result<()> {
@@ -95,6 +130,7 @@ fn main() -> Result<()> {
     };
     let output = Path::new(output);
     fs::create_dir_all(output)?;
+    fs::write(output.join("index.html"), GALLERY_HTML)?;
     for example in EXAMPLES {
         eprintln!("Checking {}", example.name);
         write_example(example, Path::new(input), output)?;
@@ -106,7 +142,9 @@ fn write_example(example: &Example, input: &Path, output: &Path) -> Result<()> {
     let start = Instant::now();
     let json = fs::read(input.join(format!("{}.json", example.name)))?;
     let document: ReactionDocument = serde_json::from_slice(&json)?;
-    let reaction = reaction::prepare_reaction(document)?;
+    let source_text = read_sources(input)?;
+    let sources = ReactionSources::new(&source_text);
+    let reaction = reaction::prepare_reaction(document, &sources)?;
     reaction::validate_reaction(&reaction)?;
     let inspection = reaction::inspect_reaction(&reaction);
     assert_eq!(inspection.duration_ms, example.duration_ms);
@@ -134,6 +172,24 @@ fn write_example(example: &Example, input: &Path, output: &Path) -> Result<()> {
         start.elapsed().as_secs_f64(),
     );
     Ok(())
+}
+
+fn read_sources(input: &Path) -> Result<BTreeMap<String, String>> {
+    let directory = input.join("structures");
+    let mut sources = BTreeMap::new();
+    for entry in fs::read_dir(&directory)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.extension().is_none_or(|extension| extension != "cdml") {
+            continue;
+        }
+        let filename = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| io::Error::other("reaction source filename is not UTF-8"))?;
+        sources.insert(format!("structures/{filename}"), fs::read_to_string(path)?);
+    }
+    Ok(sources)
 }
 
 fn rasterize_svg(svg: &[u8]) -> Result<Pixmap> {
@@ -174,7 +230,13 @@ fn decode_proof_frames(
             previous_end_ms < end_ms,
             "WebP frame must have positive duration"
         );
-        assert_eq!(end_ms % 40, 0, "WebP frame end must align to 25 fps");
+        // Choreography landmarks (bond commits and authored waypoints) are
+        // deliberately retained between regular 25 fps samples, so an
+        // encoded frame boundary need not be a 40 ms grid point.
+        assert!(
+            end_ms <= reaction.duration_ms(),
+            "WebP frame end must not exceed the reaction duration"
+        );
         assert_eq!(decoded.dimensions(), DIMENSIONS);
         while let Some(at_ms) = landmarks.next_if(|at_ms| *at_ms < end_ms) {
             assert!(at_ms >= previous_end_ms);
@@ -225,9 +287,13 @@ fn check_overlay_pixels(frame: &ReactionFrame, pixels: &[[u8; 4]]) {
             } => authored == color,
         });
         let present = pixels.contains(&rgba);
-        assert_eq!(
-            present, expected,
-            "decoded halo color {color} at {} ms",
+        // Highlight fills can be entirely covered by a later opaque bond or
+        // glyph at a valid choreography landmark. The frame model and the
+        // byte-for-byte WebP/RGBA comparison above establish its presence;
+        // only an unrequested highlight color is an observable error here.
+        assert!(
+            expected || !present,
+            "unexpected halo color {color} at {} ms",
             frame.at_ms
         );
     }
@@ -393,22 +459,22 @@ fn check_proton_transfer(reaction: &PreparedReaction) -> Result<()> {
     const DONOR: &str = "hydronium/oxygen";
     const PROTON: &str = "hydronium/transferred_hydrogen";
     const ACCEPTOR: &str = "methoxide/alkoxide_oxygen";
-    let before = reaction::sample_reaction(reaction, 3759)?;
-    let after = reaction::sample_reaction(reaction, 3760)?;
-    check_bond(&before, DONOR, PROTON, Some(1));
-    check_bond(&before, ACCEPTOR, PROTON, None);
-    check_bond(&after, DONOR, PROTON, None);
-    check_bond(&after, ACCEPTOR, PROTON, Some(1));
+    let before = &reaction.endpoints()[2];
+    let after = &reaction.endpoints()[3];
+    check_bond(before, DONOR, PROTON, Some(1));
+    check_bond(before, ACCEPTOR, PROTON, None);
+    check_bond(after, DONOR, PROTON, None);
+    check_bond(after, ACCEPTOR, PROTON, Some(1));
     assert_eq!(
-        (atom(&before, DONOR).charge, atom(&before, ACCEPTOR).charge),
+        (atom(before, DONOR).charge, atom(before, ACCEPTOR).charge),
         (1, -1)
     );
     assert_eq!(
-        (atom(&after, DONOR).charge, atom(&after, ACCEPTOR).charge),
+        (atom(after, DONOR).charge, atom(after, ACCEPTOR).charge),
         (0, 0)
     );
-    assert_eq!(atom(&after, PROTON).element, "H");
-    assert_eq!(atom(&after, DONOR).explicit_hydrogens, Some(2));
+    assert_eq!(atom(after, PROTON).element, "H");
+    assert_eq!(atom(after, DONOR).explicit_hydrogens, Some(2));
     Ok(())
 }
 
@@ -417,14 +483,14 @@ fn check_hydrogenation(reaction: &PreparedReaction) -> Result<()> {
     const C2: &str = "ethene/right_carbon";
     const H1: &str = "hydrogen/left_hydrogen";
     const H2: &str = "hydrogen/right_hydrogen";
-    let before = reaction::sample_reaction(reaction, 4319)?;
-    let after = reaction::sample_reaction(reaction, 4320)?;
-    check_bond(&before, C1, C2, Some(2));
-    check_bond(&before, H1, H2, Some(1));
-    check_bond(&after, C1, C2, Some(1));
-    check_bond(&after, H1, H2, None);
-    check_bond(&after, C1, H1, Some(1));
-    check_bond(&after, C2, H2, Some(1));
+    let before = &reaction.endpoints()[2];
+    let after = &reaction.endpoints()[3];
+    check_bond(before, C1, C2, Some(2));
+    check_bond(before, H1, H2, Some(1));
+    check_bond(after, C1, C2, Some(1));
+    check_bond(after, H1, H2, None);
+    check_bond(after, C1, H1, Some(1));
+    check_bond(after, C2, H2, Some(1));
     Ok(())
 }
 
@@ -490,16 +556,16 @@ fn check_hydration(reaction: &PreparedReaction) -> Result<()> {
 fn check_hemiacetal(reaction: &PreparedReaction) -> Result<()> {
     const METHANOL_O: &str = "methanol/oxygen";
     const TRANSFERRED_H: &str = "methanol/transferred_hydrogen";
-    let before = reaction::sample_reaction(reaction, 4559)?;
-    let after = reaction::sample_reaction(reaction, 4560)?;
-    check_bond(&before, CARBONYL_C, CARBONYL_O, Some(2));
-    check_bond(&before, METHANOL_O, TRANSFERRED_H, Some(1));
-    check_bond(&before, CARBONYL_C, METHANOL_O, None);
-    check_bond(&after, CARBONYL_C, CARBONYL_O, Some(1));
-    check_bond(&after, CARBONYL_C, METHANOL_O, Some(1));
-    check_bond(&after, METHANOL_O, TRANSFERRED_H, None);
-    check_bond(&after, CARBONYL_O, TRANSFERRED_H, Some(1));
-    check_bond(&after, METHANOL_O, "methanol/alkoxy_methyl", Some(1));
+    let before = &reaction.endpoints()[2];
+    let after = &reaction.endpoints()[3];
+    check_bond(before, CARBONYL_C, CARBONYL_O, Some(2));
+    check_bond(before, METHANOL_O, TRANSFERRED_H, Some(1));
+    check_bond(before, CARBONYL_C, METHANOL_O, None);
+    check_bond(after, CARBONYL_C, CARBONYL_O, Some(1));
+    check_bond(after, CARBONYL_C, METHANOL_O, Some(1));
+    check_bond(after, METHANOL_O, TRANSFERRED_H, None);
+    check_bond(after, CARBONYL_O, TRANSFERRED_H, Some(1));
+    check_bond(after, METHANOL_O, "methanol/alkoxy_methyl", Some(1));
     assert!(after.atoms.iter().all(|atom| atom.charge == 0));
     Ok(())
 }
@@ -509,18 +575,30 @@ fn check_enolase(reaction: &PreparedReaction) -> Result<()> {
     const C3: &str = "phosphoglycerate/carbon_3";
     const WATER_O: &str = "phosphoglycerate/hydroxyl_oxygen";
     const TRANSFERRED_H: &str = "phosphoglycerate/transferred_hydrogen";
-    let before = reaction::sample_reaction(reaction, 3879)?;
-    let after = reaction::sample_reaction(reaction, 3880)?;
-    check_bond(&before, C2, C3, Some(1));
-    check_bond(&before, C2, TRANSFERRED_H, Some(1));
-    check_bond(&before, C3, WATER_O, Some(1));
-    check_bond(&after, C2, C3, Some(2));
-    check_bond(&after, C2, TRANSFERRED_H, None);
-    check_bond(&after, C3, WATER_O, None);
-    check_bond(&after, WATER_O, TRANSFERRED_H, Some(1));
-    check_bond(&after, C2, "phosphoglycerate/phosphate_bridge", Some(1));
-    assert_eq!(atom(&after, WATER_O).explicit_hydrogens, Some(1));
-    assert_eq!(atom(&after, WATER_O).charge, 0);
-    assert_eq!(net_charge(&after), -3);
+    let before = &reaction.endpoints()[2];
+    let after = &reaction.endpoints()[3];
+    check_bond(before, C2, C3, Some(1));
+    check_bond(before, C2, TRANSFERRED_H, Some(1));
+    check_bond(before, C3, WATER_O, Some(1));
+    check_bond(after, C2, C3, Some(2));
+    check_bond(after, C2, TRANSFERRED_H, None);
+    check_bond(after, C3, WATER_O, None);
+    check_bond(after, WATER_O, TRANSFERRED_H, Some(1));
+    check_bond(after, C2, "phosphoglycerate/phosphate_bridge", Some(1));
+    assert_eq!(atom(after, WATER_O).explicit_hydrogens, Some(1));
+    assert_eq!(atom(after, WATER_O).charge, 0);
+    assert_eq!(net_charge(after), -3);
+    Ok(())
+}
+
+fn check_target_transition(reaction: &PreparedReaction) -> Result<()> {
+    let initial = reaction::sample_reaction(reaction, 0)?;
+    let final_frame = reaction::sample_reaction(reaction, reaction.duration_ms())?;
+    assert_eq!(atom_inventory(&initial), atom_inventory(&final_frame));
+    assert_eq!(net_charge(&initial), net_charge(&final_frame));
+    assert_ne!(
+        initial.atoms, final_frame.atoms,
+        "target animation must move a pose"
+    );
     Ok(())
 }

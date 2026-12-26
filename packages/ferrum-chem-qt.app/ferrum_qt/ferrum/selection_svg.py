@@ -276,7 +276,8 @@ class FerrumNativeSelectionSvgWindowMixin:
 		intent = self._selection_svg_intent
 		if intent is None or intent.tab is not tab:
 			return super()._clipboard_operation_blocks_tab_close(tab)
-		self._show_edit_refusal(self._unavailable_edit_refusal("Cancel Copy as SVG and wait for the current operation before closing this tab."))
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"Cancel Copy as SVG and wait for the current operation before closing this tab."))
 		return True
 
 	#============================================
@@ -285,5 +286,6 @@ class FerrumNativeSelectionSvgWindowMixin:
 		if self._selection_svg_intent is None:
 			return super()._cancel_clipboard_operations_for_close()
 		self._cancel_native_selection_svg()
-		self._show_edit_refusal(self._unavailable_edit_refusal("Ferrum cancelled delivery; close again after Ferrum rendering finishes."))
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"Ferrum cancelled delivery; close again after Ferrum rendering finishes."))
 		return True

@@ -1,12 +1,17 @@
 //! Versioned reaction animation documents and owned frames.
 
 mod arrows;
+mod choreography;
+mod effects;
 mod engine;
 mod error;
 mod export;
 mod frames;
 mod input;
 mod inspect;
+mod mapping;
+mod sources;
+mod trajectory;
 mod types;
 
 pub use engine::{prepare_reaction, validate_reaction};
@@ -19,9 +24,10 @@ pub use inspect::{
     ReactionBondChange, ReactionChargeChange, ReactionInspection, ReactionStepInspection,
     inspect_reaction, reaction_schema,
 };
+pub use sources::{ReactionResolver, ReactionSources};
 pub use types::{
-    ArrowSource, ArrowTarget, AtomId, BondRef, Edit, ElectronArrow, FrameAtom, FrameBond,
-    FrameBounds, FrameMark, Highlight, HydrogenSide, Motion, Point, PreparedReaction,
-    REACTION_SCHEMA_V1, ReactionCanvas, ReactionDocument, ReactionFrame, ReactionStep,
-    ReactionTiming,
+    Animation, AnimationStyle, ArrowSource, ArrowTarget, AtomId, AtomPath, BondRef, BondTransition,
+    Edit, ElectronArrow, FrameAtom, FrameBond, FrameBounds, FrameMark, Highlight, HydrogenSide,
+    Motion, Point, PreparedReaction, REACTION_SCHEMA_V2, ReactionCanvas, ReactionDocument,
+    ReactionFrame, ReactionStep, ReactionTiming, StructureSource, Waypoint,
 };

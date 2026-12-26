@@ -79,9 +79,13 @@ class DocumentDisplayRoleMaterialRefreshableV1(DocumentDisplayRefreshableV1):
 		"""Retain only attached item references and their closed material recipe."""
 		if not items or type(width) is not float or width <= 0.0:
 			raise TypeError("Ferrum display material requires items and a positive width")
-		if fill_role is not None and not isinstance(fill_role, ferrum_qt.themes.document_display_palette.DocumentDisplayRoleV1):
+		if fill_role is not None and not isinstance(
+				fill_role, ferrum_qt.themes.document_display_palette.DocumentDisplayRoleV1,
+		):
 			raise TypeError("Ferrum display material requires a document display fill role")
-		if not isinstance(outline_role, ferrum_qt.themes.document_display_palette.DocumentDisplayRoleV1):
+		if not isinstance(
+				outline_role, ferrum_qt.themes.document_display_palette.DocumentDisplayRoleV1,
+		):
 			raise TypeError("Ferrum display material requires a document display outline role")
 		self._items = items
 		self._outline_role = outline_role

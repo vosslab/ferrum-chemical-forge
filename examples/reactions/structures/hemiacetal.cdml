@@ -1,0 +1,18 @@
+<cdml xmlns="urn:ferrum:cdml" version="26.07">
+  <molecule id="acetaldehyde">
+    <atom id="methyl" name="C" explicit_hydrogens="3"><point x="452" y="332"/></atom>
+    <atom id="carbonyl_carbon" name="C" explicit_hydrogens="0"><point x="570" y="332"/></atom>
+    <atom id="aldehyde_hydrogen" name="H" explicit_hydrogens="0"><point x="629" y="434"/></atom>
+    <atom id="carbonyl_oxygen" name="O" explicit_hydrogens="0"><point x="629" y="230"/></atom>
+    <bond id="acetaldehyde_b1" start="methyl" end="carbonyl_carbon" type="n1"/>
+    <bond id="acetaldehyde_b2" start="carbonyl_carbon" end="aldehyde_hydrogen" type="n1"/>
+    <bond id="acetaldehyde_b3" start="carbonyl_carbon" end="carbonyl_oxygen" type="n2"/>
+  </molecule>
+  <molecule id="methanol">
+    <atom id="oxygen" name="O" explicit_hydrogens="0"><point x="971" y="361"/></atom>
+    <atom id="transferred_hydrogen" name="H" explicit_hydrogens="0"><point x="1017" y="247"/></atom>
+    <atom id="alkoxy_methyl" name="C" explicit_hydrogens="3"><point x="1084" y="406"/></atom>
+    <bond id="methanol_b1" start="oxygen" end="alkoxy_methyl" type="n1"/>
+    <bond id="methanol_b2" start="oxygen" end="transferred_hydrogen" type="n1"/>
+  </molecule>
+</cdml>

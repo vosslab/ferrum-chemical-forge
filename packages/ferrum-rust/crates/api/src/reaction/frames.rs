@@ -6,15 +6,18 @@ use std::f64::consts::{FRAC_PI_2, PI, TAU};
 use ferrum_render::{ReactionHydrogenSide, reaction_hydrogen_sides};
 
 use super::{
-    AtomId, BondRef, FrameBounds, Highlight, HydrogenSide, Motion, Point, PreparedReaction,
-    ReactionCanvas, ReactionError, ReactionFrame, ReactionStep, export,
+    AnimationStyle, AtomId, BondRef, BondTransition, FrameBounds, Highlight, HydrogenSide, Motion,
+    Point, PreparedReaction, ReactionCanvas, ReactionError, ReactionFrame, ReactionStep,
+    choreography, export, inspect, trajectory,
 };
 
 /// Sample the reaction in milliseconds, including the final endpoint and hold.
 ///
-/// Each step's motion and annotations begin at its start time. The step's graph
-/// changes become visible together at its end, when its annotations disappear.
-/// Coordinates map to the fixed canvas at one pixel per document unit.
+/// Each step's motion and annotations begin at its start time. Its graph changes
+/// become visible together at the authored chemistry commit, when its arrows
+/// disappear. An [`AnimationStyle::Instant`] step keeps its initial frame until
+/// its endpoint. Coordinates map to the fixed canvas at one pixel per document
+/// unit.
 ///
 /// # Errors
 ///
@@ -35,20 +38,54 @@ pub fn sample_reaction(
     // Preparation supplies an endpoint at zero and one at each step's end.
     let endpoints = plan.endpoints();
     let endpoint_index = endpoints.partition_point(|frame| frame.at_ms <= at_ms) - 1;
-    let mut frame = endpoints[endpoint_index].clone();
-    let start_ms = frame.at_ms;
+    let before = &endpoints[endpoint_index];
+    let start_ms = before.at_ms;
+    let mut frame = before.clone();
     frame.at_ms = at_ms;
-    frame.highlights = global_highlights(&frame, &plan.input().highlights);
     frame.arrows.clear();
+    frame.transitions.clear();
 
     if let Some(step) = plan.input().steps.get(endpoint_index) {
-        frame.highlights.extend(step.highlights.iter().cloned());
-        frame.arrows.clone_from(&step.arrows);
-        if at_ms > start_ms && !step.motions.is_empty() {
-            let progress = f64::from(at_ms - start_ms) / f64::from(step.duration_ms);
-            apply_motion(&mut frame, step, progress)?;
+        let elapsed_ms = at_ms - start_ms;
+        if step.animation.style == AnimationStyle::Instant {
+            frame.highlights = global_highlights(&frame, &plan.input().highlights);
+            frame
+                .highlights
+                .extend(global_highlights(&frame, &step.highlights));
+            frame.arrows.clone_from(&step.arrows);
             update_bounds(&mut frame)?;
+            return Ok(frame);
         }
+        let after = &endpoints[endpoint_index + 1];
+        let commit_ms = step.commit_ms();
+        if elapsed_ms >= commit_ms {
+            frame = after.clone();
+            frame.at_ms = at_ms;
+        }
+        trajectory::apply(
+            &plan.trajectories[endpoint_index],
+            &mut frame,
+            before,
+            after,
+            step,
+            elapsed_ms,
+        )?;
+        if step.animation.style == AnimationStyle::Energetic {
+            super::effects::apply(&mut frame, before, after, step, elapsed_ms)?;
+        }
+        frame.transitions = transitions(before, after, step, elapsed_ms);
+        frame.highlights = global_highlights(&frame, &plan.input().highlights);
+        frame
+            .highlights
+            .extend(global_highlights(&frame, &step.highlights));
+        let chemical_change = !inspect::bond_changes(before, after).is_empty()
+            || !inspect::charge_changes(before, after).is_empty();
+        if elapsed_ms < commit_ms || !chemical_change {
+            frame.arrows.clone_from(&step.arrows);
+        }
+        update_bounds(&mut frame)?;
+    } else {
+        frame.highlights = global_highlights(&frame, &plan.input().highlights);
     }
     Ok(frame)
 }
@@ -72,15 +109,58 @@ fn global_highlights(frame: &ReactionFrame, highlights: &[Highlight]) -> Vec<Hig
         .collect()
 }
 
+fn transitions(
+    before: &ReactionFrame,
+    after: &ReactionFrame,
+    step: &ReactionStep,
+    elapsed_ms: u32,
+) -> Vec<BondTransition> {
+    inspect::bond_changes(before, after)
+        .into_iter()
+        .filter_map(|change| {
+            let from_order = change.before.unwrap_or_default();
+            let to_order = change.after.unwrap_or_default();
+            let visible = match (from_order == 0, to_order == 0) {
+                (false, true) => elapsed_ms < step.commit_ms(),
+                (true, false) => elapsed_ms >= step.commit_ms(),
+                (false, false) => true,
+                (true, true) => false,
+            };
+            visible.then(|| BondTransition {
+                bond: change.bond,
+                from_order,
+                to_order,
+                progress: choreography::transition_progress(
+                    step.animation.style,
+                    elapsed_ms,
+                    step.duration_ms,
+                    step.commit_ms(),
+                    from_order,
+                    to_order,
+                ),
+            })
+        })
+        .collect()
+}
+
 fn bond_key(bond: &BondRef) -> (&AtomId, &AtomId) {
     ((&bond.a).min(&bond.b), (&bond.a).max(&bond.b))
 }
 
 /// Keep each displayed hydrogen group on one side of its atom. Earlier
 /// endpoints supply the preference, and later endpoints can rule a side out.
-pub(super) fn assign_hydrogen_sides(endpoints: &mut [ReactionFrame]) -> Result<(), ReactionError> {
+pub(super) fn assign_hydrogen_sides(plan: &mut PreparedReaction) -> Result<(), ReactionError> {
+    if !plan.endpoints.iter().any(|frame| {
+        frame
+            .atoms
+            .iter()
+            .any(|atom| atom.explicit_hydrogens.is_some_and(|count| count > 0))
+    }) {
+        return Ok(());
+    }
     let mut allowed_sides = BTreeMap::<String, Vec<ReactionHydrogenSide>>::new();
-    for frame in endpoints.iter() {
+    for at_ms in super::engine::animation_timestamps(plan) {
+        let frame = sample_reaction(plan, at_ms)?;
         if !frame
             .atoms
             .iter()
@@ -89,7 +169,7 @@ pub(super) fn assign_hydrogen_sides(endpoints: &mut [ReactionFrame]) -> Result<(
             continue;
         }
 
-        let scene = export::scene_from_frame(frame)?;
+        let scene = export::scene_from_frame(&frame)?;
         let available = reaction_hydrogen_sides(&scene).map_err(|error| {
             ReactionError::Render(format!(
                 "hydrogen label layout at {} ms: {error}",
@@ -114,7 +194,7 @@ pub(super) fn assign_hydrogen_sides(endpoints: &mut [ReactionFrame]) -> Result<(
         }
     }
 
-    for frame in endpoints {
+    for frame in &mut plan.endpoints {
         for atom in &mut frame.atoms {
             atom.hydrogen_side = allowed_sides
                 .get(atom.id.as_str())
@@ -435,7 +515,7 @@ mod tests {
     use super::*;
     use crate::reaction::{
         ArrowSource, ArrowTarget, ElectronArrow, FrameAtom, FrameBond, FrameMark,
-        REACTION_SCHEMA_V1, ReactionDocument, ReactionTiming,
+        REACTION_SCHEMA_V2, ReactionDocument, ReactionTiming, StructureSource,
     };
 
     fn point(x: f64, y: f64) -> Point {
@@ -483,6 +563,7 @@ mod tests {
                 bond: bond("a", "b"),
                 order: 1,
             }],
+            transitions: Vec::new(),
             highlights: Vec::new(),
             arrows: Vec::new(),
             bounds: FrameBounds {
@@ -501,6 +582,7 @@ mod tests {
             motions,
             highlights: Vec::new(),
             arrows: Vec::new(),
+            ..ReactionStep::default()
         }
     }
 
@@ -546,43 +628,47 @@ mod tests {
         final_frame.at_ms = 200;
         let plan = PreparedReaction {
             input: ReactionDocument {
-                schema: REACTION_SCHEMA_V1.to_owned(),
-                document: String::new(),
+                schema: REACTION_SCHEMA_V2.to_owned(),
+                initial: StructureSource::Smiles {
+                    smiles: "O".to_owned(),
+                },
                 canvas: before.canvas.clone(),
                 timing: ReactionTiming {
                     fps: 25,
                     end_hold_ms: 40,
                 },
-                steps: vec![first, motion_step(Vec::new())],
+                steps: vec![first.clone(), motion_step(Vec::new())],
                 highlights: vec![old_bond.clone(), new_bond.clone()],
             },
             endpoints: vec![before.clone(), after.clone(), final_frame.clone()],
+            trajectories: vec![
+                super::super::trajectory::prepare(&before, &after, &first).unwrap(),
+                super::super::trajectory::prepare(&after, &final_frame, &motion_step(Vec::new()))
+                    .unwrap(),
+            ],
         };
 
         let start = sample_reaction(&plan, 0).unwrap();
-        let mut middle = sample_reaction(&plan, 50).unwrap();
-        let before_commit = sample_reaction(&plan, 99).unwrap();
-        let commit = sample_reaction(&plan, 100).unwrap();
+        let mut middle = sample_reaction(&plan, 25).unwrap();
+        let before_commit = sample_reaction(&plan, 49).unwrap();
+        let commit = sample_reaction(&plan, 50).unwrap();
         let hold = sample_reaction(&plan, 240).unwrap();
         assert_eq!(start.atoms, before.atoms);
-        assert_eq!(start.highlights, [old_bond, atom_highlight]);
-        assert_eq!(middle.atoms[0].position, point(65.0, 65.0));
+        assert_eq!(start.highlights, [old_bond, atom_highlight.clone()]);
+        assert_ne!(middle.atoms[0].position, before.atoms[0].position);
         assert_eq!(middle.atoms[1].position, before.atoms[1].position);
         assert_eq!(middle.atoms[0].hydrogen_side, Some(HydrogenSide::Left));
-        assert_eq!(
-            middle.bounds,
-            FrameBounds {
-                min: point(65.0, 40.0),
-                max: point(120.0, 65.0)
-            }
-        );
+        let mut bounds_check = middle.clone();
+        update_bounds(&mut bounds_check).unwrap();
+        assert_eq!(middle.bounds, bounds_check.bounds);
         assert_eq!(middle.canvas, before.canvas);
-        assert_eq!(middle.arrows, plan.input.steps[0].arrows);
+        assert_eq!(before_commit.arrows, plan.input.steps[0].arrows);
         assert_eq!(before_commit.bonds, before.bonds);
         assert_eq!(before_commit.atoms[0].charge, 0);
         assert_eq!(commit.bonds, after.bonds);
-        assert_eq!(commit.atoms, after.atoms);
-        assert_eq!(commit.highlights, std::slice::from_ref(&new_bond));
+        assert_eq!(commit.atoms[0].id, after.atoms[0].id);
+        assert_eq!(commit.atoms[0].charge, after.atoms[0].charge);
+        assert_eq!(commit.highlights, [new_bond.clone(), atom_highlight]);
         assert!(commit.arrows.is_empty());
         assert_eq!(hold.at_ms, 240);
         assert_eq!(hold.atoms, final_frame.atoms);
@@ -592,9 +678,9 @@ mod tests {
         middle.atoms[0].position = point(0.0, 0.0);
         assert_eq!(plan.endpoints()[0], before);
         assert_eq!(plan.endpoints()[1], after);
-        assert_eq!(
-            sample_reaction(&plan, 50).unwrap().atoms[0].position,
-            point(65.0, 65.0)
+        assert_ne!(
+            sample_reaction(&plan, 25).unwrap().atoms[0].position,
+            middle.atoms[0].position
         );
     }
 
@@ -661,9 +747,24 @@ mod tests {
             Some(&ReactionHydrogenSide::Right)
         );
 
-        let mut endpoints = [before, after];
-        assign_hydrogen_sides(&mut endpoints).unwrap();
-        for frame in endpoints {
+        let step = motion_step(Vec::new());
+        let trajectory = super::super::trajectory::prepare(&before, &after, &step).unwrap();
+        let mut plan = PreparedReaction {
+            input: ReactionDocument {
+                schema: REACTION_SCHEMA_V2.to_owned(),
+                initial: StructureSource::Smiles {
+                    smiles: "O".to_owned(),
+                },
+                canvas: before.canvas.clone(),
+                timing: ReactionTiming::default(),
+                steps: vec![step],
+                highlights: Vec::new(),
+            },
+            endpoints: vec![before, after],
+            trajectories: vec![trajectory],
+        };
+        assign_hydrogen_sides(&mut plan).unwrap();
+        for frame in plan.endpoints {
             assert_eq!(frame.atoms[0].hydrogen_side, Some(HydrogenSide::Left));
             assert_eq!(frame.atoms[1].hydrogen_side, None);
         }

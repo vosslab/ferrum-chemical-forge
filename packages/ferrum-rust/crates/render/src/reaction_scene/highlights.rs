@@ -32,7 +32,14 @@ pub(super) fn lower_highlights(
                         "highlight refers to unknown bond {first}--{second}"
                     ))
                 })?;
-            let RenderBatchContentV4::Bond(bond) = plan.batches()[index].content() else {
+            let Some(batch) = plan
+                .batches()
+                .iter()
+                .find(|batch| batch.paint_order() == index as u32)
+            else {
+                continue;
+            };
+            let RenderBatchContentV4::Bond(bond) = batch.content() else {
                 return Err(RenderError::InvalidRequest(
                     "highlighted reaction bond has no native bond batch".to_owned(),
                 )
@@ -71,9 +78,18 @@ pub(super) fn lower_highlights(
                         "highlight refers to unknown atom {atom_id}"
                     ))
                 })?;
-            let RenderBatchContentV4::Atom(atom) =
-                plan.batches()[scene.bonds.len() + index].content()
+            let atom_order = scene.bonds.len() + index;
+            let Some(batch) = plan
+                .batches()
+                .iter()
+                .find(|batch| batch.paint_order() == atom_order as u32)
             else {
+                return Err(RenderError::InvalidRequest(
+                    "reaction atom has no native label batch".to_owned(),
+                )
+                .into());
+            };
+            let RenderBatchContentV4::Atom(atom) = batch.content() else {
                 return Err(RenderError::InvalidRequest(
                     "highlighted reaction atom has no native label batch".to_owned(),
                 )

@@ -456,7 +456,9 @@ class FerrumNativeMainWindowLifecycleMixin:
 		)
 		busy_snapshot_export = self._snapshot_export_busy()
 		busy_without_catalog = (
-			busy_import or busy_export or busy_inspection or busy_diagnostics or busy_atom_oxidation or busy_compact_group_materialization or busy_compact_group_authoring or busy_clipboard or busy_coordinates
+			busy_import or busy_export or busy_inspection or busy_diagnostics
+			or busy_atom_oxidation or busy_compact_group_materialization
+			or busy_compact_group_authoring or busy_clipboard or busy_coordinates
 			or busy_snapshot_export
 		)
 		busy = busy_without_catalog or busy_catalog_template
@@ -464,7 +466,9 @@ class FerrumNativeMainWindowLifecycleMixin:
 		# document commands protected, but leave the exclusive authoring actions
 		# reachable so selecting one can cancel the template owner before it arms.
 		authoring_busy = (
-			busy_import or busy_export or busy_inspection or busy_diagnostics or busy_atom_oxidation or busy_compact_group_materialization or busy_compact_group_authoring or busy_clipboard
+			busy_import or busy_export or busy_inspection or busy_diagnostics
+			or busy_atom_oxidation or busy_compact_group_materialization
+			or busy_compact_group_authoring or busy_clipboard
 			or busy_coordinates or busy_snapshot_export
 		)
 		selection_busy = (

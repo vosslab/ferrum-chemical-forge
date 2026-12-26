@@ -59,7 +59,8 @@ class FerrumNativeTransformGesturesMixin:
 			return
 		if not self._line_gesture_is_current(intent):
 			self._cancel_line_gesture()
-			self._show_edit_refusal(self._unavailable_edit_refusal("The document changed during the gesture; no operation was accepted."))
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				"The document changed during the gesture; no operation was accepted."))
 			return
 		current_scene = intent.tab.view.mapToScene(event.position().toPoint())
 		center = intent.rotation_selection.center

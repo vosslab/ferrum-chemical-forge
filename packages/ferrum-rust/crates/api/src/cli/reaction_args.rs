@@ -17,6 +17,9 @@ pub(crate) enum ReactionCommand {
         /// Emit the successful validation result as JSON.
         #[arg(long)]
         json: bool,
+        /// Base directory used to resolve CDML filenames when input is standard input.
+        #[arg(long, value_name = "DIRECTORY")]
+        base_dir: Option<PathBuf>,
     },
     /// Report a reaction's timeline and prepared states.
     #[command(after_help = "Example\n  ferrum reaction inspect hydration.json --json")]
@@ -26,6 +29,12 @@ pub(crate) enum ReactionCommand {
         /// Emit the full JSON inspection report.
         #[arg(long)]
         json: bool,
+        /// Sample and report one prepared frame at this timestamp.
+        #[arg(long)]
+        at_ms: Option<u32>,
+        /// Base directory used to resolve CDML filenames when input is standard input.
+        #[arg(long, value_name = "DIRECTORY")]
+        base_dir: Option<PathBuf>,
     },
     /// Render one reaction frame as SVG or PNG.
     #[command(
@@ -43,6 +52,9 @@ pub(crate) enum ReactionCommand {
         /// Artifact format. Required for stdout, otherwise inferred from the output extension.
         #[arg(long = "to", value_enum)]
         format: Option<ReactionFrameFormat>,
+        /// Base directory used to resolve CDML filenames when input is standard input.
+        #[arg(long, value_name = "DIRECTORY")]
+        base_dir: Option<PathBuf>,
     },
     /// Encode the reaction as a looping WebP animation.
     #[command(after_help = "Example\n  ferrum reaction animate hydration.json -o reaction.webp")]
@@ -55,6 +67,9 @@ pub(crate) enum ReactionCommand {
         /// Animation format. Required for stdout, otherwise inferred from the output extension.
         #[arg(long = "to", value_enum)]
         format: Option<ReactionAnimationFormat>,
+        /// Base directory used to resolve CDML filenames when input is standard input.
+        #[arg(long, value_name = "DIRECTORY")]
+        base_dir: Option<PathBuf>,
     },
 }
 

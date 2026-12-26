@@ -24,14 +24,19 @@ import ferrum_qt.ferrum.text_placement
 import ferrum_qt.ferrum.text_placement_preview
 import ferrum_qt.ferrum.native_mode_input
 import ferrum_qt.ferrum.document_tab_errors
+import ferrum_qt.ferrum.line_tool_interaction
+import ferrum_qt.ferrum.line_tool_pointer_completion
+import ferrum_qt.ferrum.line_tool_pointer_presentation
 import ferrum_qt.modes.base_mode
-from ferrum_qt.ferrum.line_tool_interaction import _normalized_rect
 
 _NativeLineTool = ferrum_qt.ferrum.line_tool_intent._NativeLineTool
 _LineGestureIntent = ferrum_qt.ferrum.line_tool_intent._LineGestureIntent
 
 
-class FerrumNativeLineToolPointerMixin:
+class FerrumNativeLineToolPointerMixin(
+		ferrum_qt.ferrum.line_tool_pointer_presentation.FerrumNativeLineToolPresentationPointerMixin,
+		ferrum_qt.ferrum.line_tool_pointer_completion.FerrumNativeLineToolPointerCompletionMixin,
+		):
 	"""Own pointer capture and primary gesture state transitions."""
 	_dispatch_native_mode_input = ferrum_qt.ferrum.native_mode_input.dispatch_native_mode_input
 	_dispatch_line_mode_intent = ferrum_qt.ferrum.native_mode_input.dispatch_line_mode_intent
@@ -74,26 +79,28 @@ class FerrumNativeLineToolPointerMixin:
 	#============================================
 	def _line_gesture_event(self, event: PySide6.QtCore.QEvent) -> bool:
 		"""Consume one pointer gesture without creating a Qt document model."""
+		intent = self._line_gesture_intent
 		if event.type() == PySide6.QtCore.QEvent.Type.KeyPress:
 			if (
-				self._line_gesture_intent is not None
-				and self._line_gesture_intent.tool in self._completion_click_actions
+				intent is not None
+				and intent.tool in self._completion_click_actions
 				and event.key() in (PySide6.QtCore.Qt.Key.Key_Return, PySide6.QtCore.Qt.Key.Key_Enter)
 			):
-				self._complete_click_presentation_gesture(self._line_gesture_intent)
+				self._complete_click_presentation_gesture(intent)
 				return True
 			if (
-				self._line_gesture_intent is not None
-				and self._line_gesture_intent.tool in self._draw_path_actions
+				intent is not None
+				and intent.tool in self._draw_path_actions
 				and event.key() is PySide6.QtCore.Qt.Key.Key_Escape
 			):
-				self._cancel_presentation_path_gesture(self._line_gesture_intent)
+				self._cancel_presentation_path_gesture(intent)
 				return True
 			if self._keyboard_canvas_key_event(event):
 				return True
 			return False
 		if event.type() == PySide6.QtCore.QEvent.Type.FocusOut:
-			self._cancel_line_tool_after_focus_handoff(self._line_gesture_intent)
+			if intent is not None:
+				self._cancel_line_tool_after_focus_handoff(intent)
 			return False
 		if event.type() in (
 			PySide6.QtCore.QEvent.Type.UngrabMouse,
@@ -106,16 +113,16 @@ class FerrumNativeLineToolPointerMixin:
 				return False
 			try:
 				if (
-					self._line_gesture_intent is not None
-					and self._line_gesture_intent.tool in self._completion_click_actions
+					intent is not None
+					and intent.tool in self._completion_click_actions
 					and (
-						self._line_gesture_intent.path_gesture is not None
-					or self._line_gesture_intent.presentation_gesture is not None
-					or self._line_gesture_intent.curved_equilibrium_arrow is not None
-						or self._line_gesture_intent.terminal_arrow is not None
+						intent.path_gesture is not None
+					or intent.presentation_gesture is not None
+					or intent.curved_equilibrium_arrow is not None
+						or intent.terminal_arrow is not None
 					)
 				):
-					self._append_click_presentation_point(event)
+					self._append_click_presentation_point(intent, event)
 					return True
 				self._start_line_gesture(event)
 			except (TypeError, ValueError) as exc:
@@ -125,22 +132,27 @@ class FerrumNativeLineToolPointerMixin:
 		if event.type() == PySide6.QtCore.QEvent.Type.MouseButtonDblClick:
 			if event.button() != PySide6.QtCore.Qt.MouseButton.LeftButton:
 				return False
-			if self._line_gesture_intent is not None and self._line_gesture_intent.tool in self._completion_click_actions:
-				if self._line_gesture_intent.tool in self._draw_path_actions:
-					current = self._line_gesture_intent
+			if intent is not None and intent.tool in self._completion_click_actions:
+				if intent.tool in self._draw_path_actions:
+					current = intent
 					if (
 						current is not None
 						and event.position().toPoint()
 						!= current.last_accepted_path_press_viewport
 					):
-						self._append_presentation_path_point(event, record_press_token=False)
+						self._append_presentation_path_point(
+							current, event, record_press_token=False,
+						)
 					current = self._line_gesture_intent
 					if current is not None:
 						self._complete_click_presentation_gesture(current)
 				else:
-					self._append_click_presentation_point(event)
-					if self._line_gesture_intent is not None:
-						self._complete_click_presentation_gesture(self._line_gesture_intent)
+					current = intent
+					if current is not None:
+						self._append_click_presentation_point(current, event)
+					current = self._line_gesture_intent
+					if current is not None:
+						self._complete_click_presentation_gesture(current)
 				return True
 		if event.type() == PySide6.QtCore.QEvent.Type.MouseMove:
 			try:
@@ -152,10 +164,11 @@ class FerrumNativeLineToolPointerMixin:
 		if event.type() == PySide6.QtCore.QEvent.Type.MouseButtonRelease:
 			if event.button() != PySide6.QtCore.Qt.MouseButton.LeftButton:
 				return False
-			if self._line_gesture_intent is not None and self._line_gesture_intent.tool in self._draw_path_actions:
+			if intent is not None and intent.tool in self._draw_path_actions:
 				return True
 			try:
-				self._complete_line_gesture(event)
+				if intent is not None:
+					self._complete_line_gesture(intent, event)
 			except (TypeError, ValueError) as exc:
 				self._cancel_line_gesture()
 				self._show_edit_refusal(self._unavailable_edit_refusal(str(exc)))
@@ -196,7 +209,9 @@ class FerrumNativeLineToolPointerMixin:
 			return
 		if not self._line_gesture_is_current(intent):
 			self._cancel_line_gesture()
-			self._show_edit_refusal(self._unavailable_edit_refusal("The document changed before the gesture; start the tool again."))
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				"The document changed before the gesture; start the tool again.",
+			))
 			return
 		point = event.position().toPoint()
 		press_scene = intent.tab.view.mapToScene(point)
@@ -505,117 +520,6 @@ class FerrumNativeLineToolPointerMixin:
 		)
 
 	#============================================
-	def _append_presentation_path_point(self, event: PySide6.QtGui.QMouseEvent,
-			record_press_token: bool = True) -> bool:
-		"""Add one click through the opaque Rust path capability."""
-		intent = self._line_gesture_intent
-		if intent is None or intent.path_gesture is None:
-			return False
-		viewport_point = event.position().toPoint()
-		point = intent.tab.view.mapToScene(viewport_point)
-		accepted_point_count = intent.path_progress.accepted_point_count
-		import ferrum_qt.ferrum.engine as engine
-		try:
-			progress = intent.tab.add_presentation_path_gesture_point(
-				intent.path_gesture, float(point.x()), float(point.y()),
-			)
-		except engine.PresentationPathGestureError as exc:
-			if self._presentation_path_refusal_allows_continuation(exc):
-				self._line_gesture_intent = dataclasses.replace(
-					intent, last_accepted_path_press_viewport=None,
-				)
-				current = self._line_gesture_intent
-				if current is not None:
-					self._update_presentation_path_gesture(current, None)
-			else:
-				self._cancel_line_gesture(clear_status=False)
-			self._show_presentation_path_refusal(exc)
-			return False
-		last_accepted_path_press_viewport = intent.last_accepted_path_press_viewport
-		if record_press_token and progress.accepted_point_count > accepted_point_count:
-			last_accepted_path_press_viewport = viewport_point
-		self._line_gesture_intent = dataclasses.replace(
-			intent,
-			path_progress=progress,
-			last_accepted_path_press_viewport=last_accepted_path_press_viewport,
-		)
-		current = self._line_gesture_intent
-		if current is not None:
-			self._show_presentation_path_point_guidance(intent.tool, progress)
-			self._update_presentation_path_gesture(current, None)
-		return self._line_gesture_intent is not None
-
-	#============================================
-	def _cancel_presentation_path_gesture(self, intent: _LineGestureIntent) -> None:
-		"""Consume an active Rust path gesture before retiring its Qt routing state."""
-		if intent.path_gesture is not None:
-			import ferrum_qt.ferrum.engine as engine
-			try:
-				intent.tab.cancel_presentation_path_gesture(intent.path_gesture)
-			except engine.PresentationPathGestureError as exc:
-				self._show_presentation_path_refusal(exc)
-		self._cancel_line_gesture()
-
-	#============================================
-	def _append_click_presentation_point(self, event: PySide6.QtGui.QMouseEvent) -> None:
-		"""Route one click to the exact multi-click presentation authoring contract."""
-		intent = self._line_gesture_intent
-		if intent is None:
-			return
-		if intent.tool in self._draw_path_actions:
-			self._append_presentation_path_point(event)
-		elif intent.terminal_arrow is not None:
-			self._append_terminal_arrow_point(event)
-		elif intent.curved_equilibrium_arrow is not None:
-			self._append_curved_equilibrium_arrow_point(event)
-
-	#============================================
-	def _append_terminal_arrow_point(self, event: PySide6.QtGui.QMouseEvent) -> None:
-		"""Capture only start/control/end points; Rust owns all curve geometry."""
-		intent = self._line_gesture_intent
-		if intent is None or intent.terminal_arrow is None:
-			return
-		point = intent.tab.view.mapToScene(event.position().toPoint())
-		coordinate = (float(point.x()), float(point.y()))
-		state = intent.terminal_arrow.append(coordinate)
-		if state is intent.terminal_arrow:
-			return
-		if len(state.points) == 2:
-			try:
-				gesture = intent.tab.begin_terminal_arrow_gesture(
-					state.kind, state.points[0], state.points[1],
-				)
-			except Exception as exc:
-				self._cancel_line_gesture(clear_status=False)
-				if ferrum_qt.ferrum.terminal_arrow.is_native_error(state.kind, exc):
-					self._show_edit_refusal(self._terminal_arrow_refusal(state.kind, exc))
-					return
-				raise
-			self._line_gesture_intent = dataclasses.replace(
-				intent, terminal_arrow=state, presentation_gesture=gesture,
-			)
-			self._show_terminal_arrow_point_guidance(state.kind, 2)
-			return
-		if len(state.points) == 3:
-			self._line_gesture_intent = dataclasses.replace(intent, terminal_arrow=state)
-			self._update_terminal_arrow_gesture(
-				self._line_gesture_intent, event.position().toPoint(),
-			)
-			current = self._line_gesture_intent
-			if current is not None:
-				self._complete_terminal_arrow_gesture(current)
-
-	#============================================
-	def _complete_click_presentation_gesture(self, intent: _LineGestureIntent) -> None:
-		"""Complete the current click-driven path or quadratic-arrow contract."""
-		if intent.tool in self._draw_path_actions:
-			self._complete_presentation_path_gesture(intent)
-		elif intent.terminal_arrow is not None:
-			self._complete_terminal_arrow_gesture(intent)
-		elif intent.curved_equilibrium_arrow is not None:
-			self._complete_curved_equilibrium_arrow_gesture(intent)
-
-	#============================================
 	def _update_line_gesture(self, event: PySide6.QtGui.QMouseEvent) -> None:
 		"""Move only the disposable Qt-local preview line."""
 		intent = self._line_gesture_intent
@@ -691,281 +595,9 @@ class FerrumNativeLineToolPointerMixin:
 			_NativeLineTool.CREATE_ROUND_BRACKET,
 		):
 			assert isinstance(intent.preview, PySide6.QtWidgets.QGraphicsRectItem)
-			intent.preview.setRect(_normalized_rect(intent.start_scene, current))
+			intent.preview.setRect(ferrum_qt.ferrum.line_tool_interaction._normalized_rect(
+				intent.start_scene, current,
+			))
 		else:
 			self._update_line_preview(intent, current)
 
-	#============================================
-	def _append_curved_equilibrium_arrow_point(self, event: PySide6.QtGui.QMouseEvent) -> None:
-		"""Capture exactly three points for the dedicated Rust equilibrium lifecycle."""
-		intent = self._line_gesture_intent
-		if intent is None or intent.curved_equilibrium_arrow is None:
-			return
-		point = intent.tab.view.mapToScene(event.position().toPoint())
-		coordinate = (float(point.x()), float(point.y()))
-		state = intent.curved_equilibrium_arrow.append(coordinate)
-		if state is intent.curved_equilibrium_arrow:
-			return
-		if len(state.points) == 2:
-			try:
-				gesture = intent.tab.begin_curved_equilibrium_arrow_gesture(
-					state.points[0], state.points[1],
-				)
-			except Exception as exc:
-				self._cancel_line_gesture(clear_status=False)
-				if ferrum_qt.ferrum.curved_equilibrium_arrow.is_native_error(exc):
-					self._show_curved_equilibrium_arrow_refusal(exc)
-					return
-				raise
-			self._line_gesture_intent = dataclasses.replace(
-				intent, curved_equilibrium_arrow=state, presentation_gesture=gesture,
-			)
-			self._show_curved_equilibrium_arrow_point_guidance(2)
-			return
-		if len(state.points) == 3:
-			self._line_gesture_intent = dataclasses.replace(
-				intent, curved_equilibrium_arrow=state,
-			)
-			self._update_curved_equilibrium_arrow_gesture(
-				self._line_gesture_intent, event.position().toPoint(),
-			)
-			current = self._line_gesture_intent
-			if current is not None:
-				self._complete_curved_equilibrium_arrow_gesture(current)
-			return
-
-	#============================================
-	def _complete_line_gesture(self, event: PySide6.QtGui.QMouseEvent) -> None:
-		"""Commit one still-current line-tool gesture and keep its tool available."""
-		intent = self._line_gesture_intent
-		if intent is not None and intent.tool is _NativeLineTool.ROTATE_ATOMS:
-			self._complete_rotation_gesture(intent, event)
-			return
-		if intent is not None and intent.tool is _NativeLineTool.TRANSLATE_ROOTS:
-			self._complete_translation_gesture(intent, event)
-			return
-		if intent is not None and intent.tool in (
-			_NativeLineTool.DRAW_ARROW,
-			_NativeLineTool.DRAW_EQUILIBRIUM_ARROW,
-		):
-			self._complete_presentation_gesture(intent, event.position().toPoint())
-			return
-		if intent is not None and intent.tool in self._draw_vector_actions:
-			self._complete_vector_gesture(intent, event.position().toPoint())
-			return
-		if intent is not None and intent.tool is _NativeLineTool.DRAW_PLUS:
-			self._complete_plus_gesture(intent)
-			return
-		if intent is not None and intent.tool is _NativeLineTool.INSERT_TEXT:
-			self._complete_text_placement_gesture()
-			return
-		# Draw Bond owns opaque Rust endpoint admission, including intentional
-		# blank-canvas starts that have no durable Qt atom identifier.  Complete it
-		# before the generic durable-origin guard required by committed tools.
-		if intent is not None and intent.tool is _NativeLineTool.DRAW_BOND:
-			if intent.direct_bond_gesture is None:
-				return
-			self._update_direct_bond_gesture(intent, event.position().toPoint())
-			current = self._line_gesture_intent
-			if (
-				current is None
-				or current.tool is not _NativeLineTool.DRAW_BOND
-				or current.direct_bond_gesture is None
-				or current.prepared_transition is None
-			):
-				return
-			prepared = current.prepared_transition
-			self._reset_line_gesture_start()
-			try:
-				self._commit_direct_bond_transition(current.tab, prepared)
-			except Exception as exc:
-				self._cancel_line_gesture()
-				self._refresh_actions()
-				self._show_edit_refusal(self._unavailable_edit_refusal(str(exc)))
-				return
-			presentation = current.direct_bond_presentation.description()
-			result_message = self.tr(
-				"Added one Ferrum {0} bond; drag again or press Esc."
-			).format(presentation)
-			self._finish_line_gesture(current, result_message)
-			return
-		if (
-			intent is None
-			or (
-				intent.tool is not _NativeLineTool.ATTACH_CYCLOHEXANE_RING
-				and intent.start_scene is None
-			)
-			or intent.press_scene is None
-			or (
-				intent.tool not in (
-					_NativeLineTool.CREATE_WAVY,
-					_NativeLineTool.CREATE_RECTANGULAR_BRACKET,
-					_NativeLineTool.CREATE_ROUND_BRACKET,
-					_NativeLineTool.INSERT_REGULAR_RING,
-					_NativeLineTool.ATTACH_CYCLOHEXANE_RING,
-				)
-				and intent.start_atom_id is None
-			)
-		):
-			return
-		if intent.tool is _NativeLineTool.INSERT_REGULAR_RING:
-			center = intent.regular_ring_center
-			size = intent.regular_ring_size
-			if center is None or size is None:
-				return
-			if not self._line_gesture_is_current(intent):
-				self._cancel_line_gesture()
-				self._show_edit_refusal(self._unavailable_edit_refusal("The document changed before the ring was inserted. Try again."))
-				return
-			self._reset_line_gesture_start()
-			try:
-				ferrum_qt.ferrum.regular_ring.insert_regular_ring(intent.tab, size, center)
-			except ferrum_qt.ferrum.document_tab_errors.FerrumNativeDocumentTabMutationPresentationError:
-				recovered = intent.tab.refresh_authoritative()
-				if not recovered:
-					self._cancel_line_gesture()
-					self._refresh_actions()
-					self._show_edit_refusal(self._unavailable_edit_refusal(
-						"The regular ring was inserted, but its authoritative display still needs "
-						"recovery; refresh before saving or editing.",
-					))
-					return
-				self._finish_line_gesture(intent, self.tr(
-					"Inserted one Ferrum {0}; the display was refreshed after installation recovery.",
-				).format(ferrum_qt.ferrum.regular_ring.display_name(size)))
-				return
-			except (
-				ferrum_qt.ferrum.engine.RevisionConflictError,
-				ferrum_qt.ferrum.engine.PreparedOperationStaleSnapshotError,
-				ferrum_qt.ferrum.engine.PreparedOperationRendererAdmissionError,
-				ferrum_qt.ferrum.engine.PreparedOperationForeignSessionError,
-				ferrum_qt.ferrum.engine.PreparedOperationConsumedError,
-				ferrum_qt.ferrum.engine.PreparedOperationProvisionalCapabilityError,
-			) as exc:
-				self._cancel_line_gesture()
-				self._refresh_actions()
-				refusal = self._admitted_session_transition_refusal(exc)
-				if refusal is None:
-					raise RuntimeError("Ferrum could not classify a generic transition refusal")
-				self._show_edit_refusal(refusal)
-				return
-			except (ValueError, ferrum_qt.ferrum.engine.OperationValidationError) as exc:
-				self._cancel_line_gesture()
-				self._refresh_actions()
-				self._show_edit_refusal(self._unavailable_edit_refusal(str(exc)))
-				return
-			self._finish_line_gesture(intent, self.tr(
-				"Inserted one Ferrum {0} ring; click again or press Esc.",
-			).format(ferrum_qt.ferrum.regular_ring.display_name(size)))
-			return
-		if intent.tool is _NativeLineTool.ATTACH_CYCLOHEXANE_RING:
-			pending = intent.attached_cyclohexane_pending
-			if pending is None or intent.start_atom_id is None:
-				if pending is not None:
-					self._cancel_line_gesture()
-					self._show_edit_refusal(self._unavailable_edit_refusal(
-						"The attachment anchor is no longer available. Try again.",
-					))
-					return
-				self.statusBar().showMessage(self.tr(
-					"Drag away from an eligible atom to choose an attachment direction.",
-				), 5000)
-				return
-			if not self._line_gesture_is_current(intent):
-				self._cancel_line_gesture()
-				self._show_edit_refusal(self._unavailable_edit_refusal(
-					"The document changed before the ring was attached. Try again.",
-				))
-				return
-			try:
-				intent.tab.commit_attached_cyclohexane(pending)
-			except Exception as exc:
-				self._cancel_line_gesture()
-				self._refresh_actions()
-				self._show_edit_refusal(self._unavailable_edit_refusal(str(exc)))
-				return
-			self._reset_line_gesture_start()
-			self._finish_line_gesture(intent, self.tr(
-				"Attached one Ferrum cyclohexane ring; drag again or press Esc.",
-			))
-			return
-		if not self._line_gesture_is_current(intent):
-			self._cancel_line_gesture()
-			self._show_edit_refusal(self._unavailable_edit_refusal("The document changed during the gesture; no operation was accepted."))
-			return
-		release_point = event.position().toPoint()
-		release_scene = self._line_gesture_preview_target(intent, release_point)
-		self._reset_line_gesture_start()
-		if intent.tool is _NativeLineTool.CREATE_WAVY:
-			try:
-				intent.tab.create_wavy(
-					float(intent.start_scene.x()), float(intent.start_scene.y()),
-					float(release_scene.x()), float(release_scene.y()),
-				)
-			except Exception as exc:
-				self._cancel_line_gesture()
-				self._refresh_actions()
-				self._show_edit_refusal(self._unavailable_edit_refusal(str(exc)))
-				return
-			self._finish_line_gesture(
-				intent,
-				self.tr("Added one Ferrum Wavy line; drag again or press Esc."),
-			)
-			return
-		if intent.tool in (
-			_NativeLineTool.CREATE_RECTANGULAR_BRACKET,
-			_NativeLineTool.CREATE_ROUND_BRACKET,
-		):
-			rectangle = _normalized_rect(intent.start_scene, release_scene)
-			try:
-				create = (
-					intent.tab.create_rectangular_bracket
-					if intent.tool is _NativeLineTool.CREATE_RECTANGULAR_BRACKET
-					else intent.tab.create_round_bracket
-				)
-				create(
-					float(rectangle.left()), float(rectangle.top()),
-					float(rectangle.right()), float(rectangle.bottom()),
-				)
-			except Exception as exc:
-				self._cancel_line_gesture()
-				self._refresh_actions()
-				self._show_edit_refusal(self._unavailable_edit_refusal(str(exc)))
-				return
-			self._finish_line_gesture(
-				intent,
-				self.tr(
-					"Added one Ferrum bracket pair; drag again or press Esc.",
-				),
-			)
-			return
-		start_atom_id = intent.start_atom_id
-		assert start_atom_id is not None
-		if intent.tool is _NativeLineTool.MOVE_ATOM:
-			try:
-				intent.tab.move_atom_to(
-					start_atom_id, float(release_scene.x()), float(release_scene.y()),
-				)
-			except Exception as exc:
-				self._cancel_line_gesture()
-				self._refresh_actions()
-				self._show_edit_refusal(self._unavailable_edit_refusal(str(exc)))
-				return
-			result_message = self.tr(
-				"Moved one Ferrum atom; drag again or press Esc.",
-			)
-			self._finish_line_gesture(intent, result_message)
-			return
-
-	#============================================
-	def _line_gesture_preview_target(
-			self, intent: _LineGestureIntent, viewport_point: PySide6.QtCore.QPoint,
-			) -> PySide6.QtCore.QPointF:
-		"""Return the exact committed target for one mutable gesture preview."""
-		raw_scene = intent.tab.view.mapToScene(viewport_point)
-		if intent.tool is _NativeLineTool.MOVE_ATOM:
-			if intent.start_scene is None or intent.press_scene is None:
-				raise RuntimeError("Ferrum Move Atom gesture has no captured start point")
-			target = intent.start_scene + raw_scene - intent.press_scene
-			return intent.tab.view.snap_authored_scene_point(target)
-		return intent.tab.view.snap_authored_scene_point(raw_scene)

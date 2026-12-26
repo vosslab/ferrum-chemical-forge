@@ -277,6 +277,19 @@ pub trait ChemEngine {
     /// Parse SMILES into a complete owned graph with atom-aligned 2D coordinates.
     fn smiles_to_molecule(&self, smiles: &str) -> Result<SmilesMolecule, ChemistryError>;
 
+    /// Parse SMILES while retaining every explicitly written hydrogen atom.
+    ///
+    /// Reaction animation uses this operation when an individual hydrogen must
+    /// retain its atom-map identity across molecular structures.
+    fn smiles_to_molecule_preserving_hydrogens(
+        &self,
+        _smiles: &str,
+    ) -> Result<SmilesMolecule, ChemistryError> {
+        Err(ChemistryError::OperationUnavailable {
+            operation: "smiles_to_molecule_preserving_hydrogens",
+        })
+    }
+
     /// Generate an owned, atom-index-aligned 2D depiction.
     ///
     /// The reference request explicitly selects RDKit canonical orientation and

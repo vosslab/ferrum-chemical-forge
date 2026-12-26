@@ -174,7 +174,9 @@ class FerrumNativeLineToolActionsMixin:
 		):
 			action = PySide6.QtGui.QAction(self.tr(label), self)
 			action.setCheckable(True)
-			action.setToolTip(self.tr("Drag one Rust-owned {0}; Esc cancels without changing the document").format(label[5:].lower()))
+			action.setToolTip(self.tr(
+				"Drag one Rust-owned {0}; Esc cancels without changing the document",
+			).format(label[5:].lower()))
 			self._draw_vector_actions[tool] = action
 			self._register_line_tool_action(
 				f"draw.vector.{tool.name.lower().removeprefix('draw_')}", action,
@@ -188,7 +190,10 @@ class FerrumNativeLineToolActionsMixin:
 		):
 			action = PySide6.QtGui.QAction(self.tr(label), self)
 			action.setCheckable(True)
-			action.setToolTip(self.tr("Click ordered points, then press Enter or double-click to create one Rust-owned {0}; Esc cancels").format(label[5:].lower()))
+			action.setToolTip(self.tr(
+				"Click ordered points, then press Enter or double-click to create one "
+				"Rust-owned {0}; Esc cancels",
+			).format(label[5:].lower()))
 			self._draw_path_actions[tool] = action
 			self._register_line_tool_action(
 				f"draw.path.{tool.name.lower().removeprefix('draw_')}", action,
@@ -703,7 +708,9 @@ class FerrumNativeLineToolActionsMixin:
 				self._draw_vector_actions[tool].text(),
 			)
 		elif tool in self._draw_path_actions:
-			message = self.tr("{0}: click points, then press Enter or double-click to commit; Esc cancels.").format(self._draw_path_actions[tool].text())
+			message = self.tr(
+				"{0}: click points, then press Enter or double-click to commit; Esc cancels.",
+			).format(self._draw_path_actions[tool].text())
 		elif tool is _NativeLineTool.INSERT_TEXT:
 			message = self.tr("Insert Text: click a page location, enter text, then Save. Escape cancels.")
 		elif tool is _NativeLineTool.CREATE_WAVY:

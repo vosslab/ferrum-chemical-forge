@@ -41,6 +41,7 @@ extern "C" {
 #define FERRUM_CHEM_CAPABILITY_SMILES_WRITE 0x0000000000000400ULL
 #define FERRUM_CHEM_CAPABILITY_MOLFILE_TITLE 0x0000000000000800ULL
 #define FERRUM_CHEM_CAPABILITY_SMARTS_MATCH 0x0000000000001000ULL
+#define FERRUM_CHEM_CAPABILITY_SMILES_MOLECULE_RETAIN_HYDROGENS 0x0000000000002000ULL
 
 /* ABI-6 bounded SMARTS matching FCQ1/FQM1 constants. */
 #define FERRUM_CHEM_SMARTS_MATCH_WIRE_VERSION 1U
@@ -270,6 +271,17 @@ uint32_t ferrum_chem_generate_2d_v1(
  * fields and flags are zero. Errors have non-empty detail and no graph data.
  */
 uint32_t ferrum_chem_smiles_to_molecule_v1(
+	const uint8_t *request, uint64_t request_len, ferrum_chem_owned_buffer *response)
+	FERRUM_CHEM_NOEXCEPT;
+
+/*
+ * ABI-6 complete SMILES molecule slice that retains every explicitly written
+ * hydrogen atom. It has the same bounded FCM1 response as
+ * ferrum_chem_smiles_to_molecule_v1, including atom-map numbers and aligned
+ * coordinates. This operation exists for reaction animation, where an
+ * individual hydrogen can have persistent identity across structures.
+ */
+uint32_t ferrum_chem_smiles_to_molecule_retain_hydrogens_v1(
 	const uint8_t *request, uint64_t request_len, ferrum_chem_owned_buffer *response)
 	FERRUM_CHEM_NOEXCEPT;
 

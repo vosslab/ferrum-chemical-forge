@@ -17,7 +17,14 @@ import ferrum_qt.ferrum.main_window
 import ferrum_qt.main_window
 import ferrum_qt.themes.theme_manager
 
-_CDML = """<cdml xmlns="urn:ferrum:cdml" version='26.08'><molecule id='m'><atom id='a' name='C'><point x='0' y='0'/></atom><atom id='b' name='C'><point x='40' y='0'/></atom><atom id='c' name='O'><point x='80' y='0'/></atom><bond id='ab' start='a' end='b' type='n1'/><bond id='bc' start='b' end='c' type='n1'/></molecule></cdml>"""
+_CDML = """<cdml xmlns="urn:ferrum:cdml" version='26.08'>
+<molecule id='m'>
+<atom id='a' name='C'><point x='0' y='0'/></atom>
+<atom id='b' name='C'><point x='40' y='0'/></atom>
+<atom id='c' name='O'><point x='80' y='0'/></atom>
+<bond id='ab' start='a' end='b' type='n1'/>
+<bond id='bc' start='b' end='c' type='n1'/>
+</molecule></cdml>"""
 
 def point(tab: object, scene_x: float) -> PySide6.QtCore.QPoint:
 	"""Return the visible atom target at one Rust-issued scene coordinate."""
@@ -27,7 +34,9 @@ def point(tab: object, scene_x: float) -> PySide6.QtCore.QPoint:
 		if value.kind is ferrum_chem.StructureTargetKindV1.atom
 		and abs((value.bounds.left + value.bounds.right) / 2.0 - scene_x) < 0.01
 	)
-	return tab.view.mapFromScene(PySide6.QtCore.QPointF((target.bounds.left + target.bounds.right) / 2.0, (target.bounds.top + target.bounds.bottom) / 2.0))
+	center_x = (target.bounds.left + target.bounds.right) / 2.0
+	center_y = (target.bounds.top + target.bounds.bottom) / 2.0
+	return tab.view.mapFromScene(PySide6.QtCore.QPointF(center_x, center_y))
 
 def main() -> None:
 	app = PySide6.QtWidgets.QApplication.instance() or PySide6.QtWidgets.QApplication([])
@@ -40,7 +49,10 @@ def main() -> None:
 	window.show(); app.processEvents()
 	try:
 		window._select_structure_action.trigger()
-		PySide6.QtTest.QTest.mouseClick(tab.view.viewport(), PySide6.QtCore.Qt.MouseButton.LeftButton, PySide6.QtCore.Qt.KeyboardModifier.NoModifier, point(tab, 40.0))
+		PySide6.QtTest.QTest.mouseClick(
+			tab.view.viewport(), PySide6.QtCore.Qt.MouseButton.LeftButton,
+			PySide6.QtCore.Qt.KeyboardModifier.NoModifier, point(tab, 40.0),
+		)
 		window._commit_structure_deletion()
 		if len(tab.current_document_observation().projection.molecules) != 2:
 			raise RuntimeError("structural delete did not split molecule roots")

@@ -1,205 +1,152 @@
 # Reaction animation API
 
-Use `ferrum_api::reaction` to prepare a `ferrum-reaction-v1` script, inspect its committed
-chemical states, and render an arbitrary frame or a complete WebP. The Rust API and CLI share
-the same admission and rendering code. See [REACTION_COOKBOOK.md](REACTION_COOKBOOK.md)
-for runnable scripts and authoring examples.
+Ferrum reaction animation prepares chemical keyframes, derives their structural changes, and samples a fixed-canvas animated scene. The same Rust preparation code serves the CLI, protocol, SVG and PNG stills, and looping lossless WebP.
+
+Reaction JSON uses `ferrum-reaction-v2`. It references CDML drawings by filename. It never embeds CDML text. A structure can instead be an inline SMILES string when a trusted chemistry engine is available.
+
+See [REACTION_COOKBOOK.md](REACTION_COOKBOOK.md) for runnable examples.
 
 ## Rust quick start
 
-In a Rust application, add the checkout as a Cargo path dependency. This example assumes
-the application and the Ferrum checkout are siblings. The workspace requires Rust 1.101.0 or
-newer and a C compiler for the bundled WebP encoder. The reaction renderer and its bundled
-fonts come through `ferrum-api`.
+The Rust API receives an owned document plus a caller-owned source resolver. This keeps filesystem
+policy at the application boundary and lets an application resolve drawings from a package,
+database, or memory.
 
 ```toml
 [dependencies]
 ferrum-api = { path = "../ferrum-chemical-forge/packages/ferrum-rust/crates/api" }
-serde_json = "*"
+serde_json = "1"
 ```
 
-Use this as `src/main.rs`. It reads an authored JSON file, reports its playback duration, and
-writes the first frame to `frame.svg` in the application's working directory.
-
 ```rust
-use std::error::Error;
-use std::{env, fs};
+use std::{collections::BTreeMap, error::Error, fs};
 
 use ferrum_api::reaction::{
-    ReactionDocument, inspect_reaction, prepare_reaction, render_reaction_svg, sample_reaction,
+    ReactionDocument, ReactionSources, inspect_reaction, prepare_reaction,
+    render_reaction_svg, sample_reaction,
 };
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let path = env::args_os().nth(1).ok_or("pass a reaction JSON path")?;
-    let input: ReactionDocument = serde_json::from_slice(&fs::read(path)?)?;
-    let prepared = prepare_reaction(input)?;
-    let report = inspect_reaction(&prepared);
-    println!("Playback duration: {} ms", report.duration_ms);
-    let frame = sample_reaction(&prepared, 0)?;
-    fs::write("frame.svg", render_reaction_svg(&frame)?)?;
+    let input: ReactionDocument = serde_json::from_slice(&fs::read("animation.json")?)?;
+    let sources = BTreeMap::from([(
+        "structures/reactants.cdml".to_owned(),
+        fs::read_to_string("structures/reactants.cdml")?,
+    )]);
+    let prepared = prepare_reaction(input, &ReactionSources::new(&sources))?;
+    println!("{} ms", inspect_reaction(&prepared).duration_ms);
+    fs::write("frame.svg", render_reaction_svg(&sample_reaction(&prepared, 0)?)?)?;
     Ok(())
 }
 ```
 
-```bash
-cargo run -- ../ferrum-chemical-forge/examples/reactions/highlight_oxygen.json
-```
+Pass `.with_chemistry(&engine)` to `ReactionSources` when a script uses SMILES. The supplied `ChemEngine` must provide the hydrogen-preserving SMILES capability. SMILES sources have generated two-dimensional coordinates, stable IDs from atom-map numbers, and no implicit external file access.
 
 ## Public operations
 
-| Function | Input | Result |
-| --- | --- | --- |
-| `reaction_schema` | None | JSON Schema generated from the Rust input types |
-| `prepare_reaction` | Owned `ReactionDocument` | `PreparedReaction` with admitted input and immutable endpoints |
-| `validate_reaction` | Borrowed `PreparedReaction` | Render geometry admission for every playback sample |
-| `inspect_reaction` | Borrowed `PreparedReaction` | Owned `ReactionInspection` for the complete timeline |
-| `sample_reaction` | Borrowed `PreparedReaction`, elapsed milliseconds as `u32` | Owned `ReactionFrame` with sampled positions and overlays |
-| `render_reaction_svg` | Borrowed `ReactionFrame` | Complete UTF-8 SVG bytes |
-| `render_reaction_rgba` | Borrowed `ReactionFrame` | Top-down, tightly packed RGBA8 bytes |
-| `render_reaction_png` | Borrowed `ReactionFrame` | Complete PNG bytes |
-| `encode_reaction_webp` | Borrowed `PreparedReaction` | Complete, lossless, infinitely looping WebP bytes |
-
-Reuse one prepared value to sample and render multiple timestamps. In a caller that owns a
-timeline editor, prepare a new value after changing the authored input. The plan's
-`endpoints()` gives the graph at time zero and after each step. An inspection includes the
-canvas, timing, total duration, initial state, and ordered steps with zero-based index, start and
-end times, committed state, net bond and charge changes, and authored step overlays. A bond change
-has a null `before` when the bond forms and a null `after` when it breaks. Inspect the sampled
-frame for in-flight motion and visible overlays. The report lists global highlights at the top
-level. Endpoint snapshots omit sampled overlays, and inspection bounds cover endpoint atom centers.
-Call `validate_reaction` to check render geometry at all animation sample times. Rendering an
-individually requested time checks that frame's geometry, including times outside the playback grid.
-
-## Authoring the graph
-
-- Set `schema` to `ferrum-reaction-v1`. Supply the starting CDML as the `document` string and
-  the ordered intervals in `steps`. Set optional `canvas`, `timing`, and global `highlights`.
-  Generate the schema with `reaction_schema()` or `ferrum reaction schema` to discover field shapes.
-- Use direct-root molecules in a `<cdml xmlns="urn:ferrum:cdml">` document with planar element
-  atoms, `point` coordinates, and normal `n1`, `n2`, or `n3` bonds between local atoms.
-  The reaction profile admits isotope and formal-charge facts, attached hydrogen counts,
-  and `electronpair` or `dotted_electronpair`
-  marks. Compact groups, labels as separate drawing objects, and styled or aromatic bonds are
-  outside this profile. The starting drawing's typography and paper settings give way to the
-  fixed reaction style and authored canvas.
-- Give each starting molecule and atom a nonblank, slash-free CDML `id` of at most 128 UTF-8
-  bytes. Molecule IDs are unique in the document. Atom and bond IDs are local to their starting
-  molecule. Select an atom as `molecule_id/atom_id`, for example `ethanol/oxygen`. The molecule
-  prefix stays the same when a reaction connects or separates molecules.
-- Select a bond with two qualified atom IDs, for example
-  `{"a":"substrate/c","b":"substrate/o"}`. This pair is undirected. Use the same selector for
-  a formed bond, including a new bond that joins atoms from different starting molecules.
-
-## Authoring steps and poses
-
-Every step has a positive `duration_ms`, with optional `edits`, `motions`, `highlights`, and
-`arrows`. Enum values use a `kind` field with snake-case spellings.
-
-| Edit kind | Fields in addition to `kind` |
+| Function | Result |
 | --- | --- |
-| `break_bond` | `bond`, present when the step begins |
-| `form_bond` | `bond`, absent when the step begins, and `order` from 1 to 3 |
-| `set_bond_order` | `bond`, present when the step begins, and new `order` from 1 to 3 |
-| `set_charge` | `atom` and new formal `charge` |
+| `reaction_schema` | The generated V2 JSON Schema |
+| `prepare_reaction` | Validated keyframes and deterministic trajectories |
+| `validate_reaction` | Geometry admission at every export timestamp |
+| `inspect_reaction` | Keyframes, changes, timing, and choreography facts |
+| `sample_reaction` | One frame at any valid millisecond |
+| `render_reaction_svg`, `render_reaction_rgba`, `render_reaction_png` | One admitted frame |
+| `encode_reaction_webp` | One complete lossless infinite-loop animation |
 
-Ferrum checks the edits against the step's starting graph and checks the resulting graph as a
-whole. Use at most one edit per bond and one charge edit per atom. Keep atom identity and total
-formal charge across each step. To transfer a proton, include an individually mapped H atom in
-the starting CDML. Break its donor bond, form its acceptor bond, and set the necessary donor and
-acceptor charges together. The CDML `explicit_hydrogens` count describes attached hydrogens
-without individual IDs. Both this count and the implicit hydrogen contribution stay fixed
-throughout the reaction. An invalid step prevents preparation of the entire script.
+`PreparedReaction::endpoints()` holds the initial keyframe and each committed endpoint. `sample_reaction` exposes moving atoms, active overlays, and transitional bond facts. Reuse a prepared reaction to render many timestamps. Prepare a fresh one after changing the input or source text.
 
-The covalent model covers common charge-specific valences of H, B, C, Si, N, O, P, S, F, Cl,
-Br, and I. Chemically unchanged isolated counterions can remain on the canvas. Formal charges
-range from -8 to 8 and attached hydrogen counts from 0 to 8, subject to each element's supported
-valence. A neutral mapped H has one single bond. Mapped H+ and H- are isolated ions.
+## Structure sources and identity
 
-Positions use the fixed canvas with positive x to the right and positive y down. One document
-unit maps to one output pixel. All motion starts at the preceding endpoint.
+Each endpoint has exactly one source.
 
-| Motion kind | Fields in addition to `kind` |
-| --- | --- |
-| `move_atom` | `atom`, absolute `to`, and optional absolute quadratic Bézier `control` |
-| `translate_group` | `atoms` and displacement `by`, with optional quadratic Bézier `control` displacement from each starting position |
-| `rotate_group` | `atoms`, fixed absolute `center`, and signed `degrees`. Positive rotates clockwise on the canvas. |
+```json
+{"cdml_file":"structures/reactants.cdml"}
+```
 
-Write points and displacements as `{"x":100,"y":60}`. An atom can appear in one motion per
-step. Use consecutive steps to translate and rotate the same group. Check the full path and leave
-room for the labels, bonds, halos, and arrowheads.
+```json
+{"smiles":"[CH3:1][O:2][H:3]"}
+```
 
-## Highlights and electron arrows
+CDML names are nonblank relative `.cdml` paths. Parent traversal, absolute paths, raw XML, and unsupported file kinds are rejected by the resolver boundary. The CLI resolves names from the animation's directory, or `--base-dir` for standard input. Rust callers decide how a safe logical name becomes owned text.
 
-Use `{"kind":"atom","atom":"ethanol/oxygen","color":"#ffc857"}` for an atom halo.
-For a bond halo, use `kind: "bond"` with a `bond` selector and `color`. The background and
-halos accept opaque hex RGB in `#rgb` or `#rrggbb` form, with at least 5.5:1 sRGB contrast
-against black. Step halos select targets in the starting state of that step. Global bond halos
-select bonds that exist at some endpoint and appear while their bonds exist.
+CDML atoms use `molecule_id/atom_id`. Reused local atom IDs in separate molecules remain unambiguous. A SMILES source uses `smiles/<atom-map-number>` when every atom has a map number. It uses deterministic source-order IDs only for a standalone pose animation. A transition involving unmapped SMILES requires a complete `atom_map`.
 
-An arrow has `from`, `to`, and an absolute quadratic Bézier `control` point. Start at an
-`atom` or existing `bond`. The atom source can include its local `mark` ID from inspection to
-start at that particular electron pair. End at an `atom`, existing `bond`, or a `forming_bond`
-specified by its two atoms. Atom anchors and bond midpoints follow the sampled pose. The fixed
-control point sets the arc and its arrival direction. Give the curve enough space to clear nearby
-ink as the anchors move. On a step with edits, the complete set of arrows must account for
-the authored electron movement. The visible marks on each atom must fit its available nonbonding
-pairs at each endpoint. Name the mark when an arrow spends a displayed pair, so it disappears
-at commit. A step with arrows and no edits gives transient presentation: its arrows still need
-available atom or bond donor pairs and cannot reuse a named mark, but they neither account for
-edits nor consume marks. See the examples in
-[REACTION_COOKBOOK.md](REACTION_COOKBOOK.md) for paired arrows and explicit proton motion.
+Ferrum requires a complete one-to-one correspondence across structural keyframes. It preserves
+element, isotope, and explicit individually mapped hydrogen identity. Formal charges may change
+when the complete step conserves total formal charge and the resulting valences are supported.
+Ferrum rejects ambiguous, incomplete, duplicate, or chemically incompatible correspondence.
 
-## Timing and output geometry
+## Authoring a transition
 
-A step starting at `start_ms` runs on `[start_ms, end_ms)`. Motion progresses through that
-interval and its starting bonds follow the moving atoms. Step highlights and arrows appear
-throughout it. At `end_ms`, the new graph and motion endpoint appear together. The next step's
-overlays take effect immediately if there is a next step. The final state holds for
-`timing.end_hold_ms`. Sample from time zero through
-`PreparedReaction::duration_ms()`, inclusive.
+```json
+{
+  "schema":"ferrum-reaction-v2",
+  "initial":{"cdml_file":"structures/reactants.cdml"},
+  "steps":[
+    {
+      "duration_ms":2400,
+      "to":{"cdml_file":"structures/products.cdml"},
+      "animation":{"style":"energetic","intensity":0.8,"commit_ms":1200},
+      "paths":[{
+        "atom":"acid/proton",
+        "waypoints":[{"at_ms":900,"x":620,"y":240}]
+      }]
+    }
+  ]
+}
+```
 
-The default canvas is 1280 x 640 with an opaque white background. Export uses the same fixed
-coordinates, label font and bond rules across frames. Labels use bundled Atkinson Hyperlegible
-Next Regular outlines in SVG, so viewers need no installed font. Bond clearance follows the
-actual outline of atom labels. Ferrum chooses a consistent left or right side for attached
-hydrogen labels across endpoints. When no side fits, adjust the neighboring atom positions.
-Each raster frame has exact canvas dimensions and four bytes per pixel in RGBA output, with an
-opaque background. Use a margin around the scene to allow for ink beyond atom centers.
+A target structure supplies both the product chemistry and its intended endpoint positions. Ferrum derives broken, formed, and order-changed bonds plus formal-charge changes. It registers conserved fragments, then interpolates translation, rotation, and residual deformation. Authored paths override generated positions at their timestamps. Existing `edits` and `motions` remain available for an explicit mechanism or a position-only interval. One step cannot combine a target with competing explicit graph edits or motions.
 
-The default timing is 25 fps with a 1,000 ms final hold. WebP samples the regular frame grid at
-integer milliseconds, using `floor(n * 1000 / fps)` before the final endpoint. It also samples
-every step boundary and holds the final pose. Identical images can share a longer encoded delay.
-The WebP loop count is zero, meaning continuous playback.
+`style` accepts `auto`, `energetic`, `smooth`, and `instant`. `auto` is the default. Preparation
+resolves it to `energetic` when the step changes chemistry and to `smooth` for position-only
+motion. `intensity` is finite from 0 through 1. The default commit is the transition midpoint.
+`instant` keeps the exact initial frame until the endpoint, commits there, and refuses paths,
+motions, or an earlier `commit_ms`. A non-instant chemical transition needs a commit strictly
+inside its interval.
 
-## Resource limits
+An energetic break builds tension, splits the rendered stroke at its center, recoils bounded fragments, and settles. Formation approaches, grows inward from both clipped ends, connects, and settles. Bond-order changes preserve shared lanes and change only the lanes that differ. Ferrum keeps chemistry discrete even when the drawn stroke is partial.
 
-| Resource | Limit |
-| --- | --- |
-| Embedded CDML | 1 MiB of UTF-8 text |
-| Canvas dimensions | 1 to 4096 px per axis |
-| Frame rate and final hold | 1 to 60 fps and 1 to 60,000 ms |
-| Steps | 512 |
-| Atoms and bonds | 1024 atoms and 3072 bonds per endpoint |
-| Per-step edits and motion | 4096 edits and 1024 motion entries covering at most 1024 atoms |
-| Annotations | 256 global highlights, 256 highlights per step, and 256 arrows per step |
-| Cached endpoint facts | 65,536 atoms, bonds, and marks summed across endpoints |
-| Animation samples | 3600 unique timestamps and 512,000,000 total canvas pixels across samples |
-| Encoded output | 64 MiB per SVG, PNG, or WebP artifact |
+## Chemical profile, arrows, and highlights
 
-Preparation applies the sample and pixel budgets even if you plan to render one still. The
-cumulative pixel budget is canvas width times height times unique samples, including the final
-pose once. Reduce canvas dimensions, step durations, or frame rate to fit a larger timeline.
+The supported reaction profile covers planar direct-root CDML molecules with normal single, double, and triple bonds. It retains isotope, formal-charge, attached-hydrogen, and electron-pair facts. Styled and aromatic bonds, compact groups, disconnected drawing labels, radicals, stereochemical SMILES, and unsupported reactive valences are refused.
 
-## Errors and integration
+Explicit edits keep total formal charge and persistent atom identity. A proton transfer needs an individually identified H atom. Attached-hydrogen counts describe a label and do not create a transferable atom.
 
-`ReactionError::Invalid` covers invalid input, sample times, or geometry. Preparation errors can
-name the step and selector involved. `ReactionError::Render` covers rendering failures.
-`ReactionError::Encode` covers animation encoding failures. JSON decoding with Serde can fail
-before preparation. Match the error variant and show its detail as a diagnostic.
+Electron arrows use the moving atom or bond anchors and must account for a step's explicit chemistry. Named electron-pair marks cannot be spent twice. Transient arrows without chemistry still require valid donor capacity. Highlights and arrows appear only while their targets are meaningful in the sampled state.
 
-Publish returned bytes after the operation succeeds. Use the CLI to run a reaction from another
-language or process and the [FERRUM_API_CONTRACT.md](FERRUM_API_CONTRACT.md) operation envelope
-when you need machine-readable validation and inspection through the existing protocol. In
-scripts, use the generated schema for shape checking and Ferrum for graph, timing, and render
-admission. Check SVG, PNG, or WebP output independently when your application depends on decoded
-geometry or playback timing.
+## Strict bond-glyph alignment
+
+Every visible bond terminal comes from Ferrum's native glyph-clipping calculation. A partial
+breaking or forming stroke may open only at its center. Its terminal remains clipped to the same
+actual label outline used by a complete bond. Ferrum omits a transition stroke only at exact zero
+extent. Every positive partial bond keeps both clipped terminals. Each half is at least 2.5 stroke
+widths long and the center gap is at least one stroke width. The native bond must therefore span at
+least six stroke widths from glyph-facing tip to glyph-facing tip. Ferrum refuses a bond too short
+to meet those conditions, which prevents a detached dot from being drawn.
+
+The acceptance audit checks every sampled frame. It separately measures both glyph-facing ends
+and the intentional middle gap. It rejects label collisions, terminal detachment, off-axis
+segments, incomplete stroke coverage, hydrogen baseline drift, and a full-label collision. The
+existing static thresholds remain in force for every completed bond.
+
+Atkinson Hyperlegible Next Regular provides molecule labels as bundled outlines. A viewer does not need that font installed.
+
+## Timing, output, and limits
+
+The default canvas is 1280 by 640 with an opaque white background. Coordinates are pixels, with x increasing rightward and y downward. Default playback is 25 fps followed by a 1,000 ms final hold.
+
+The export schedule contains regular frame-grid times, every step boundary, every authored waypoint, and each choreography landmark. This preserves a short split, connection, or settling event. WebP loops continuously. SVG, PNG, RGBA, and WebP all use the same sampled frame and native renderer.
+
+The current limits include 4,096 pixels per canvas axis, 60 fps, 60,000 ms final hold, 512 steps, 1,024 atoms, 3,072 bonds, 3,600 unique sample times, 512 million total sampled pixels, and 64 MiB output artifacts. The generated schema and validation diagnostic are authoritative when a limit changes.
+
+## Errors and protocol
+
+`ReactionError::Invalid` reports invalid source, identity, chemistry, timing, or geometry input. `ReactionError::Render` reports a sampled scene that cannot satisfy the native drawing rules. `ReactionError::Encode` reports failed or oversized output.
+
+The operation protocol offers `reaction.validate.v2` and `reaction.inspect.v2`. Its default
+executor deliberately has no filesystem resolver. A protocol caller supplies a trusted
+out-of-band reaction resolver when a CDML reference is intended. Protocol JSON carries logical
+source names only. It carries neither source bytes nor native handles.
+
+Use the generated schema for shape checking. Use Ferrum preparation for source, chemistry, correspondence, timing, and rendering admission. Decode produced artifacts independently when an application depends on their pixels or playback timing.

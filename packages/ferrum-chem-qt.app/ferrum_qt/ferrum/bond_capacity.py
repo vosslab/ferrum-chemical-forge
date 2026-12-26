@@ -367,7 +367,9 @@ class FerrumNativeBondCapacityMixin:
 		intent = self._bond_capacity_intent
 		if intent is None or intent.tab is not tab:
 			return False
-		self._show_edit_refusal(self._unavailable_edit_refusal("Cancel the check and wait for the current operation before closing."))
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"Cancel the check and wait for the current operation before closing.",
+		))
 		return True
 
 	#============================================
@@ -376,5 +378,7 @@ class FerrumNativeBondCapacityMixin:
 		if self._bond_capacity_intent is None:
 			return False
 		self._cancel_document_bond_capacity()
-		self._show_edit_refusal(self._unavailable_edit_refusal("Ferrum cancelled delivery; close again after the current operation finishes."))
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"Ferrum cancelled delivery; close again after the current operation finishes.",
+		))
 		return True

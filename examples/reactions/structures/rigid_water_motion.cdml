@@ -1,0 +1,9 @@
+<cdml xmlns="urn:ferrum:cdml" version="26.07">
+  <molecule id="water">
+    <atom id="oxygen" name="O" explicit_hydrogens="0"><point x="356" y="312"/></atom>
+    <atom id="left_hydrogen" name="H" explicit_hydrogens="0"><point x="245.3" y="397.7"/></atom>
+    <atom id="right_hydrogen" name="H" explicit_hydrogens="0"><point x="466.7" y="397.7"/></atom>
+    <bond id="water_b1" start="oxygen" end="left_hydrogen" type="n1"/>
+    <bond id="water_b2" start="oxygen" end="right_hydrogen" type="n1"/>
+  </molecule>
+</cdml>

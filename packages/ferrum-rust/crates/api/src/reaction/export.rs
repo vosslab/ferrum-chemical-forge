@@ -1,16 +1,16 @@
 //! SVG, raster, and animated WebP lowering for reaction frames.
 
-use std::fmt::Display;
 use std::num::NonZeroU32;
+use std::{collections::BTreeMap, fmt::Display};
 
 use ferrum_render::{
     AtomMarkRenderFacts, AtomMarkRenderKind, DocumentRenderPlanV1, LOCAL_PNG_ENCODED_BYTES_V1,
     LOCAL_PNG_RAW_RGBA_BYTES_V1, LOCAL_SVG_COMPLETED_BYTES_V1, PngBackgroundV1, PngPixelSizeV1,
-    PositiveFinite, ReactionHydrogenSide, ReactionScene, ReactionSceneArrow, ReactionSceneAtom,
-    ReactionSceneBond, ReactionSceneHighlight, RenderPaintV3, RenderPoint, Rgb24,
-    SvgOutputBudgetV1, local_png_render_request_v1, render_document_plan_to_png_v1,
-    render_document_plan_to_rgba_v1, render_document_plan_to_svg_with_budget_v1,
-    render_reaction_scene,
+    PositiveFinite, ReactionBondTransition, ReactionHydrogenSide, ReactionScene,
+    ReactionSceneArrow, ReactionSceneAtom, ReactionSceneBond, ReactionSceneHighlight,
+    RenderPaintV3, RenderPoint, Rgb24, SvgOutputBudgetV1, local_png_render_request_v1,
+    render_document_plan_to_png_v1, render_document_plan_to_rgba_v1,
+    render_document_plan_to_svg_with_budget_v1, render_reaction_scene,
 };
 use webp_animation::{
     AnimParams, ColorMode, Encoder, EncoderOptions, EncodingConfig, EncodingType,
@@ -19,8 +19,8 @@ use webp_animation::{
 use super::arrows::resolve_frame_arrows;
 use super::engine::{admitted_color, animation_timestamps, validate_render_frame};
 use super::{
-    FrameAtom, FrameMark, Highlight, HydrogenSide, Point, PreparedReaction, ReactionError,
-    ReactionFrame, sample_reaction,
+    BondTransition, FrameAtom, FrameMark, Highlight, HydrogenSide, Point, PreparedReaction,
+    ReactionError, ReactionFrame, sample_reaction,
 };
 
 const MAX_WEBP_BYTES: usize = 64 * 1024 * 1024;
@@ -141,15 +141,34 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
         .iter()
         .map(scene_atom)
         .collect::<Result<_, _>>()?;
+    let transitions = transition_map(&frame.transitions)?;
     let bonds = frame
         .bonds
         .iter()
-        .map(|bond| ReactionSceneBond {
-            first: bond.bond.a.0.clone(),
-            second: bond.bond.b.0.clone(),
-            order: bond.order,
+        .map(|bond| {
+            let key = bond_key(&bond.bond);
+            Ok(ReactionSceneBond {
+                first: bond.bond.a.0.clone(),
+                second: bond.bond.b.0.clone(),
+                order: bond.order,
+                transition: transitions
+                    .get(&key)
+                    .copied()
+                    .map(reaction_transition)
+                    .transpose()?,
+            })
         })
-        .collect();
+        .collect::<Result<Vec<ReactionSceneBond>, ReactionError>>()?;
+    if transitions.len()
+        != bonds
+            .iter()
+            .filter(|bond| bond.transition.is_some())
+            .count()
+    {
+        return Err(render_error(
+            "a transient bond must be present in its sampled chemical frame",
+        ));
+    }
     let highlights = frame
         .highlights
         .iter()
@@ -185,6 +204,49 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
         bonds,
         highlights,
         arrows,
+    })
+}
+
+fn transition_map(
+    transitions: &[BondTransition],
+) -> Result<BTreeMap<(String, String), &BondTransition>, ReactionError> {
+    let mut result = BTreeMap::new();
+    for transition in transitions {
+        let key = bond_key(&transition.bond);
+        if result.insert(key, transition).is_some() {
+            return Err(render_error("frame repeats a transient bond"));
+        }
+    }
+    Ok(result)
+}
+
+fn bond_key(bond: &super::BondRef) -> (String, String) {
+    if bond.a <= bond.b {
+        (bond.a.0.clone(), bond.b.0.clone())
+    } else {
+        (bond.b.0.clone(), bond.a.0.clone())
+    }
+}
+
+fn reaction_transition(
+    transition: &BondTransition,
+) -> Result<ReactionBondTransition, ReactionError> {
+    if transition.from_order > 3
+        || transition.to_order > 3
+        || (transition.from_order == 0 && transition.to_order == 0)
+        || transition.from_order == transition.to_order
+        || !transition.progress.is_finite()
+        || !(0.0..=1.0).contains(&transition.progress)
+    {
+        return Err(render_error(format!(
+            "transient bond {} has invalid order or progress",
+            transition.bond.a
+        )));
+    }
+    Ok(ReactionBondTransition {
+        from_order: transition.from_order,
+        to_order: transition.to_order,
+        progress: transition.progress,
     })
 }
 
@@ -325,50 +387,57 @@ fn check_webp_size(bytes: usize) -> Result<(), ReactionError> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
     use crate::reaction::{
-        AtomId, Motion, REACTION_SCHEMA_V1, ReactionCanvas, ReactionDocument, ReactionStep,
-        ReactionTiming, prepare_reaction,
+        AtomId, Motion, REACTION_SCHEMA_V2, ReactionCanvas, ReactionDocument, ReactionSources,
+        ReactionStep, ReactionTiming, StructureSource, prepare_reaction,
     };
     use webp_animation::Decoder;
 
     fn reaction(steps: Vec<ReactionStep>) -> PreparedReaction {
-        prepare_reaction(ReactionDocument {
-            schema: REACTION_SCHEMA_V1.to_owned(),
-            document: r#"<cdml xmlns="urn:ferrum:cdml" version="26.07">
+        let document = r#"<cdml xmlns="urn:ferrum:cdml" version="26.07">
                 <molecule id="m1">
                     <atom id="o1" name="O" explicit_hydrogens="2">
                         <point x="60" y="48"/>
                     </atom>
                 </molecule>
             </cdml>"#
-                .to_owned(),
-            canvas: ReactionCanvas {
-                width: 192,
-                height: 96,
-                background: "#ccddff".to_owned(),
+            .to_owned();
+        let sources = BTreeMap::from([("water.cdml".to_owned(), document)]);
+        prepare_reaction(
+            ReactionDocument {
+                schema: REACTION_SCHEMA_V2.to_owned(),
+                initial: StructureSource::Cdml {
+                    cdml_file: "water.cdml".to_owned(),
+                },
+                canvas: ReactionCanvas {
+                    width: 192,
+                    height: 96,
+                    background: "#ccddff".to_owned(),
+                },
+                timing: ReactionTiming {
+                    fps: 25,
+                    end_hold_ms: 135,
+                },
+                steps,
+                highlights: Vec::new(),
             },
-            timing: ReactionTiming {
-                fps: 25,
-                end_hold_ms: 135,
-            },
-            steps,
-            highlights: Vec::new(),
-        })
+            &ReactionSources::new(&sources),
+        )
         .expect("valid water movement")
     }
 
     fn move_atom(x: f64, duration_ms: u32) -> ReactionStep {
         ReactionStep {
             duration_ms,
-            edits: Vec::new(),
             motions: vec![Motion::MoveAtom {
                 atom: AtomId("m1/o1".to_owned()),
                 to: Point { x, y: 48.0 },
                 control: None,
             }],
-            highlights: Vec::new(),
-            arrows: Vec::new(),
+            ..ReactionStep::default()
         }
     }
 
@@ -458,5 +527,47 @@ mod tests {
             frames[0].data(),
             render_reaction_rgba(&frame).expect("RGBA render")
         );
+    }
+
+    #[test]
+    fn transition_bridge_rejects_invalid_visual_states() {
+        let bond = super::super::BondRef {
+            a: AtomId("m/a".to_owned()),
+            b: AtomId("m/b".to_owned()),
+        };
+        let valid = BondTransition {
+            bond: bond.clone(),
+            from_order: 1,
+            to_order: 0,
+            progress: 0.5,
+        };
+        assert_eq!(
+            reaction_transition(&valid)
+                .expect("valid split transition")
+                .progress,
+            0.5
+        );
+        for invalid in [
+            BondTransition {
+                bond: bond.clone(),
+                from_order: 0,
+                to_order: 0,
+                progress: 0.5,
+            },
+            BondTransition {
+                bond: bond.clone(),
+                from_order: 1,
+                to_order: 1,
+                progress: 0.5,
+            },
+            BondTransition {
+                bond,
+                from_order: 1,
+                to_order: 0,
+                progress: f64::NAN,
+            },
+        ] {
+            assert!(reaction_transition(&invalid).is_err());
+        }
     }
 }

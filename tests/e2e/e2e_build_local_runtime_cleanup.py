@@ -21,6 +21,7 @@ def main() -> int:
 	"""Prove local builds clean superseded outputs and preserve current leased programs."""
 	with tempfile.TemporaryDirectory(prefix="ferrum-local-build-cleanup-") as directory:
 		repository = _write_fake_repository(Path(directory))
+		_require_private_lifecycle_is_not_a_public_build_argument(repository)
 		_write_direct_layout_without_program_pointer(repository)
 		_write_owned_build_outputs_to_clean(repository)
 		_verify_build_lock_recovery(repository)
@@ -81,6 +82,21 @@ def main() -> int:
 			)
 	print('{"schema":"ferrum-local-build-cleanup-e2e-v1","status":"ok"}')
 	return 0
+
+
+#============================================
+def _require_private_lifecycle_is_not_a_public_build_argument(repository: Path) -> None:
+	"""Refuse internal and extra CLI arguments before a build can mutate state."""
+	for argument in ("--locked", "unexpected"):
+		result = subprocess.run(
+			(str(repository / "build.sh"), argument), cwd=repository,
+			env=_fake_build_environment(repository, "success"), check=False,
+			capture_output=True, text=True,
+		)
+		if result.returncode == 0 or "expected no arguments" not in result.stderr:
+			raise BuildCleanupE2eError(f"build accepted private argument {argument}")
+	if (repository / "build").exists():
+		raise BuildCleanupE2eError("invalid build arguments created local build state")
 
 
 #============================================
@@ -435,6 +451,10 @@ def _write_fake_repository(root: Path) -> Path:
 	build_script = Path(__file__).resolve().parents[2] / "build.sh"
 	shutil.copy2(build_script, repository / "build.sh")
 	(repository / "build.sh").chmod(0o755)
+	shutil.copytree(
+		_rust_source_root() / "build_support",
+		repository / "packages/ferrum-rust/build_support",
+	)
 	for caller_entry in ("caller-python-one", "caller-python-two"):
 		(repository / caller_entry).mkdir()
 	# Mirror the production first-build boundary: source_me requires a published

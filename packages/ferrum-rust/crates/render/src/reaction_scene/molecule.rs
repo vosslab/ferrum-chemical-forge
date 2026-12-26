@@ -10,15 +10,15 @@ use crate::atom_bond::build_atom_bond_plan;
 use crate::render_target::RenderPlanEntryContextV1;
 use crate::{
     AtomBondRenderRequest, AtomLabelFacts, AtomLabelFontProfile, AtomRenderTarget,
-    BondRenderTarget, BondStyle, FerrumFontEnvironment, FontFace, GlyphBounds,
-    MoleculeRenderPlanV4, PositiveFinite, RenderBatchContentV4, RenderError, RenderPaintV3,
-    RenderProvenance, RenderRevision, RenderTarget, TargetVisibility,
+    BondRenderBatchV1, BondRenderOpV1, BondRenderTarget, BondStyle, FerrumFontEnvironment,
+    FontFace, GlyphBounds, LineOp, MoleculeRenderPlanV4, PositiveFinite, RenderBatchContentV4,
+    RenderError, RenderPaintV3, RenderProvenance, RenderRevision, RenderTarget, TargetVisibility,
     VerifiedMoleculeLabelGlyphMetrics,
 };
 
 use super::{
-    ReactionHydrogenSide, ReactionScene, ReactionSceneBond, ReactionSceneError, invalid_scene,
-    object_id, scene_scale,
+    ReactionBondTransition, ReactionHydrogenSide, ReactionScene, ReactionSceneBond,
+    ReactionSceneError, invalid_scene, object_id, scene_scale,
 };
 
 /// Discover native horizontal hydrogen placements available at a key frame.
@@ -41,7 +41,14 @@ pub fn reaction_hydrogen_sides(
         if atom.explicit_hydrogens == 0 {
             continue;
         }
-        let batch = &plan.batches()[scene.bonds.len() + index];
+        let atom_order = scene.bonds.len() + index;
+        let batch = plan
+            .batches()
+            .iter()
+            .find(|batch| batch.paint_order() == atom_order as u32)
+            .ok_or_else(|| {
+                RenderError::InvalidRequest("reaction atom has no native label batch".to_owned())
+            })?;
         let RenderBatchContentV4::Atom(content) = batch.content() else {
             return Err(RenderError::InvalidRequest(
                 "reaction atom has no native label batch".to_owned(),
@@ -160,7 +167,7 @@ pub(super) fn depict_molecule(
         if !bond_keys.insert(key) {
             return invalid_scene(format!("duplicate bond {}--{}", bond.first, bond.second));
         }
-        bonds.push(build_bond(index, bond, &atom_records)?);
+        bonds.push(build_bond(index, bond, &atom_records, depiction)?);
     }
 
     let ink_policy =
@@ -191,7 +198,236 @@ pub(super) fn depict_molecule(
         });
     }
     reject_overlapping_atom_labels(scene, &plan, metrics)?;
-    Ok(plan)
+    transition_bond_ink(scene, plan)
+}
+
+/// Replace native full bond ink with the transition's clipped fragments.
+///
+/// The atom-bond builder first owns glyph clipping. This pass only shortens
+/// its already admitted scene-space lines toward their midpoint, so every
+/// visible terminal continues to use the native clipped endpoint.
+fn transition_bond_ink(
+    scene: &ReactionScene,
+    plan: MoleculeRenderPlanV4,
+) -> Result<MoleculeRenderPlanV4, ReactionSceneError> {
+    if !scene.bonds.iter().any(|bond| bond.transition.is_some()) {
+        return Ok(plan);
+    }
+    let mut batches = Vec::with_capacity(plan.batches().len());
+    for batch in plan.batches() {
+        let index = batch.paint_order() as usize;
+        let Some(scene_bond) = scene.bonds.get(index) else {
+            batches.push(batch.clone());
+            continue;
+        };
+        let RenderBatchContentV4::Bond(native_bond) = batch.content() else {
+            return Err(RenderError::InvalidRequest(
+                "reaction bond has no native bond batch".to_owned(),
+            )
+            .into());
+        };
+        let Some(transition) = scene_bond.transition else {
+            batches.push(batch.clone());
+            continue;
+        };
+        let Some(content) = transition_bond_batch(native_bond, transition)? else {
+            continue;
+        };
+        batches.push(batch.with_bond_content(content)?);
+    }
+    MoleculeRenderPlanV4::new(plan.provenance(), batches, plan.issues().to_vec())
+        .map_err(ReactionSceneError::from)
+}
+
+fn transition_bond_batch(
+    native_bond: &BondRenderBatchV1,
+    transition: ReactionBondTransition,
+) -> Result<Option<BondRenderBatchV1>, ReactionSceneError> {
+    validate_transition(transition)?;
+    if transition.from_order == transition.to_order {
+        return Ok(Some(native_bond.clone()));
+    }
+    let lines = native_bond
+        .operations()
+        .iter()
+        .map(|operation| match operation {
+            BondRenderOpV1::Line(line) => Ok(line.clone()),
+            _ => Err(RenderError::InvalidRequest(
+                "animated reaction bonds require native normal bond lines".to_owned(),
+            )),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let lines = if transition.from_order == 0 || transition.to_order == 0 {
+        let visible_fraction = if transition.from_order == 0 {
+            transition.progress
+        } else {
+            1.0 - transition.progress
+        };
+        split_lines_from_center(&lines, visible_fraction)?
+    } else {
+        transition_order_lines(&lines, transition)?
+    };
+    if lines.is_empty() {
+        return Ok(None);
+    }
+    let operations = lines.into_iter().map(BondRenderOpV1::Line).collect();
+    Ok(Some(BondRenderBatchV1::new(
+        native_bond.attachment_axis(),
+        operations,
+    )?))
+}
+
+fn validate_transition(transition: ReactionBondTransition) -> Result<(), ReactionSceneError> {
+    if transition.from_order > 3 || transition.to_order > 3 {
+        return invalid_scene(format!(
+            "reaction transition orders must be from 0 through 3, found {} to {}",
+            transition.from_order, transition.to_order
+        ));
+    }
+    if !transition.progress.is_finite() || !(0.0..=1.0).contains(&transition.progress) {
+        return invalid_scene(format!(
+            "reaction transition progress {} must be finite and between 0 and 1",
+            transition.progress
+        ));
+    }
+    Ok(())
+}
+
+fn split_lines_from_center(
+    lines: &[LineOp],
+    visible_fraction: f64,
+) -> Result<Vec<LineOp>, ReactionSceneError> {
+    if visible_fraction == 0.0 {
+        return Ok(Vec::new());
+    }
+    if visible_fraction == 1.0 {
+        return Ok(lines.to_vec());
+    }
+    let mut result = Vec::with_capacity(lines.len() * 2);
+    for line in lines {
+        let visible_fraction = resolved_partial_fraction(line, visible_fraction)?;
+        let center = midpoint(line.start(), line.end())?;
+        let left_end = interpolate(line.start(), center, visible_fraction)?;
+        let right_start = interpolate(line.end(), center, visible_fraction)?;
+        let left_z = next_z(result.len())?;
+        result.push(LineOp::new(
+            line.start(),
+            left_end,
+            line.width(),
+            line.paint().clone(),
+            left_z,
+        )?);
+        let right_z = next_z(result.len())?;
+        result.push(LineOp::new(
+            right_start,
+            line.end(),
+            line.width(),
+            line.paint().clone(),
+            right_z,
+        )?);
+    }
+    Ok(result)
+}
+
+/// Keep every nonzero reaction stroke readable while its native clipped ends stay fixed.
+///
+/// A normal bond is formed from two glyph-facing halves. The normal renderer
+/// cannot represent a half shorter than two and a half stroke widths as a
+/// reliable attached terminal, and an open center needs one stroke width.
+/// Instead of silently dropping a positive transition, retain the smallest
+/// admitted pair of halves until the exact absent or full endpoint. A bond too
+/// short to satisfy both conditions is refused with its ordinary scene error.
+fn resolved_partial_fraction(
+    line: &LineOp,
+    requested_fraction: f64,
+) -> Result<f64, ReactionSceneError> {
+    const MIN_TERMINAL_STROKE_WIDTHS: f64 = 2.5;
+    const MIN_CENTER_GAP_STROKE_WIDTHS: f64 = 1.0;
+
+    let length = line_length(line.start(), line.end());
+    let stroke = line.width().get();
+    let minimum_fraction = (2.0 * MIN_TERMINAL_STROKE_WIDTHS * stroke) / length;
+    let maximum_fraction = 1.0 - (MIN_CENTER_GAP_STROKE_WIDTHS * stroke) / length;
+    if minimum_fraction > maximum_fraction {
+        return invalid_scene(format!(
+            "reaction bond of length {length:.3} cannot show two attached transition terminals and a center gap at stroke width {stroke:.3}"
+        ));
+    }
+    Ok(requested_fraction.clamp(minimum_fraction, maximum_fraction))
+}
+
+fn transition_order_lines(
+    lines: &[LineOp],
+    transition: ReactionBondTransition,
+) -> Result<Vec<LineOp>, ReactionSceneError> {
+    if transition.progress == 0.0 || transition.progress == 1.0 {
+        return Ok(lines.to_vec());
+    }
+    if !matches!(
+        (transition.from_order, transition.to_order),
+        (1, 3) | (3, 1) | (2, 3) | (3, 2)
+    ) {
+        return Ok(lines.to_vec());
+    }
+    let center = lines.get(1).ok_or_else(|| {
+        ReactionSceneError::InvalidScene("triple transition lacks a center lane".to_owned())
+    })?;
+    let center_fraction = if transition.to_order == 3 {
+        transition.progress
+    } else {
+        1.0 - transition.progress
+    };
+    let mut result = Vec::new();
+    for (index, line) in lines.iter().enumerate() {
+        if index == 1 {
+            result.extend(split_lines_from_center(
+                std::slice::from_ref(center),
+                center_fraction,
+            )?);
+        } else {
+            result.push(line.clone());
+        }
+    }
+    for (index, line) in result.iter_mut().enumerate() {
+        *line = LineOp::new(
+            line.start(),
+            line.end(),
+            line.width(),
+            line.paint().clone(),
+            next_z(index)?,
+        )?;
+    }
+    Ok(result)
+}
+
+fn midpoint(
+    first: crate::RenderPoint,
+    second: crate::RenderPoint,
+) -> Result<crate::RenderPoint, ReactionSceneError> {
+    interpolate(first, second, 0.5)
+}
+
+fn interpolate(
+    first: crate::RenderPoint,
+    second: crate::RenderPoint,
+    fraction: f64,
+) -> Result<crate::RenderPoint, ReactionSceneError> {
+    Ok(crate::RenderPoint::new(
+        first.x() + (second.x() - first.x()) * fraction,
+        first.y() + (second.y() - first.y()) * fraction,
+    )?)
+}
+
+fn line_length(first: crate::RenderPoint, second: crate::RenderPoint) -> f64 {
+    let delta_x = first.x() - second.x();
+    let delta_y = first.y() - second.y();
+    (delta_x * delta_x + delta_y * delta_y).sqrt()
+}
+
+fn next_z(index: usize) -> Result<i32, ReactionSceneError> {
+    i32::try_from(index)
+        .map(|index| 10 + index)
+        .map_err(|_| ReactionSceneError::InvalidScene("too many animated bond segments".to_owned()))
 }
 
 fn reject_overlapping_atom_labels(
@@ -248,6 +484,7 @@ fn build_bond(
     index: usize,
     bond: &ReactionSceneBond,
     atoms: &HashMap<&str, RecordId>,
+    depiction: &DepictionProfile,
 ) -> Result<BondRenderTarget, ReactionSceneError> {
     let get_atom = |id: &str| {
         atoms
@@ -258,7 +495,8 @@ fn build_bond(
     if bond.first == bond.second {
         return invalid_scene(format!("bond endpoints both refer to {}", bond.first));
     }
-    let style = match bond.order {
+    let (rendered_order, spacing_factor) = animated_bond_style(bond)?;
+    let style = match rendered_order {
         1 => BondStyle::NormalSingle,
         2 => BondStyle::Double,
         3 => BondStyle::Triple,
@@ -267,13 +505,55 @@ fn build_bond(
     let first = get_atom(&bond.first)?;
     let second = get_atom(&bond.second)?;
     let record = record_id(RecordKind::Bond, &format!("reaction-bond-{index}"))?;
-    Ok(BondRenderTarget::new(
+    let target = BondRenderTarget::new(
         entry_context(record, paint_order(index)?),
         first,
         second,
         style,
         TargetVisibility::Visible,
-    )?)
+    )?;
+    let Some(spacing_factor) = spacing_factor else {
+        return Ok(target);
+    };
+    let spacing = PositiveFinite::new(depiction.lane_spacing.get() * spacing_factor)?;
+    Ok(target.with_appearance(
+        depiction.line_width,
+        spacing,
+        spacing,
+        RenderPaintV3::document_foreground(),
+    ))
+}
+
+fn animated_bond_style(bond: &ReactionSceneBond) -> Result<(u8, Option<f64>), ReactionSceneError> {
+    let Some(transition) = bond.transition else {
+        return Ok((bond.order, None));
+    };
+    validate_transition(transition)?;
+    if transition.from_order == 0 || transition.to_order == 0 {
+        return Ok((transition.from_order.max(transition.to_order), None));
+    }
+    let (from, to, progress) = (
+        transition.from_order,
+        transition.to_order,
+        transition.progress,
+    );
+    if progress == 0.0 {
+        return Ok((from, None));
+    }
+    if progress == 1.0 {
+        return Ok((to, None));
+    }
+    match (from, to) {
+        (1, 2) => Ok((2, Some(progress))),
+        (2, 1) => Ok((2, Some(1.0 - progress))),
+        (2, 3) => Ok((3, Some((0.5 + 0.2 * progress) / 0.7))),
+        (3, 2) => Ok((3, Some((0.7 - 0.2 * progress) / 0.7))),
+        (1, 3) => Ok((3, Some(progress))),
+        (3, 1) => Ok((3, Some(1.0 - progress))),
+        _ => invalid_scene(format!(
+            "unsupported reaction bond order transition {from} to {to}"
+        )),
+    }
 }
 
 fn entry_context(record: RecordId, order: u32) -> RenderPlanEntryContextV1 {

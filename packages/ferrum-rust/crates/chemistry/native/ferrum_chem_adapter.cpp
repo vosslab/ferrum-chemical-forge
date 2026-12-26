@@ -463,16 +463,19 @@ bool generate_2d(const WireMolecule &input, ferrum_chem_owned_buffer *response) 
 }
 #endif
 
-bool smiles_to_molecule(const uint8_t *request, uint64_t request_len, ferrum_chem_owned_buffer *response) {
+bool smiles_to_molecule(const uint8_t *request, uint64_t request_len, bool retain_hydrogens,
+		ferrum_chem_owned_buffer *response) {
 	if (request == nullptr || request_len == 0U || request_len > kMaximumSmilesBytes)
 		return ferrum_chem::emit_molecule_response(FERRUM_CHEM_RESULT_MALFORMED_REQUEST, "SMILES request must be non-empty UTF-8 text within the limit", nullptr, nullptr, response);
 	const std::string smiles(reinterpret_cast<const char *>(request), static_cast<size_t>(request_len));
 	if (smiles.find('\0') != std::string::npos || !ferrum_chem::is_valid_utf8(smiles))
 		return ferrum_chem::emit_molecule_response(FERRUM_CHEM_RESULT_MALFORMED_REQUEST, "SMILES request must be UTF-8 without NUL bytes", nullptr, nullptr, response);
-	std::unique_ptr<RDKit::ROMol> molecule(RDKit::SmilesToMol(smiles));
+	RDKit::SmilesParserParams parameters;
+	parameters.removeHs = !retain_hydrogens;
+	std::unique_ptr<RDKit::ROMol> molecule(RDKit::SmilesToMol(smiles, parameters));
 	if (!molecule) return ferrum_chem::emit_molecule_response(FERRUM_CHEM_RESULT_INVALID_MOLECULE, "RDKit could not parse SMILES", nullptr, nullptr, response);
-	RDDepict::Compute2DCoordParameters parameters; parameters.canonOrient = true; parameters.clearConfs = true; parameters.forceRDKit = true; parameters.nFlipsPerSample = 0; parameters.nSamples = 0; parameters.useRingTemplates = false;
-	const unsigned int id = RDDepict::compute2DCoords(*molecule, parameters);
+	RDDepict::Compute2DCoordParameters depiction_parameters; depiction_parameters.canonOrient = true; depiction_parameters.clearConfs = true; depiction_parameters.forceRDKit = true; depiction_parameters.nFlipsPerSample = 0; depiction_parameters.nSamples = 0; depiction_parameters.useRingTemplates = false;
+	const unsigned int id = RDDepict::compute2DCoords(*molecule, depiction_parameters);
 	RDKit::Chirality::wedgeMolBonds(*molecule, &molecule->getConformer(id));
 	return ferrum_chem::emit_molecule_response(FERRUM_CHEM_RESULT_OK, "", molecule.get(), &molecule->getConformer(id), response);
 }
@@ -496,7 +499,8 @@ extern "C" uint64_t ferrum_chem_capabilities_v1(void) noexcept {
 		FERRUM_CHEM_CAPABILITY_SDF_READ | FERRUM_CHEM_CAPABILITY_MOLFILE_READ |
 		FERRUM_CHEM_CAPABILITY_INCHI | FERRUM_CHEM_CAPABILITY_COMPOSITION |
 		FERRUM_CHEM_CAPABILITY_SMILES_WRITE | FERRUM_CHEM_CAPABILITY_MOLFILE_TITLE |
-		FERRUM_CHEM_CAPABILITY_SMARTS_MATCH;
+		FERRUM_CHEM_CAPABILITY_SMARTS_MATCH |
+		FERRUM_CHEM_CAPABILITY_SMILES_MOLECULE_RETAIN_HYDROGENS;
 }
 
 extern "C" uint32_t ferrum_chem_smarts_match_v1(
@@ -577,7 +581,28 @@ extern "C" uint32_t ferrum_chem_smiles_to_molecule_v1(
 	response->data = nullptr;
 	response->len = 0;
 	try {
-		return smiles_to_molecule(request, request_len, response) ? FERRUM_CHEM_CALL_OK :
+		return smiles_to_molecule(request, request_len, false, response) ? FERRUM_CHEM_CALL_OK :
+			FERRUM_CHEM_CALL_ALLOCATION_FAILURE;
+	} catch (const std::bad_alloc &) {
+		return FERRUM_CHEM_CALL_ALLOCATION_FAILURE;
+	} catch (const std::exception &error) {
+		return ferrum_chem::emit_molecule_response(FERRUM_CHEM_RESULT_INTERNAL_FAILURE, error.what(), nullptr, nullptr,
+			response) ? FERRUM_CHEM_CALL_OK : FERRUM_CHEM_CALL_ALLOCATION_FAILURE;
+	} catch (...) {
+		return ferrum_chem::emit_molecule_response(FERRUM_CHEM_RESULT_INTERNAL_FAILURE, "unknown native failure", nullptr,
+			nullptr, response) ? FERRUM_CHEM_CALL_OK : FERRUM_CHEM_CALL_ALLOCATION_FAILURE;
+	}
+}
+
+extern "C" uint32_t ferrum_chem_smiles_to_molecule_retain_hydrogens_v1(
+	const uint8_t *request, uint64_t request_len, ferrum_chem_owned_buffer *response) noexcept {
+	if (response == nullptr) {
+		return FERRUM_CHEM_CALL_INVALID_ARGUMENT;
+	}
+	response->data = nullptr;
+	response->len = 0;
+	try {
+		return smiles_to_molecule(request, request_len, true, response) ? FERRUM_CHEM_CALL_OK :
 			FERRUM_CHEM_CALL_ALLOCATION_FAILURE;
 	} catch (const std::bad_alloc &) {
 		return FERRUM_CHEM_CALL_ALLOCATION_FAILURE;

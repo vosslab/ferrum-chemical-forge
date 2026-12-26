@@ -104,7 +104,8 @@ class FerrumNativeMoleculeNameWindowMixin:
 		if not accepted:
 			return False
 		if not self._molecule_name_capture_is_current(capture):
-			self._show_edit_refusal(self._unavailable_edit_refusal("The active molecule selection changed while the name dialog was open."))
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				"The active molecule selection changed while the name dialog was open."))
 			return False
 		try:
 			capture.tab.set_durable_molecule_name_v1(

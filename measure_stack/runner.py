@@ -91,7 +91,11 @@ def _bond_mask(
 	end_edge = max((point - end_center) @ -unit for point in end_points)
 	# A fixed normal-scale clearance keeps ordinary ink near the target while a
 	# thick bold stroke gets enough axial room for its footprint radius.
-	clearance = 6.0 if style == "bold" else 4.0 if style in {"normal", "haworth-front-stroke"} else 3.0
+	clearance = (
+		6.0 if style == "bold"
+		else 4.0 if style in {"normal", "haworth-front-stroke"}
+		else 3.0
+	)
 	start = start_center + unit * (start_edge + clearance)
 	end = end_center - unit * (end_edge + clearance)
 	if kind in {"detached", "orphan"}:
@@ -103,7 +107,14 @@ def _bond_mask(
 		start += normal * 6.0
 		end += normal * 6.0
 	def line(left: numpy.ndarray, right: numpy.ndarray, width: int) -> None:
-		cv2.line(mask, tuple(numpy.rint(left[::-1]).astype(int)), tuple(numpy.rint(right[::-1]).astype(int)), True, width, cv2.LINE_8)
+		cv2.line(
+			mask,
+			tuple(numpy.rint(left[::-1]).astype(int)),
+			tuple(numpy.rint(right[::-1]).astype(int)),
+			True,
+			width,
+			cv2.LINE_8,
+		)
 	if kind == "style_topology":
 		line(start, end, 3)
 		return mask
@@ -126,7 +137,11 @@ def _bond_mask(
 		polygon = numpy.rint(numpy.array((start, end + normal * 8, end - normal * 8))[:, ::-1]).astype(numpy.int32)
 		cv2.fillConvexPoly(mask, polygon, True, cv2.LINE_8)
 	elif style == "wavy":
-		points = numpy.array([start + (end - start) * fraction + normal * 3.0 * numpy.sin(fraction * 8.0 * numpy.pi) for fraction in numpy.linspace(0.0, 1.0, 80)])
+		points = numpy.array([
+			start + (end - start) * fraction
+			+ normal * 3.0 * numpy.sin(fraction * 8.0 * numpy.pi)
+			for fraction in numpy.linspace(0.0, 1.0, 80)
+		])
 		cv2.polylines(mask, [numpy.rint(points[:, ::-1]).astype(numpy.int32)], False, True, 3, cv2.LINE_8)
 	elif style == "bold":
 		line(start, end, 7)
@@ -136,7 +151,9 @@ def _bond_mask(
 
 
 # ============================================
-def _materialize_fixture(fixture: dict[str, object], profiles: dict[str, object], output_root: pathlib.Path) -> pathlib.Path:
+def _materialize_fixture(
+		fixture: dict[str, object], profiles: dict[str, object],
+		output_root: pathlib.Path) -> pathlib.Path:
 	"""Build a bounded V2 manifest from declared fixture identity and final-ink layers."""
 	profile_id = fixture["capture_profile_id"]
 	profile = profiles[profile_id]
@@ -173,7 +190,13 @@ def _materialize_fixture(fixture: dict[str, object], profiles: dict[str, object]
 		if fixture["synthetic_kind"] == "third_label_collision" and index == 0:
 			mask |= atom_masks["n1"]
 		path = fixture_directory / f"bond_{bond['bond_id']}.png"
-		bond_layers.append({"bond_id": bond["bond_id"], "final_bond_layer": {"relative_path": path.name, "sha256": _write_png(path, mask)}})
+		bond_layers.append({
+			"bond_id": bond["bond_id"],
+			"final_bond_layer": {
+				"relative_path": path.name,
+				"sha256": _write_png(path, mask),
+			},
+		})
 		bond_masks.append(mask)
 	composite = numpy.zeros(shape, dtype=bool)
 	for mask in atom_masks.values():
@@ -268,12 +291,23 @@ def run_fixture_baseline(output_root: pathlib.Path) -> dict[str, object]:
 			"accepted": not missing and not unexpected,
 		})
 	acceptance_failures = [
-		f"{row['fixture_id']}: expected measurement categories were absent" for row in results if row["missing_expected_violation_categories"]
+		f"{row['fixture_id']}: expected measurement categories were absent"
+		for row in results
+		if row["missing_expected_violation_categories"]
 	] + [
 		f"{row['fixture_id']}: approved fixture has policy violations" for row in results if row["unexpected_violations"]
 	]
-	summary = {"schema": "ferrum-measure-stack-baseline-summary-v2", "fixtures": results, "fixture_count": len(results), "acceptance_failures": acceptance_failures, "accepted": not acceptance_failures}
-	(output_root / "baseline_summary.json").write_text(json.dumps(summary, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+	summary = {
+		"schema": "ferrum-measure-stack-baseline-summary-v2",
+		"fixtures": results,
+		"fixture_count": len(results),
+		"acceptance_failures": acceptance_failures,
+		"accepted": not acceptance_failures,
+	}
+	(output_root / "baseline_summary.json").write_text(
+		json.dumps(summary, sort_keys=True, indent=2) + "\n",
+		encoding="utf-8",
+	)
 	return summary
 
 
@@ -289,7 +323,12 @@ def main() -> int:
 	except (OSError, ValueError, json.JSONDecodeError) as error:
 		print(json.dumps({"status": "error", "error": str(error)}, sort_keys=True))
 		return 1
-	print(json.dumps({"status": "ok" if summary["accepted"] else "violation", "fixture_count": summary["fixture_count"], "violations": len(summary["acceptance_failures"])}, sort_keys=True))
+	result = {
+		"status": "ok" if summary["accepted"] else "violation",
+		"fixture_count": summary["fixture_count"],
+		"violations": len(summary["acceptance_failures"]),
+	}
+	print(json.dumps(result, sort_keys=True))
 	return 1 if arguments.fail_on_violation and not summary["accepted"] else 0
 
 

@@ -1,6 +1,5 @@
 {
-  "schema": "ferrum-reaction-v1",
-  "document": "<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.07\">\n  <molecule id=\"ethanol\">\n    <atom id=\"methyl\" name=\"C\" explicit_hydrogens=\"3\"><point x=\"541\" y=\"274\"/></atom>\n    <atom id=\"methylene\" name=\"C\" explicit_hydrogens=\"2\"><point x=\"677\" y=\"274\"/></atom>\n    <atom id=\"oxygen\" name=\"O\" explicit_hydrogens=\"1\"><point x=\"745\" y=\"392\"/></atom>\n    <bond id=\"ethanol_b1\" start=\"methyl\" end=\"methylene\" type=\"n1\"/>\n    <bond id=\"ethanol_b2\" start=\"methylene\" end=\"oxygen\" type=\"n1\"/>\n  </molecule>\n</cdml>",
+  "schema": "ferrum-reaction-v2",
   "canvas": {
     "width": 1280,
     "height": 640,
@@ -24,5 +23,8 @@
         }
       ]
     }
-  ]
+  ],
+  "initial": {
+    "cdml_file": "structures/highlight_oxygen.cdml"
+  }
 }

@@ -55,7 +55,11 @@ def test_arrow_drag_commits_a_durable_arrow_and_undo_removes_it(
 	window = ferrum_qt.main_window.MainWindow(
 		ferrum_qt.themes.theme_manager.ThemeManager(qapp),
 	)
-	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(_EDITABLE_CDML, "arrow.cdml", ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
+	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
+		_EDITABLE_CDML,
+		"arrow.cdml",
+		ferrum_qt.themes.theme_loader.get_document_display_palette("light"),
+	)
 	try:
 		window._register_native_tab(tab, activate=True)
 		window.show()

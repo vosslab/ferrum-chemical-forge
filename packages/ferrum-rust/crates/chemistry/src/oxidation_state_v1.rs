@@ -33,7 +33,7 @@ pub enum OxidationStateObservationV1 {
 pub enum OxidationStateUnavailableReasonV1 {
     /// An atom is outside the H, C, N, and O assignment convention.
     ElementOutsideProfile,
-    /// An atom lacks explicit formal charge or its charge is outside −4 through +4.
+    /// An atom lacks explicit formal charge or its charge is outside -4 through +4.
     FormalChargeUnavailable,
     /// An atom's hydrogen facts do not establish that all hydrogens are materialized vertices.
     HydrogenTopologyUnsupported,

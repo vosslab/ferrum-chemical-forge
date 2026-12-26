@@ -114,7 +114,9 @@ class FerrumKeyboardAuthoringMixin:
 		self._cancel_atom_insertion(clear_status=False)
 		self._synchronize_mode_state()
 		tab.view.viewport().setFocus()
-		self.statusBar().showMessage(self.tr("Added one atom at the document cursor. Arrow keys move the cursor; Esc cancels."), 5000)
+		self.statusBar().showMessage(self.tr(
+			"Added one atom at the document cursor. Arrow keys move the cursor; Esc cancels.",
+		), 5000)
 		self._refresh_actions()
 
 	#============================================
@@ -168,7 +170,9 @@ class FerrumKeyboardAuthoringMixin:
 				direct_bond_gesture=gesture,
 			)
 			intent.tab.view.viewport().setFocus()
-			self.statusBar().showMessage(self.tr("Bond start selected. Move to a different endpoint and press Enter; Esc cancels."), 5000)
+			self.statusBar().showMessage(self.tr(
+				"Bond start selected. Move to a different endpoint and press Enter; Esc cancels.",
+			), 5000)
 			return
 		gesture = intent.direct_bond_gesture
 		if gesture is None:

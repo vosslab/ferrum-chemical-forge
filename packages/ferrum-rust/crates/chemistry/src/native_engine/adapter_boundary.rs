@@ -27,7 +27,9 @@ use crate::{
     FERRUM_CHEM_CAPABILITY_MOLFILE_READ, FERRUM_CHEM_CAPABILITY_MOLFILE_TITLE,
     FERRUM_CHEM_CAPABILITY_SDF_READ, FERRUM_CHEM_CAPABILITY_SDF_WRITE,
     FERRUM_CHEM_CAPABILITY_SMARTS, FERRUM_CHEM_CAPABILITY_SMARTS_MATCH,
-    FERRUM_CHEM_CAPABILITY_SMILES_MOLECULE, FERRUM_CHEM_CAPABILITY_SMILES_WRITE,
+    FERRUM_CHEM_CAPABILITY_SMILES_MOLECULE,
+    FERRUM_CHEM_CAPABILITY_SMILES_MOLECULE_RETAIN_HYDROGENS,
+    FERRUM_CHEM_CAPABILITY_SMILES_WRITE,
 };
 
 type AbiVersionFn = unsafe extern "C" fn() -> u32;
@@ -74,6 +76,7 @@ pub(super) struct ChemistryAdapter {
     kekulize: Option<OperationFn>,
     generate_2d: Option<OperationFn>,
     smiles_to_molecule: Option<OperationFn>,
+    smiles_to_molecule_retain_hydrogens: Option<OperationFn>,
     molecule_to_smarts: Option<OperationFn>,
     molecule_to_smiles: Option<TextOperationFn>,
     molecule_to_molblock: Option<TextOperationFn>,
@@ -137,6 +140,12 @@ impl ChemistryAdapter {
             capability_bits,
             FERRUM_CHEM_CAPABILITY_SMILES_MOLECULE,
             b"ferrum_chem_smiles_to_molecule_v1\0",
+        )?;
+        let smiles_to_molecule_retain_hydrogens = load_operation(
+            &library,
+            capability_bits,
+            FERRUM_CHEM_CAPABILITY_SMILES_MOLECULE_RETAIN_HYDROGENS,
+            b"ferrum_chem_smiles_to_molecule_retain_hydrogens_v1\0",
         )?;
         let molecule_to_smarts = load_operation(
             &library,
@@ -219,6 +228,7 @@ impl ChemistryAdapter {
             kekulize,
             generate_2d,
             smiles_to_molecule,
+            smiles_to_molecule_retain_hydrogens,
             molecule_to_smarts,
             molecule_to_smiles,
             molecule_to_molblock,
@@ -272,6 +282,18 @@ impl ChemistryAdapter {
     /// Parses SMILES and returns a complete owned molecule envelope.
     pub(super) fn smiles_to_molecule(&self, input: &[u8]) -> Result<Vec<u8>, AdapterError> {
         self.call_required(self.smiles_to_molecule, "smiles_to_molecule", input)
+    }
+
+    /// Parses SMILES while retaining every explicitly written hydrogen atom.
+    pub(super) fn smiles_to_molecule_retain_hydrogens(
+        &self,
+        input: &[u8],
+    ) -> Result<Vec<u8>, AdapterError> {
+        self.call_required(
+            self.smiles_to_molecule_retain_hydrogens,
+            "smiles_to_molecule_retain_hydrogens",
+            input,
+        )
     }
 
     /// Exports a complete graph request as canonical SMARTS text.

@@ -1,0 +1,21 @@
+<cdml xmlns="urn:ferrum:cdml" version="26.07">
+  <molecule id="acetaldehyde">
+    <atom id="methyl" name="C" explicit_hydrogens="3"><point x="452" y="332"/></atom>
+    <atom id="carbonyl_carbon" name="C" explicit_hydrogens="0"><point x="570" y="332"/></atom>
+    <atom id="aldehyde_hydrogen" name="H" explicit_hydrogens="0"><point x="629" y="434"/></atom>
+    <atom id="carbonyl_oxygen" name="O" explicit_hydrogens="0"><point x="629" y="230"/></atom>
+    <bond id="acetaldehyde_b1" start="methyl" end="carbonyl_carbon" type="n1"/>
+    <bond id="acetaldehyde_b2" start="carbonyl_carbon" end="aldehyde_hydrogen" type="n1"/>
+    <bond id="acetaldehyde_b3" start="carbonyl_carbon" end="carbonyl_oxygen" type="n2"/>
+  </molecule>
+  <molecule id="acid">
+    <atom id="oxygen" name="O" explicit_hydrogens="2" charge="1"><point x="871" y="147"/></atom>
+    <atom id="transferred_hydrogen" name="H" explicit_hydrogens="0"><point x="766" y="166"/></atom>
+    <bond id="acid_b1" start="oxygen" end="transferred_hydrogen" type="n1"/>
+  </molecule>
+  <molecule id="attacking_water">
+    <atom id="nucleophilic_oxygen" name="O" explicit_hydrogens="1"><point x="943" y="424"/></atom>
+    <atom id="leaving_hydrogen" name="H" explicit_hydrogens="0"><point x="1001" y="322"/></atom>
+    <bond id="attacking_water_b1" start="nucleophilic_oxygen" end="leaving_hydrogen" type="n1"/>
+  </molecule>
+</cdml>

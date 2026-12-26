@@ -1,0 +1,20 @@
+<cdml xmlns="urn:ferrum:cdml" version="26.07">
+  <molecule id="ethene">
+    <atom id="left_carbon" name="C" explicit_hydrogens="0"><point x="541" y="295"/></atom>
+    <atom id="right_carbon" name="C" explicit_hydrogens="0"><point x="665" y="295"/></atom>
+    <atom id="left_top_hydrogen" name="H" explicit_hydrogens="0"><point x="484" y="196"/></atom>
+    <atom id="left_bottom_hydrogen" name="H" explicit_hydrogens="0"><point x="484" y="394"/></atom>
+    <atom id="right_top_hydrogen" name="H" explicit_hydrogens="0"><point x="722" y="196"/></atom>
+    <atom id="right_bottom_hydrogen" name="H" explicit_hydrogens="0"><point x="722" y="394"/></atom>
+    <bond id="ethene_b1" start="left_carbon" end="right_carbon" type="n2"/>
+    <bond id="ethene_b2" start="left_carbon" end="left_top_hydrogen" type="n1"/>
+    <bond id="ethene_b3" start="left_carbon" end="left_bottom_hydrogen" type="n1"/>
+    <bond id="ethene_b4" start="right_carbon" end="right_top_hydrogen" type="n1"/>
+    <bond id="ethene_b5" start="right_carbon" end="right_bottom_hydrogen" type="n1"/>
+  </molecule>
+  <molecule id="hydrogen">
+    <atom id="left_hydrogen" name="H" explicit_hydrogens="0"><point x="931" y="389"/></atom>
+    <atom id="right_hydrogen" name="H" explicit_hydrogens="0"><point x="1055" y="389"/></atom>
+    <bond id="hydrogen_b1" start="left_hydrogen" end="right_hydrogen" type="n1"/>
+  </molecule>
+</cdml>

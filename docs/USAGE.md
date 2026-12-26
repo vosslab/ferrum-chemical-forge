@@ -100,31 +100,42 @@ See [FILE_FORMATS.md](FILE_FORMATS.md) for the authoritative file contract.
 
 ## Reaction animations
 
-Pass a `ferrum-reaction-v1` JSON script to the reaction commands. The script embeds
-starting CDML and gives an explicit timeline of edits, motion, and overlays. Run from
-the checkout root after building the local CLI.
+Pass a `ferrum-reaction-v2` JSON script to the reaction commands. The script references
+separate CDML drawings and may use inline SMILES. A target drawing gives Ferrum the next
+chemical structure and pose. Ferrum derives its changes and choreographs the movement. Run
+from the checkout root after building the local CLI.
 
 ```bash
 build/bin/ferrum reaction schema
 build/bin/ferrum reaction validate examples/reactions/highlight_oxygen.json
 build/bin/ferrum reaction inspect examples/reactions/highlight_oxygen.json --json
+build/bin/ferrum reaction inspect examples/reactions/highlight_oxygen.json --at-ms 1500 --json
 build/bin/ferrum reaction render examples/reactions/highlight_oxygen.json --at-ms 1500 \
   -o halo.svg
 build/bin/ferrum reaction animate examples/reactions/highlight_oxygen.json -o ethanol.webp
 ```
 
-- Pass a regular file directly. Use `-` to read piped UTF-8 JSON from standard input.
-  Named sources refuse symlinks and other nonregular paths.
-- Use `--at-ms` with `render` to select a single frame. A named `.svg` or `.png`
+- Pass a regular file directly. Use `-` to read piped UTF-8 JSON from standard input and
+  give `--base-dir` when the JSON references CDML. Named animation and CDML sources refuse
+  symlinks, traversal, and other nonregular paths.
+- Use `--at-ms` with `inspect` or `render` to select a single frame. A named `.svg` or `.png`
   selects the still format, and `.webp` selects the animated format for `animate`.
 - With output omitted or `-o -`, use `--to svg`, `--to png`, or `--to webp` to select
   bytes on standard output. Use the same flag for a named output with no recognized
   extension. A recognized extension must agree with the explicit format.
 - Choose a new file for named output. The CLI publishes the complete artifact on success.
-- `validate` checks the starting CDML, authored transitions, and render geometry at every
-  animation sample. Use `--json` for `{"valid":true}`, or run `inspect --json` for the
-  typed timeline and state report. Failures produce a diagnostic on standard error and a
-  nonzero status. Use the operation protocol for versioned success and refusal envelopes.
+- `validate` checks each resolved structure, correspondence, chemistry, movement, and render
+  geometry at every animation sample. The opt-in gallery audit measures strict native glyph
+  attachment for every visible bond terminal. A positive split fragment keeps both terminals, with
+  1.5 stroke widths of length on each side and a center gap of at least one stroke width. Ferrum
+  refuses a bond too short to satisfy those measurements.
+  Use `--json` for `{"valid":true}`, or run
+  `inspect --json` for the typed timeline and state report. Failures produce a diagnostic on
+  standard error and a nonzero status. Use the operation protocol for versioned success and
+  refusal envelopes.
+- With `animation.style` omitted, Ferrum selects `energetic` for chemistry changes and `smooth`
+  for position-only steps. `instant` is a deliberate end-of-step cut and rejects paths, motions,
+  and an earlier commit time.
 
 See [REACTION_COOKBOOK.md](REACTION_COOKBOOK.md) for progressive examples and
 [REACTION_API.md](REACTION_API.md) for authoring, limits, and the Rust API.

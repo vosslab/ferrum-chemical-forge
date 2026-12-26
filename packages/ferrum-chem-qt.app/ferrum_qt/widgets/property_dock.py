@@ -155,9 +155,10 @@ class PropertyDock(PySide6.QtWidgets.QDockWidget):
 			atom = _find_projection(document, "atoms", identifier)
 			if atom is not None:
 				position = getattr(atom, "position", None)
+				formal_charge = getattr(atom, "formal_charge", None)
 				lines = (
 					f"Element: {getattr(atom, 'element', None) or 'Unspecified'}",
-					f"Formal charge: {getattr(atom, 'formal_charge', None) if getattr(atom, 'formal_charge', None) is not None else 'Not authored'}",
+					f"Formal charge: {formal_charge if formal_charge is not None else 'Not authored'}",
 					f"Position: {getattr(position, 'x', 0.0):g}, {getattr(position, 'y', 0.0):g}",
 				)
 				self._show("Atom", lines, "atom")

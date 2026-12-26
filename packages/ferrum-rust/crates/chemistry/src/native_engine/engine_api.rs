@@ -140,6 +140,14 @@ impl NativeChemEngine {
         <Self as ChemEngine>::smiles_to_molecule(self, smiles)
     }
 
+    /// Parse SMILES while retaining every explicitly written hydrogen atom.
+    pub fn smiles_to_molecule_preserving_hydrogens(
+        &self,
+        smiles: &str,
+    ) -> Result<SmilesMolecule, ChemistryError> {
+        <Self as ChemEngine>::smiles_to_molecule_preserving_hydrogens(self, smiles)
+    }
+
     /// Export a complete graph as canonical SMARTS through the loaded adapter build.
     pub fn molecule_to_smarts(&self, molecule: &MolGraph) -> Result<String, ChemistryError> {
         <Self as ChemEngine>::molecule_to_smarts(self, molecule)
@@ -305,6 +313,18 @@ impl ChemEngine for NativeChemEngine {
         let response = self
             .adapter
             .smiles_to_molecule(smiles.as_bytes())
+            .map_err(adapter_error)?;
+        fcm1::decode(&response)
+    }
+
+    fn smiles_to_molecule_preserving_hydrogens(
+        &self,
+        smiles: &str,
+    ) -> Result<SmilesMolecule, ChemistryError> {
+        validate_smiles_input(smiles)?;
+        let response = self
+            .adapter
+            .smiles_to_molecule_retain_hydrogens(smiles.as_bytes())
             .map_err(adapter_error)?;
         fcm1::decode(&response)
     }

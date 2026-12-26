@@ -71,7 +71,8 @@ class FerrumNativeRecoveryExportWindowMixin:
 		if absolute_path is None:
 			return False
 		if not self._recovery_capture_is_current(capture):
-			self._show_edit_refusal(self._unavailable_edit_refusal("The active Rust backend snapshot changed while choosing a destination. "
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				"The active Rust backend snapshot changed while choosing a destination. "
 				"Choose Recovery Export again to copy the current snapshot."))
 			return False
 		try:
@@ -79,7 +80,8 @@ class FerrumNativeRecoveryExportWindowMixin:
 		except Exception as exc:
 			return self._report_native_recovery_export_error(absolute_path, exc)
 		if not self._recovery_receipt_matches_capture(publication, capture):
-			self._show_edit_refusal(self._unavailable_edit_refusal("Rust returned publication provenance that does not match the selected "
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				"Rust returned publication provenance that does not match the selected "
 				"backend snapshot. No successful export is being reported; inspect the "
 				"destination because Rust may already have written it."))
 			return False
@@ -88,7 +90,8 @@ class FerrumNativeRecoveryExportWindowMixin:
 				self.tr("Recovery CDML exported: %s") % absolute_path, 5000,
 			)
 			return True
-		self._show_edit_refusal(self._unavailable_edit_refusal("The exact Rust backend snapshot may be present at %s, but directory-entry "
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"The exact Rust backend snapshot may be present at %s, but directory-entry "
 			"durability needs verification. Inspect the destination before relying on it."
 			% absolute_path))
 		return False

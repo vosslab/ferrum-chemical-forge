@@ -1,6 +1,5 @@
 {
-  "schema": "ferrum-reaction-v1",
-  "document": "<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.07\">\n  <molecule id=\"acetaldehyde\">\n    <atom id=\"methyl\" name=\"C\" explicit_hydrogens=\"3\"><point x=\"576\" y=\"320\"/></atom>\n    <atom id=\"carbonyl_carbon\" name=\"C\" explicit_hydrogens=\"0\"><point x=\"694\" y=\"320\"/></atom>\n    <atom id=\"aldehyde_hydrogen\" name=\"H\" explicit_hydrogens=\"0\"><point x=\"753\" y=\"422\"/></atom>\n    <atom id=\"carbonyl_oxygen\" name=\"O\" explicit_hydrogens=\"0\"><point x=\"753\" y=\"218\"/></atom>\n    <bond id=\"acetaldehyde_b1\" start=\"methyl\" end=\"carbonyl_carbon\" type=\"n1\"/>\n    <bond id=\"acetaldehyde_b2\" start=\"carbonyl_carbon\" end=\"aldehyde_hydrogen\" type=\"n1\"/>\n    <bond id=\"acetaldehyde_b3\" start=\"carbonyl_carbon\" end=\"carbonyl_oxygen\" type=\"n2\"/>\n  </molecule>\n</cdml>",
+  "schema": "ferrum-reaction-v2",
   "canvas": {
     "width": 1280,
     "height": 640,
@@ -42,5 +41,8 @@
         }
       ]
     }
-  ]
+  ],
+  "initial": {
+    "cdml_file": "structures/highlight_carbonyl.cdml"
+  }
 }

@@ -180,32 +180,32 @@ The default ribbon group layout should be a two-row grid.
 For example:
 
 ```text
-┌───────────────────────────────┐
-│ [icon] [icon] [icon] [icon]  │
-│ [icon] [icon] [icon] [icon]  │
-│          Bonds                │
-└───────────────────────────────┘
++-------------------------------+
+| [icon] [icon] [icon] [icon]  |
+| [icon] [icon] [icon] [icon]  |
+|          Bonds                |
++-------------------------------+
 ```
 
 Standard controls can occupy multiple grid columns:
 
 ```text
-┌────────────────────────────────────┐
-│ [ Move Atom       ] [icon] [icon] │
-│ [ Rotate Selection] [icon] [icon] │
-│             Selection              │
-└────────────────────────────────────┘
++------------------------------------+
+| [ Move Atom       ] [icon] [icon] |
+| [ Rotate Selection] [icon] [icon] |
+|             Selection              |
++------------------------------------+
 ```
 
 A large control can span both rows:
 
 ```text
-┌─────────────────────────────────────┐
-│ ┌──────────┐ [ Move Atom          ] │
-│ │  SELECT  │ [ Rotate Selection   ] │
-│ └──────────┘                        │
-│          Select and edit            │
-└─────────────────────────────────────┘
++-------------------------------------+
+| +----------+ [ Move Atom          ] |
+| |  SELECT  | [ Rotate Selection   ] |
+| +----------+                        |
+|          Select and edit            |
++-------------------------------------+
 ```
 
 This pattern is much closer to the useful density of LibreOffice and traditional chemistry editors.
@@ -480,10 +480,10 @@ Suggested concept:
 
 ```text
 Reaction notation
-┌─────────────────────────────────────┐
-│ [→] [+] [⇌] [curved electron]      │
-│ [retro] [curved rxn] [curved eq]   │
-└─────────────────────────────────────┘
++-------------------------------------+
+| [->] [+] [<=>] [curved electron]    |
+| [retro] [curved rxn] [curved eq]   |
++-------------------------------------+
 ```
 
 Use actual Ferrum icons rather than textual symbols.

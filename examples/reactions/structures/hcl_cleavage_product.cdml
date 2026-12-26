@@ -1,0 +1,6 @@
+<cdml xmlns="urn:ferrum:cdml" version="26.07">
+  <molecule id="hcl">
+    <atom id="hydrogen" name="H" explicit_hydrogens="0" charge="1"><point x="470" y="320"/></atom>
+    <atom id="chlorine" name="Cl" explicit_hydrogens="0" charge="-1"><point x="810" y="320"/></atom>
+  </molecule>
+</cdml>

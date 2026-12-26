@@ -344,7 +344,8 @@ class FerrumNativeMolfileExportMixin:
 			)
 			return
 		if type(publication) is not engine.DocumentMoleculeExportPublication:
-			self._show_edit_refusal(self._unavailable_edit_refusal("Ferrum returned an unexpected publication value. Inspect the destination "
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				"Ferrum returned an unexpected publication value. Inspect the destination "
 				"because Rust may already have written it."))
 			return
 		label = self._molfile_version_label(intent.version)
@@ -353,7 +354,8 @@ class FerrumNativeMolfileExportMixin:
 				self.tr("Molfile %s exported: %s") % (label, intent.destination), 5000,
 			)
 			return
-		self._show_edit_refusal(self._unavailable_edit_refusal("The exact Molfile is present at %s, but directory-entry durability "
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"The exact Molfile is present at %s, but directory-entry durability "
 			"needs verification. Inspect the destination before relying on it."
 			% intent.destination))
 
@@ -448,7 +450,8 @@ class FerrumNativeMolfileExportMixin:
 		intent = self._molfile_export_intent
 		if intent is None or intent.tab is not tab:
 			return super()._molecule_export_blocks_tab_close(tab)
-		self._show_edit_refusal(self._unavailable_edit_refusal("Cancel the Molfile export and wait for the current operation before closing."))
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"Cancel the Molfile export and wait for the current operation before closing."))
 		return True
 
 	#============================================
@@ -457,5 +460,6 @@ class FerrumNativeMolfileExportMixin:
 		if self._molfile_export_intent is None:
 			return super()._cancel_molecule_export_for_close()
 		self._cancel_document_molecule_export()
-		self._show_edit_refusal(self._unavailable_edit_refusal("Ferrum cancelled delivery; close again after the current operation finishes."))
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"Ferrum cancelled delivery; close again after the current operation finishes."))
 		return True

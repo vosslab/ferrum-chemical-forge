@@ -14,7 +14,10 @@ import ferrum_qt.main_window
 import ferrum_qt.themes.theme_manager
 
 
-_CDML = "<cdml xmlns='urn:ferrum:cdml'><molecule id='m'><atom id='a' name='C'><point x='10' y='20'/></atom></molecule></cdml>"
+_CDML = (
+	"<cdml xmlns='urn:ferrum:cdml'><molecule id='m'><atom id='a' name='C'>"
+	"<point x='10' y='20'/></atom></molecule></cdml>"
+)
 
 
 def _action(window: PySide6.QtWidgets.QMainWindow, text: str) -> PySide6.QtGui.QAction:
@@ -48,7 +51,11 @@ def test_plus_click_commits_a_durable_plus_and_undo_removes_it(
 	window = ferrum_qt.main_window.MainWindow(
 		ferrum_qt.themes.theme_manager.ThemeManager(qapp),
 	)
-	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(_CDML, "plus.cdml", ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
+	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
+		_CDML,
+		"plus.cdml",
+		ferrum_qt.themes.theme_loader.get_document_display_palette("light"),
+	)
 	try:
 		window._register_native_tab(tab, activate=True)
 		window.show()

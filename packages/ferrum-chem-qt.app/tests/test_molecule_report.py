@@ -160,7 +160,13 @@ def test_molecule_report_matches_durable_ids_without_changing_rust_order() -> No
 @pytest.mark.parametrize("identifiers", [
 	{"kind": "available", "canonical_smiles": "C"},
 	{"kind": "unavailable", "reason": "unrecognized"},
-	{"kind": "available", "canonical_smiles": "C", "standard_inchi": "I", "standard_inchi_key": "K", "native_detail": "private"},
+	{
+		"kind": "available",
+		"canonical_smiles": "C",
+		"standard_inchi": "I",
+		"standard_inchi_key": "K",
+		"native_detail": "private",
+	},
 ])
 def test_molecule_report_rejects_noncanonical_identifier_receipts(identifiers: dict) -> None:
 	"""A report callback admits only the closed Rust identifier outcome."""
@@ -169,3 +175,71 @@ def test_molecule_report_rejects_noncanonical_identifier_receipts(identifiers: d
 	record["identifiers"] = identifiers
 
 	assert _authenticated_report(_intent(molecule_id), _response([record])) is None
+
+
+#============================================
+class _ReportWorker:
+	"""Provide the delivery fence observed by the real report callback."""
+
+	#============================================
+	def __init__(self) -> None:
+		self.delivery_cancelled = False
+
+
+#============================================
+class _ReportSnapshot:
+	"""Provide the current revision and digest for one live tab."""
+
+	#============================================
+	def __init__(self, revision: int, digest: str) -> None:
+		self.revision = revision
+		self.digest = digest
+
+
+#============================================
+class _ReportTab:
+	"""Provide the live tab fields used by the report delivery fence."""
+
+	#============================================
+	def __init__(self, snapshot: _ReportSnapshot) -> None:
+		self.current_snapshot = snapshot
+		self.requires_refresh = False
+
+
+#============================================
+class _ReportDeliveryController(ferrum_qt.ferrum.molecule_report.FerrumNativeMoleculeReportMixin):
+	"""Record dialog delivery while retaining the production callback and authentication."""
+
+	#============================================
+	def __init__(self, tab: _ReportTab, worker: _ReportWorker, addresses: tuple[object, ...]) -> None:
+		self._molecule_report_intent = ferrum_qt.ferrum.molecule_report._MoleculeReportIntent(
+			tab, 7, "digest", addresses, worker,
+		)
+		self._native_tabs_by_page = {tab: tab}
+		self.report_dialog_calls: list[tuple[dict, object]] = []
+
+	#============================================
+	def _show_molecule_report_dialog(self, report: dict, tab: object) -> None:
+		"""Record the delivery without constructing a Qt dialog."""
+		self.report_dialog_calls.append((report, tab))
+
+
+#============================================
+def test_closed_source_rejects_a_stale_worker_before_it_can_open_a_report() -> None:
+	"""A valid queued receipt cannot reopen after its captured source tab leaves the window."""
+	molecule_id, _unused_molecule_id = _durable_molecule_ids()
+	intent = _intent(molecule_id)
+	worker = _ReportWorker()
+	tab = _ReportTab(_ReportSnapshot(7, "digest"))
+	controller = _ReportDeliveryController(tab, worker, intent.addresses)
+	response = _response([_record(molecule_id, 0)])
+
+	controller._on_document_molecule_reported(worker, response)
+
+	assert len(controller.report_dialog_calls) == 1
+	assert controller.report_dialog_calls[0][1] is tab
+
+	controller._native_tabs_by_page.pop(tab)
+	controller._on_document_molecule_reported(worker, response)
+
+	assert len(controller.report_dialog_calls) == 1

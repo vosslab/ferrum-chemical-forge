@@ -1,0 +1,12 @@
+<cdml xmlns="urn:ferrum:cdml" version="26.07">
+  <molecule id="methoxide">
+    <atom id="methyl" name="C" explicit_hydrogens="3"><point x="350" y="315"/></atom>
+    <atom id="alkoxide_oxygen" name="O" explicit_hydrogens="0" charge="-1"><point x="476" y="315"/></atom>
+    <bond id="methoxide_b1" start="methyl" end="alkoxide_oxygen" type="n1"/>
+  </molecule>
+  <molecule id="hydronium">
+    <atom id="oxygen" name="O" explicit_hydrogens="2" charge="1"><point x="806" y="315"/></atom>
+    <atom id="transferred_hydrogen" name="H" explicit_hydrogens="0"><point x="684" y="315"/></atom>
+    <bond id="hydronium_b1" start="oxygen" end="transferred_hydrogen" type="n1"/>
+  </molecule>
+</cdml>

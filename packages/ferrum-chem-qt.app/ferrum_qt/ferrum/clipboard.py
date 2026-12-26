@@ -581,7 +581,9 @@ class FerrumNativeClipboardWindowMixin:
 			self._show_edit_refusal(self._unavailable_edit_refusal(str(exc)))
 			return
 		except Exception as exc:
-			self._show_edit_refusal(self._unavailable_edit_refusal(f"The selection is on the clipboard and remains in the document: {exc}"))
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				f"The selection is on the clipboard and remains in the document: {exc}",
+			))
 			return
 		self.statusBar().showMessage(self.tr("Cut selected Ferrum objects."), 5000)
 
@@ -779,7 +781,9 @@ class FerrumNativeClipboardWindowMixin:
 			operation = "Cut"
 		elif copy_intent is None:
 			operation = "Paste"
-		self._show_edit_refusal(self._unavailable_edit_refusal(f"Cancel {operation} and wait for the current operation before closing this tab."))
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			f"Cancel {operation} and wait for the current operation before closing this tab.",
+		))
 		return True
 
 	#============================================
@@ -793,5 +797,7 @@ class FerrumNativeClipboardWindowMixin:
 			self._cancel_native_clipboard_cut()
 		if self._clipboard_paste_intent is not None:
 			self._cancel_native_clipboard_paste()
-		self._show_edit_refusal(self._unavailable_edit_refusal("Ferrum cancelled delivery; close again after the current operation finishes."))
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"Ferrum cancelled delivery; close again after the current operation finishes.",
+		))
 		return True

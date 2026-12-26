@@ -49,8 +49,8 @@ The V1 operation set is closed:
 | `document.molecule.smarts.query.v1` | admitted document and bounded raw or selected SMARTS query | bounded, non-redeemable query summary |
 | `document.atom.oxidation.observe.v1` | fenced `document`, durable direct-root `molecule_id`, durable `atom_id` | one fenced accepted oxidation number or closed unavailable reason |
 | `document.compact-group.materialize.v1` | fenced `document`, opaque direct-root `molecule_id`, opaque `compact_group_id` | source receipt, committed document, next fence, replacement focus |
-| `reaction.validate.v1` | `reaction`, one `ferrum-reaction-v1` object | `valid: true` |
-| `reaction.inspect.v1` | `reaction`, one `ferrum-reaction-v1` object | `inspection` with the admitted timeline and committed states |
+| `reaction.validate.v2` | `reaction`, one `ferrum-reaction-v2` object | `valid: true` |
+| `reaction.inspect.v2` | `reaction`, one `ferrum-reaction-v2` object | `inspection` with the admitted timeline and committed states |
 
 The closed interchange format names are `smiles`, `inchi_standard`, `inchi_fixed_h`,
 `molblock_v2000`, `molblock_v3000`, `sdf_v2000`, `sdf_v3000`, and `cdml`. Render formats are `svg`,
@@ -102,12 +102,21 @@ defines the current request and response fields for the closed operation set.
 ### Reaction animation
 
 For either reaction animation operation, put the entire reaction object in
-`operation.reaction` and set `operation.kind` to `reaction.validate.v1` or
-`reaction.inspect.v1`. Both run the same preparation as `ferrum_api::reaction` and the
+`operation.reaction` and set `operation.kind` to `reaction.validate.v2` or
+`reaction.inspect.v2`. Both run the same preparation as `ferrum_api::reaction` and the
 reaction CLI. Validation also checks frame geometry at every animation sample time.
-The supplied CDML remains a starting snapshot. A successful inspection includes initial
-and committed endpoint states, ordered step timings and changes, and authored overlays.
-The report's duration includes the final hold.
+Reaction JSON references external CDML sources and never contains CDML text. The default
+stateless executor has no resolver for those references. A trusted caller supplies a resolver
+out of band. This preserves the operation protocol's path-free boundary. A successful
+inspection includes initial and committed endpoint states, ordered step timing, derived bond
+and charge changes, choreography controls, and authored overlays. The report's duration
+includes the final hold.
+
+The reaction's `animation.style` may be `auto`, `energetic`, `smooth`, or `instant`. The
+preparation boundary resolves `auto` from the derived chemistry difference. An `instant` step is
+an endpoint cut and therefore admits neither a path nor motion override or an earlier commit.
+Every CDML reference remains a logical relative name. A caller supplies resolved source text only
+through the trusted resolver boundary.
 
 An operation shape that fails decoding uses `invalid_request`. Invalid reaction input
 uses `document_invalid` with the preparation diagnostic. A render geometry failure
@@ -369,8 +378,9 @@ text or artifact bytes. Named output uses safe publication and cannot replace a 
 observed hard-link alias.
 
 The standalone `ferrum reaction validate` and `ferrum reaction inspect` commands read bare
-`ferrum-reaction-v1` JSON. Their `--json` output is the validation result or inspection
-object. Use `ferrum protocol run` when the caller needs operation envelopes.
+`ferrum-reaction-v2` JSON. Their `--json` output is the validation result, inspection object,
+or sampled frame when `inspect --at-ms` is present. The JSON references external CDML rather
+than embedding it. Use `ferrum protocol run` when the caller needs operation envelopes.
 
 `ferrum document-atom-oxidation-observe --request PATH` accepts one complete
 `ferrum-operation-request-v1` envelope for `document.atom.oxidation.observe.v1`; `--request -`

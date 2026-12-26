@@ -239,7 +239,10 @@ class FerrumNativeLineToolInteractionMixin:
 		elif category == engine.RenderInteractionCategoryV1.ambiguous_root_identifier:
 			message = "Selection and drawing are unchanged. This root target is ambiguous; repair the document and try again."
 		elif category == engine.RenderInteractionCategoryV1.display_only:
-			message = "Selection and drawing are unchanged. This visible root is display-only; add a durable supported presentation before moving it."
+			message = (
+				"Selection and drawing are unchanged. This visible root is display-only; add a "
+				"durable supported presentation before moving it."
+			)
 		elif category in (
 				engine.RenderInteractionCategoryV1.stale_revision,
 				engine.RenderInteractionCategoryV1.stale_digest,

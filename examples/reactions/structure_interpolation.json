@@ -1,0 +1,7 @@
+{
+  "schema": "ferrum-reaction-v2",
+  "initial": {"cdml_file": "structures/rigid_water_motion.cdml"},
+  "canvas": {"width": 1280, "height": 640, "background": "#ffffff"},
+  "timing": {"fps": 25, "end_hold_ms": 900},
+  "steps": [{"duration_ms": 1800, "to": {"cdml_file": "structures/water_target.cdml"}, "animation": {"style": "smooth", "intensity": 0.0}}]
+}

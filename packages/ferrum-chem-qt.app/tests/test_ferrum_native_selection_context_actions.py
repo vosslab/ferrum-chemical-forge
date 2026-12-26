@@ -368,7 +368,12 @@ def test_keyboard_cursor_move_preserves_document_and_selection(
 	qapp.processEvents()
 	cursor = tab.view.keyboard_cursor_scene()
 	assert cursor is not None
-	assert cursor.x() == 10.0 + ferrum_qt.ferrum.keyboard_canvas.KEYBOARD_CURSOR_GRID_INCREMENT_PT + ferrum_qt.ferrum.keyboard_canvas.KEYBOARD_CURSOR_FINE_INCREMENT_PT
+	expected_x = (
+		10.0
+		+ ferrum_qt.ferrum.keyboard_canvas.KEYBOARD_CURSOR_GRID_INCREMENT_PT
+		+ ferrum_qt.ferrum.keyboard_canvas.KEYBOARD_CURSOR_FINE_INCREMENT_PT
+	)
+	assert cursor.x() == expected_x
 	assert (tab.current_snapshot.revision, _selection_object_ids(main_window)) == (revision, selected_ids)
 
 

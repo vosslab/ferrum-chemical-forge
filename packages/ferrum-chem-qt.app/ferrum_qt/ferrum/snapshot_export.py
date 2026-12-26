@@ -226,12 +226,14 @@ class FerrumNativeSnapshotExportWindowMixin:
 		try:
 			observation = tab.current_document_observation()
 		except ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTabError:
-			self._show_edit_refusal(self._unavailable_edit_refusal("The current document is not ready for export. Refresh it and try again."))
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				"The current document is not ready for export. Refresh it and try again."))
 			return None
 		snapshot = tab.current_snapshot
 		observed = observation.snapshot
 		if observed.revision != snapshot.revision or observed.digest != snapshot.digest:
-			self._show_edit_refusal(self._unavailable_edit_refusal("The current document changed before export could begin. Choose Export again."))
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				"The current document changed before export could begin. Choose Export again."))
 			return None
 		return _SnapshotExportCapture(
 			tab, snapshot.revision, snapshot.digest, observation,
@@ -336,7 +338,8 @@ class FerrumNativeSnapshotExportWindowMixin:
 			self._show_stale_snapshot_export()
 			return
 		if type(receipt) is not engine.PreparedDocumentNativeArtifactV1:
-			self._show_edit_refusal(self._unavailable_edit_refusal("Ferrum returned an unexpected prepared artifact. No successful export "
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				"Ferrum returned an unexpected prepared artifact. No successful export "
 				"is being reported."))
 			return
 		if (
@@ -358,7 +361,8 @@ class FerrumNativeSnapshotExportWindowMixin:
 			self._report_snapshot_publication_error(intent, error)
 			return
 		if type(publication) is not engine.DocumentNativeArtifactPublicationV1:
-			self._show_edit_refusal(self._unavailable_edit_refusal("Ferrum returned an unexpected publication value. Inspect %s because Rust "
+			self._show_edit_refusal(self._unavailable_edit_refusal(
+				"Ferrum returned an unexpected publication value. Inspect %s because Rust "
 				"may already have written it." % intent.destination))
 			return
 		label = _format_label(intent.export_format)
@@ -367,7 +371,8 @@ class FerrumNativeSnapshotExportWindowMixin:
 				self.tr("%s exported: %s") % (label, intent.destination), 5000,
 			)
 			return
-		self._show_edit_refusal(self._unavailable_edit_refusal("The exact %s artifact may be present at %s, but directory-entry durability "
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"The exact %s artifact may be present at %s, but directory-entry durability "
 			"needs verification. Inspect the destination before relying on it."
 			% (label, intent.destination)))
 
@@ -425,7 +430,8 @@ class FerrumNativeSnapshotExportWindowMixin:
 		if intent is None or intent.capture.tab is not tab:
 			return False
 		self._cancel_snapshot_export()
-		self._show_edit_refusal(self._unavailable_edit_refusal("Ferrum cancelled delivery; close this tab again after the current operation finishes."))
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"Ferrum cancelled delivery; close this tab again after the current operation finishes."))
 		return True
 
 	#============================================
@@ -434,7 +440,8 @@ class FerrumNativeSnapshotExportWindowMixin:
 		if self._snapshot_export_intent is None:
 			return False
 		self._cancel_snapshot_export()
-		self._show_edit_refusal(self._unavailable_edit_refusal("Ferrum cancelled delivery; close again after the current operation finishes."))
+		self._show_edit_refusal(self._unavailable_edit_refusal(
+			"Ferrum cancelled delivery; close again after the current operation finishes."))
 		return True
 
 	#============================================

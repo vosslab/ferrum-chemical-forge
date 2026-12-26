@@ -1,22 +1,22 @@
 //! Wire and frame types for reaction animation.
 
-use std::fmt;
+use std::{collections::BTreeMap, fmt};
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// Schema identifier required by a version-one reaction document.
-pub const REACTION_SCHEMA_V1: &str = "ferrum-reaction-v1";
+/// Schema identifier required by a version-two reaction document.
+pub const REACTION_SCHEMA_V2: &str = "ferrum-reaction-v2";
 
-/// A reaction animation script and the initial CDML snapshot it acts on.
+/// A reaction animation script and its initial chemical structure.
 #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReactionDocument {
     /// Version of this reaction document's wire format.
-    #[schemars(extend("const" = REACTION_SCHEMA_V1))]
+    #[schemars(extend("const" = REACTION_SCHEMA_V2))]
     pub schema: String,
-    /// Complete starting document encoded as CDML text.
-    pub document: String,
+    /// Source for the initial structure. CDML stays in a separate file.
+    pub initial: StructureSource,
     /// Output canvas shared by every frame.
     #[serde(default)]
     pub canvas: ReactionCanvas,
@@ -71,24 +71,138 @@ impl Default for ReactionTiming {
     }
 }
 
-/// Changes and overlays for one interval of the reaction timeline.
-#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+/// Changes, structure targets, and overlays for one interval of the reaction timeline.
+#[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReactionStep {
     /// Length of this interval in milliseconds.
     pub duration_ms: u32,
-    /// Graph changes committed at the end of this interval.
+    /// Optional target structure at the end of this interval.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<StructureSource>,
+    /// Persistent initial-to-target atom mapping for a targeted transition.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub atom_map: BTreeMap<AtomId, AtomId>,
+    /// Timed atom paths that override generated trajectories.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub paths: Vec<AtomPath>,
+    /// Choreography controls for generated motion and changing bonds.
+    #[serde(default)]
+    pub animation: Animation,
+    /// Graph changes committed at the step's chemistry commit time.
     #[serde(default)]
     pub edits: Vec<Edit>,
     /// Motion from the previous endpoint to the next.
     #[serde(default)]
     pub motions: Vec<Motion>,
-    /// Additional halos from this step's start until its edits commit.
+    /// Additional halos shown while this step is active.
     #[serde(default)]
     pub highlights: Vec<Highlight>,
-    /// Curved electron arrows from this step's start until its edits commit.
+    /// Curved electron arrows shown while this step is active.
     #[serde(default)]
     pub arrows: Vec<ElectronArrow>,
+}
+
+impl ReactionStep {
+    /// Return the step-relative millisecond at which chemistry commits.
+    #[must_use]
+    pub fn commit_ms(&self) -> u32 {
+        self.animation
+            .commit_ms
+            .unwrap_or(match self.animation.style {
+                AnimationStyle::Instant => self.duration_ms,
+                AnimationStyle::Auto | AnimationStyle::Energetic | AnimationStyle::Smooth => {
+                    self.duration_ms / 2
+                }
+            })
+    }
+}
+
+/// One complete chemical drawing used by an animation endpoint.
+#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum StructureSource {
+    /// A CDML file relative to the animation script.
+    Cdml {
+        /// Relative path to an authored CDML drawing.
+        cdml_file: String,
+    },
+    /// A SMILES string decoded by the trusted chemistry engine.
+    Smiles {
+        /// Chemical structure encoded as SMILES.
+        smiles: String,
+    },
+}
+
+/// One explicitly timed spatial route for a persistent atom.
+#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct AtomPath {
+    /// Persistent atom identity to move.
+    pub atom: AtomId,
+    /// Ordered positions relative to this step's start.
+    pub waypoints: Vec<Waypoint>,
+}
+
+/// One point on an authored atom route.
+#[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Waypoint {
+    /// Milliseconds after this step starts.
+    pub at_ms: u32,
+    /// Absolute horizontal document coordinate.
+    pub x: f64,
+    /// Absolute vertical document coordinate.
+    pub y: f64,
+}
+
+/// Visual behavior around a changing chemical structure.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnimationStyle {
+    /// Select energetic chemistry or smooth position-only motion during preparation.
+    #[default]
+    Auto,
+    /// Tension, snapping, recoil, connection, and settling.
+    Energetic,
+    /// Smooth endpoint interpolation without reaction effects.
+    Smooth,
+    /// Movement and chemistry occur at the step endpoint.
+    Instant,
+}
+
+/// Per-step controls for automatically generated choreography.
+#[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Animation {
+    /// Generated reaction motion style.
+    pub style: AnimationStyle,
+    /// Normalized reaction-motion strength.
+    pub intensity: f64,
+    /// Optional step-relative chemistry commit time.
+    pub commit_ms: Option<u32>,
+}
+
+impl Default for Animation {
+    fn default() -> Self {
+        Self {
+            style: AnimationStyle::Auto,
+            intensity: 1.0,
+            commit_ms: None,
+        }
+    }
+}
+
+impl Animation {
+    pub(super) fn resolve_default_style(&mut self, changes_chemistry: bool) {
+        if self.style == AnimationStyle::Auto {
+            self.style = if changes_chemistry {
+                AnimationStyle::Energetic
+            } else {
+                AnimationStyle::Smooth
+            };
+        }
+    }
 }
 
 /// Stable atom identity in the form `molecule_id/atom_id`.
@@ -330,6 +444,20 @@ pub struct FrameBond {
     pub order: u8,
 }
 
+/// Visible transition state for one bond during an active reaction step.
+#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct BondTransition {
+    /// Persistent atom pair whose visible stroke is changing.
+    pub bond: BondRef,
+    /// Bond order before the chemistry commit, or zero for a forming bond.
+    pub from_order: u8,
+    /// Bond order after the chemistry commit, or zero for a breaking bond.
+    pub to_order: u8,
+    /// Normalized transition progress from zero through one.
+    pub progress: f64,
+}
+
 /// Axis-aligned bounds in document coordinates.
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -352,6 +480,9 @@ pub struct ReactionFrame {
     pub atoms: Vec<FrameAtom>,
     /// Bonds present in the frame.
     pub bonds: Vec<FrameBond>,
+    /// Temporary visual geometry for changing bonds.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub transitions: Vec<BondTransition>,
     /// Halos visible in the frame.
     pub highlights: Vec<Highlight>,
     /// Electron arrows visible in the frame.
@@ -365,6 +496,7 @@ pub struct ReactionFrame {
 pub struct PreparedReaction {
     pub(crate) input: ReactionDocument,
     pub(crate) endpoints: Vec<ReactionFrame>,
+    pub(super) trajectories: Vec<super::trajectory::Trajectory>,
 }
 
 impl PreparedReaction {
@@ -385,5 +517,57 @@ impl PreparedReaction {
     pub fn duration_ms(&self) -> u32 {
         let last_endpoint_ms = self.endpoints.last().map_or(0, |frame| frame.at_ms);
         last_endpoint_ms + self.input.timing.end_hold_ms
+    }
+
+    /// Return all required animation sampling times, including event landmarks.
+    #[must_use]
+    pub fn sample_times_ms(&self) -> Vec<u32> {
+        super::engine::animation_timestamps(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn v2_document_accepts_external_cdml_and_defaults_choreography() {
+        let document: ReactionDocument = serde_json::from_str(
+            r#"{"schema":"ferrum-reaction-v2","initial":{"cdml_file":"inputs/start.cdml"},"steps":[{"duration_ms":1000}]}"#,
+        )
+        .expect("v2 reaction document");
+        assert_eq!(document.schema, REACTION_SCHEMA_V2);
+        assert_eq!(document.steps[0].animation, Animation::default());
+        assert_eq!(document.steps[0].commit_ms(), 500);
+    }
+
+    #[test]
+    fn automatic_style_round_trips_without_hidden_state() {
+        let animation = Animation::default();
+        let json = serde_json::to_string(&animation).expect("animation serializes");
+        assert!(json.contains("\"auto\""));
+        let restored: Animation = serde_json::from_str(&json).expect("animation deserializes");
+        assert_eq!(restored, animation);
+    }
+
+    #[test]
+    fn instant_choreography_commits_at_the_endpoint() {
+        let step = ReactionStep {
+            duration_ms: 240,
+            animation: Animation {
+                style: AnimationStyle::Instant,
+                ..Animation::default()
+            },
+            ..ReactionStep::default()
+        };
+        assert_eq!(step.commit_ms(), 240);
+    }
+
+    #[test]
+    fn source_rejects_embedded_cdml() {
+        let source = serde_json::from_str::<StructureSource>(
+            r#"{"document":"<cdml xmlns=\\"urn:ferrum:cdml\\"/>"}"#,
+        );
+        assert!(source.is_err());
     }
 }

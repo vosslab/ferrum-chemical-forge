@@ -90,7 +90,10 @@ def test_molecule_report_schema_exposes_closed_aggregate_outcomes() -> None:
 			and alternative["description"]
 			for alternative in omission_alternatives
 		)
-		and {"formula", "net_formal_charge", "average_molecular_weight_da", "monoisotopic_mass_da", "elements"}.issubset(composition)
+		and {
+			"formula", "net_formal_charge", "average_molecular_weight_da",
+			"monoisotopic_mass_da", "elements",
+		}.issubset(composition)
 		and {"symbol", "isotope", "atom_count", "average_mass_contribution_da", "mass_percentage"}.issubset(element)
 	)
 

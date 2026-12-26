@@ -14,16 +14,24 @@ use ferrum_document_projection::{
 };
 
 use super::{
-    AtomId, BondRef, FrameAtom, FrameBond, FrameBounds, FrameMark, Point, ReactionDocument,
+    AtomId, BondRef, FrameAtom, FrameBond, FrameBounds, FrameMark, Point, ReactionCanvas,
     ReactionError, ReactionFrame, frames,
 };
 
 // Qualified selectors repeat molecule IDs on several records and every endpoint.
 const MAX_SOURCE_ID_BYTES: usize = 128;
 
-pub(super) fn initial_frame(input: &ReactionDocument) -> Result<ReactionFrame, ReactionError> {
+/// Project one complete authored CDML scene into immutable reaction facts.
+///
+/// File and memory ownership stay at the source resolver boundary. This function
+/// admits only already-resolved CDML text, so the reaction evaluator cannot
+/// obtain filesystem access through a drawing reference.
+pub(super) fn frame_from_cdml(
+    document_source: &str,
+    canvas: &ReactionCanvas,
+) -> Result<ReactionFrame, ReactionError> {
     let (document, source_ids) =
-        TypedDocument::stage_molecule_local_ids(&input.document, document_operation_budget_v1())
+        TypedDocument::stage_molecule_local_ids(document_source, document_operation_budget_v1())
             .map_err(source_error)?;
     validate_source_profile(document.root())?;
 
@@ -66,9 +74,10 @@ pub(super) fn initial_frame(input: &ReactionDocument) -> Result<ReactionFrame, R
     let origin = Point { x: 0.0, y: 0.0 };
     let mut frame = ReactionFrame {
         at_ms: 0,
-        canvas: input.canvas.clone(),
+        canvas: canvas.clone(),
         atoms,
         bonds,
+        transitions: Vec::new(),
         highlights: Vec::new(),
         arrows: Vec::new(),
         bounds: FrameBounds {
@@ -282,22 +291,18 @@ fn source_error(detail: impl Display) -> ReactionError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::reaction::REACTION_SCHEMA_V1;
 
-    fn reaction(body: &str) -> ReactionDocument {
-        ReactionDocument {
-            schema: REACTION_SCHEMA_V1.to_owned(),
-            document: format!("<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.07\">{body}</cdml>"),
-            canvas: Default::default(),
-            timing: Default::default(),
-            steps: Vec::new(),
-            highlights: Vec::new(),
-        }
+    fn cdml(body: &str) -> String {
+        format!("<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.07\">{body}</cdml>")
+    }
+
+    fn frame(body: &str) -> Result<ReactionFrame, ReactionError> {
+        frame_from_cdml(&cdml(body), &ReactionCanvas::default())
     }
 
     #[test]
     fn preserves_source_identity_graph_hydrogen_presence_and_relative_marks() {
-        let input = reaction(
+        let source = cdml(
             r#"<molecule id="m1">
                 <atom id="o1" name="O" charge="-1" isotope="18" explicit_hydrogens="0">
                     <point x="2.54cm" y="40"/>
@@ -314,8 +319,10 @@ mod tests {
                 </atom>
             </molecule>"#,
         );
-        let frame = initial_frame(&input).expect("native CDML produces the initial frame");
-        assert_eq!(frame.canvas, input.canvas);
+        let canvas = ReactionCanvas::default();
+        let frame =
+            frame_from_cdml(&source, &canvas).expect("native CDML produces the initial frame");
+        assert_eq!(frame.canvas, canvas);
         assert_eq!(frame.at_ms, 0);
         assert_eq!(frame.atoms.len(), 3);
         let oxygen = &frame.atoms[0];
@@ -399,7 +406,7 @@ mod tests {
                 "slash-free",
             ),
         ] {
-            let error = initial_frame(&reaction(body)).expect_err(body).to_string();
+            let error = frame(body).expect_err(body).to_string();
             assert!(
                 error.contains(expected),
                 "expected {expected:?} in {error:?}"
@@ -410,16 +417,16 @@ mod tests {
     #[test]
     fn rejects_oversized_source_ids_before_qualifying_atom_selectors() {
         let long_id = "m".repeat(MAX_SOURCE_ID_BYTES + 1);
-        let input = reaction(&format!(
+        let source = cdml(&format!(
             r#"<molecule id="{long_id}"><atom id="a" name="C"><point x="1" y="2"/></atom></molecule>"#
         ));
-        let error = initial_frame(&input).expect_err("overlong ID");
+        let error = frame_from_cdml(&source, &ReactionCanvas::default()).expect_err("overlong ID");
         assert!(error.to_string().contains("source ID exceeds"));
     }
 
     #[test]
     fn local_atom_and_bond_staging_reserves_authored_ids_and_unresolved_references() {
-        let input = reaction(
+        let source = cdml(
             r#"<molecule id="m1">
                 <atom id="local" name="C"><point x="20" y="40"/></atom>
                 <atom id="ferrum-reaction-stage-record-0" name="O"><point x="60" y="40"/></atom>
@@ -432,10 +439,11 @@ mod tests {
             </molecule>"#,
         );
         assert!(
-            TypedDocument::parse(&input.document).is_err(),
+            TypedDocument::parse(&source).is_err(),
             "ordinary document admission still requires globally unique IDs"
         );
-        let frame = initial_frame(&input).expect("the authored alias-like atom ID stays distinct");
+        let frame = frame_from_cdml(&source, &ReactionCanvas::default())
+            .expect("the authored alias-like atom ID stays distinct");
         assert_eq!(frame.atoms[0].id.as_str(), "m1/local");
         assert_eq!(
             frame.atoms[1].id.as_str(),
@@ -446,22 +454,22 @@ mod tests {
         assert_eq!(frame.bonds[1].bond.a.as_str(), "m2/local");
         assert_eq!(frame.bonds[1].bond.b.as_str(), "m2/other");
 
-        let mut dangling = input.clone();
-        dangling.document = dangling.document.replace(
+        let dangling = source.replace(
             "start=\"local\" end=\"ferrum-reaction-stage-record-0\"",
             "start=\"ferrum-reaction-stage-record-0\" end=\"ferrum-reaction-stage-record-3\"",
         );
-        let error = initial_frame(&dangling).expect_err("the missing target remains unresolved");
+        let error = frame_from_cdml(&dangling, &ReactionCanvas::default())
+            .expect_err("the missing target remains unresolved");
         assert!(error.to_string().contains("ferrum-reaction-stage-record-3"));
 
-        let mut duplicate = input;
-        duplicate.document = duplicate.document.replacen(
+        let duplicate = source.replacen(
             "</molecule>",
             r#"<bond id="b1" start="ferrum-reaction-stage-record-0" end="local" type="n1"/>
             </molecule>"#,
             1,
         );
-        let error = initial_frame(&duplicate).expect_err("bond IDs must be unique per molecule");
+        let error = frame_from_cdml(&duplicate, &ReactionCanvas::default())
+            .expect_err("bond IDs must be unique per molecule");
         assert!(error.to_string().contains("duplicate source identifier"));
     }
 }

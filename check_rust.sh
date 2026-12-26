@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Repository-owned Rust verification front door.
-#
-# This covers the complete Ferrum Rust workspace, including its PyO3 extension
-# crate. Native wheel construction and external-adapter E2E remain separate
-# because they require platform-specific packaged inputs.
-
 set -euo pipefail
 
 usage() {
@@ -18,14 +12,12 @@ Runs the complete local Cargo gate:
   4. workspace unit, integration, and doc tests
   5. Rust API documentation builds
 
-This script uses a disposable repository-owned Cargo work area under build/ and
-removes it on every exit. It does not build a native wheel, download/build
-RDKit, run Python/Qt tests, or claim cross-platform packaging coverage.
+Uses a disposable Cargo target under build/. Native wheel and Python/Qt checks
+remain separate.
 
   -h, --help  Print this help and exit 0.
 USAGE
 }
-
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 		-h|--help)
@@ -45,28 +37,25 @@ REPO_ROOT="$SCRIPT_DIR"
 RUST_ROOT="$REPO_ROOT/packages/ferrum-rust"
 BUILD_ROOT="$REPO_ROOT/build"
 
-if [ ! -f "$RUST_ROOT/Cargo.toml" ]; then
+require_command() {
+	command -v "$1" >/dev/null 2>&1 || {
+		echo "ERROR: $1 is unavailable on PATH." >&2
+		exit 1
+	}
+}
+[ -f "$RUST_ROOT/Cargo.toml" ] || {
 	echo "ERROR: missing Rust workspace manifest: $RUST_ROOT/Cargo.toml" >&2
 	exit 1
-fi
-if ! command -v cargo >/dev/null 2>&1; then
-	echo "ERROR: cargo not found on PATH." >&2
-	echo "Install the Rust toolchain required by packages/ferrum-rust/Cargo.toml." >&2
-	exit 1
-fi
-if ! command -v rustc >/dev/null 2>&1; then
-	echo "ERROR: rustc not found on PATH." >&2
-	exit 1
-fi
-if ! cargo fmt --version >/dev/null 2>&1; then
+}
+for command_name in cargo rustc; do require_command "$command_name"; done
+cargo fmt --version >/dev/null 2>&1 || {
 	echo "ERROR: rustfmt is unavailable. Run: rustup component add rustfmt" >&2
 	exit 1
-fi
-if ! cargo clippy --version >/dev/null 2>&1; then
+}
+cargo clippy --version >/dev/null 2>&1 || {
 	echo "ERROR: Clippy is unavailable. Run: rustup component add clippy" >&2
 	exit 1
-fi
-
+}
 run_step() {
 	local step_name="$1"
 	local workdir="$2"
@@ -78,7 +67,6 @@ run_step() {
 		"$@"
 	)
 }
-
 cleanup_check_cargo_state() {
 	rm -rf -- "$CHECK_CARGO_TARGET_DIR"
 }
@@ -96,18 +84,12 @@ echo "Repository: $REPO_ROOT"
 echo "Rust host: ${RUST_HOST:-unknown}"
 echo "Disposable Cargo work area: $CARGO_TARGET_DIR"
 
-run_step "Workspace formatting" "$RUST_ROOT" \
-	cargo fmt --all -- --check
-run_step "Locked workspace resolution" "$RUST_ROOT" \
-	bash -c 'cargo metadata --locked --format-version 1 > /dev/null'
-run_step "Workspace check" "$RUST_ROOT" \
-	cargo check --workspace --all-targets --locked
-run_step "Workspace strict Clippy" "$RUST_ROOT" \
-	cargo clippy --workspace --all-targets --locked -- -D warnings
-run_step "Workspace tests" "$RUST_ROOT" \
-	cargo test --workspace --locked
-run_step "Workspace documentation" "$RUST_ROOT" \
-	cargo doc --workspace --no-deps --locked
+run_step "Workspace formatting" "$RUST_ROOT" cargo fmt --all -- --check
+run_step "Locked workspace resolution" "$RUST_ROOT" bash -c 'cargo metadata --locked --format-version 1 > /dev/null'
+run_step "Workspace check" "$RUST_ROOT" cargo check --workspace --all-targets --locked
+run_step "Workspace strict Clippy" "$RUST_ROOT" cargo clippy --workspace --all-targets --locked -- -D warnings
+run_step "Workspace tests" "$RUST_ROOT" cargo test --workspace --locked
+run_step "Workspace documentation" "$RUST_ROOT" cargo doc --workspace --no-deps --locked
 
 echo
 echo "PASS: Ferrum Cargo checks and Rust tests completed."

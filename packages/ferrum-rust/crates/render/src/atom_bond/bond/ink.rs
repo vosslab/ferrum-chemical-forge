@@ -84,6 +84,13 @@ impl ParallelBondTerminalEnvelope {
         base: BondInkClearance,
     ) -> Result<BondInkClearance, RenderIssueKind> {
         const TERMINAL_WIDTH_GAP_FACTOR: f64 = 0.25;
+        // Animated parallel lanes begin coincident and only gradually reveal
+        // their transverse envelope. Their endpoint clip must nevertheless
+        // reserve the complete final-ink corridor; otherwise a narrow pair
+        // can approach a glyph more closely than a legible static bond. The
+        // 1.4 floor adds one font-relative device-space unit at the reaction
+        // depiction scale while staying beneath the 1.5 visual ceiling.
+        const MINIMUM_PARALLEL_CLEARANCE_FACTOR: f64 = 1.4;
         // Stay materially inside the independent 1.75-stroke visual ceiling.
         // A boundary-equal vector distance can grow by one device pixel when
         // rasterized; 1.5 retains breathing room without backend dependence.
@@ -91,8 +98,9 @@ impl ParallelBondTerminalEnvelope {
 
         let base_clearance = base.gap().get();
         let width_clearance = self.width.get() * TERMINAL_WIDTH_GAP_FACTOR;
+        let minimum_clearance = base_clearance * MINIMUM_PARALLEL_CLEARANCE_FACTOR;
         let maximum_clearance = base_clearance * MAXIMUM_BASE_CLEARANCE_FACTOR;
-        let resolved = base_clearance.max(width_clearance.min(maximum_clearance));
+        let resolved = minimum_clearance.max(width_clearance.min(maximum_clearance));
         let gap =
             PositiveFinite::new(resolved).map_err(|_| RenderIssueKind::UnrenderableTarget {
                 reason: "parallel-bond optical clearance is not representable".to_owned(),
@@ -288,6 +296,28 @@ mod tests {
         .gap()
         .get();
         assert_eq!(scaled, double * 2.0);
+    }
+
+    #[test]
+    fn narrow_parallel_terminal_retains_the_calibrated_glyph_clearance() {
+        let base = BondInkClearance::new(PositiveFinite::new(0.75).expect("base clearance"));
+        let footprint = final_ink_footprint(
+            &BondStyle::Double,
+            PositiveFinite::new(1.0).expect("stroke width"),
+            PositiveFinite::new(5.0).expect("wedge width"),
+        )
+        .expect("double-bond footprint");
+        let clearance = ParallelBondTerminalEnvelope::from_lanes(
+            &[-0.2, 0.2],
+            EndpointBondInkFootprints::symmetric(footprint),
+        )
+        .expect("narrow envelope")
+        .optical_clearance(base)
+        .expect("narrow parallel clearance")
+        .gap()
+        .get();
+        assert_eq!(clearance, base.gap().get() * 1.4);
+        assert!(clearance < base.gap().get() * 1.5);
     }
 
     #[test]

@@ -88,7 +88,10 @@ def test_reaction_creation_resolves_to_the_generic_transition_route() -> None:
     )
     assert [reaction.document_object_id for reaction in observed.reactions] == [created]
 def test_text_placement_binding_uses_renderer_overlay_and_one_commit() -> None:
-    session = ferrum_chem.DocumentSession.load("<cdml xmlns='urn:ferrum:cdml'><standard font_size='18' line_color='#123456'/></cdml>")
+    session = ferrum_chem.DocumentSession.load(
+        "<cdml xmlns='urn:ferrum:cdml'><standard font_size='18' "
+        "line_color='#123456'/></cdml>"
+    )
     snapshot = session.snapshot()
     gesture = session.begin_text_placement_gesture_v1(
         snapshot.revision, snapshot.digest, 10.0, 20.0,
@@ -613,7 +616,8 @@ def test_presentation_polyline_is_frozen_revision_bound_and_durable() -> None:
 
 def test_presentation_polyline_durable_targets_and_invalid_geometry_remain_explicit() -> None:
     session = ferrum_chem.DocumentSession.load(
-        "<cdml xmlns='urn:ferrum:cdml'><polyline id=\"first\"><point x=\"0\" y=\"0\"/><point x=\"1\" y=\"1\"/></polyline>"
+        "<cdml xmlns='urn:ferrum:cdml'><polyline id=\"first\">"
+        "<point x=\"0\" y=\"0\"/><point x=\"1\" y=\"1\"/></polyline>"
         "<polyline id=\"bad\"><point x=\"NaN\" y=\"0\"/><point x=\"1\" y=\"1\"/></polyline>"
         "<polyline id=\"third\"><point x=\"2\" y=\"2\"/><point x=\"3\" y=\"3\"/></polyline></cdml>"
     )

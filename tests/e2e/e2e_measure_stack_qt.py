@@ -360,13 +360,33 @@ def main() -> int:
 	if arguments.baseline:
 		actual = summary["renderer_failure_evidence"]["by_category"]
 		if not summary["capture_health"]["healthy"]:
-			raise AssertionError(json.dumps({"capture_health": summary["capture_health"], "output": str(output_root)}, sort_keys=True))
+			detail = {"capture_health": summary["capture_health"], "output": str(output_root)}
+			raise AssertionError(json.dumps(detail, sort_keys=True))
 		if summary["fixture_source"] != "v2" or summary["fixture_count"] != _FROZEN_V2_CAPTURE_FIXTURE_COUNT:
-			raise AssertionError(json.dumps({"fixture_provenance_mismatch": {"source": summary["fixture_source"], "count": summary["fixture_count"]}, "output": str(output_root)}, sort_keys=True))
+			detail = {
+				"fixture_provenance_mismatch": {
+					"source": summary["fixture_source"], "count": summary["fixture_count"],
+				},
+				"output": str(output_root),
+			}
+			raise AssertionError(json.dumps(detail, sort_keys=True))
 		if actual != _FROZEN_BASELINE_FAILURE_CATEGORIES:
-			raise AssertionError(json.dumps({"baseline_mismatch": {"expected": _FROZEN_BASELINE_FAILURE_CATEGORIES, "actual": actual}, "output": str(output_root)}, sort_keys=True))
+			detail = {
+				"baseline_mismatch": {
+					"expected": _FROZEN_BASELINE_FAILURE_CATEGORIES, "actual": actual,
+				},
+				"output": str(output_root),
+			}
+			raise AssertionError(json.dumps(detail, sort_keys=True))
 		if expected_refusals != _FROZEN_EXPECTED_TYPED_REFUSALS:
-			raise AssertionError(json.dumps({"typed_refusal_mismatch": {"expected": _FROZEN_EXPECTED_TYPED_REFUSALS, "actual": expected_refusals}, "output": str(output_root)}, sort_keys=True))
+			detail = {
+				"typed_refusal_mismatch": {
+					"expected": _FROZEN_EXPECTED_TYPED_REFUSALS,
+					"actual": expected_refusals,
+				},
+				"output": str(output_root),
+			}
+			raise AssertionError(json.dumps(detail, sort_keys=True))
 		print(json.dumps({"status": "ok", "mode": "baseline", "fixture_count": len(fixture_cases)}, sort_keys=True))
 		return 0
 	if failed:

@@ -423,6 +423,7 @@ mod tests {
                     control: point(150.0, 86.0),
                 },
             ],
+            ..ReactionStep::default()
         };
         let before = ReactionFrame {
             at_ms: 0,
@@ -432,6 +433,7 @@ mod tests {
                 bond: carbonyl_bond,
                 order: 2,
             }],
+            transitions: Vec::new(),
             highlights: Vec::new(),
             arrows: Vec::new(),
             bounds: FrameBounds {

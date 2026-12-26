@@ -33,7 +33,9 @@ _WATER_CDML = """<cdml xmlns="urn:ferrum:cdml" version="1.0">
 </molecule></cdml>"""
 
 _EXCLUDED_CDML = """<cdml xmlns="urn:ferrum:cdml" version="1.0">
-<molecule id="fluoride"><atom id="fluorine" name="F" charge="0" explicit_hydrogens="0"><point x="0" y="0"/></atom></molecule>
+<molecule id="fluoride">
+<atom id="fluorine" name="F" charge="0" explicit_hydrogens="0"><point x="0" y="0"/></atom>
+</molecule>
 </cdml>"""
 
 

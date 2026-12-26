@@ -419,11 +419,11 @@ pub enum ProtocolOperationKindV1 {
     /// Delete a durable reaction definition while retaining its member objects.
     #[serde(rename = "reaction.delete-definition.v1")]
     ReactionDeleteDefinition,
-    /// `reaction.validate.v1`.
-    #[serde(rename = "reaction.validate.v1")]
+    /// `reaction.validate.v2`.
+    #[serde(rename = "reaction.validate.v2")]
     ReactionValidate,
-    /// `reaction.inspect.v1`.
-    #[serde(rename = "reaction.inspect.v1")]
+    /// `reaction.inspect.v2`.
+    #[serde(rename = "reaction.inspect.v2")]
     ReactionInspect,
     /// `document.molecule.report.v1`.
     #[serde(rename = "document.molecule.report.v1")]
