@@ -7,6 +7,10 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Additions and New Features
 
+- Added seeded simulated annealing for attached hydrogen placement. Ferrum chooses HO or OH
+  across a molecule and keeps one choice per mapped atom throughout a reaction.
+- Added a neutral ATP drawing and tests for outward ribose hydroxyls, unchanged oxygen
+  attachment, nearby bond and electron-pair obstacles, and incompatible animation poses.
 - Replaced the pre-production reaction animation contract with `ferrum-reaction-v2`. Scripts now
   reference bounded external CDML drawings or trusted inline SMILES, derive target-keyframe
   chemistry, support mapped multistep mechanisms, and expose deterministic sampling through Rust,
@@ -22,6 +26,13 @@ archive navigation continues chronologically back through 2026-08-11.
   source-referenced v2 animation system.
 - Made the 12-study reaction gallery reproducible: its checked-in HTML template is emitted with
   the SVG, WebP, and proof artifacts by the Rust gallery example.
+- Added the `ferrum_api::coordination` API for temporary, author-declared Mg--N coordination
+  depiction. It preserves the supplied graph and renders renderer-clipped dashed links without
+  converting coordination into covalent chemistry.
+- Added public graph-derived Haworth, Fischer, and chair projection APIs and the `ferrum haworth`,
+  `ferrum fischer`, and `ferrum chair` commands for configured carbohydrate SMILES.
+- Added ordinary-document static atom and bond highlights for SVG, PDF, and transparent PNG
+  artifacts. Highlights are typed presentation underlays and leave CDML chemistry unchanged.
 
 ### Behavior or Interface Changes
 
@@ -35,9 +46,26 @@ archive navigation continues chronologically back through 2026-08-11.
 - Routed reaction CLI commands through the shared Rust facade and retained staged CLI, GUI, and
   CPython-extension consumers.
 - Kept the shipped template catalog optional and Rust-owned.
+- Made native SMILES and imported record conversion lower through prepared documents, retaining
+  stereo semantics, wedge/hash depictions, atom identities, and graph bonds. Direct conversion,
+  selected-root document export, and batch SDF export reconstruct admitted tetrahedral and E/Z
+  facts for native writers.
+- Added `--skeletal`, `--highlight-atom ID=RRGGBB`, and `--highlight-bond ID=RRGGBB` to
+  `ferrum render`. Eligible carbon labels become bare bond vertices, while visible hydrogen,
+  charge, isotope, and stereobond facts retain their ordinary safeguards.
 
 ### Fixes and Maintenance
 
+- Removed the collision exemption between isotope numbers and attached hydrogen groups.
+  Raised overlapping mass numbers above the left-facing H while keeping the atom fixed.
+- Increased the default bond-to-label gap to 0.10 em. Angled single bonds account for
+  recessed ink while preserving the core axis, terminal clearance and decoration checks.
+- Matched reaction stroke proportions to native drawings. Order changes now retain one
+  centered stroke until parallel lanes have room for a visible channel.
+- Added optical regression checks for static native and Qt fixtures, reaction SVG, PNG,
+  RGBA and decoded WebP. The animation audits now check the expected lane count in each
+  direction as well as the spacing and alignment of the tips.
+- Indexed the static and animated measurement tools in `measure_stack/README.md`.
 - Completed 21 cohesive splits across Rust rendering, session, API, Qt interaction, capture, and
   contract modules. Cleared all source-limit advisories with the existing gate unchanged.
   Screenshot capture now verifies actual fit when zoom rounds to 100%.
@@ -70,13 +98,46 @@ archive navigation continues chronologically back through 2026-08-11.
   a checked manifest. Rewrapped affected Python files to meet the repository line-length policy.
 - Normalized the archived ribbon-density diagram to ASCII source text.
 - Rotated the eight oldest date blocks into [CHANGELOG-2026-09a.md](CHANGELOG-2026-09a.md).
+- Preserved stereo facts through aromatic kekulization and mixed tetrahedral/E/Z preparation.
+  Neutral stereogenic sulfoxides carry an explicit lone-pair ligand in the document schema.
+- Regenerated V2000 wedge/hash directions at SDF import and restored them to CDML stereo
+  depictions. One RDKit `wedgeMolBonds` pass creates the native import directions. Direct
+  conversion, SDF opening, coordinate regeneration, selected-root export, and batch SDF export
+  retain accepted configuration rather than silently emitting an achiral molecule.
+- Made coordinate regeneration center tiny imported depictions at normal bond scale, fit large
+  depictions inside the page margin, preserve visible wedge/hash ink, and repair severely crowded
+  native coordinate sets before document admission.
+- Corrected alpha- and beta-D-glucopyranose catalog geometry, beta-D-fructofuranose reference
+  data, and L-ketohexose sugar-code names. Haworth catalog front bonds now use a contiguous,
+  heavy lower face with noncrossing substituents.
+- Added graph-layout foundations and regression fixtures for configured glucose, ribose,
+  deoxyribose, linked sugars, Fischer D-glucose, and glucopyranose chair forms. The furanose
+  foreground edges rotate with a turned sucrose ring, and each accepted projection emits every
+  source bond.
+- Added a phosphoinositide source set and matched-layout generator for PIP2, DAG, and IP3. It
+  maps all 46 DAG atoms and all 24 IP3 atoms from PIP2, including the charge-changing cleavage
+  oxygen, while preserving native graph and stereo records.
+- Added bounded native coordinate repair for non-endpoint atom-to-bond clearance while retaining
+  source graph metadata and stereochemical facts. Alpha-amanitin and rifampicin now convert and
+  render through the public CLI with complete source-bond SVG ink.
+- Added a slide-scale POPC contract with `line_width="2"`, `bond_width="8"`, and
+  `wedge_width="12"`. It preserves the Z double-bond carrier marks, visibly separated double
+  lanes, and the hashed glycerol stereobond at a 680-pixel panel width.
+- Added chlorophyll a and b coordination examples with four glyph-clipped dashed Mg-N links
+  inside the ordinary document page.
 
 ### Developer Tests and Notes
 
+- Added the BIOL 301 manager checklist and charged ATP reproduction to
+  [ferrum_26_12_handoff.md](active_plans/audits/ferrum_26_12_handoff.md#biol-301-manager-checklist).
 - Added an external Rust consumer and decoded SVG, PNG, RGBA, and WebP checks for label and bond
   geometry, reaction timing, and looping playback.
 - Added staged consumer, materialized-fixture, strict Qt, font-catalog, and decoded-gallery
   checks. Final acceptance remains recorded in the reaction choreography progress ledger.
+- Added Rust native-adapter, public CLI, and protocol regressions for direct and SDF stereo,
+  coordinate stereo retention, selected-root and batch V2000 export reopen, skeletal OH output,
+  static underlays, carbohydrate projections, slide-scale POPC, complex molecular depictions,
+  mixed eicosanoid stereo, and sulfoxide lone-pair semantics.
 
 ## 2026-10-11
 

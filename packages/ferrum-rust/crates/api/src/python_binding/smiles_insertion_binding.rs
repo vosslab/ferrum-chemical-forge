@@ -112,6 +112,7 @@ pub(crate) fn map_preparation_error(
         ),
         DocumentMoleculePreparationErrorV2::Position(error) => projection_error(py, error),
         DocumentMoleculePreparationErrorV2::AromaticityResolutionFailed
+        | DocumentMoleculePreparationErrorV2::CoordinateRegenerationFailed
         | DocumentMoleculePreparationErrorV2::InvalidStereoReference { .. }
         | DocumentMoleculePreparationErrorV2::InvalidStereoSemantics
         | DocumentMoleculePreparationErrorV2::UnrepresentableTetrahedral { .. }

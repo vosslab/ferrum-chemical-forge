@@ -10,15 +10,18 @@ use thiserror::Error;
 
 /// One ordered ligand in a durable tetrahedral descriptor.
 ///
-/// Atom ligands retain their zero-based graph position. `ExplicitHydrogen` is a
-/// tagged value, never a synthetic atom position. The preparation convention
-/// orders atom ligands by ascending atom position and places this sentinel last.
+/// Atom ligands retain their zero-based graph position. `ExplicitHydrogen` and
+/// `LonePair` are tagged values, never synthetic atom positions. The preparation
+/// convention orders atom ligands by ascending atom position and places either
+/// sentinel last.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DocumentStereoLigandV1 {
     /// One atom in the prepared molecule.
     Atom(usize),
     /// The one explicit hydrogen recorded on the tetrahedral center.
     ExplicitHydrogen,
+    /// The stereochemically active lone pair on a neutral sulfoxide sulfur.
+    LonePair,
 }
 
 /// The source-owned tetrahedral parity after applying the documented ligand order.
@@ -28,6 +31,65 @@ pub enum DocumentTetrahedralParityV1 {
     Clockwise,
     /// Counter-clockwise source chirality.
     CounterClockwise,
+}
+
+/// Return the parity after changing the ordered ligand reference frame.
+///
+/// Native chemistry stores tetrahedral chirality relative to source bond order.
+/// CDML uses atom-index order with a possible hydrogen or lone-pair sentinel
+/// last. An odd ligand permutation reverses the named parity.
+pub(crate) fn reorient_tetrahedral_parity_v1(
+    parity: DocumentTetrahedralParityV1,
+    from: &[DocumentStereoLigandV1; 4],
+    to: &[DocumentStereoLigandV1; 4],
+) -> Result<DocumentTetrahedralParityV1, DocumentMoleculePreparationErrorV2> {
+    let mut positions = [0_usize; 4];
+    for (from_position, ligand) in from.iter().enumerate() {
+        let Some(to_position) = to.iter().position(|candidate| candidate == ligand) else {
+            return Err(
+                DocumentMoleculePreparationErrorV2::UnrepresentableTetrahedral { center: 0 },
+            );
+        };
+        if from.iter().filter(|candidate| *candidate == ligand).count() != 1
+            || to.iter().filter(|candidate| *candidate == ligand).count() != 1
+        {
+            return Err(
+                DocumentMoleculePreparationErrorV2::UnrepresentableTetrahedral { center: 0 },
+            );
+        }
+        positions[from_position] = to_position;
+    }
+    let inversions = (0..4)
+        .flat_map(|first| ((first + 1)..4).map(move |second| (first, second)))
+        .filter(|(first, second)| positions[*first] > positions[*second])
+        .count();
+    Ok(if inversions % 2 == 0 {
+        parity
+    } else {
+        match parity {
+            DocumentTetrahedralParityV1::Clockwise => DocumentTetrahedralParityV1::CounterClockwise,
+            DocumentTetrahedralParityV1::CounterClockwise => DocumentTetrahedralParityV1::Clockwise,
+        }
+    })
+}
+
+/// Canonicalize native ligand order and reorient its associated parity.
+pub(crate) fn canonical_tetrahedral_stereo_v1(
+    center: usize,
+    ligands: [DocumentStereoLigandV1; 4],
+    parity: DocumentTetrahedralParityV1,
+) -> Result<
+    ([DocumentStereoLigandV1; 4], DocumentTetrahedralParityV1),
+    DocumentMoleculePreparationErrorV2,
+> {
+    let mut canonical = ligands;
+    canonical.sort_by_key(|ligand| match ligand {
+        DocumentStereoLigandV1::Atom(index) => (0, *index),
+        DocumentStereoLigandV1::ExplicitHydrogen | DocumentStereoLigandV1::LonePair => (1, 0),
+    });
+    let parity = reorient_tetrahedral_parity_v1(parity, &ligands, &canonical)
+        .map_err(|_| DocumentMoleculePreparationErrorV2::UnrepresentableTetrahedral { center })?;
+    Ok((canonical, parity))
 }
 
 /// Durable tetrahedral molecular semantics, separate from wedge presentation.
@@ -49,15 +111,23 @@ impl DocumentTetrahedralStereoV1 {
             .iter()
             .filter(|ligand| matches!(ligand, DocumentStereoLigandV1::ExplicitHydrogen))
             .count();
+        let lone_pair_count = ligands
+            .iter()
+            .filter(|ligand| matches!(ligand, DocumentStereoLigandV1::LonePair))
+            .count();
         let mut atoms = ligands
             .iter()
             .filter_map(|ligand| match ligand {
                 DocumentStereoLigandV1::Atom(index) => Some(*index),
-                DocumentStereoLigandV1::ExplicitHydrogen => None,
+                DocumentStereoLigandV1::ExplicitHydrogen | DocumentStereoLigandV1::LonePair => None,
             })
             .collect::<Vec<_>>();
         atoms.sort_unstable();
-        if explicit_hydrogen_count > 1 || atoms.windows(2).any(|pair| pair[0] == pair[1]) {
+        if explicit_hydrogen_count > 1
+            || lone_pair_count > 1
+            || explicit_hydrogen_count + lone_pair_count > 1
+            || atoms.windows(2).any(|pair| pair[0] == pair[1])
+        {
             return Err(DocumentMoleculePreparationErrorV2::UnrepresentableTetrahedral { center });
         }
         Ok(Self {
@@ -319,7 +389,53 @@ impl DocumentStereoSemanticReportV1 {
             .iter()
             .map(|bond| (bond.start(), bond.end(), bond.order()))
             .collect::<Vec<_>>();
+        self.validate_lone_pair_centers(molecule)?;
         self.canonicalize_for_graph(&hydrogens, &bonds)
+    }
+
+    fn validate_lone_pair_centers(
+        &self,
+        molecule: &MoleculeInsertionV1,
+    ) -> Result<(), DocumentStereoSemanticsErrorV1> {
+        for tetrahedral in &self.tetrahedral {
+            if !tetrahedral
+                .ligands()
+                .contains(&DocumentStereoLigandV1::LonePair)
+            {
+                continue;
+            }
+            let center = molecule
+                .atoms()
+                .get(tetrahedral.center())
+                .ok_or(DocumentStereoSemanticsErrorV1::Invalid)?;
+            let atom_ligands = tetrahedral
+                .ligands()
+                .iter()
+                .filter(|ligand| matches!(ligand, DocumentStereoLigandV1::Atom(_)))
+                .count();
+            let has_sulfoxide_oxygen = molecule.bonds().iter().any(|bond| {
+                if bond.order() != DocumentBondOrderV1::Double {
+                    return false;
+                }
+                let neighbor = if bond.start() == tetrahedral.center() {
+                    Some(bond.end())
+                } else if bond.end() == tetrahedral.center() {
+                    Some(bond.start())
+                } else {
+                    None
+                };
+                neighbor.is_some_and(|index| molecule.atoms()[index].element() == "O")
+            });
+            if center.element() != "S"
+                || center.formal_charge().is_some()
+                || center.explicit_hydrogens().is_some()
+                || atom_ligands != 3
+                || !has_sulfoxide_oxygen
+            {
+                return Err(DocumentStereoSemanticsErrorV1::Invalid);
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn canonicalize_for_graph(
@@ -334,6 +450,7 @@ impl DocumentStereoSemanticReportV1 {
             };
             let mut previous_atom = None;
             let mut explicit_hydrogen_count = 0;
+            let mut lone_pair_count = 0;
             for (ligand_position, ligand) in tetrahedral.ligands().iter().enumerate() {
                 match ligand {
                     DocumentStereoLigandV1::Atom(index) => {
@@ -355,10 +472,19 @@ impl DocumentStereoSemanticReportV1 {
                         }
                         explicit_hydrogen_count += 1;
                     }
+                    DocumentStereoLigandV1::LonePair => {
+                        if ligand_position != 3 {
+                            return Err(DocumentStereoSemanticsErrorV1::Invalid);
+                        }
+                        lone_pair_count += 1;
+                    }
                 }
             }
             if explicit_hydrogen_count > 1
+                || lone_pair_count > 1
+                || explicit_hydrogen_count + lone_pair_count > 1
                 || (explicit_hydrogen_count == 1 && previous_atom.is_none())
+                || (lone_pair_count == 1 && previous_atom.is_none())
                 || match center_hydrogens {
                     Some(1) => explicit_hydrogen_count != 1,
                     None => explicit_hydrogen_count != 0,
@@ -551,22 +677,17 @@ pub(crate) fn canonicalize_stereo_reports_for_molecule(
     {
         return Err(DocumentStereoSemanticsErrorV1::Invalid);
     }
-    let hydrogens = molecule
-        .atoms()
-        .iter()
-        .map(MoleculeInsertionAtomV1::explicit_hydrogens)
-        .collect::<Vec<_>>();
     let bonds = molecule
         .bonds()
         .iter()
         .map(|bond| (bond.start(), bond.end(), bond.order()))
         .collect::<Vec<_>>();
     let semantics = semantics
-        .map(|semantics| semantics.canonicalize_for_graph(&hydrogens, &bonds))
+        .map(|semantics| semantics.canonicalize_for_molecule(molecule))
         .transpose()?;
     let depictions = depictions
         .map(|depictions| {
-            depictions.canonicalize_for_graph(semantics.as_ref(), hydrogens.len(), &bonds)
+            depictions.canonicalize_for_graph(semantics.as_ref(), molecule.atoms().len(), &bonds)
         })
         .transpose()?;
     Ok((semantics, depictions))
@@ -644,5 +765,53 @@ impl PreparedDocumentMoleculeV2 {
             self.stereo_semantics,
             self.stereo_depictions,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        DocumentStereoLigandV1, DocumentTetrahedralParityV1, canonical_tetrahedral_stereo_v1,
+        reorient_tetrahedral_parity_v1,
+    };
+
+    #[test]
+    fn reorientation_round_trips_atom_hydrogen_and_lone_pair_ligand_orders() {
+        let native_hydrogen = [
+            DocumentStereoLigandV1::Atom(2),
+            DocumentStereoLigandV1::Atom(1),
+            DocumentStereoLigandV1::Atom(3),
+            DocumentStereoLigandV1::ExplicitHydrogen,
+        ];
+        let (canonical_hydrogen, parity) = canonical_tetrahedral_stereo_v1(
+            0,
+            native_hydrogen,
+            DocumentTetrahedralParityV1::Clockwise,
+        )
+        .expect("reordering a distinct ligand set succeeds");
+        assert_eq!(parity, DocumentTetrahedralParityV1::CounterClockwise);
+        assert_eq!(
+            reorient_tetrahedral_parity_v1(parity, &canonical_hydrogen, &native_hydrogen)
+                .expect("inverse ordering succeeds"),
+            DocumentTetrahedralParityV1::Clockwise
+        );
+
+        let native_lone_pair = [
+            DocumentStereoLigandV1::Atom(3),
+            DocumentStereoLigandV1::Atom(1),
+            DocumentStereoLigandV1::Atom(2),
+            DocumentStereoLigandV1::LonePair,
+        ];
+        let (canonical_lone_pair, parity) = canonical_tetrahedral_stereo_v1(
+            0,
+            native_lone_pair,
+            DocumentTetrahedralParityV1::CounterClockwise,
+        )
+        .expect("lone-pair ordering succeeds");
+        assert_eq!(
+            reorient_tetrahedral_parity_v1(parity, &canonical_lone_pair, &native_lone_pair)
+                .expect("lone-pair inverse ordering succeeds"),
+            DocumentTetrahedralParityV1::CounterClockwise
+        );
     }
 }

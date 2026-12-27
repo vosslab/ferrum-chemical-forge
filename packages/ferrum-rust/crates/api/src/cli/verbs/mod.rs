@@ -16,6 +16,7 @@ mod output;
 pub(super) mod reaction;
 pub(crate) mod render;
 pub(crate) mod rewrite;
+pub(crate) mod sugar;
 pub(crate) mod validate;
 
 pub use errors::VerbCliError;

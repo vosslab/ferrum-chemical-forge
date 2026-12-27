@@ -36,6 +36,7 @@ _XML_PARSER = lxml.etree.XMLParser(
 	no_network=True,
 	huge_tree=False,
 )
+_OBJECT_ID_ATTRIBUTE = "{urn:ferrum:document-object:v1}id"
 
 
 #============================================
@@ -115,6 +116,28 @@ def semantic_xml(text: str) -> tuple:
 
 	def project(element: object) -> tuple:
 		attributes = tuple(sorted(element.attrib.items()))
+		content = (element.text or "").strip()
+		children = tuple(project(child) for child in element)
+		projection = (element.tag, attributes, content, children)
+		return projection
+
+	projection = project(root)
+	return projection
+
+
+#============================================
+def converted_cdml_semantics(text: str) -> tuple:
+	"""Compare exported chemistry while excluding newly issued document identities."""
+	root = lxml.etree.fromstring(text.encode("utf-8"), parser=_XML_PARSER)
+
+	def project(element: object) -> tuple:
+		attributes = tuple(
+			sorted(
+				(attribute, value)
+				for attribute, value in element.attrib.items()
+				if attribute != _OBJECT_ID_ATTRIBUTE
+			)
+		)
 		content = (element.text or "").strip()
 		children = tuple(project(child) for child in element)
 		projection = (element.tag, attributes, content, children)
@@ -371,7 +394,13 @@ def check_convert_format_boundaries(
 		)
 		require_exit(result, 0, f"convert {source.suffix} to {output_format}")
 		artifact = destination.read_text(encoding="utf-8")
-		if result.stdout or result.stderr or artifact != expected_text:
+		if output_format == "cdml":
+			equivalent = converted_cdml_semantics(artifact) == converted_cdml_semantics(
+				expected_text,
+			)
+		else:
+			equivalent = artifact == expected_text
+		if result.stdout or result.stderr or not equivalent:
 			raise VerbE2eError(
 				f"convert {source.suffix} to {output_format} differs from its protocol outcome"
 			)

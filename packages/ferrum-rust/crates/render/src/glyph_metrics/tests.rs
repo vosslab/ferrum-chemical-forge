@@ -117,7 +117,13 @@ fn decorated_label_selects_a_clear_parallel_terminal_layout() {
             None,
         )
         .expect("decorated label has one admitted layout");
-    assert_eq!(placed.runs()[0].origin(), canonical.runs()[0].origin());
+    // The isotope keeps its horizontal register and rises to clear H3.
+    let mass = placed.runs()[0].origin();
+    assert_eq!(mass.x(), canonical.runs()[0].origin().x());
+    assert!(mass.y() < canonical.runs()[0].origin().y());
+    let decorations = placed.non_core_run_ink_bounds();
+    assert!(decorations[0].max_y() < decorations[1].min_y());
+    assert!(decorations[0].max_y() < decorations[2].min_y());
     assert_eq!(placed.runs()[1].origin(), canonical.runs()[1].origin());
     assert!(placed.runs()[2].origin().x() < placed.runs()[1].origin().x());
     assert!(placed.runs()[3].origin().x() < placed.runs()[1].origin().x());

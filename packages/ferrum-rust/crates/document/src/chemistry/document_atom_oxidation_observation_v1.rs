@@ -349,6 +349,9 @@ fn map_lowering(
         DocumentMoleculeGraphError::EmptyMolecule | DocumentMoleculeGraphError::Graph(_) => {
             Err(DocumentAtomOxidationRefusalV1::InvalidAuthenticatedGraph)
         }
+        DocumentMoleculeGraphError::InvalidStereoFacts => {
+            Err(DocumentAtomOxidationRefusalV1::InvalidAuthenticatedGraph)
+        }
         DocumentMoleculeGraphError::DuplicateAtomIdentity { .. }
         | DocumentMoleculeGraphError::ResourceAllocation => {
             Err(DocumentAtomOxidationRefusalV1::UnsupportedDocument)

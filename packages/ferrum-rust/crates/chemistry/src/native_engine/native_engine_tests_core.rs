@@ -39,6 +39,49 @@ fn graph() -> MolGraph {
     .expect("valid graph")
 }
 
+fn stereo_aromatic_graph() -> MolGraph {
+    let carbon = AtomicNumber::try_from(6).expect("carbon");
+    let mut atoms = vec![
+        MolAtom::new(carbon, None, None, None, true).expect("aromatic carbon"),
+        MolAtom::new(carbon, None, None, None, true).expect("aromatic carbon"),
+        MolAtom::from_native(
+            carbon,
+            0,
+            0,
+            0,
+            false,
+            AtomChirality::TetrahedralCw,
+            0,
+            false,
+            0,
+        )
+        .expect("chiral carbon"),
+    ];
+    atoms.extend((0..5).map(|_| MolAtom::new(carbon, None, None, None, false).expect("carbon")));
+    MolGraph::new(
+        atoms,
+        vec![
+            MolBond::new(0, 1, BondOrder::Aromatic, true),
+            MolBond::directed(0, 2, BondOrder::Single, false, BondDirection::BeginWedge)
+                .expect("directed bond"),
+            MolBond::new(2, 3, BondOrder::Single, false),
+            MolBond::from_native(
+                3,
+                4,
+                BondOrder::Double,
+                false,
+                BondStereo::E,
+                BondDirection::None,
+                Some((2, 5)),
+            ),
+            MolBond::new(2, 6, BondOrder::Single, false),
+            MolBond::new(2, 7, BondOrder::Single, false),
+        ],
+        None,
+    )
+    .expect("valid rich-stereo aromatic graph")
+}
+
 #[test]
 fn request_codec_has_a_stable_golden_layout() {
     let bytes = encode_kekulize_request(&graph(), KekulizeOptions::default()).expect("encodes");
@@ -499,6 +542,19 @@ fn response_identity_validation_preserves_coordinates_and_optional_facts() {
     assert_eq!(output.atoms()[0].formal_charge(), Some(-1));
     assert_eq!(output.atoms()[0].isotope(), Some(13));
     assert_eq!(output.atoms()[0].explicit_hydrogens(), Some(1));
+}
+
+#[test]
+fn kekulization_restores_rich_stereo_facts_omitted_by_its_compact_wire() {
+    let input = stereo_aromatic_graph();
+    let options = KekulizeOptions::default();
+    let response = decode_response(&success_response(&input, options)).expect("decode");
+    let output = finish_response(&input, options, response).expect("accept");
+
+    assert_eq!(output.atoms()[2].chirality(), AtomChirality::TetrahedralCw);
+    assert_eq!(output.bonds()[1].direction(), BondDirection::BeginWedge);
+    assert_eq!(output.bonds()[3].stereo(), BondStereo::E);
+    assert_eq!(output.bonds()[3].stereo_atoms(), Some((2, 5)));
 }
 
 #[test]

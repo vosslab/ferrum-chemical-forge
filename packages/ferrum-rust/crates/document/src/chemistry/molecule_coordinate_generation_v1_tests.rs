@@ -9,7 +9,7 @@ use ferrum_chemistry::{
     SmilesMolecule,
 };
 
-use super::{MoleculeCoordinateBuildError, build_molecule_coordinate_update_v1};
+use super::{build_molecule_coordinate_update_v1, fit_factor};
 
 struct FixedCoordinateEngine {
     coordinates: Coordinates,
@@ -61,6 +61,33 @@ fn source(second_element: &str, bond_type: &str) -> String {
             "</molecule></cdml>"
         ),
         second_element, bond_type
+    )
+}
+
+fn tiny_source() -> &'static str {
+    concat!(
+        "<cdml xmlns=\"urn:ferrum:cdml\" version=\"1.0\"><molecule id=\"m1\">",
+        "<atom id=\"a1\" name=\"C\"><point x=\"-1\" y=\"-1\"/></atom>",
+        "<atom id=\"a2\" name=\"O\"><point x=\"1\" y=\"-1\"/></atom>",
+        "<bond id=\"b1\" start=\"a1\" end=\"a2\" type=\"n1\"/>",
+        "</molecule></cdml>"
+    )
+}
+
+fn tetrahedral_source() -> &'static str {
+    concat!(
+        "<cdml xmlns=\"urn:ferrum:cdml\" version=\"1.0\"><molecule id=\"m1\">",
+        "<atom id=\"a0\" name=\"C\" explicit_hydrogens=\"1\"><point x=\"-1\" y=\"-1\"/></atom>",
+        "<atom id=\"a1\" name=\"C\"><point x=\"1\" y=\"-1\"/></atom>",
+        "<atom id=\"a2\" name=\"O\"><point x=\"0\" y=\"1\"/></atom>",
+        "<atom id=\"a3\" name=\"F\"><point x=\"-2\" y=\"1\"/></atom>",
+        "<bond id=\"b0\" start=\"a0\" end=\"a1\" type=\"w1\"/>",
+        "<bond id=\"b1\" start=\"a0\" end=\"a2\" type=\"n1\"/>",
+        "<bond id=\"b2\" start=\"a0\" end=\"a3\" type=\"n1\"/>",
+        "<stereoSemantics><tetrahedral center=\"0\" ligands=\"1,2,3,H\" ",
+        "parity=\"clockwise\"/></stereoSemantics><stereoDepictions>",
+        "<tetrahedralDirectedBond bondIndex=\"0\" start=\"0\" end=\"1\" ",
+        "presentation=\"w1\"/></stereoDepictions></molecule></cdml>"
     )
 }
 
@@ -135,14 +162,78 @@ fn prepared_coordinates_cannot_cross_same_revision_documents() {
 }
 
 #[test]
-fn unsupported_drawing_bond_style_is_not_silently_dropped() {
+fn tiny_out_of_page_imports_use_native_scale_and_page_center() {
     let engine = engine(&[(0.0, 0.0), (2.0, 0.0)]);
-    let session = DocumentSession::load(&source("N", "w1")).expect("source must load");
+    let session = DocumentSession::load(tiny_source()).expect("source must load");
     let observation = session.observe(0).expect("source must project");
     let molecule_id = observation.projection().molecules()[0].document_object_id();
-    assert!(matches!(
-        build_molecule_coordinate_update_v1(&engine, &observation, molecule_id),
-        Err(MoleculeCoordinateBuildError::UnsupportedBondStyle { bond_index: 0 })
+    let update = build_molecule_coordinate_update_v1(&engine, &observation, molecule_id)
+        .expect("small imported molecule must place");
+    let [first, second] = update.positions() else {
+        panic!("two positions")
+    };
+    let distance = (second.x() - first.x()).hypot(second.y() - first.y());
+    assert!((distance - 40.0).abs() < 1.0e-12);
+    let center_x = (first.x() + second.x()) / 2.0;
+    let center_y = (first.y() + second.y()) / 2.0;
+    let page = observation.projection().paper_layout().page();
+    assert!((center_x - page.scene_right() / 2.0).abs() < 1.0e-12);
+    assert!((center_y - page.scene_bottom() / 2.0).abs() < 1.0e-12);
+}
+
+#[test]
+fn page_fit_reduces_only_the_dimension_that_exceeds_available_space() {
+    assert_eq!(fit_factor(400.0, 200.0, 500.0, 600.0), 1.0);
+    assert_eq!(fit_factor(1_000.0, 200.0, 500.0, 600.0), 0.5);
+    assert_eq!(fit_factor(200.0, 1_200.0, 500.0, 600.0), 0.5);
+}
+
+#[test]
+fn coordinate_regeneration_retains_authored_wedge_depiction() {
+    let engine = engine(&[(0.0, 0.0), (2.0, 0.0)]);
+    let mut session = DocumentSession::load(&source("N", "w1")).expect("source must load");
+    let observation = session.observe(0).expect("source must project");
+    let molecule_id = observation.projection().molecules()[0]
+        .document_object_id()
+        .clone();
+    let update = build_molecule_coordinate_update_v1(&engine, &observation, &molecule_id)
+        .expect("wedge depiction must not prevent a position-only update");
+    let result = session
+        .apply_document_operation_v1(
+            0,
+            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
+        )
+        .expect("update must commit");
+    assert!(engine.received.borrow().is_some());
+    assert!(
+        result
+            .observation()
+            .snapshot()
+            .cdml()
+            .contains("type=\"w1\"")
+    );
+}
+
+#[test]
+fn coordinate_regeneration_retains_tetrahedral_semantics_and_directed_depiction() {
+    let engine = engine(&[(0.0, 0.0), (2.0, 0.0), (1.0, 2.0), (-1.0, 2.0)]);
+    let mut session = DocumentSession::load(tetrahedral_source())
+        .expect("configured tetrahedral source must load");
+    let observation = session.observe(0).expect("source must project");
+    let molecule_id = observation.projection().molecules()[0]
+        .document_object_id()
+        .clone();
+    let update = build_molecule_coordinate_update_v1(&engine, &observation, &molecule_id)
+        .expect("coordinate regeneration must retain configured stereo");
+    let result = session
+        .apply_document_operation_v1(
+            0,
+            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
+        )
+        .expect("configured coordinate update must commit");
+    let cdml = result.observation().snapshot().cdml();
+    assert!(cdml.contains("<tetrahedral center=\"0\" ligands=\"1,2,3,H\" parity=\"clockwise\"/>"));
+    assert!(cdml.contains(
+        "<tetrahedralDirectedBond bondIndex=\"0\" start=\"0\" end=\"1\" presentation=\"w1\"/>"
     ));
-    assert!(engine.received.borrow().is_none());
 }

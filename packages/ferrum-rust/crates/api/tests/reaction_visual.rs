@@ -85,6 +85,8 @@ fn outlined_hydrogens_share_cap_height_and_baseline_with_atom_labels() {
     let svg = reaction::render_reaction_svg(&frame).expect("render label outlines");
     let raster = pixels::decode_svg(&svg, CANVAS, MAGNIFICATION);
     let image = Pixels::new(raster.data(), (CANVAS.0 * scale, CANVAS.1 * scale));
+    assert_ordinary_bond_appearance(image, scale, 0, "SVG");
+    assert_hydrogen_bond_appearance(image, scale, "SVG");
     let molecule = image.horizontal_ink(60 * scale..130 * scale);
     let elemental = image.horizontal_ink(200 * scale..270 * scale);
     let [on_carbon, count, carbon, co_bond, oxygen, on_oxygen] = molecule.as_slice() else {
@@ -140,6 +142,126 @@ fn assert_horizontal_bond(left: Bounds, bond: Bounds, right: Bounds) {
     }
 }
 
+fn ordinary_bond_is_proportionate(cap_height: f64, stroke_width: f64, clearance: f64) -> bool {
+    let stroke_to_cap = stroke_width / cap_height;
+    let clearance_to_stroke = clearance / stroke_width;
+    (0.105..=0.155).contains(&stroke_to_cap) && (0.75..=1.35).contains(&clearance_to_stroke)
+}
+
+fn assert_ordinary_bond_appearance(image: Pixels<'_>, scale: u32, y_shift: u32, description: &str) {
+    let row_start = 60 * scale + y_shift;
+    let row_end = 130 * scale + y_shift;
+    let components = if scale == 1 {
+        image.horizontal_ink(row_start..row_end)
+    } else {
+        image.horizontal_visible_ink(row_start..row_end)
+    };
+    let [on_carbon, count, carbon, bond, oxygen, on_oxygen] = components.as_slice() else {
+        panic!("{description} has six isolated antialiased methanol components: {components:?}");
+    };
+    assert_ordinary_bond_corridor(
+        image,
+        *carbon,
+        *bond,
+        *oxygen,
+        row_start..row_end,
+        scale,
+        description,
+    );
+    assert!(on_carbon.left < count.left && count.right < carbon.left && carbon.right < bond.left);
+    assert!(bond.right < oxygen.left && oxygen.right < on_oxygen.left);
+}
+
+fn assert_ordinary_bond_corridor(
+    image: Pixels<'_>,
+    left: Bounds,
+    bond: Bounds,
+    right: Bounds,
+    rows: std::ops::Range<u32>,
+    scale: u32,
+    description: &str,
+) {
+    let stroke_width = image.horizontal_stroke_thickness(bond);
+    let cap_height = f64::from(left.height());
+    for (side, clearance, corridor) in [
+        (
+            "left",
+            f64::from(bond.left - left.right),
+            left.right..bond.left,
+        ),
+        (
+            "right",
+            f64::from(right.left - bond.right),
+            bond.right..right.left,
+        ),
+    ] {
+        if scale == 1 {
+            assert!(
+                image.has_dark_blank_column(corridor, rows.clone()),
+                "{description} {side} corridor keeps a 1x empty dark-ink column"
+            );
+            assert!(
+                (0.105..=0.155).contains(&(stroke_width / cap_height)),
+                "{description} {side} ordinary stroke: cap={cap_height:.3}, \
+                 antialiased width={stroke_width:.3}"
+            );
+        } else {
+            assert!(
+                image.has_visible_blank_column(corridor, rows.clone()),
+                "{description} {side} corridor keeps a visible antialiased blank column"
+            );
+            assert!(
+                ordinary_bond_is_proportionate(cap_height, stroke_width, clearance),
+                "{description} {side} ordinary bond: cap={cap_height:.3}, stroke={stroke_width:.3}, \
+                 visible clearance={clearance:.3}"
+            );
+        }
+    }
+}
+
+fn assert_hydrogen_bond_appearance(image: Pixels<'_>, scale: u32, description: &str) {
+    let rows = 200 * scale..270 * scale;
+    let components = if scale == 1 {
+        image.horizontal_ink(rows.clone())
+    } else {
+        image.horizontal_visible_ink(rows.clone())
+    };
+    let [left_hydrogen, bond, right_hydrogen] = components.as_slice() else {
+        panic!("{description} has three isolated antialiased H-H components: {components:?}");
+    };
+    assert_ordinary_bond_corridor(
+        image,
+        *left_hydrogen,
+        *bond,
+        *right_hydrogen,
+        rows,
+        scale,
+        description,
+    );
+}
+
+#[test]
+fn ordinary_bonds_keep_weight_and_visible_clearance_in_raster_stills() {
+    let plan = prepare(METHANOL_AND_HYDROGEN, 170, json!([{ "duration_ms": 200 }]));
+    let still = reaction::sample_reaction(&plan, 0).expect("sample fixture");
+    let png = reaction::render_reaction_png(&still).expect("render PNG still");
+    let png = resvg::tiny_skia::Pixmap::decode_png(&png).expect("decode PNG still");
+    let rgba = reaction::render_reaction_rgba(&still).expect("render RGBA still");
+    for (label, data) in [("PNG", png.data()), ("RGBA", rgba.as_slice())] {
+        let image = Pixels::new(data, CANVAS);
+        assert_ordinary_bond_appearance(image, 1, 0, label);
+        assert_hydrogen_bond_appearance(image, 1, label);
+    }
+}
+
+#[test]
+fn ordinary_bond_contract_rejects_suspicious_weight_and_tight_clearance() {
+    assert!(ordinary_bond_is_proportionate(40.0, 5.0, 5.0));
+    assert!(!ordinary_bond_is_proportionate(40.0, 3.5, 5.0));
+    assert!(!ordinary_bond_is_proportionate(40.0, 7.0, 5.0));
+    assert!(!ordinary_bond_is_proportionate(40.0, 5.0, 2.5));
+}
+
 #[test]
 fn lossless_webp_keeps_glyph_and_bond_geometry_through_rigid_motion() {
     let plan = prepare(
@@ -182,6 +304,9 @@ fn lossless_webp_keeps_glyph_and_bond_geometry_through_rigid_motion() {
             .zip([(0, 0), (20, 6), (40, 12), (60, 18), (80, 24)])
     {
         let image = Pixels::new(decoded.data(), CANVAS);
+        let description = format!("WebP at {} ms", decoded.timestamp());
+        assert_ordinary_bond_appearance(image, 1, displacement.1, &description);
+        assert_hydrogen_bond_appearance(image, 1, &description);
         let expected = initial_methanol
             .iter()
             .map(|glyph| glyph.translate(displacement.0, displacement.1))

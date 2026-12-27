@@ -2259,6 +2259,20 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Stereochemically active sulfoxide lone-pair ligand without an atom entry.",
+          "properties": {
+            "kind": {
+              "const": "lone_pair",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -2370,6 +2384,64 @@
         "ligands",
         "parity"
       ],
+      "type": "object"
+    },
+    "DocumentRenderHighlightKindV1": {
+      "description": "Target category for a static artifact highlight.",
+      "oneOf": [
+        {
+          "const": "atom",
+          "description": "Highlight one atom label.",
+          "type": "string"
+        },
+        {
+          "const": "bond",
+          "description": "Highlight one bond's rendered ink.",
+          "type": "string"
+        }
+      ]
+    },
+    "DocumentRenderHighlightV1": {
+      "additionalProperties": false,
+      "description": "One source-ID-addressed artifact highlight.",
+      "properties": {
+        "color": {
+          "description": "Six hexadecimal RGB digits, optionally prefixed by `#`.",
+          "type": "string"
+        },
+        "target_id": {
+          "description": "Select either an atom or a bond with its literal CDML source ID.",
+          "type": "string"
+        },
+        "target_kind": {
+          "$ref": "#/$defs/DocumentRenderHighlightKindV1",
+          "description": "Paint an atom halo or a bond halo."
+        }
+      },
+      "required": [
+        "target_id",
+        "target_kind",
+        "color"
+      ],
+      "type": "object"
+    },
+    "DocumentRenderPresentationV1": {
+      "additionalProperties": false,
+      "description": "Ephemeral whole-document presentation settings for one artifact.",
+      "properties": {
+        "highlights": {
+          "description": "Halos painted beneath matching atom and bond ink.",
+          "items": {
+            "$ref": "#/$defs/DocumentRenderHighlightV1"
+          },
+          "type": "array"
+        },
+        "skeletal": {
+          "default": false,
+          "description": "Suppress eligible neutral carbon labels while retaining their incident bonds.",
+          "type": "boolean"
+        }
+      },
       "type": "object"
     },
     "DocumentRequestFenceV1": {
@@ -3777,6 +3849,17 @@
             "kind": {
               "const": "document.render_artifact",
               "type": "string"
+            },
+            "presentation": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DocumentRenderPresentationV1"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional presentation overlays that do not modify the supplied CDML."
             }
           },
           "required": [

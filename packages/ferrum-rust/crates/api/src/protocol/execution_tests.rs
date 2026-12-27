@@ -2,7 +2,8 @@
 mod tests {
     use super::super::*;
     use ferrum_chemistry::{
-        ChemEngine, ChemistryError, Coordinates, KekulizeOptions, MolGraph, Point2, SmilesMolecule,
+        AtomicNumber, ChemEngine, ChemistryError, Coordinates, KekulizeOptions, MolAtom, MolGraph,
+        Point2, SmilesMolecule,
     };
 
     struct CoordinateOnlyEngine;
@@ -61,6 +62,64 @@ mod tests {
                     reason: HOSTILE_RUNTIME_DETAIL.to_owned(),
                 },
             ))
+        }
+    }
+
+    struct SmilesToCdmlEngine;
+
+    impl ChemEngine for SmilesToCdmlEngine {
+        fn smiles_to_molecule(&self, smiles: &str) -> Result<SmilesMolecule, ChemistryError> {
+            assert_eq!(smiles, "C");
+            let graph = MolGraph::new(
+                vec![
+                    MolAtom::new(
+                        AtomicNumber::try_from(6).expect("carbon"),
+                        None,
+                        None,
+                        None,
+                        false,
+                    )
+                    .expect("valid carbon"),
+                ],
+                Vec::new(),
+                Some(Coordinates::new(vec![
+                    Point2::new(0.0, 0.0).expect("origin"),
+                ])),
+            )
+            .expect("valid methane graph");
+            SmilesMolecule::new(smiles.to_owned(), graph).map_err(|error| {
+                ChemistryError::MalformedNativeResponse {
+                    reason: error.to_string(),
+                }
+            })
+        }
+
+        fn generate_2d_coordinates(
+            &self,
+            _molecule: &MolGraph,
+        ) -> Result<Coordinates, ChemistryError> {
+            Err(ChemistryError::OperationUnavailable {
+                operation: "generate_2d_coordinates",
+            })
+        }
+
+        fn kekulize(
+            &self,
+            molecule: &MolGraph,
+            _options: KekulizeOptions,
+        ) -> Result<MolGraph, ChemistryError> {
+            Ok(molecule.clone())
+        }
+    }
+
+    struct SmilesToCdmlRuntime;
+
+    impl ChemistryRuntimeV1 for SmilesToCdmlRuntime {
+        fn with_engine<T>(
+            &self,
+            operation: impl FnOnce(&dyn ChemEngine) -> Result<T, ChemistryRuntimeErrorV1>,
+        ) -> Result<T, ChemistryRuntimeErrorV1> {
+            operation(&SmilesToCdmlEngine)
         }
     }
 
@@ -552,6 +611,37 @@ mod tests {
         ferrum_document::TypedDocument::parse(&text)
             .expect("runtime-free conversion must emit a valid native CDML document");
         assert_eq!(record_count, 2);
+    }
+
+    #[test]
+    fn native_smiles_to_cdml_uses_prepared_document_lowering() {
+        let request = serde_json::json!({
+            "schema": OPERATION_PROTOCOL_REQUEST_SCHEMA_V1,
+            "request_id": "smiles-cdml",
+            "operation": {
+                "kind": "chemistry.convert",
+                "input": {"format": "smiles", "text": "C"},
+                "output_format": "cdml",
+            },
+        });
+
+        let response =
+            execute_operation_with_runtime_v1(&request.to_string(), &SmilesToCdmlRuntime)
+                .expect("JSON input");
+        let OperationProtocolEnvelopeV1::Success(response) = response else {
+            panic!("SMILES must convert through the native document path: {response:?}");
+        };
+        let OperationProtocolOutcomeV1::ChemistryConvert {
+            format,
+            text,
+            record_count,
+        } = response.outcome
+        else {
+            panic!("chemistry conversion outcome expected");
+        };
+        assert_eq!(format, InterchangeFormatV1::Cdml);
+        assert_eq!(record_count, 1);
+        ferrum_document::TypedDocument::parse(&text).expect("result is typed CDML");
     }
 
     #[test]

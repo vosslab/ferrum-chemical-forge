@@ -2,7 +2,7 @@
 
 use crate::glyph_metrics::{
     AtomLabelAttachmentCorridor, AtomLabelAttachmentGeometry, GlyphBounds, GlyphMetrics,
-    HydrogenLabelSide,
+    HydrogenLabelSide, LaidOutAtomLabel,
 };
 use crate::glyph_outline_support::GlyphOutlineSupport;
 use crate::render_target::RenderPlanEntryContextV1;
@@ -31,14 +31,14 @@ pub(crate) enum AtomLabelRunRole {
     FormalCharge,
 }
 
-type BuiltAtomBatch = (
-    RenderBatchV4,
-    GlyphBounds,
-    AtomLabelAttachmentGeometry,
-    GlyphOutlineSupport,
-    Option<GlyphBounds>,
-    Vec<GlyphBounds>,
-);
+pub(super) struct BuiltAtomBatch {
+    pub batch: RenderBatchV4,
+    pub bounds: GlyphBounds,
+    pub attachment: AtomLabelAttachmentGeometry,
+    pub core_outline_support: GlyphOutlineSupport,
+    pub mask: Option<GlyphBounds>,
+    pub non_core: Vec<GlyphBounds>,
+}
 
 /// Resolved face, size, paint, and optional knockout mask for an atom label.
 #[derive(Clone, Debug, PartialEq)]
@@ -281,12 +281,12 @@ impl AtomLabelFacts {
 pub struct AtomRenderTarget {
     pub(super) context: RenderPlanEntryContextV1,
     pub(super) position: RenderPoint,
-    label: AtomLabelFacts,
+    pub(super) label: AtomLabelFacts,
     pub(super) visibility: TargetVisibility,
     pub(super) font: Option<AtomLabelFontProfile>,
     number_label: Option<AtomNumberLabelFacts>,
     marks: Vec<AtomMarkRenderFacts>,
-    hydrogen_side: Option<HydrogenLabelSide>,
+    pub(super) hydrogen_side: Option<HydrogenLabelSide>,
 }
 impl AtomRenderTarget {
     /// Construct a valid atom target for this render slice.
@@ -355,28 +355,24 @@ pub(super) fn build_atom_batch(
     font: &AtomLabelFontProfile,
     bond_ink_clearance: PositiveFinite,
     attachment_corridors: &[AtomLabelAttachmentCorridor],
+    side: Option<HydrogenLabelSide>,
     metrics: &VerifiedMoleculeLabelGlyphMetrics,
+    original: &LaidOutAtomLabel,
 ) -> Result<Result<BuiltAtomBatch, RenderIssueKind>, RenderError> {
-    let layout = match metrics.layout_atom_label(&atom.label, font) {
-        Ok(layout) => layout,
-        Err(error) => {
-            return Ok(Err(RenderIssueKind::UnrenderableTarget {
-                reason: format!("atom label metrics unavailable: {error}"),
-            }));
-        }
-    };
     let has_left_hydrogen =
-        atom.label.explicit_hydrogens() > 0 && atom.hydrogen_side == Some(HydrogenLabelSide::Left);
+        atom.label.explicit_hydrogens() > 0 && side == Some(HydrogenLabelSide::Left);
     let layout = if attachment_corridors.is_empty() && !has_left_hydrogen {
-        layout
+        original.clone()
     } else {
-        match layout.place_decorations_around_attachment_corridors(
-            attachment_corridors,
-            PositiveFinite::new(font.size.get() * 0.05)?,
-            font.size,
-            metrics,
-            atom.hydrogen_side,
-        ) {
+        match original
+            .clone()
+            .place_decorations_around_attachment_corridors(
+                attachment_corridors,
+                PositiveFinite::new(font.size.get() * 0.05)?,
+                font.size,
+                metrics,
+                side,
+            ) {
             Ok(layout) => layout,
             Err(error) => {
                 return Ok(Err(RenderIssueKind::UnrenderableTarget {
@@ -445,14 +441,14 @@ pub(super) fn build_atom_batch(
         atom.context.clone(),
         AtomRenderBatchV1::new(atom.position, label, decorations)?,
     )?;
-    Ok(Ok((
+    Ok(Ok(BuiltAtomBatch {
         batch,
-        layout.bounds(),
-        layout.attachment(),
-        layout.core_outline_support().clone(),
-        label_mask_ink_bounds,
-        layout.non_core_run_ink_bounds().to_vec(),
-    )))
+        bounds: layout.bounds(),
+        attachment: layout.attachment(),
+        core_outline_support: layout.core_outline_support().clone(),
+        mask: label_mask_ink_bounds,
+        non_core: layout.non_core_run_ink_bounds().to_vec(),
+    }))
 }
 
 fn inset_label_mask_bounds(

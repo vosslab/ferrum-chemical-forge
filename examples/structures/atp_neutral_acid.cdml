@@ -1,0 +1,68 @@
+<cdml xmlns="urn:ferrum:cdml" version="26.07">
+  <molecule id="adenosine_triphosphoric_acid">
+    <atom id="n9" name="N" explicit_hydrogens="0"><point x="146" y="142"/></atom>
+    <atom id="c8" name="C" explicit_hydrogens="1"><point x="164" y="118"/></atom>
+    <atom id="n7" name="N" explicit_hydrogens="0"><point x="146" y="94"/></atom>
+    <atom id="c5" name="C" explicit_hydrogens="0"><point x="117" y="103"/></atom>
+    <atom id="c6" name="C" explicit_hydrogens="0"><point x="90" y="87"/></atom>
+    <atom id="n6_amino" name="N" explicit_hydrogens="2" hydrogens="on"><point x="90" y="56"/></atom>
+    <atom id="n1" name="N" explicit_hydrogens="0"><point x="63" y="103"/></atom>
+    <atom id="c2" name="C" explicit_hydrogens="1"><point x="63" y="133"/></atom>
+    <atom id="n3" name="N" explicit_hydrogens="0"><point x="90" y="149"/></atom>
+    <atom id="c4" name="C" explicit_hydrogens="0"><point x="117" y="133"/></atom>
+    <atom id="o4_prime" name="O" explicit_hydrogens="0"><point x="191" y="148"/></atom>
+    <atom id="c1_prime" name="C" explicit_hydrogens="1"><point x="170" y="165"/></atom>
+    <atom id="c2_prime" name="C" explicit_hydrogens="1"><point x="180" y="194"/></atom>
+    <atom id="o2_hydroxyl" name="O" explicit_hydrogens="1" hydrogens="on"><point x="180" y="225"/></atom>
+    <atom id="c3_prime" name="C" explicit_hydrogens="1"><point x="200" y="194"/></atom>
+    <atom id="o3_hydroxyl" name="O" explicit_hydrogens="1" hydrogens="on"><point x="200" y="225"/></atom>
+    <atom id="c4_prime" name="C" explicit_hydrogens="1"><point x="212" y="165"/></atom>
+    <atom id="c5_prime" name="C" explicit_hydrogens="2"><point x="234" y="144"/></atom>
+    <atom id="o5_bridge" name="O" explicit_hydrogens="0"><point x="256" y="123"/></atom>
+    <atom id="p_alpha" name="P" explicit_hydrogens="0"><point x="287" y="123"/></atom>
+    <atom id="o_alpha_double" name="O" explicit_hydrogens="0"><point x="287" y="92"/></atom>
+    <atom id="o_alpha_acid" name="O" explicit_hydrogens="1" hydrogens="on"><point x="287" y="154"/></atom>
+    <atom id="o_alpha_beta" name="O" explicit_hydrogens="0"><point x="318" y="123"/></atom>
+    <atom id="p_beta" name="P" explicit_hydrogens="0"><point x="349" y="123"/></atom>
+    <atom id="o_beta_double" name="O" explicit_hydrogens="0"><point x="349" y="92"/></atom>
+    <atom id="o_beta_acid" name="O" explicit_hydrogens="1" hydrogens="on"><point x="349" y="154"/></atom>
+    <atom id="o_beta_gamma" name="O" explicit_hydrogens="0"><point x="380" y="123"/></atom>
+    <atom id="p_gamma" name="P" explicit_hydrogens="0"><point x="411" y="123"/></atom>
+    <atom id="o_gamma_double" name="O" explicit_hydrogens="0"><point x="411" y="92"/></atom>
+    <atom id="o_gamma_acid_upper" name="O" explicit_hydrogens="1" hydrogens="on"><point x="438" y="107"/></atom>
+    <atom id="o_gamma_acid_lower" name="O" explicit_hydrogens="1" hydrogens="on"><point x="438" y="139"/></atom>
+    <bond id="b_n9_c8" start="n9" end="c8" type="n1"/>
+    <bond id="b_c8_n7" start="c8" end="n7" type="n2"/>
+    <bond id="b_n7_c5" start="n7" end="c5" type="n1"/>
+    <bond id="b_c5_c4" start="c5" end="c4" type="n2"/>
+    <bond id="b_c4_n9" start="c4" end="n9" type="n1"/>
+    <bond id="b_c5_c6" start="c5" end="c6" type="n1"/>
+    <bond id="b_c6_n6" start="c6" end="n6_amino" type="n1"/>
+    <bond id="b_c6_n1" start="c6" end="n1" type="n2"/>
+    <bond id="b_n1_c2" start="n1" end="c2" type="n1"/>
+    <bond id="b_c2_n3" start="c2" end="n3" type="n2"/>
+    <bond id="b_n3_c4" start="n3" end="c4" type="n1"/>
+    <bond id="b_n9_c1prime" start="n9" end="c1_prime" type="n1"/>
+    <bond id="b_c1_o4" start="c1_prime" end="o4_prime" type="n1"/>
+    <bond id="b_o4_c4" start="o4_prime" end="c4_prime" type="n1"/>
+    <bond id="b_c4_c3" start="c4_prime" end="c3_prime" type="n1"/>
+    <bond id="b_c3_c2" start="c3_prime" end="c2_prime" type="n1"/>
+    <bond id="b_c2_c1" start="c2_prime" end="c1_prime" type="n1"/>
+    <bond id="b_c2_o2" start="c2_prime" end="o2_hydroxyl" type="n1"/>
+    <bond id="b_c3_o3" start="c3_prime" end="o3_hydroxyl" type="n1"/>
+    <bond id="b_c4_c5" start="c4_prime" end="c5_prime" type="n1"/>
+    <bond id="b_c5_o5" start="c5_prime" end="o5_bridge" type="n1"/>
+    <bond id="b_o5_palpha" start="o5_bridge" end="p_alpha" type="n1"/>
+    <bond id="b_palpha_odouble" start="p_alpha" end="o_alpha_double" type="n2"/>
+    <bond id="b_palpha_oacid" start="p_alpha" end="o_alpha_acid" type="n1"/>
+    <bond id="b_palpha_obeta" start="p_alpha" end="o_alpha_beta" type="n1"/>
+    <bond id="b_obeta_pbeta" start="o_alpha_beta" end="p_beta" type="n1"/>
+    <bond id="b_pbeta_odouble" start="p_beta" end="o_beta_double" type="n2"/>
+    <bond id="b_pbeta_oacid" start="p_beta" end="o_beta_acid" type="n1"/>
+    <bond id="b_pbeta_ogamma" start="p_beta" end="o_beta_gamma" type="n1"/>
+    <bond id="b_ogamma_pgamma" start="o_beta_gamma" end="p_gamma" type="n1"/>
+    <bond id="b_pgamma_odouble" start="p_gamma" end="o_gamma_double" type="n2"/>
+    <bond id="b_pgamma_oupper" start="p_gamma" end="o_gamma_acid_upper" type="n1"/>
+    <bond id="b_pgamma_olower" start="p_gamma" end="o_gamma_acid_lower" type="n1"/>
+  </molecule>
+</cdml>

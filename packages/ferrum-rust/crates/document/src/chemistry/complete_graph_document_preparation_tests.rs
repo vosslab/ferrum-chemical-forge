@@ -15,8 +15,9 @@ use ferrum_chemistry::{
 use ferrum_geometry::{MoleculePlacementV1, Point2};
 
 use super::{
-    admit_double_bond_carrier_marks_v2, document_double_bond_carrier_mark_v2,
-    document_double_bond_configuration_v2, native_ez_direction_is_carrier_v2,
+    admit_double_bond_carrier_marks_v2, admit_tetrahedral_stereo_v2,
+    document_double_bond_carrier_mark_v2, document_double_bond_configuration_v2,
+    is_neutral_sulfoxide_stereocenter_v2, native_ez_direction_is_carrier_v2,
     require_double_bond_carrier_marks_v2, unsupported_document_atom_fact_v2,
 };
 
@@ -195,6 +196,54 @@ fn v2_admission_accepts_native_no_implicit_explicit_hydrogen_fact() {
 }
 
 #[test]
+fn tetrahedral_parity_is_reoriented_when_native_ring_bond_order_is_not_canonical() {
+    let carbon = AtomicNumber::from_symbol("C").expect("carbon is supported");
+    let bromine = AtomicNumber::from_symbol("Br").expect("bromine is supported");
+    let center = MolAtom::new(carbon, Some(0), None, Some(1), false)
+        .expect("center is valid")
+        .with_chirality(AtomChirality::TetrahedralCw);
+    let graph = MolGraph::new(
+        vec![
+            center,
+            MolAtom::new(carbon, Some(0), None, Some(0), false).expect("carbon is valid"),
+            MolAtom::new(carbon, Some(0), None, Some(0), false).expect("carbon is valid"),
+            MolAtom::new(bromine, Some(0), None, Some(0), false).expect("bromine is valid"),
+        ],
+        vec![
+            MolBond::new(0, 2, BondOrder::Single, false),
+            MolBond::new(0, 1, BondOrder::Single, false),
+            MolBond::new(0, 3, BondOrder::Single, false),
+            // The final edge closes the three-membered ring after the
+            // stereocenter's native ligand bonds have been encountered.
+            MolBond::new(1, 2, BondOrder::Single, false),
+        ],
+        Some(coordinates(&[
+            (0.0, 0.0),
+            (1.0, 0.0),
+            (0.0, 1.0),
+            (-1.0, 0.0),
+        ])),
+    )
+    .expect("graph is valid");
+
+    let tetrahedral = admit_tetrahedral_stereo_v2(&graph).expect("stereo is representable");
+    assert_eq!(tetrahedral.len(), 1);
+    assert_eq!(
+        tetrahedral[0].ligands(),
+        &[
+            DocumentStereoLigandV1::Atom(1),
+            DocumentStereoLigandV1::Atom(2),
+            DocumentStereoLigandV1::Atom(3),
+            DocumentStereoLigandV1::ExplicitHydrogen,
+        ]
+    );
+    assert_eq!(
+        tetrahedral[0].parity(),
+        DocumentTetrahedralParityV1::CounterClockwise
+    );
+}
+
+#[test]
 fn inchi_coordinator_prepares_native_explicit_hydrogen_counts_through_v2() {
     let prepared = prepare_inchi_molecule_for_document_v2(
         &InchiHydrogenEngine,
@@ -286,6 +335,61 @@ fn v2_admission_accepts_native_ez_carrier_directions_only() {
     assert!(!native_ez_direction_is_carrier_v2(
         BondDirection::BeginWedge
     ));
+}
+
+#[test]
+fn mixed_stereo_carrier_does_not_infer_ez_side_from_tetrahedral_wedge_or_hash() {
+    assert_eq!(
+        document_double_bond_carrier_mark_v2(BondDirection::BeginWedge),
+        None
+    );
+    assert_eq!(
+        document_double_bond_carrier_mark_v2(BondDirection::BeginDash),
+        None
+    );
+}
+
+#[test]
+fn mixed_stereo_carrier_keeps_the_native_ez_mark_without_painting_a_second_side() {
+    let tetrahedral_carrier =
+        MolBond::directed(0, 1, BondOrder::Single, false, BondDirection::BeginDash)
+            .expect("tetrahedral carrier direction is valid");
+    let ez_carrier = MolBond::directed(2, 3, BondOrder::Single, false, BondDirection::EndUpRight)
+        .expect("E/Z carrier direction is valid");
+
+    let marks =
+        admit_double_bond_carrier_marks_v2(1, [(0, &tetrahedral_carrier), (2, &ez_carrier)])
+            .expect("a tetrahedral carrier must not reject an independent E/Z descriptor");
+
+    assert_eq!(marks.len(), 1);
+    assert_eq!(marks[0].carrier_bond_index(), 2);
+    assert_eq!(marks[0].mark(), DocumentDoubleBondCarrierMarkV1::Up);
+}
+
+#[test]
+fn neutral_three_ligand_sulfoxide_is_recognized_for_lone_pair_admission() {
+    let graph = MolGraph::new(
+        vec![
+            atom("S", false),
+            atom("O", false),
+            atom("C", false),
+            atom("C", false),
+        ],
+        vec![
+            MolBond::new(0, 1, BondOrder::Double, false),
+            MolBond::new(0, 2, BondOrder::Single, false),
+            MolBond::new(0, 3, BondOrder::Single, false),
+        ],
+        Some(coordinates(&[
+            (0.0, 0.0),
+            (1.0, 0.0),
+            (-1.0, 1.0),
+            (-1.0, -1.0),
+        ])),
+    )
+    .expect("neutral dimethyl sulfoxide graph is valid");
+
+    assert!(is_neutral_sulfoxide_stereocenter_v2(&graph, 0));
 }
 
 #[test]

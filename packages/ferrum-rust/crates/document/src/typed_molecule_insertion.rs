@@ -69,6 +69,18 @@ impl TypedDocument {
         let Some(source_id) = record.attribute("id") else {
             return Ok(None);
         };
+        self.molecule_stereo_reports_for_source_id_v1(source_id)
+    }
+
+    /// Return admitted stereo reports for one direct molecule source ID.
+    ///
+    /// Interchange decoding has durable CDML source IDs before it has an
+    /// opaque document-object selector. Keeping this lookup here preserves
+    /// the same validated report decoder used by object-addressed consumers.
+    pub(crate) fn molecule_stereo_reports_for_source_id_v1(
+        &self,
+        source_id: &str,
+    ) -> Result<Option<MoleculeStereoReports>, TypedDocumentError> {
         let tree = &self.indexed().xml.tree;
         let root = tree
             .document_element(self.indexed().xml.document)

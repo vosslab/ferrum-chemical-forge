@@ -330,6 +330,7 @@ impl DocumentRenderOutcomeV1 {
 pub struct DocumentRenderPlanV1 {
     provenance: RenderProvenance,
     page: RenderViewportV1,
+    underlay: Option<DocumentVectorRootV1>,
     outcomes: Vec<DocumentRenderOutcomeV1>,
 }
 
@@ -376,8 +377,16 @@ impl DocumentRenderPlanV1 {
         Ok(Self {
             provenance,
             page,
+            underlay: None,
             outcomes,
         })
+    }
+
+    /// Add vector paint that is deliberately emitted before every document root.
+    #[must_use]
+    pub fn with_underlay(mut self, underlay: DocumentVectorRootV1) -> Self {
+        self.underlay = Some(underlay);
+        self
     }
 
     /// Return the exact source observation provenance.
@@ -389,6 +398,11 @@ impl DocumentRenderPlanV1 {
     #[must_use]
     pub const fn page(&self) -> RenderViewportV1 {
         self.page
+    }
+    /// Return optional document-wide vector paint emitted before all direct roots.
+    #[must_use]
+    pub fn underlay(&self) -> Option<&DocumentVectorRootV1> {
+        self.underlay.as_ref()
     }
     /// Return every paintable or excluded root in strict paint order.
     #[must_use]

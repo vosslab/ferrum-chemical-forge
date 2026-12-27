@@ -231,6 +231,7 @@ const fn hex_digit(value: u8) -> char {
 
 fn category_for_preparation_error(error: &DocumentNativeArtifactErrorV1) -> &'static str {
     match error {
+        DocumentNativeArtifactErrorV1::HighlightTarget(_) => CATEGORY_PREPARATION_FAILED,
         DocumentNativeArtifactErrorV1::ProvenanceMismatch => CATEGORY_PROVENANCE_MISMATCH,
         DocumentNativeArtifactErrorV1::ExcludedRoots => CATEGORY_UNSUPPORTED_COMPLETE_DOCUMENT,
         DocumentNativeArtifactErrorV1::Observation(_)

@@ -247,6 +247,43 @@ pub struct DocumentRenderArtifactRequestV1 {
     pub document: String,
     /// The complete artifact format to render.
     pub format: ProtocolArtifactFormatV1,
+    /// Optional presentation overlays that do not modify the supplied CDML.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<DocumentRenderPresentationV1>,
+}
+
+/// Ephemeral whole-document presentation settings for one artifact.
+#[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentRenderPresentationV1 {
+    /// Halos painted beneath matching atom and bond ink.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub highlights: Vec<DocumentRenderHighlightV1>,
+    /// Suppress eligible neutral carbon labels while retaining their incident bonds.
+    #[serde(default)]
+    pub skeletal: bool,
+}
+
+/// One source-ID-addressed artifact highlight.
+#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentRenderHighlightV1 {
+    /// Select either an atom or a bond with its literal CDML source ID.
+    pub target_id: String,
+    /// Paint an atom halo or a bond halo.
+    pub target_kind: DocumentRenderHighlightKindV1,
+    /// Six hexadecimal RGB digits, optionally prefixed by `#`.
+    pub color: String,
+}
+
+/// Target category for a static artifact highlight.
+#[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DocumentRenderHighlightKindV1 {
+    /// Highlight one atom label.
+    Atom,
+    /// Highlight one bond's rendered ink.
+    Bond,
 }
 
 /// Closed complete-document artifact formats exposed by V1.

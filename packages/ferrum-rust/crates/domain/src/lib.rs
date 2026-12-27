@@ -21,6 +21,7 @@ pub mod molecule_representation_diagnostic_v1;
 pub mod neutral_bond_capacity_diagnostic_v1;
 pub mod peptide;
 pub mod repair;
+pub mod sugar_projection;
 
 pub use catalog::{
     CATALOG_MANIFEST_SCHEMA_V1, CatalogCategoryV1, CatalogEntrySummaryV1, CatalogFamilyV1,

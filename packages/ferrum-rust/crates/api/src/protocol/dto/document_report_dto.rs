@@ -236,6 +236,8 @@ pub enum DocumentMoleculeReportStereoLigandSummaryV1 {
     },
     /// Explicit-hydrogen ligand without its own indexed atom entry.
     ExplicitHydrogen,
+    /// Stereochemically active sulfoxide lone-pair ligand without an atom entry.
+    LonePair,
 }
 
 /// Closed tetrahedral parity vocabulary.

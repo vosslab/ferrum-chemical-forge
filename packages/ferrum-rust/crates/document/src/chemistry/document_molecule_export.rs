@@ -16,7 +16,7 @@ use ferrum_core::Molecule;
 use thiserror::Error;
 
 use super::document_molecule_graph_v1::{
-    DocumentMoleculeGraphError, document_molecule_coordinate_graph_v1, document_molecule_graph_v1,
+    DocumentMoleculeGraphError, document_molecule_coordinate_stereo_graph_v1,
 };
 use super::document_molecule_inspection_v1::{
     DocumentMoleculeInspectionErrorV1, copied_object_id, direct_projection_molecule_v1,
@@ -205,7 +205,20 @@ pub fn prepare_document_molecule_export(
     if molecule.source_id().as_str() != source_id {
         return Err(DocumentMoleculeInspectionErrorV1::ProjectionRootMismatch.into());
     }
-    let graph = document_molecule_graph_v1(&molecule)?.into_parts().0;
+    let reports = document
+        .molecule_stereo_reports_for_source_id_v1(source_id)
+        .map_err(DocumentMoleculeInspectionErrorV1::Document)?;
+    let graph = document_molecule_coordinate_stereo_graph_v1(
+        &molecule,
+        reports
+            .as_ref()
+            .and_then(|reports| reports.semantics.as_ref()),
+        reports
+            .as_ref()
+            .and_then(|reports| reports.depictions.as_ref()),
+    )?
+    .into_parts()
+    .0;
     let payload = match request.format {
         DocumentMoleculeExportFormat::CanonicalSmiles => {
             PreparedDocumentMoleculeExportPayload::GraphOnly {
@@ -228,9 +241,7 @@ pub fn prepare_document_molecule_export(
         DocumentMoleculeExportFormat::MolfileV2000 => {
             PreparedDocumentMoleculeExportPayload::CoordinateRequired {
                 format: CoordinateRequiredExportFormat::Molfile(MolblockVersion::V2000),
-                coordinate_graph: document_molecule_coordinate_graph_v1(&molecule)?
-                    .into_parts()
-                    .0,
+                coordinate_graph: graph,
                 title: molecule.name().unwrap_or("").to_owned(),
                 properties: Vec::new(),
             }
@@ -238,19 +249,25 @@ pub fn prepare_document_molecule_export(
         DocumentMoleculeExportFormat::MolfileV3000 => {
             PreparedDocumentMoleculeExportPayload::CoordinateRequired {
                 format: CoordinateRequiredExportFormat::Molfile(MolblockVersion::V3000),
-                coordinate_graph: document_molecule_coordinate_graph_v1(&molecule)?
-                    .into_parts()
-                    .0,
+                coordinate_graph: graph,
                 title: molecule.name().unwrap_or("").to_owned(),
                 properties: Vec::new(),
             }
         }
-        DocumentMoleculeExportFormat::SdfV2000 => {
-            prepare_sdf_export_payload(&document, &molecule, source_id, MolblockVersion::V2000)?
-        }
-        DocumentMoleculeExportFormat::SdfV3000 => {
-            prepare_sdf_export_payload(&document, &molecule, source_id, MolblockVersion::V3000)?
-        }
+        DocumentMoleculeExportFormat::SdfV2000 => prepare_sdf_export_payload(
+            &document,
+            &molecule,
+            source_id,
+            graph,
+            MolblockVersion::V2000,
+        )?,
+        DocumentMoleculeExportFormat::SdfV3000 => prepare_sdf_export_payload(
+            &document,
+            &molecule,
+            source_id,
+            graph,
+            MolblockVersion::V3000,
+        )?,
     };
     Ok(PreparedDocumentMoleculeExport {
         source_revision: snapshot.revision(),
@@ -264,6 +281,7 @@ fn prepare_sdf_export_payload(
     document: &TypedDocument,
     molecule: &Molecule,
     source_id: &str,
+    coordinate_graph: MolGraph,
     version: MolblockVersion,
 ) -> Result<PreparedDocumentMoleculeExportPayload, DocumentMoleculeExportError> {
     let metadata = observe_interchange_record_metadata_v1(document, source_id)?;
@@ -278,9 +296,7 @@ fn prepare_sdf_export_payload(
         .collect::<Result<Vec<_>, _>>()?;
     Ok(PreparedDocumentMoleculeExportPayload::CoordinateRequired {
         format: CoordinateRequiredExportFormat::Sdf(version),
-        coordinate_graph: document_molecule_coordinate_graph_v1(molecule)?
-            .into_parts()
-            .0,
+        coordinate_graph,
         title,
         properties,
     })

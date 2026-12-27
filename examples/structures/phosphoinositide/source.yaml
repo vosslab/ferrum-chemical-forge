@@ -1,0 +1,65 @@
+# Verified source structures for a matched phosphoinositide-cleavage comparison.
+# Atom indices are native SMILES traversal indices. The generator uses these
+# reaction-map points to copy the complete shared geometry without changing
+# either graph or stereochemistry.
+schema: ferrum-matched-phosphoinositide-v1
+placement:
+  bond_length: 36.0
+  anchor: [760.0, 520.0]
+page_mm: [600.0, 400.0]
+structures:
+  pip2_18_0_20_4:
+    name: 1-stearoyl-2-arachidonoyl PI(4,5)P2(5-)
+    smiles: CCCCCCCCCCCCCCCCCC(=O)OC[C@H](COP(=O)([O-])O[C@@H]1[C@@H]([C@H]([C@@H]([C@H]([C@@H]1O)OP(=O)([O-])[O-])OP(=O)([O-])[O-])O)O)OC(=O)CCC/C=C\C/C=C\C/C=C\C/C=C\CCCCC
+    source: https://pubchem.ncbi.nlm.nih.gov/compound/5497157
+    expected: {atoms: 69, bonds: 69, tetrahedral_centers: 7}
+  dag_18_0_20_4:
+    name: 1-stearoyl-2-arachidonoyl-sn-glycerol
+    smiles: CCCCCCCCCCCCCCCCCC(=O)OC[C@H](CO)OC(=O)CCC/C=C\C/C=C\C/C=C\C/C=C\CCCCC
+    source: https://pubchem.ncbi.nlm.nih.gov/compound/6438587
+    expected: {atoms: 46, bonds: 45, tetrahedral_centers: 1}
+  ip3_145:
+    name: 1D-myo-inositol 1,4,5-trisphosphate(6-)
+    smiles: '[C@H]1([C@@H]([C@H]([C@@H]([C@H]([C@@H]1OP(=O)([O-])[O-])O)OP(=O)([O-])[O-])OP(=O)([O-])[O-])O)O'
+    source: https://pubchem.ncbi.nlm.nih.gov/compound/21761708
+    expected: {atoms: 24, bonds: 24, tetrahedral_centers: 6}
+correspondences:
+  # Each [child, parent] pair is a retained atom mapped by the reaction.
+  # `alignment` orients the source before the complete parent geometry is
+  # copied. `pairs` verifies every shared glycerol or inositol/phosphate atom
+  # ends at its parent coordinate.
+  dag_18_0_20_4:
+    alignment: [[20, 20], [21, 21]]
+    pairs:
+      - {child_start: 0, parent_start: 0, count: 24}
+      - {child_start: 24, parent_start: 47, count: 22}
+  ip3_145:
+    # The parent ring begins at the phosphatidylated carbon. IP3 begins at a
+    # different ring atom. This map keeps all three phosphate-bearing carbons
+    # chemically matched without reflecting the inositol drawing.
+    alignment: [[5, 28], [0, 29]]
+    pairs:
+      - [0, 29]
+      - [1, 30]
+      - [2, 31]
+      - [3, 32]
+      - [4, 33]
+      - [5, 28]
+      - [6, 27]
+      - [7, 24]
+      - [8, 25]
+      - [9, 26]
+      - [10, 23]
+      - [11, 34]
+      - [12, 35]
+      - [13, 36]
+      - [14, 37]
+      - [15, 38]
+      - [16, 39]
+      - [17, 40]
+      - [18, 41]
+      - [19, 42]
+      - [20, 43]
+      - [21, 44]
+      - [22, 45]
+      - [23, 46]

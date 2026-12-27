@@ -3,9 +3,11 @@
 //! This facade owns request-wide ordering and endpoint registration. Focused
 //! children lower atom-local depiction and clipped bond geometry independently.
 
+mod anneal;
 mod atom;
 pub(crate) mod bond;
 mod final_ink_collision;
+pub(crate) mod placement;
 
 use std::collections::{HashMap, HashSet};
 
@@ -28,12 +30,14 @@ pub use atom::{
 };
 pub use bond::BondRenderTarget;
 
-use atom::build_atom_batch;
+// Native drawings and scaled reaction frames use the same proportions.
+pub(crate) const DEFAULT_ATOM_FONT_SIZE: f64 = 12.0;
+pub(crate) const DEFAULT_BOND_STROKE: f64 = 1.0;
+// BKChem/OASA uses a 6 px lane separation with a 1.5 px stroke.
+pub(crate) const LANE_SPACING_IN_STROKES: f64 = 4.0;
+
 use bond::{NormalBondEndpointClipPolicy, build_bond_batch};
-use final_ink_collision::{
-    EndpointLabelInkExclusions, LabelInkEnvelope, batch_intersects_endpoint_label_ink,
-    batch_intersects_non_endpoint_label,
-};
+use placement::{AtomChoices, HydrogenLayout};
 
 /// Explicit gap between final bond ink and visible atom-label ink.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -65,6 +69,12 @@ pub enum TargetVisibility {
         /// Source explanation copied into the excluded target diagnostic when supplied.
         reason: String,
     },
+    /// A plain carbon is an unlabeled skeletal vertex that still owns bonds.
+    ///
+    /// The vertex has no glyph ink, so its incident strokes meet at the
+    /// authored atom point. This is deliberately distinct from `Hidden`,
+    /// which remains a source exclusion with a diagnostic.
+    SkeletalCarbon,
 }
 
 impl TargetVisibility {
@@ -79,6 +89,7 @@ impl TargetVisibility {
             Self::Hidden { .. } => Some(RenderIssueKind::UnsupportedFeature {
                 feature: format!("invisible {noun}"),
             }),
+            Self::SkeletalCarbon => None,
         }
     }
 }
@@ -208,86 +219,49 @@ pub(crate) fn build_atom_bond_plan(
     request: &AtomBondRenderRequest,
     metrics: &VerifiedMoleculeLabelGlyphMetrics,
 ) -> Result<MoleculeRenderPlanV4, RenderError> {
-    let mut batches = Vec::new();
+    prepare_atom_bond_plan(request, metrics)?.finish(None)
+}
+
+/// Atom labels and clipped bonds share the same immutable core geometry.
+/// Keep alternatives only until the joint placement is known.
+pub(crate) struct PreparedMolecule<'a> {
+    request: &'a AtomBondRenderRequest,
+    metrics: &'a VerifiedMoleculeLabelGlyphMetrics,
+    atoms: Vec<AtomChoices<'a>>,
+    bonds: Vec<(&'a BondRenderTarget, RenderBatchV4)>,
+    issues: Vec<RenderIssue>,
+}
+
+pub(crate) fn prepare_atom_bond_plan<'a>(
+    request: &'a AtomBondRenderRequest,
+    metrics: &'a VerifiedMoleculeLabelGlyphMetrics,
+) -> Result<PreparedMolecule<'a>, RenderError> {
+    let mut atoms = Vec::new();
+    let mut bonds = Vec::new();
     let mut issues = Vec::new();
     let mut endpoints = HashMap::new();
-    let mut endpoint_label_exclusions = HashMap::new();
-    let mut label_envelopes = HashMap::new();
-
     for atom in &request.atoms {
-        let context = atom.context.clone();
-        let attachment_corridors = visible_atom_attachment_corridors(atom, request)?;
-        let outcome = atom.visibility.issue("atom target").map_or_else(
-            || {
-                build_atom_batch(
-                    atom,
-                    atom.font.as_ref().unwrap_or(&request.font),
-                    request.normal_single_clip_policy.clearance().gap(),
-                    &attachment_corridors,
-                    metrics,
-                )
-            },
-            |kind| Ok(Err(kind)),
-        );
-        match outcome? {
-            Ok((
-                batch,
-                bounds,
-                attachment,
-                core_outline_support,
-                label_mask_ink_bounds,
-                non_core_run_ink_bounds,
-            )) => {
-                let center = attachment.core_element_ink_center();
-                let position = render_point_to_geometry(atom.position)?
-                    .offset(
-                        ferrum_geometry::Vector2::new(center.x(), center.y()).map_err(|error| {
-                            RenderError::InvalidRequest(format!(
-                                "atom-label attachment center is invalid geometry: {error}"
-                            ))
-                        })?,
-                        1.0,
-                    )
-                    .map_err(|error| {
-                        RenderError::InvalidRequest(format!(
-                            "atom-label attachment position is invalid geometry: {error}"
-                        ))
-                    })?;
-                endpoints.insert(
-                    context.record_id().clone(),
-                    RenderEndpointGeometry {
-                        kind: RecordKind::Atom,
-                        position,
-                        // The structural glyph owns optical attachment while
-                        // every painted mask and non-core run remains an
-                        // explicit final-ink exclusion.
-                        clipping: EndpointClipGeometry::AtomLabelInk {
-                            core_outline_support,
-                            label_mask_ink_bounds,
-                        },
-                    },
-                );
-                let endpoint_exclusion_bounds = non_core_run_ink_bounds;
-                let endpoint_exclusion_gap = PositiveFinite::new(
-                    request.normal_single_clip_policy.clearance().gap().get() * 0.25,
-                )?;
-                let endpoint_exclusions = EndpointLabelInkExclusions::from_local_bounds(
-                    &endpoint_exclusion_bounds,
-                    atom.position,
-                    endpoint_exclusion_gap,
-                )
-                .map_err(RenderError::InvalidRequest)?;
-                endpoint_label_exclusions.insert(context.record_id().clone(), endpoint_exclusions);
-                let envelope = LabelInkEnvelope::from_local_bounds(
-                    bounds,
-                    atom.position,
-                    request.normal_single_clip_policy.clearance().gap(),
-                )
-                .map_err(RenderError::InvalidRequest)?;
-                label_envelopes.insert(context.record_id().clone(), envelope);
-                batches.push(batch);
+        if matches!(atom.visibility, TargetVisibility::SkeletalCarbon) {
+            endpoints.insert(
+                atom.context.record_id().clone(),
+                RenderEndpointGeometry {
+                    kind: RecordKind::Atom,
+                    position: render_point_to_geometry(atom.position)?,
+                    clipping: EndpointClipGeometry::BareAtomPoint,
+                },
+            );
+            continue;
+        }
+        let outcome = match atom.visibility.issue("atom target") {
+            Some(kind) => Err(kind),
+            None => AtomChoices::build(atom, request, metrics)?,
+        };
+        match outcome {
+            Ok((choices, endpoint)) => {
+                endpoints.insert(atom.context.record_id().clone(), endpoint);
+                atoms.push(choices);
             }
-            Err(kind) => issues.push(RenderIssue::from_context(context, kind)?),
+            Err(kind) => issues.push(RenderIssue::from_context(atom.context.clone(), kind)?),
         }
     }
 
@@ -319,7 +293,6 @@ pub(crate) fn build_atom_bond_plan(
                 request.bond_lane_spacing,
                 &request.line_paint,
             );
-            let (first_endpoint, second_endpoint) = bond.endpoints();
             build_bond_batch(
                 bond,
                 &endpoints,
@@ -329,49 +302,82 @@ pub(crate) fn build_atom_bond_plan(
                 request.normal_single_clip_policy,
                 appearance.paint,
             )
-            .and_then(|batch| {
-                let crate::RenderBatchContentV4::Bond(content) = batch.content() else {
-                    return Err(RenderIssueKind::UnrenderableTarget {
-                        reason: "bond lowering did not produce closed bond content".to_owned(),
-                    });
-                };
-                if batch_intersects_endpoint_label_ink(
-                    content,
-                    &endpoint_label_exclusions,
-                    first_endpoint,
-                    second_endpoint,
-                )
-                .map_err(|reason| RenderIssueKind::UnrenderableTarget { reason })?
-                {
-                    Err(RenderIssueKind::UnrenderableTarget {
-                        reason: "bond final ink intersects endpoint atom-label decoration"
-                            .to_owned(),
-                    })
-                } else if batch_intersects_non_endpoint_label(
-                    content,
-                    &label_envelopes,
-                    first_endpoint,
-                    second_endpoint,
-                )
-                .map_err(|reason| RenderIssueKind::UnrenderableTarget { reason })?
-                {
-                    Err(RenderIssueKind::UnrenderableTarget {
-                        reason: "bond final ink intersects a non-endpoint atom label".to_owned(),
-                    })
-                } else {
-                    Ok(batch)
-                }
-            })
         };
         match outcome {
-            Ok(batch) => batches.push(batch),
+            Ok(batch) => bonds.push((bond, batch)),
             Err(kind) => issues.push(RenderIssue::from_context(context, kind)?),
         }
     }
+    Ok(PreparedMolecule {
+        request,
+        metrics,
+        atoms,
+        bonds,
+        issues,
+    })
+}
 
-    batches.sort_by_key(RenderBatchV4::paint_order);
-    issues.sort_by_key(RenderIssue::paint_order);
-    MoleculeRenderPlanV4::new(request.provenance, batches, issues)
+impl PreparedMolecule<'_> {
+    pub(crate) fn first_issue(&self) -> Option<&RenderIssue> {
+        self.issues.first()
+    }
+
+    pub(crate) fn finish(
+        self,
+        canvas: Option<(u32, u32)>,
+    ) -> Result<MoleculeRenderPlanV4, RenderError> {
+        let mut layout = HydrogenLayout::default();
+        layout.observe(&self, canvas)?;
+        let selection = layout.solve();
+        let mut batches = Vec::new();
+        let mut issues = self.issues;
+        let labels = self
+            .atoms
+            .into_iter()
+            .map(|atom| match &selection {
+                Some(sides) => atom.select(sides),
+                None => atom.diagnostic_label(),
+            })
+            .collect::<Vec<_>>();
+
+        // Repeat final-ink admission on the selected batches, including
+        // fixed and pinned atoms that did not participate in the search.
+        for (bond, batch) in self.bonds {
+            let mut conflict = None;
+            for label in &labels {
+                if let Some(reason) = label.bond_conflict(bond, &batch)? {
+                    conflict = Some(reason);
+                    break;
+                }
+            }
+            if let Some(reason) = conflict {
+                issues.push(RenderIssue::from_context(
+                    bond.context.clone(),
+                    RenderIssueKind::UnrenderableTarget {
+                        reason: reason.to_owned(),
+                    },
+                )?);
+            } else {
+                batches.push(batch);
+            }
+        }
+        // An impossible drawing still needs its target-specific rejection
+        // (e.g. coincident endpoints or a bond crossing a third atom).
+        // Never admit a successful plan using diagnostic candidates.
+        if selection.is_none()
+            && !issues
+                .iter()
+                .any(|issue| matches!(issue.kind(), RenderIssueKind::UnrenderableTarget { .. }))
+        {
+            return Err(RenderError::InvalidRequest(
+                "no collision-free hydrogen label placement for this molecule".to_owned(),
+            ));
+        }
+        batches.extend(labels.into_iter().map(|label| label.batch));
+        batches.sort_by_key(RenderBatchV4::paint_order);
+        issues.sort_by_key(RenderIssue::paint_order);
+        MoleculeRenderPlanV4::new(self.request.provenance, batches, issues)
+    }
 }
 
 fn visible_atom_attachment_corridors(
@@ -459,6 +465,8 @@ enum EndpointClipGeometry {
     FixedConnectionPoint {
         label_ink_exclusion: crate::compact_group::CompactGroupLabelInkEnvelope,
     },
+    /// An unlabeled skeletal-carbon vertex at the authored atom point.
+    BareAtomPoint,
 }
 
 fn render_point_to_geometry(point: RenderPoint) -> Result<Point2, RenderError> {

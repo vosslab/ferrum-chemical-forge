@@ -1,7 +1,10 @@
 //! Private atom, bond, and style resolution for the closed Ferrum depiction profile.
 
-use super::depiction_profile::{DepictionIssueCodeV1, DepictionIssueV1, DepictionProfileV1};
+use super::depiction_profile::{
+    AtomLabelModeV1, DepictionIssueCodeV1, DepictionIssueV1, DepictionProfileV1,
+};
 use crate::atom_bond::bond::NormalBondEndpointClipPolicy;
+use crate::atom_bond::{DEFAULT_ATOM_FONT_SIZE, DEFAULT_BOND_STROKE, LANE_SPACING_IN_STROKES};
 use crate::render_target::RenderPlanEntryContextV1;
 use crate::{
     AtomLabelFacts, AtomLabelFontProfile, AtomMarkRenderFacts, AtomMarkRenderKind,
@@ -12,15 +15,11 @@ use ferrum_core::{BondOrder, BondStyle as DocumentBondStyle, Identifier, RecordI
 use ferrum_document_projection::{
     AtomMarkKindV1, AtomProjectionV1, BondEndpointKindV1, BondProjectionV1,
     DocumentHaworthPositionV1, DocumentObjectIdV1, DocumentProjectionV1,
-    DoubleBondCarrierMarkProjectionV1, DoubleBondCarrierMarkV1, PresentationFontFaceV1,
-    Rgb24V1 as DocumentRgb24V1, TransparentOrRgb24V1, VisibilityV1,
+    DoubleBondCarrierMarkProjectionV1, DoubleBondCarrierMarkV1, MoleculeProjectionV1,
+    PresentationFontFaceV1, Rgb24V1 as DocumentRgb24V1, TransparentOrRgb24V1, VisibilityV1,
 };
 use ferrum_render_contract::MOLECULE_LABEL_RESOURCE_ID;
 
-// BKChem/OASA's default 6 px lane separation accompanies a 1.5 px stroke.
-// Preserve that four-stroke proportion in Ferrum's point-space depiction
-// instead of carrying the absolute pixel distance across unit systems.
-const BUILTIN_BOND_LANE_STROKE_FACTOR: f64 = 4.0;
 const BUILTIN_ATOM_NUMBER_FONT_SIZE: f64 = 9.0;
 const BUILTIN_ATOM_NUMBER_OFFSET_X: f64 = 8.0;
 const BUILTIN_ATOM_NUMBER_OFFSET_Y: f64 = -12.0;
@@ -86,6 +85,7 @@ pub(super) fn apply_double_bond_carrier_marks(
 pub(super) fn resolve_atom(
     atom: &AtomProjectionV1,
     owner_molecule_object_id: &DocumentObjectIdV1,
+    molecule: &MoleculeProjectionV1,
     projection: &DocumentProjectionV1,
     profile: &DepictionProfileV1,
 ) -> Result<(AtomRenderTarget, RecordId), DepictionIssueV1> {
@@ -101,13 +101,8 @@ pub(super) fn resolve_atom(
                 .and_then(|standard| standard.area_color())
         }),
     )?;
-    let label = resolved_atom_label(atom, projection)?;
-    let visibility = match atom.show() {
-        Some(VisibilityV1::Disabled) => TargetVisibility::Hidden {
-            reason: "author explicitly hid atom".to_owned(),
-        },
-        _ => TargetVisibility::Visible,
-    };
+    let label = resolved_atom_label(atom, molecule.bonds(), projection, profile)?;
+    let visibility = resolved_atom_visibility(atom, profile);
     let number_label = match (atom.number(), atom.show_number()) {
         (Some(number), Some(VisibilityV1::Enabled)) => Some(
             AtomNumberLabelFacts::new(
@@ -184,6 +179,30 @@ pub(super) fn resolve_atom(
     Ok((target, record_id))
 }
 
+fn resolved_atom_visibility(
+    atom: &AtomProjectionV1,
+    profile: &DepictionProfileV1,
+) -> TargetVisibility {
+    let eligible_skeletal_carbon = atom.element() == Some("C")
+        && atom.formal_charge().unwrap_or_default() == 0
+        && atom.isotope().is_none()
+        && atom.number().is_none()
+        && atom.marks().is_empty()
+        && atom.label_text().is_none();
+    if eligible_skeletal_carbon
+        && (atom.show() == Some(VisibilityV1::Disabled)
+            || profile.atom_label_mode() == AtomLabelModeV1::Skeletal)
+    {
+        TargetVisibility::SkeletalCarbon
+    } else if atom.show() == Some(VisibilityV1::Disabled) {
+        TargetVisibility::Hidden {
+            reason: "author explicitly hid atom".to_owned(),
+        }
+    } else {
+        TargetVisibility::Visible
+    }
+}
+
 pub(crate) fn resolve_attached_compact_group_anchor_render_facts(
     projection: &DocumentProjectionV1,
     atom: &AtomProjectionV1,
@@ -214,7 +233,7 @@ pub(crate) fn resolve_attached_compact_group_anchor_render_facts(
                     error.to_string(),
                 )
             })?,
-            resolved_atom_label(atom, projection)?,
+            resolved_atom_label(atom, &[], projection, profile)?,
             font,
             resolved_line_paint(projection, profile)?,
             normal_single_clip_policy,
@@ -238,7 +257,9 @@ pub(super) fn resolve_normal_single_clip_policy(
 
 fn resolved_atom_label(
     atom: &AtomProjectionV1,
+    bonds: &[BondProjectionV1],
     projection: &DocumentProjectionV1,
+    profile: &DepictionProfileV1,
 ) -> Result<AtomLabelFacts, DepictionIssueV1> {
     if atom.label_text().is_some() {
         return Err(issue(
@@ -277,7 +298,7 @@ fn resolved_atom_label(
                 )
             })?
     } else {
-        0
+        skeletal_hydroxyl_hydrogens(atom, bonds, profile)
     };
     AtomLabelFacts::new(element, atom.isotope(), charge, hydrogens).map_err(|error| {
         issue(
@@ -286,6 +307,42 @@ fn resolved_atom_label(
             error.to_string(),
         )
     })
+}
+
+/// Return the implicit hydrogen count shown on one ordinary skeletal hydroxyl.
+///
+/// The molecule graph remains the authority for this compact label.  A terminal,
+/// neutral, unisotopic oxygen with exactly one single-bond attachment is an OH
+/// group unless its source explicitly records zero hydrogens. Every authored
+/// hydrogen-display setting still takes priority.
+fn skeletal_hydroxyl_hydrogens(
+    atom: &AtomProjectionV1,
+    bonds: &[BondProjectionV1],
+    profile: &DepictionProfileV1,
+) -> u8 {
+    let eligible = profile.atom_label_mode() == AtomLabelModeV1::Skeletal
+        && atom.element() == Some("O")
+        && atom.formal_charge().unwrap_or_default() == 0
+        && atom.isotope().is_none()
+        && atom.explicit_hydrogens() != Some(0)
+        && atom.label_text().is_none()
+        && atom.show() != Some(VisibilityV1::Disabled)
+        && atom.hydrogens() != Some(VisibilityV1::Disabled);
+    if !eligible {
+        return 0;
+    }
+    let atom_id = atom.document_object_id();
+    let attachments = bonds
+        .iter()
+        .filter(|bond| {
+            bond.start().object_id() == Some(atom_id) || bond.end().object_id() == Some(atom_id)
+        })
+        .collect::<Vec<_>>();
+    if attachments.len() == 1 && attachments[0].order() == Some(BondOrder::Single) {
+        1
+    } else {
+        0
+    }
 }
 
 fn render_mark_kind(kind: AtomMarkKindV1) -> AtomMarkRenderKind {
@@ -551,7 +608,7 @@ pub(super) fn resolved_font(
                 .and_then(|standard| standard.font_size())
         })
         .map(|value| value.value())
-        .unwrap_or(12.0);
+        .unwrap_or(DEFAULT_ATOM_FONT_SIZE);
     let paint = local
         .and_then(|font| font.color())
         .or_else(|| {
@@ -577,7 +634,7 @@ pub(super) fn resolved_line_width(
         projection
             .drawing_standard()
             .and_then(|standard| standard.line_width())
-            .map_or(1.0, |value| value.value()),
+            .map_or(DEFAULT_BOND_STROKE, |value| value.value()),
     )
 }
 pub(super) fn resolved_line_paint(
@@ -610,7 +667,7 @@ pub(super) fn resolved_default_bond_lane_spacing(
         return positive(value.value());
     }
     let line_width = resolved_line_width(projection, profile)?;
-    positive(line_width.get() * BUILTIN_BOND_LANE_STROKE_FACTOR)
+    positive(line_width.get() * LANE_SPACING_IN_STROKES)
 }
 fn resolved_bond_lane_spacing(
     bond: &BondProjectionV1,
@@ -663,6 +720,7 @@ fn rgb_paint(value: &DocumentRgb24V1) -> RenderPaintV3 {
 fn paint(value: &str) -> RenderPaintV3 {
     RenderPaintV3::authored_rgb24(Rgb24::new(value).expect("validated profile RGB"))
 }
+
 pub(super) fn issue(
     code: DepictionIssueCodeV1,
     target: impl Into<String>,
@@ -670,3 +728,7 @@ pub(super) fn issue(
 ) -> DepictionIssueV1 {
     DepictionIssueV1::new(code, target, detail)
 }
+
+#[cfg(test)]
+#[path = "depiction_profile_resolution/tests.rs"]
+mod tests;

@@ -1,8 +1,9 @@
-//! `ferrum haworth` renders one bounded structural-SMILES Haworth SVG.
+//! `ferrum haworth` renders an isomeric carbohydrate SMILES as a Haworth SVG.
 
 use std::io::{Read, Write};
 use std::path::Path;
 
+use crate::sugar_projection::SugarProjectionStyleV1;
 use ferrum_domain::haworth::build_direct_haworth_from_text_smiles_v1;
 use ferrum_geometry::{MoleculePlacementV1, Point2};
 use ferrum_render::{
@@ -11,9 +12,8 @@ use ferrum_render::{
     render_direct_glycosidic_haworth_to_svg_v1,
 };
 
-use super::{VerbCliError, publish_or_write};
+use super::{VerbCliError, publish_or_write, sugar};
 
-const INPUT_LIMIT: usize = 4_096;
 const BOND_LENGTH: f64 = 40.0;
 
 pub(crate) fn run(
@@ -23,18 +23,24 @@ pub(crate) fn run(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> Result<(), VerbCliError> {
-    let smiles = if input == "-" {
-        read_standard_input(stdin)?
-    } else {
-        input.to_owned()
-    };
+    let smiles = sugar::read_smiles(input, stdin)?;
     let placement = MoleculePlacementV1::new(
         BOND_LENGTH,
         Point2::new(0.0, 0.0).expect("fixed Haworth anchor is finite"),
     )
     .expect("fixed Haworth placement is valid");
-    let prepared = build_direct_haworth_from_text_smiles_v1(&smiles, placement)
-        .map_err(|error| VerbCliError::HaworthInput(error.to_string()))?;
+    let prepared = match build_direct_haworth_from_text_smiles_v1(&smiles, placement) {
+        Ok(prepared) => prepared,
+        Err(_) => {
+            return sugar::run_smiles(
+                &smiles,
+                SugarProjectionStyleV1::Haworth,
+                output,
+                stdout,
+                stderr,
+            );
+        }
+    };
     let request = DirectGlycosidicHaworthRenderRequestV1::new(
         RenderProvenance::new(
             RenderRevision::new(0).expect("zero is a valid detached revision"),
@@ -53,31 +59,6 @@ pub(crate) fn run(
     )
     .map_err(|error| VerbCliError::HaworthRender(error.to_string()))?;
     publish_or_write(output, svg.into_string().into_bytes(), None, stdout, stderr)
-}
-
-fn read_standard_input(stdin: &mut dyn Read) -> Result<String, VerbCliError> {
-    let mut bytes = Vec::new();
-    stdin
-        .take(
-            u64::try_from(INPUT_LIMIT)
-                .expect("input bound fits u64")
-                .saturating_add(1),
-        )
-        .read_to_end(&mut bytes)
-        .map_err(|source| VerbCliError::Input {
-            input: "standard input".to_owned(),
-            source,
-        })?;
-    if bytes.len() > INPUT_LIMIT {
-        return Err(VerbCliError::InputTooLarge {
-            input: "standard input".to_owned(),
-            limit: INPUT_LIMIT,
-        });
-    }
-    String::from_utf8(bytes).map_err(|source| VerbCliError::InvalidUtf8 {
-        input: "standard input".to_owned(),
-        source,
-    })
 }
 
 #[cfg(test)]
@@ -123,7 +104,7 @@ mod tests {
     }
 
     #[test]
-    fn invalid_structural_smiles_is_a_typed_input_error() {
+    fn nonlegacy_input_requires_the_native_graph_engine() {
         let error = run(
             "C=O",
             None,
@@ -131,7 +112,7 @@ mod tests {
             &mut Vec::new(),
             &mut Vec::new(),
         )
-        .expect_err("unsupported syntax refuses");
-        assert!(matches!(error, super::VerbCliError::HaworthInput(_)));
+        .expect_err("nonlegacy input needs graph decoding");
+        assert!(matches!(error, super::VerbCliError::ChemistryUnavailable));
     }
 }

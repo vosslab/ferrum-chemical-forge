@@ -230,6 +230,124 @@ fn stereo_cdml_round_trip_v2_uses_one_generic_molecule_transition() {
 }
 
 #[test]
+fn sulfoxide_lone_pair_stereo_round_trips_through_cdml() {
+    let molecule = MoleculeInsertionV1::new(
+        vec![
+            MoleculeInsertionAtomV1::new(
+                "S",
+                Point3V1::new(100.0, 100.0, 0.0).expect("finite sulfur center"),
+                None,
+                None,
+                None,
+            )
+            .expect("valid sulfur"),
+            MoleculeInsertionAtomV1::new(
+                "O",
+                Point3V1::new(100.0, 40.0, 0.0).expect("finite oxygen position"),
+                None,
+                None,
+                None,
+            )
+            .expect("valid oxygen"),
+            MoleculeInsertionAtomV1::new(
+                "C",
+                Point3V1::new(45.0, 150.0, 0.0).expect("finite carbon position"),
+                None,
+                None,
+                None,
+            )
+            .expect("valid carbon"),
+            MoleculeInsertionAtomV1::new(
+                "N",
+                Point3V1::new(155.0, 150.0, 0.0).expect("finite nitrogen position"),
+                None,
+                None,
+                None,
+            )
+            .expect("valid nitrogen"),
+        ],
+        vec![
+            MoleculeInsertionBondV1::new(0, 1, DocumentBondOrderV1::Double),
+            MoleculeInsertionBondV1::new(0, 2, DocumentBondOrderV1::Single),
+            MoleculeInsertionBondV1::new(0, 3, DocumentBondOrderV1::Single),
+        ],
+    )
+    .expect("valid neutral sulfoxide topology");
+    let semantics = DocumentStereoSemanticReportV1::new(
+        vec![
+            DocumentTetrahedralStereoV1::new(
+                0,
+                [
+                    DocumentStereoLigandV1::Atom(1),
+                    DocumentStereoLigandV1::Atom(2),
+                    DocumentStereoLigandV1::Atom(3),
+                    DocumentStereoLigandV1::LonePair,
+                ],
+                DocumentTetrahedralParityV1::Clockwise,
+            )
+            .expect("sulfoxide descriptor has four distinct ligands"),
+        ],
+        Vec::new(),
+    );
+    let request = MoleculeInsertionRequestV1::with_stereo_semantics(molecule, semantics.clone())
+        .expect("neutral sulfoxide lone-pair semantics are admitted");
+    let mut session = DocumentSession::load(SOURCE).expect("source loads");
+    session
+        .apply_document_operation_v1(
+            0,
+            SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(request)),
+        )
+        .expect("sulfoxide insertion commits");
+    let saved = session.snapshot().expect("saved snapshot");
+    assert!(saved.cdml().contains("ligands=\"1,2,3,LP\""));
+    let reopened = DocumentSession::load(saved.cdml()).expect("sulfoxide CDML reopens");
+    let observation = reopened.observe(0).expect("reopened session observes");
+    let molecule_id = observation.projection().molecules()[0].document_object_id();
+    let typed = TypedDocument::parse(saved.cdml()).expect("saved CDML types");
+    assert_eq!(
+        typed
+            .molecule_stereo_semantics_v1(molecule_id)
+            .expect("stereo semantics decode"),
+        Some(semantics)
+    );
+}
+
+#[test]
+fn lone_pair_stereo_refuses_non_sulfoxide_centers() {
+    let molecule = MoleculeInsertionV1::new(
+        vec![
+            atom("C", 0.0),
+            atom("O", 20.0),
+            atom("N", 40.0),
+            atom("F", 60.0),
+        ],
+        vec![
+            MoleculeInsertionBondV1::new(0, 1, DocumentBondOrderV1::Single),
+            MoleculeInsertionBondV1::new(0, 2, DocumentBondOrderV1::Single),
+            MoleculeInsertionBondV1::new(0, 3, DocumentBondOrderV1::Single),
+        ],
+    )
+    .expect("valid graph");
+    let semantics = DocumentStereoSemanticReportV1::new(
+        vec![
+            DocumentTetrahedralStereoV1::new(
+                0,
+                [
+                    DocumentStereoLigandV1::Atom(1),
+                    DocumentStereoLigandV1::Atom(2),
+                    DocumentStereoLigandV1::Atom(3),
+                    DocumentStereoLigandV1::LonePair,
+                ],
+                DocumentTetrahedralParityV1::Clockwise,
+            )
+            .expect("local ligand shape is valid"),
+        ],
+        Vec::new(),
+    );
+    assert!(MoleculeInsertionRequestV1::with_stereo_semantics(molecule, semantics).is_err());
+}
+
+#[test]
 fn generic_stereo_request_refuses_a_self_ligand_before_session_mutation() {
     let molecule = MoleculeInsertionV1::new(
         vec![

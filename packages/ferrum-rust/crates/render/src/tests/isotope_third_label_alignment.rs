@@ -116,6 +116,28 @@ fn isotope_is_first_superscript_and_structural_element_remains_issued_core_run()
 }
 
 #[test]
+fn mass_number_clears_a_left_facing_hydroxyl() {
+    let metrics = metrics();
+    let oxygen = AtomLabelFacts::new("O", Some(18), 0, 1).expect("oxygen-18");
+    let layout = metrics
+        .layout_atom_label(&oxygen, &font())
+        .unwrap()
+        .place_decorations_around_attachment_corridors(
+            &[],
+            size(0.5),
+            font().size(),
+            &metrics,
+            Some(crate::glyph_metrics::HydrogenLabelSide::Left),
+        )
+        .expect("HO with the mass above H");
+    let [isotope, hydrogen] = layout.non_core_run_ink_bounds() else {
+        panic!("expected mass number and H");
+    };
+    assert!(hydrogen.max_x() < 0.0);
+    assert!(isotope.max_y() < hydrogen.min_y());
+}
+
+#[test]
 fn third_label_conflict_discards_only_candidate_bond_and_strict_near_miss_renders() {
     let crossing = BondRenderTarget::new(
         context(0x44, RecordKind::Bond, "crossing", 2),

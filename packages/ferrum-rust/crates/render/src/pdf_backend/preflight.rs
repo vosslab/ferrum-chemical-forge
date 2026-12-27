@@ -29,6 +29,20 @@ pub(super) fn measure_document_plan_complexity_v1(
         .map_err(|error| PdfRenderError::Font(error.to_string()))?;
     let mut counter = PdfComplexityCounterV1::new(budget);
 
+    if let Some(underlay) = plan.underlay() {
+        for operation in underlay.operations() {
+            counter.add(PdfComplexityResourceV1::PlanItems, 1)?;
+            match operation {
+                DocumentVectorOpV1::Path { commands, .. } => {
+                    counter.add(PdfComplexityResourceV1::DrawPathCommands, commands.len())?
+                }
+                DocumentVectorOpV1::Ellipse { .. } => {
+                    counter.add(PdfComplexityResourceV1::DrawPathCommands, 6)?
+                }
+            }
+        }
+    }
+
     for outcome in plan.outcomes() {
         counter.add(PdfComplexityResourceV1::PlanItems, 1)?;
         match outcome {

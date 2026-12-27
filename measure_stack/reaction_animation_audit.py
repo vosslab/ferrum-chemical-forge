@@ -270,7 +270,9 @@ def _transition_expectations(frame: dict[str, object]) -> tuple[measure_stack.an
 		# Breaks and formations intentionally open a center gap. Bond-order
 		# changes preserve their chemical connection while lanes rearrange, so
 		# their center must remain inked and retain ordinary static topology.
-		state = measure_stack.animation.transition_state(from_order, to_order)
+		state = measure_stack.animation.transition_state(
+			from_order, to_order, transition["progress"],
+		)
 		result[bond_id] = measure_stack.animation.TransitionExpectation(bond_id, state)
 	return tuple(result.values())
 

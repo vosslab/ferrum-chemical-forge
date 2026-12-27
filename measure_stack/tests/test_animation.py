@@ -19,11 +19,19 @@ def _scene(state: str) -> measure_stack.contracts.SceneLayers:
 	shape = (100, 180)
 	left = numpy.zeros(shape, dtype=bool)
 	right = numpy.zeros(shape, dtype=bool)
-	left[40:60, 15:27] = True
-	right[40:60, 153:165] = True
+	left[30:70, 15:27] = True
+	right[30:70, 153:165] = True
 	footprint = numpy.zeros(shape, dtype=bool)
-	if state == "full":
+	if state in {"full", "single"}:
 		footprint[48:52, 30:150] = True
+	if state == "pair":
+		footprint[46:50, 30:150] = True
+		footprint[52:56, 30:150] = True
+	if state == "triple_split":
+		footprint[42:46, 30:150] = True
+		footprint[58:62, 30:150] = True
+		footprint[48:52, 30:80] = True
+		footprint[48:52, 100:150] = True
 	if state == "split":
 		footprint[48:52, 30:80] = True
 		footprint[48:52, 100:150] = True
@@ -126,7 +134,7 @@ def test_order_change_expectations_remain_connected() -> None:
 		for item in measure_stack.reaction_animation_audit._transition_expectations(frame)
 	}
 	assert list(states.values()).count("split") == 1
-	assert list(states.values()).count("order_1_2") == 1
+	assert list(states.values()).count("order_1_2_single") == 1
 	assert list(states.values()).count("order_2_3") == 1
 
 
@@ -149,10 +157,81 @@ def test_endpoint_transitions_keep_static_bonds_out_of_partial_expectations() ->
 def test_order_change_rejects_a_center_split() -> None:
 	"""A 1<->2 transition remains connected even while its lanes separate."""
 	connected = measure_stack.animation.measure_animation_frame(
-		_scene("full"), (measure_stack.animation.TransitionExpectation("co", "order_1_2"),),
+		_scene("full"), (measure_stack.animation.TransitionExpectation("co", "order_1_2_single"),),
 	)
 	assert connected["violations"] == []
 	disconnected = measure_stack.animation.measure_animation_frame(
-		_scene("split"), (measure_stack.animation.TransitionExpectation("co", "order_1_2"),),
+		_scene("split"), (measure_stack.animation.TransitionExpectation("co", "order_1_2_single"),),
 	)
-	assert "co: 1<->2 transition lacks one or two connected lanes" in disconnected["violations"]
+	assert "co: 1<->2 transition requires one connected centered lane" in disconnected["violations"]
+
+
+# ============================================
+@pytest.mark.parametrize(("from_order", "to_order", "progress", "expected"), [
+	(1, 2, 0.5, "order_1_2_single"),
+	(1, 2, 0.5001, "order_1_2_pair"),
+	(2, 1, 0.5, "order_1_2_single"),
+	(2, 1, 0.4999, "order_1_2_pair"),
+	(1, 3, 5.0 / 7.0, "order_1_3_single"),
+	(1, 3, 0.72, "order_1_3_triple"),
+	(3, 1, 2.0 / 7.0, "order_1_3_single"),
+	(3, 1, 0.27, "order_1_3_triple"),
+])
+def test_compact_lane_declaration_uses_direction_and_inclusive_threshold(
+		from_order: int, to_order: int, progress: float, expected: str,
+		) -> None:
+	"""The public state declares Ferrum's forward and reverse lane topology."""
+	assert measure_stack.animation.transition_state(from_order, to_order, progress) == expected
+
+
+# ============================================
+@pytest.mark.parametrize(("scene_state", "expectation_state"), [
+	("single", "order_1_2_single"),
+	("pair", "order_1_2_pair"),
+	("single", "order_1_3_single"),
+	("triple_split", "order_1_3_triple"),
+	("triple_split", "order_2_3"),
+])
+def test_declared_order_topologies_accept_only_their_final_ink(
+		scene_state: str, expectation_state: str,
+		) -> None:
+	"""Every accepted lane declaration has the exact connected pixel topology."""
+	report = measure_stack.animation.measure_animation_frame(
+		_scene(scene_state), (measure_stack.animation.TransitionExpectation("co", expectation_state),),
+	)
+	assert report["violations"] == []
+
+
+# ============================================
+@pytest.mark.parametrize(("scene_state", "expectation_state", "message"), [
+	("pair", "order_1_2_single", "co: 1<->2 transition requires one connected centered lane"),
+	("single", "order_1_2_pair", "co: 1<->2 transition requires two separated connected lanes"),
+	("triple_split", "order_1_3_single", "co: 1<->3 transition requires one connected centered lane"),
+	("pair", "order_1_3_triple", "co: 1<->3 transition requires two outer lanes and split center lane"),
+	("pair", "order_2_3", "co: triple-order transition lacks two outer lanes and split center lane"),
+])
+def test_declared_order_topologies_reject_missing_or_incorrect_lanes(
+		scene_state: str, expectation_state: str, message: str,
+		) -> None:
+	"""A broad dark band, omitted lane, or wrong split cannot satisfy a declaration."""
+	report = measure_stack.animation.measure_animation_frame(
+		_scene(scene_state), (measure_stack.animation.TransitionExpectation("co", expectation_state),),
+	)
+	assert message in report["violations"]
+
+
+# ============================================
+def test_parallel_transition_keeps_strict_label_clearance() -> None:
+	"""Separating lanes never waives the endpoint clearance rule."""
+	scene = _scene("pair")
+	footprint = scene.bonds[0].footprint_mask.copy()
+	footprint[:, 27:30] = footprint[:, 30:33]
+	altered = dataclasses.replace(
+		scene,
+		composite=scene.atoms["left"].full_label_mask | scene.atoms["right"].full_label_mask | footprint,
+		bonds=(dataclasses.replace(scene.bonds[0], footprint_mask=footprint),),
+	)
+	report = measure_stack.animation.measure_animation_frame(
+		altered, (measure_stack.animation.TransitionExpectation("co", "order_1_2_pair"),),
+	)
+	assert "co: parallel transition lane overlaps or touches target label" in report["violations"]

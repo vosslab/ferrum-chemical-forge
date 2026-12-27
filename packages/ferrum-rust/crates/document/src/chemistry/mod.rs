@@ -19,6 +19,7 @@ mod interchange_record_insertion_v1;
 mod molblock_molecule_insertion_v1;
 mod molblock_source_v1;
 mod molecule_coordinate_generation_v1;
+mod native_depiction_cleanup_v1;
 mod peptide_structure_plan_document_adapter_v1;
 mod sdf_source_v1;
 mod smiles_molecule_insertion_v1;
@@ -57,6 +58,7 @@ pub use document_molecule_export::{
     DocumentMoleculeExportFormat, DocumentMoleculeExportRequest, PreparedDocumentMoleculeExport,
     export_prepared_document_molecule, prepare_document_molecule_export,
 };
+pub(crate) use document_molecule_graph_v1::document_molecule_coordinate_stereo_graph_v1;
 pub use document_molecule_graph_v1::{
     DocumentMoleculeGraphError, DocumentMoleculeGraphV1, document_molecule_coordinate_graph_v1,
     document_molecule_graph_v1,
@@ -75,13 +77,16 @@ pub use document_molecules_sdf_v2::{
     export_prepared_document_molecules_sdf_v2, prepare_document_molecules_sdf_from_source_ids_v2,
     prepare_document_molecules_sdf_v2,
 };
-pub(crate) use document_stereo_semantics_v1::canonicalize_stereo_reports_for_molecule;
 pub use document_stereo_semantics_v1::{
     DocumentDirectedBondDepictionV1, DocumentDoubleBondCarrierMarkDepictionV1,
     DocumentDoubleBondCarrierMarkV1, DocumentDoubleBondConfigurationV1, DocumentDoubleBondStereoV1,
     DocumentStereoDepictionReportV1, DocumentStereoLigandV1, DocumentStereoSemanticReportV1,
     DocumentStereoSemanticsErrorV1, DocumentTetrahedralParityV1, DocumentTetrahedralStereoV1,
     PreparedDocumentMoleculeV2,
+};
+pub(crate) use document_stereo_semantics_v1::{
+    canonical_tetrahedral_stereo_v1, canonicalize_stereo_reports_for_molecule,
+    reorient_tetrahedral_parity_v1,
 };
 pub use inchi_molecule_insertion_v1::{
     InchiMoleculePreparationErrorV2, prepare_inchi_molecule_for_document_v2,

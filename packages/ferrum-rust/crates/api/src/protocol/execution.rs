@@ -15,10 +15,7 @@ use ferrum_document::{
     load_document_utf8_bytes_with_budget, local_cdml_ingress_format_v1, rewrite_cdml,
     validate_cdml, verify_cdml_rewrite,
 };
-use ferrum_document::{
-    DocumentNativeArtifactErrorV1, DocumentNativeArtifactProfileV1,
-    prepare_document_native_artifact_v1,
-};
+use ferrum_document::{DocumentNativeArtifactErrorV1, DocumentNativeArtifactProfileV1};
 use ferrum_domain::{CatalogFamilyV1, catalog_manifest_v1, search_catalog_v1};
 use serde::Deserialize;
 
@@ -303,7 +300,7 @@ fn execute_admitted_operation<R: ChemistryRuntimeV1>(
             })
         }
         OperationProtocolOperationV1::RenderArtifact(request) => {
-            execute_render_artifact(&request.document, request.format)
+            execute_render_artifact(&request.document, request.format, request.presentation.as_ref())
         }
         OperationProtocolOperationV1::ChemistryConvert(request) => {
             execute_chemistry_convert(request, runtime)

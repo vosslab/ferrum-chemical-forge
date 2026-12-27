@@ -10,14 +10,25 @@ use ferrum_core::Molecule;
 use ferrum_geometry::{GeometryError, MoleculePlacementV1, Point2, place_molecule_depiction_v1};
 use thiserror::Error;
 
-use super::document_molecule_graph_v1::{DocumentMoleculeGraphError, document_molecule_graph_v1};
+use super::document_molecule_graph_v1::{
+    DocumentMoleculeGraphError, document_molecule_graph_v1, document_molecule_regeneration_graph_v1,
+};
 
-/// Regenerate one molecule while preserving its current on-page centroid and scale.
+/// Native documents use 40 scene points as the ordinary heavy-atom bond length.
+const NATIVE_BOND_LENGTH: f64 = 40.0;
+/// Smaller source geometry cannot leave room for ordinary atom labels.
+const MINIMUM_RETAINED_BOND_LENGTH: f64 = NATIVE_BOND_LENGTH / 2.0;
+/// Keep regenerated atom centers away from the page edge by half a native bond.
+const PAGE_EDGE_MARGIN: f64 = NATIVE_BOND_LENGTH / 2.0;
+
+/// Regenerate one molecule while retaining usable on-page placement.
 ///
 /// The chemistry engine receives no existing coordinates. Ferrum derives placement
 /// only after generation: the destination centroid is the mean of the current atom
-/// positions, and a bonded molecule retains its current mean bond length. A
-/// bondless molecule is translated without scaling.
+/// positions, and a bonded molecule retains its current mean bond length when it
+/// can support labels. Tiny or off-page imports instead use the native document
+/// scale and the resolved page center. Authored stereobond depiction remains on
+/// the source bonds because this operation updates positions only.
 pub fn build_molecule_coordinate_update_v1<E: ChemEngine + ?Sized>(
     engine: &E,
     observation: &SessionDocumentObservationV1,
@@ -29,14 +40,16 @@ pub fn build_molecule_coordinate_update_v1<E: ChemEngine + ?Sized>(
             object_id: molecule_id.as_str().to_owned(),
         }
     })?;
-    let (graph, current_points, edges, z_values) = coordinate_graph(&molecule)?;
+    let (graph, current_points, edges, z_values) = regeneration_coordinate_graph(&molecule)?;
     let generated = engine.generate_2d_coordinates(&graph)?;
     let generated_points = generated
         .points()
         .iter()
         .map(|point| Point2::new(point.x(), point.y()))
         .collect::<Result<Vec<_>, _>>()?;
-    let placement = retained_placement(&current_points, &edges)?;
+    let page = observation.projection().paper_layout().page();
+    let placement = retained_placement(&current_points, &edges, page)?;
+    let placement = fit_placement_to_page(&generated_points, &edges, placement, page)?;
     let placed = place_molecule_depiction_v1(&generated_points, &edges, placement)?;
     let positions = placed
         .into_iter()
@@ -57,7 +70,25 @@ pub(crate) type CoordinateGraphFacts = (MolGraph, Vec<Point2>, Vec<(usize, usize
 pub(crate) fn coordinate_graph(
     molecule: &Molecule,
 ) -> Result<CoordinateGraphFacts, MoleculeCoordinateBuildError> {
-    let (graph, edges) = document_molecule_graph_v1(molecule)
+    coordinate_graph_from_lowering(molecule, document_molecule_graph_v1)
+}
+
+fn regeneration_coordinate_graph(
+    molecule: &Molecule,
+) -> Result<CoordinateGraphFacts, MoleculeCoordinateBuildError> {
+    coordinate_graph_from_lowering(molecule, document_molecule_regeneration_graph_v1)
+}
+
+fn coordinate_graph_from_lowering(
+    molecule: &Molecule,
+    lower: fn(
+        &Molecule,
+    ) -> Result<
+        super::document_molecule_graph_v1::DocumentMoleculeGraphV1,
+        DocumentMoleculeGraphError,
+    >,
+) -> Result<CoordinateGraphFacts, MoleculeCoordinateBuildError> {
+    let (graph, edges) = lower(molecule)
         .map_err(MoleculeCoordinateBuildError::from)?
         .into_parts();
     let current_points = molecule
@@ -76,13 +107,14 @@ pub(crate) fn coordinate_graph(
 fn retained_placement(
     points: &[Point2],
     edges: &[(usize, usize)],
+    page: ferrum_document_projection::PaperPageV1,
 ) -> Result<MoleculePlacementV1, MoleculeCoordinateBuildError> {
     let count = points.len() as f64;
     let anchor = Point2::new(
         points.iter().map(|point| point.x()).sum::<f64>() / count,
         points.iter().map(|point| point.y()).sum::<f64>() / count,
     )?;
-    let bond_length = if edges.is_empty() {
+    let retained_bond_length = if edges.is_empty() {
         // The placement algorithm deliberately ignores scale for a bondless graph.
         1.0
     } else {
@@ -104,7 +136,82 @@ fn retained_placement(
         }
         total
     };
+    let bond_length = if retained_bond_length < MINIMUM_RETAINED_BOND_LENGTH {
+        NATIVE_BOND_LENGTH
+    } else {
+        retained_bond_length
+    };
+    let anchor = if page_contains(page, anchor) {
+        anchor
+    } else {
+        Point2::new(
+            (page.scene_left() + page.scene_right()) / 2.0,
+            (page.scene_top() + page.scene_bottom()) / 2.0,
+        )?
+    };
     MoleculePlacementV1::new(bond_length, anchor).map_err(Into::into)
+}
+
+fn page_contains(page: ferrum_document_projection::PaperPageV1, point: Point2) -> bool {
+    point.x() >= page.scene_left()
+        && point.x() <= page.scene_right()
+        && point.y() >= page.scene_top()
+        && point.y() <= page.scene_bottom()
+}
+
+fn fit_placement_to_page(
+    generated_points: &[Point2],
+    edges: &[(usize, usize)],
+    placement: MoleculePlacementV1,
+    page: ferrum_document_projection::PaperPageV1,
+) -> Result<MoleculePlacementV1, MoleculeCoordinateBuildError> {
+    let placed = place_molecule_depiction_v1(generated_points, edges, placement)?;
+    let (minimum_x, maximum_x, minimum_y, maximum_y) = bounds(&placed)?;
+    let width = maximum_x - minimum_x;
+    let height = maximum_y - minimum_y;
+    let available_width = page.scene_right() - page.scene_left() - 2.0 * PAGE_EDGE_MARGIN;
+    let available_height = page.scene_bottom() - page.scene_top() - 2.0 * PAGE_EDGE_MARGIN;
+    let scale = fit_factor(width, height, available_width, available_height);
+    if scale >= 1.0 {
+        return Ok(placement);
+    }
+    MoleculePlacementV1::new(
+        placement.bond_length() * scale,
+        Point2::new(
+            (page.scene_left() + page.scene_right()) / 2.0,
+            (page.scene_top() + page.scene_bottom()) / 2.0,
+        )?,
+    )
+    .map_err(Into::into)
+}
+
+fn bounds(points: &[Point2]) -> Result<(f64, f64, f64, f64), GeometryError> {
+    let first = *points.first().ok_or(GeometryError::EmptyCoordinateSet)?;
+    Ok(points.iter().skip(1).fold(
+        (first.x(), first.x(), first.y(), first.y()),
+        |(minimum_x, maximum_x, minimum_y, maximum_y), point| {
+            (
+                minimum_x.min(point.x()),
+                maximum_x.max(point.x()),
+                minimum_y.min(point.y()),
+                maximum_y.max(point.y()),
+            )
+        },
+    ))
+}
+
+fn fit_factor(width: f64, height: f64, available_width: f64, available_height: f64) -> f64 {
+    let horizontal = if width > 0.0 {
+        available_width / width
+    } else {
+        1.0
+    };
+    let vertical = if height > 0.0 {
+        available_height / height
+    } else {
+        1.0
+    };
+    horizontal.min(vertical).min(1.0)
 }
 
 /// Failure while preparing a complete existing-molecule coordinate update.
@@ -203,6 +310,9 @@ pub enum MoleculeCoordinateBuildError {
     /// Exact owned graph conversion storage could not be allocated.
     #[error("coordinate-generation graph could not reserve owned storage")]
     ResourceAllocation,
+    /// Admitted CDML stereo facts could not be reconstructed into a graph.
+    #[error("admitted CDML stereo facts do not fit the molecule graph")]
+    InvalidStereoFacts,
 }
 
 #[cfg(test)]
@@ -245,6 +355,7 @@ impl From<DocumentMoleculeGraphError> for MoleculeCoordinateBuildError {
             }
             DocumentMoleculeGraphError::Graph(source) => Self::Graph(source),
             DocumentMoleculeGraphError::ResourceAllocation => Self::ResourceAllocation,
+            DocumentMoleculeGraphError::InvalidStereoFacts => Self::InvalidStereoFacts,
         }
     }
 }

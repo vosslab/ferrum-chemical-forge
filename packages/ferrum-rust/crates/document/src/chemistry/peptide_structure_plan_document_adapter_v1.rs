@@ -191,7 +191,9 @@ fn tetrahedral_semantics(
             .collect::<Vec<_>>();
         ligands.sort_by_key(|ligand| match ligand {
             DocumentStereoLigandV1::Atom(index) => *index,
-            DocumentStereoLigandV1::ExplicitHydrogen => usize::MAX,
+            DocumentStereoLigandV1::ExplicitHydrogen | DocumentStereoLigandV1::LonePair => {
+                usize::MAX
+            }
         });
         if graph.atoms()[center].explicit_hydrogens() == Some(1) {
             ligands.push(DocumentStereoLigandV1::ExplicitHydrogen);

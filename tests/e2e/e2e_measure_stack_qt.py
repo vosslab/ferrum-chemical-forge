@@ -55,7 +55,12 @@ import e2e_atom_label_bond_alignment as alignment
 import ferrum_qt.canvas.molecule_label_font
 from measure_stack.contracts import CaptureProfile, load_raster_manifest_v2
 from measure_stack.diagnostics import write_diagnostics
-from measure_stack.measure import MeasurementPolicy, measure_scene, violations
+from measure_stack.measure import (
+	MeasurementPolicy,
+	measure_scene,
+	static_bond_proportion_violations,
+	violations,
+)
 from measure_stack.qt_scene_capture import capture_scene
 
 
@@ -177,6 +182,10 @@ def _failure_category(message: str) -> str:
 		"scene is visibly under-framed": "under_framed_scene",
 		"declared bond endpoint misses its target-label neighborhood": "missing_endpoint_connection",
 		"declared molecule has orphaned atom cores": "orphaned_atom_core",
+		"static bond gap is too tight": "static_bond_gap_tight",
+		"static bond gap is too wide": "static_bond_gap_wide",
+		"horizontal alpha width is too thin": "regular_horizontal_width_thin",
+		"horizontal alpha width is too wide": "regular_horizontal_width_wide",
 	}.get(detail, detail.replace(" ", "_"))
 
 
@@ -272,6 +281,7 @@ def _measure_renderable_case(case: dict[str, object], capture_profile: CapturePr
 		scene_layers = load_raster_manifest_v2(manifest)
 		report = measure_scene(scene_layers)
 		report["violations"] = violations(report, MeasurementPolicy())
+		report["violations"].extend(static_bond_proportion_violations(scene_layers, report))
 		write_diagnostics(
 			scene_layers, report, output_root / case["name"] / "measurement",
 		)

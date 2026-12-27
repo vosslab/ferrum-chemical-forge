@@ -4,6 +4,7 @@
 
 #include <RDGeneral/RDConfig.h>
 #include <GraphMol/Conformer.h>
+#include <GraphMol/Chirality.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
 #include <GraphMol/ROMol.h>
 
@@ -170,6 +171,11 @@ bool import_records(
 			failure->detail = "three-dimensional SDF coordinates are not representable by Point2";
 			return false;
 		}
+		// RDKit parses the V2000 wedge/hash columns into tetrahedral atom
+		// configuration. Regenerate the two-dimensional bond directions from
+		// that configuration before FCM1 serialization so CDML can retain both
+		// the semantic record and a visible wedge or hash depiction.
+		RDKit::Chirality::wedgeMolBonds(*molecule, &conformer);
 		ImportedRecord record;
 		if (!extract_record_text(
 				supplier.getItemText(index), &record.title, &record.properties,

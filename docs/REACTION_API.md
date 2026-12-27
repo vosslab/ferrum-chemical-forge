@@ -105,7 +105,11 @@ motion. `intensity` is finite from 0 through 1. The default commit is the transi
 motions, or an earlier `commit_ms`. A non-instant chemical transition needs a commit strictly
 inside its interval.
 
-An energetic break builds tension, splits the rendered stroke at its center, recoils bounded fragments, and settles. Formation approaches, grows inward from both clipped ends, connects, and settles. Bond-order changes preserve shared lanes and change only the lanes that differ. Ferrum keeps chemistry discrete even when the drawn stroke is partial.
+An energetic break builds tension, splits the rendered stroke at its center, recoils bounded
+fragments, and settles. Formation approaches, grows inward from both clipped ends, connects,
+and settles. During a change between a single and a multiple bond, one centered stroke
+remains until the parallel lanes can leave a full stroke width of background between them.
+Double-to-triple changes grow or retract the center lane. Chemistry stays discrete throughout.
 
 ## Chemical profile, arrows, and highlights
 
@@ -116,6 +120,19 @@ Explicit edits keep total formal charge and persistent atom identity. A proton t
 Electron arrows use the moving atom or bond anchors and must account for a step's explicit chemistry. Named electron-pair marks cannot be spent twice. Transient arrows without chemistry still require valid donor capacity. Highlights and arrows appear only while their targets are meaningful in the sampled state.
 
 ## Strict bond-glyph alignment
+
+During preparation, Ferrum chooses one side for each attached hydrogen group across
+all playback samples. It combines the allowed side pairs and spacing costs by stable
+atom ID, so two moving groups can resolve a conflict together. If no single assignment
+works throughout playback, preparation reports a rendering error. Change the positions
+or waypoints to make space. No placement settings are required in the animation JSON.
+
+For direct Rust scene rendering, call `ferrum_render::ReactionHydrogenLayout::default()`,
+call `observe(&scene)` on each sample, then call `solve()` once. Copy the resulting
+side for each ID to `ReactionSceneAtom::hydrogen_side` before rendering. A side supplied
+at observation time constrains that ID across the sequence. The single-scene helper
+`reaction_hydrogen_sides` reports the selected side first and tests alternatives with
+the other groups held still.
 
 Every visible bond terminal comes from Ferrum's native glyph-clipping calculation. A partial
 breaking or forming stroke may open only at its center. Its terminal remains clipped to the same
@@ -131,6 +148,11 @@ segments, incomplete stroke coverage, hydrogen baseline drift, and a full-label 
 existing static thresholds remain in force for every completed bond.
 
 Atkinson Hyperlegible Next Regular provides molecule labels as bundled outlines. A viewer does not need that font installed.
+
+The default stroke is 1/12 of the atom font size. The ordinary face-on gap is 0.10 em.
+For example, at 640 by 320 the 20 px font gives a 1.67 px stroke and a nominal 2 px
+gap. Both double at 1280 by 640. Measured gaps vary with the outline, angle, decorations
+and raster sampling. See [the measurement guide](GLYPH_BOND_MEASUREMENT.md).
 
 ## Timing, output, and limits
 

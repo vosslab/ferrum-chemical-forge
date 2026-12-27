@@ -13,7 +13,12 @@ import pathlib
 # Local modules
 from measure_stack.contracts import load_raster_manifest_v2
 from measure_stack.diagnostics import write_diagnostics
-from measure_stack.measure import MeasurementPolicy, measure_scene, violations
+from measure_stack.measure import (
+    MeasurementPolicy,
+    measure_scene,
+    static_bond_proportion_violations,
+    violations,
+)
 
 
 SUMMARY_SCHEMA = "ferrum-measure-stack-run-summary-v2"
@@ -39,6 +44,10 @@ def _category(violation: str) -> str:
         return "orphaned_atom_core"
     if "cropped" in violation:
         return "cropped_scene"
+    if "static bond gap" in violation:
+        return "static_bond_gap"
+    if "horizontal alpha width" in violation:
+        return "regular_horizontal_width"
     return "other"
 
 
@@ -54,6 +63,8 @@ def measure_manifest_tree(manifest_root: pathlib.Path) -> dict[str, object]:
         scene = load_raster_manifest_v2(manifest_path)
         report = measure_scene(scene)
         case_violations = violations(report, MeasurementPolicy())
+        if scene.capture_profile and scene.capture_profile.profile_id == "rust_final_ink_8x_400_square_v1":
+            case_violations.extend(static_bond_proportion_violations(scene, report))
         report["violations"] = case_violations
         measurement_directory = manifest_path.parent / "measurement"
         write_diagnostics(scene, report, measurement_directory)

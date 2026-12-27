@@ -31,7 +31,16 @@ const BUILTIN_DIRECT_GLYCOSIDIC_HAWORTH_WEDGE_WIDTH: f64 = 5.0;
 /// manufacturing a variant with system fonts, semantic paint, or device defaults.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DepictionProfileV1 {
-    private: (),
+    atom_label_mode: AtomLabelModeV1,
+}
+
+/// Carbon-label treatment selected for a document depiction.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AtomLabelModeV1 {
+    /// Render every authored visible atom label.
+    Authored,
+    /// Render eligible carbon atoms as unlabeled skeletal vertices.
+    Skeletal,
 }
 
 /// Closed direct-Haworth paint facts resolved from one accepted projection.
@@ -134,7 +143,22 @@ impl DepictionProfileV1 {
     /// Return the sole Ferrum V1 product profile.
     #[must_use]
     pub const fn ferrum_default() -> Self {
-        Self { private: () }
+        Self {
+            atom_label_mode: AtomLabelModeV1::Authored,
+        }
+    }
+
+    /// Return a profile that suppresses eligible plain carbon labels.
+    #[must_use]
+    pub const fn with_skeletal_carbons(mut self) -> Self {
+        self.atom_label_mode = AtomLabelModeV1::Skeletal;
+        self
+    }
+
+    /// Return the selected atom-label treatment.
+    #[must_use]
+    pub const fn atom_label_mode(self) -> AtomLabelModeV1 {
+        self.atom_label_mode
     }
 
     /// Return the immutable provenance identifier recorded in every resolution.
@@ -355,7 +379,13 @@ fn render_with_verified_molecule_label_metrics(
         let mut atoms = Vec::new();
         let mut endpoint_targets = std::collections::HashMap::new();
         for atom in molecule.atoms() {
-            match resolve_atom(atom, owner_molecule_object_id, projection, profile) {
+            match resolve_atom(
+                atom,
+                owner_molecule_object_id,
+                molecule,
+                projection,
+                profile,
+            ) {
                 Ok((target, record_id)) => {
                     endpoint_targets.insert(atom.document_object_id().clone(), record_id);
                     atoms.push(target);

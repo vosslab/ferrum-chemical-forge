@@ -14,7 +14,7 @@ alignment for every future structure an author may supply.
 | C02 | Structure changes use complete persistent identity correspondence or an explicit map. | Admission rejects ambiguous, incomplete, duplicate, and incompatible mappings. |
 | C03 | Ferrum choreographs chemical changes by default, while JSON supplies timing, intensity, and path overrides. | Deterministic preparation and sampling tests cover `auto`, energetic, smooth, and instant intervals. |
 | C04 | Bond breaking and formation use native glyph clipping before transition geometry. | A positive split or grow has two attached halves of at least 2.5 stroke widths and a center gap of at least one stroke width. Infeasible bonds are refused. |
-| C05 | Bond-order changes stay connected while lanes move. | The renderer retains a continuous 1.4-times native optical-clearance floor at parallel terminals and the audit checks connected lane topology. |
+| C05 | Bond-order changes stay connected while lanes move. | A single stroke stays centered until the lanes have a stroke-wide channel. The audit checks the expected lane count at each sampled progress value. |
 | C06 | Strict visual evidence measures atom and bond ink separately from highlights and arrows. | The archival and rapid audits use renderer-issued source-order groups, while decoded WebP checks use the full presentation. |
 
 ## Milestone ledger

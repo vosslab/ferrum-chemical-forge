@@ -519,11 +519,29 @@ fn finish_response(
         });
     }
     validate_output_semantics(input, &response.atoms, &response.bonds, options)?;
-    MolGraph::new(response.atoms, response.bonds, input.coordinates().cloned()).map_err(|error| {
+    let atoms = restore_atom_stereo_facts(input.atoms(), response.atoms);
+    let bonds = restore_bond_stereo_facts(input.bonds(), response.bonds);
+    MolGraph::new(atoms, bonds, input.coordinates().cloned()).map_err(|error| {
         ChemistryError::MalformedNativeResponse {
             reason: format!("response graph violates Ferrum invariants: {error}"),
         }
     })
+}
+
+fn restore_atom_stereo_facts(input: &[MolAtom], output: Vec<MolAtom>) -> Vec<MolAtom> {
+    input
+        .iter()
+        .zip(output)
+        .map(|(source, returned)| returned.with_stereo_facts_from(source))
+        .collect()
+}
+
+fn restore_bond_stereo_facts(input: &[MolBond], output: Vec<MolBond>) -> Vec<MolBond> {
+    input
+        .iter()
+        .zip(output)
+        .map(|(source, returned)| returned.with_stereo_facts_from(source))
+        .collect()
 }
 
 fn validate_output_semantics(

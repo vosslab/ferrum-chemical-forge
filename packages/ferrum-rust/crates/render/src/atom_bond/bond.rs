@@ -41,12 +41,15 @@ pub(crate) struct NormalBondEndpointClipPolicy {
 }
 
 impl NormalBondEndpointClipPolicy {
+    const LABEL_GAP_EM: f64 = 0.10;
+    const MINIMUM_PROJECTION_EM: f64 = 1.0 / 16.0;
+
     /// Resolve the sole font-derived clearance shared by all normal-bond paths.
     pub(crate) fn label_clearance_for_font(
         font_size: PositiveFinite,
     ) -> Result<BondInkClearance, RenderIssueKind> {
-        const LABEL_GAP_FONT_FACTOR: f64 = 0.0625;
-        let gap = PositiveFinite::new(font_size.get() * LABEL_GAP_FONT_FACTOR).map_err(|_| {
+        // Reserve 1.2 default strokes even at small reaction export scales.
+        let gap = PositiveFinite::new(font_size.get() * Self::LABEL_GAP_EM).map_err(|_| {
             RenderIssueKind::UnrenderableTarget {
                 reason: "normal bond label clearance is not representable".to_owned(),
             }
@@ -118,7 +121,7 @@ impl NormalBondEndpointClipPolicy {
             endpoint,
             direction,
             local_offset,
-            self.clearance,
+            self.single_terminal_clearance(endpoint, direction, local_offset)?,
             self.footprint,
         )
     }
@@ -827,6 +830,7 @@ fn endpoint_clip_distance_with_footprint(
             }
             Ok(0.0)
         }
+        EndpointClipGeometry::BareAtomPoint => Ok(0.0),
     }
 }
 

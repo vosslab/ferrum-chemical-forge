@@ -169,6 +169,10 @@ impl AtomLabelAttachmentCorridor {
         })
     }
 
+    pub(crate) fn horizontal_component(self) -> f64 {
+        self.direction.x()
+    }
+
     fn intersects(self, bounds: GlyphBounds, core_outline_support: &GlyphOutlineSupport) -> bool {
         let (axial_minimum, axial_maximum) =
             project_bounds_with_clearance(bounds, self.direction, self.decoration_clearance);
@@ -403,8 +407,14 @@ impl LaidOutAtomLabel {
             .run_roles
             .iter()
             .position(|role| *role == AtomLabelRunRole::Isotope);
-        let isotope_candidates =
-            isotope_translations(isotope_index, &run_bounds, core_bounds, spacing, corridors)?;
+        let isotope_candidates = isotope_translations(
+            isotope_index,
+            &run_bounds,
+            core_bounds,
+            hydrogen_index.map(|index| run_bounds[index]),
+            spacing,
+            corridors,
+        )?;
         let charge_index = self
             .run_roles
             .iter()
@@ -494,6 +504,7 @@ fn isotope_translations(
     index: Option<usize>,
     run_bounds: &[GlyphBounds],
     core_bounds: GlyphBounds,
+    hydrogen: Option<GlyphBounds>,
     spacing: PositiveFinite,
     corridors: &[AtomLabelAttachmentCorridor],
 ) -> Result<Vec<RunTranslation>, RenderError> {
@@ -502,7 +513,10 @@ fn isotope_translations(
     };
     let isotope = run_bounds[index];
     let left = core_bounds.min_x() - spacing.get() - isotope.max_x();
-    let above = core_bounds.min_y() - spacing.get() - isotope.max_y();
+    // A left-facing H can be taller than its element. Keep the isotope
+    // above both caps when the ordinary superscript would touch either.
+    let top = hydrogen.map_or(core_bounds.min_y(), |h| core_bounds.min_y().min(h.min_y()));
+    let above = top - spacing.get() - isotope.max_y();
     semantic_translations(
         isotope,
         &[
@@ -537,11 +551,14 @@ fn hydrogen_translations(
             }))
         })?
         .expect("explicit hydrogen group has at least one run");
+    // Mirror the font's natural element-to-H whitespace. Translating
+    // the whole group preserves the count's baseline and reading order.
+    let natural_gap = group_bounds.min_x() - core_bounds.max_x();
     let candidates = [
         (RunTranslation::default(), movement(1.0, 0.0)?),
         (
             RunTranslation {
-                x: core_bounds.min_x() - spacing.get() - group_bounds.max_x(),
+                x: core_bounds.min_x() - natural_gap - group_bounds.max_x(),
                 y: 0.0,
             },
             movement(-1.0, 0.0)?,
@@ -552,7 +569,16 @@ fn hydrogen_translations(
         Some(HydrogenLabelSide::Left) => &candidates[1..],
         None => &candidates[..],
     };
-    semantic_translations(group_bounds, candidates, corridors, spacing)
+    let mut translations = semantic_translations(group_bounds, candidates, corridors, spacing)?;
+    // At a grazing angle the transverse correction tends toward infinity.
+    // An empty space large enough for another H breaks the label apart.
+    let h_width = run_bounds[start].max_x() - run_bounds[start].min_x();
+    translations.retain(|translation| {
+        let right_gap = group_bounds.min_x() + translation.x - core_bounds.max_x();
+        let left_gap = core_bounds.min_x() - group_bounds.max_x() - translation.x;
+        right_gap.max(left_gap) < h_width
+    });
+    Ok(translations)
 }
 
 fn charge_translations(
@@ -666,10 +692,7 @@ fn decoration_candidate_is_clear(
         for second in first + 1..translated.len() {
             let first_group = semantic_group(roles[first]);
             let second_group = semantic_group(roles[second]);
-            let isotope_hydrogen_pair = matches!((first_group, second_group), (1, 2) | (2, 1));
-            if first_group != second_group
-                && !isotope_hydrogen_pair
-                && bounds_overlap(translated[first], translated[second])
+            if first_group != second_group && bounds_overlap(translated[first], translated[second])
             {
                 return Ok(false);
             }

@@ -240,6 +240,7 @@ pub(super) fn execute_document_operation<T>(
 pub(super) fn execute_render_artifact(
     source: &str,
     format: ProtocolArtifactFormatV1,
+    presentation: Option<&DocumentRenderPresentationV1>,
 ) -> Result<OperationProtocolOutcomeV1, ExecutionFailureV1> {
     let session = admit_document(source)?;
     let snapshot = session
@@ -255,11 +256,50 @@ pub(super) fn execute_render_artifact(
             DocumentNativeArtifactProfileV1::PngOnePixelPerPointTransparent
         }
     };
-    let artifact = prepare_document_native_artifact_v1(
+    let depiction_profile = if presentation.is_some_and(|value| value.skeletal) {
+        ferrum_render::DepictionProfileV1::ferrum_default().with_skeletal_carbons()
+    } else {
+        ferrum_render::DepictionProfileV1::ferrum_default()
+    };
+    let highlights = match presentation {
+        Some(value) => value
+            .highlights
+            .iter()
+            .map(|highlight| {
+                let color = highlight
+                    .color
+                    .strip_prefix('#')
+                    .unwrap_or(&highlight.color)
+                    .to_ascii_lowercase();
+                let color = ferrum_render::Rgb24::new(color).map_err(|_| {
+                    ExecutionFailureV1::render_unsupported(format!(
+                        "invalid highlight color {:?}",
+                        highlight.color
+                    ))
+                })?;
+                Ok(ferrum_document::DocumentNativeHighlightV1::new(
+                    highlight.target_id.clone(),
+                    match highlight.target_kind {
+                        DocumentRenderHighlightKindV1::Atom => {
+                            ferrum_document::DocumentNativeHighlightTargetV1::Atom
+                        }
+                        DocumentRenderHighlightKindV1::Bond => {
+                            ferrum_document::DocumentNativeHighlightTargetV1::Bond
+                        }
+                    },
+                    color,
+                ))
+            })
+            .collect::<Result<Vec<_>, ExecutionFailureV1>>()?,
+        None => Vec::new(),
+    };
+    let artifact = ferrum_document::prepare_document_native_artifact_with_presentation_v1(
         &observation,
         snapshot.revision(),
         *snapshot.digest(),
         profile,
+        depiction_profile,
+        &highlights,
     )
     .map_err(map_render_error)?;
     let bytes = artifact.bytes();

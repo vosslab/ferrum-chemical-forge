@@ -24,6 +24,29 @@ authoritative code or contract document, rather than a person.
 
 ## Software design
 
+### Joint hydrogen label placement
+
+**Decision.** Typeset the left and right alternatives for each displayed H group
+from one verified label. Keep the core, font, baseline, count and clipped bond ink fixed.
+Solve forbidden sides and side pairs with 2-SAT. Use bounded, seeded simulated
+annealing for coupled choices and a direct minimum for independent choices.
+
+**Why.** Both OH labels on a ribose ring can clear their own carbon bonds while
+leaving too little space between them. A legal starting assignment separates
+feasibility from the search for a more readable arrangement. Search moves use
+precomputed costs and touch only the changed label's neighbors.
+
+**Consequence.** Overlapping runs on distinct atoms and collisions with final bond
+ink exclude candidates. The score favors open space within one em, short attachment
+distances, and orientations away from incoming bonds and fixed annotations. Equal
+local costs favor the conventional right side. Static drawings solve per molecule.
+Reactions combine costs across playback samples before assigning sides, keeping
+one side per atom ID. The search retains its best legal layout and makes no claim
+of a global optimum.
+
+**Owner.** `ferrum-render` in `atom_bond/placement.rs`, `atom_bond/anneal.rs` and
+`reaction_scene/molecule.rs`.
+
 ### Semantic label registers and bond-owned attachment corridors
 
 **Decision.** Rust classifies every atom-label run as structural element,
@@ -50,9 +73,16 @@ candidates use upper-right, above, below, or upper-left registers. Candidate
 translations are solved analytically from exact glyph ink and all incident
 bond corridors, then ordered by minimum movement. Core outline support owns
 axial endpoint clipping, while decoration ink constrains placement instead of
-detaching every parallel lane. Double and triple bonds use one combined
-terminal envelope and a 1.5-stroke renderer target inside the independent
-1.75-stroke raster ceiling. Wavy amplitude, terminal caps, axial overhang, and
+detaching every parallel lane. Ordinary strokes reserve 0.10 em at the label,
+or 1.2 default stroke widths. An oblique single bond can approach a recessed
+face more closely when the outline segment boxes prove that the full terminal
+has room. The correction cannot exceed the smaller projected half-extent
+of the core and leaves at least 1/16 em beyond the outline projection.
+This keeps the gap at the open side of a horizontal C while avoiding a
+detached diagonal at a narrow I. Double and triple bonds use one combined
+terminal envelope. Its width sets the reserve within 105 to 110 percent
+of the base gap, inside the independent 1.75-stroke raster ceiling.
+Wavy amplitude, terminal caps, axial overhang, and
 true angle-derived miter extent are part of final footprint geometry. The
 renderer emits a typed issue when no complete placement exists and performs an
 exact post-lowering collision check before admitting the plan.
@@ -236,8 +266,11 @@ through planning, metadata, validation, history, and save/reopen.
 
 **Decision.** Ferrum's built-in chemistry presentation uses the same 40-point
 bond and 12-point atom-label scale as the local BKChem/OASA Qt reference.
-Built-in double- and triple-bond lane separation is four times the resolved
-line width; an explicit CDML `bond width` remains authoritative. Ordinary
+The default line width is one point. Reaction frames preserve that same
+1:12 stroke-to-font ratio as the canvas scales. The built-in lane spacing
+parameter is four times the resolved line width. Triple bonds use 70 percent
+of that parameter between adjacent lanes. An explicit CDML `bond width`
+remains authoritative. Ordinary
 documentation structures begin as exact SMILES and use the active UI's
 40-point canonical bond scale. An oversized depiction receives a typed paper
 or view change, not a private molecular scale change.
@@ -331,6 +364,65 @@ or disposal. Python must not reconstruct target kind or identity from IDs.
 
 **Owner.** [QT_CONTRACT.md](QT_CONTRACT.md) and
 [FULL_PARITY_RUST_FIRST.md](active_plans/active/FULL_PARITY_RUST_FIRST.md).
+
+### Prepared graph lowering owns stereo
+
+**Decision.** Molecular-interchange input lowers into CDML through the prepared
+complete graph path. That one path issues atom tetrahedral semantics, directed
+wedge or hash depictions, double-bond configuration, and ordinary graph bonds.
+
+**Why.** Separate conversion, SDF import, coordinate, and insertion paths had
+different access to stereochemical facts. A valid source could therefore lose
+configuration before rendering even though the native chemistry engine retained
+it. Graph preparation is the shared point that has both verified chemistry and
+the document's rendering requirements.
+
+**Consequence.** A route preserves each representable stereochemical fact from
+the native graph through CDML and rendering. Coordinate generation may remove
+directed bond instructions only from its private layout input. It retains the
+document's directed-bond presentation. An unrepresentable required fact is a
+typed refusal rather than an achiral output.
+
+**Owner.** `ferrum-document` complete-graph preparation and `ferrum-api`
+interchange import and conversion operations.
+
+### Carbohydrate projections derive from graphs
+
+**Decision.** Haworth, Fischer, and chair output derives from a decoded
+isomeric molecular graph and a checked projection layout. Catalog drawings
+remain authored examples and do not determine projection stereochemistry.
+
+**Why.** Hand-positioned sugar recipes can swap a substituent side, cross a
+ring bond, or drift from the supplied configuration. Molecular graph topology
+and tetrahedral parity make those relationships independently checkable.
+
+**Consequence.** The projection API keeps source atom indices and all source
+bonds, calculates positions from topology and parity, and validates every
+placed point and near-side edge before rendering. It supports its declared
+open-chain or cyclic profiles and returns a typed projection error for another
+topology. Projection code does not repair an ambiguous source by guessing.
+
+**Owner.** `ferrum-domain` `sugar_projection` and
+`ferrum-api` `sugar_projection`.
+
+### Static highlights are render underlays
+
+**Decision.** Static atom and bond highlights are immutable render requests
+that resolve literal CDML IDs into an underlay below the molecule's ordinary
+ink. They do not create document nodes or alter chemical semantics.
+
+**Why.** A highlight is an explanatory layer. Putting it in the molecule model
+would make a temporary teaching emphasis part of the structure, and applying
+it after rendering could cover labels, wedges, hashes, or clipped bond tips.
+
+**Consequence.** The document renderer validates each requested ID and member
+kind against the admitted observation, creates the underlay before molecular
+paint, and returns a typed refusal for an unknown or incompatible target.
+SVG, PDF, and PNG share the same render plan. The source CDML remains suitable
+for conversion, coordinate generation, and later rendering without a highlight.
+
+**Owner.** `ferrum-api` render-artifact execution and `ferrum-document`
+native-artifact preparation.
 
 ## Dependencies
 

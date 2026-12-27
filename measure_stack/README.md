@@ -11,6 +11,24 @@ For a practical explanation of the layers, statistics, strict thresholds, and
 developer commands, read
 [`docs/GLYPH_BOND_MEASUREMENT.md`](../docs/GLYPH_BOND_MEASUREMENT.md).
 
+## Find a measurement tool
+
+| Question | Entry point |
+| --- | --- |
+| Can the checks catch deliberately bad scenes? | [Synthetic runner](runner.py) |
+| Did native Rust place the glyphs and bonds correctly? | [Rust capture](../devel/run_measure_stack_rust.sh) and [batch measurements](batch.py) |
+| Does the installed Qt application reproduce the intended geometry? | [Qt capture](../devel/run_measure_stack_qt.sh) in strict or baseline mode |
+| Which endpoint failed and where is it in the image? | [Pixel measurements](measure.py) and [annotated contact sheets](diagnostics.py) |
+| How do I reproduce reaction evidence from the public API? | [Rust capture example](../packages/ferrum-rust/crates/api/examples/reaction_audit.rs) |
+| Do the visible terminals, hydrogen labels and motion survive export? | [Archival audit](reaction_animation_audit.py), [transition checks](animation.py) and [hydrogen checks](animation_hydrogen.py) |
+| Does each sampled SVG match the corresponding decoded WebP interval? | [Playback audit](reaction_playback.py) |
+| Do C-O and H-H bonds retain spacing and line weight across formats? | [Rust visual tests](../packages/ferrum-rust/crates/api/tests/reaction_visual.rs) |
+
+The commands below regenerate evidence from source. Generated reports,
+contact sheets and one-off comparisons live outside the source tree or in
+ignored output directories. The repository hygiene suite alone does not run
+the rendering tools.
+
 ## Closed V2 evidence
 
 V2, `ferrum-measure-stack-raster-layers-v2`, is the acceptance contract. Each
@@ -38,8 +56,9 @@ or content-hash evidence.
 
 ## Measurements and policy
 
-`MeasurementPolicy` in `measure.py` is the one threshold authority. It reports
-per bond endpoint:
+`MeasurementPolicy` in `measure.py` defines the general limits. The fixed
+native and Qt fixtures also use `static_bond_proportion_violations` to catch
+gap and line-weight changes within those limits. Measurements include
 
 - signed target-core gap, normalized to glyph height and stroke width;
 - centerline/perpendicular error to the target core glyph;
@@ -82,6 +101,15 @@ source source_me.sh && python3 \
 ```
 
 ## Run the lanes
+
+Check SVG, PNG, RGBA and WebP output with the Rust visual tests.
+
+```bash
+(
+  cd packages/ferrum-rust
+  cargo test --locked -p ferrum-api --test reaction_visual
+)
+```
 
 Run the native synthetic contract baseline into an empty ignored output
 directory. It exits zero only when every good fixture is accepted and every

@@ -16,6 +16,43 @@ pub(crate) struct GlyphOutlineSupport {
 }
 
 impl GlyphOutlineSupport {
+    /// Lower bound on distance to ink from a point outside the outline.
+    ///
+    /// Every Bezier lies inside the box of its control points. Taking the
+    /// nearest segment box preserves the recesses of letters such as P and
+    /// I without flattening curves at a particular export resolution.
+    pub(crate) fn distance_lower_bound(&self, x: f64, y: f64) -> f64 {
+        self.segments
+            .iter()
+            .map(|segment| {
+                let (a, b, c, d) = match *segment {
+                    OutlineSegment::Line { start, end } => (start, end, start, end),
+                    OutlineSegment::Quadratic {
+                        start,
+                        control,
+                        end,
+                    } => (start, control, end, end),
+                    OutlineSegment::Cubic {
+                        start,
+                        control_1,
+                        control_2,
+                        end,
+                    } => (start, control_1, control_2, end),
+                };
+                let dx = x - x.clamp(
+                    a.x().min(b.x()).min(c.x()).min(d.x()),
+                    a.x().max(b.x()).max(c.x()).max(d.x()),
+                );
+                let dy = y - y.clamp(
+                    a.y().min(b.y()).min(c.y()).min(d.y()),
+                    a.y().max(b.y()).max(c.y()).max(d.y()),
+                );
+                dx * dx + dy * dy
+            })
+            .fold(f64::INFINITY, f64::min)
+            .sqrt()
+    }
+
     /// Return the farthest outline projection along one finite direction.
     pub(crate) fn directional_extent(&self, direction: Vector2) -> f64 {
         self.segments
@@ -354,6 +391,32 @@ mod tests {
 
     fn direction(x: f64, y: f64) -> Vector2 {
         Vector2::new(x, y).expect("test direction")
+    }
+
+    #[test]
+    fn segment_boxes_preserve_open_space_between_outline_parts() {
+        let outline = GlyphOutlineSupport {
+            segments: vec![
+                OutlineSegment::Line {
+                    start: point(-2.0, -4.0),
+                    end: point(-2.0, 4.0),
+                },
+                OutlineSegment::Quadratic {
+                    start: point(-2.0, -4.0),
+                    control: point(0.0, -5.0),
+                    end: point(2.0, -4.0),
+                },
+                OutlineSegment::Cubic {
+                    start: point(-2.0, 4.0),
+                    control_1: point(-1.0, 5.0),
+                    control_2: point(1.0, 5.0),
+                    end: point(2.0, 4.0),
+                },
+            ],
+        };
+        assert_eq!(outline.distance_lower_bound(5.0, 0.0), 5.0);
+        assert_eq!(outline.distance_lower_bound(0.0, -4.5), 0.0);
+        assert_eq!(outline.distance_lower_bound(2.0, 6.0), 1.0);
     }
 
     #[test]

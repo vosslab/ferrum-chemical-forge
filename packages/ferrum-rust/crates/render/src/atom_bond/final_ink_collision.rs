@@ -3,10 +3,6 @@
 //! This module deliberately consumes only already-closed bond operations. It
 //! never reconstructs a source axis or asks a presentation consumer for pixels.
 
-use std::collections::HashMap;
-
-use ferrum_core::RecordId;
-
 use crate::glyph_metrics::GlyphBounds;
 use crate::{
     BondRenderBatchV1, BondRenderOpV1, LineOp, PathOpV3, PositiveFinite, RenderPoint,
@@ -79,46 +75,26 @@ impl EndpointLabelInkExclusions {
     }
 }
 
-/// Return whether any complete painted primitive conflicts with another atom.
-pub(super) fn batch_intersects_non_endpoint_label(
-    batch: &BondRenderBatchV1,
-    labels: &HashMap<RecordId, LabelInkEnvelope>,
-    first_endpoint: &RecordId,
-    second_endpoint: &RecordId,
-) -> Result<bool, String> {
-    for (record_id, envelope) in labels {
-        if record_id == first_endpoint || record_id == second_endpoint {
-            continue;
-        }
+impl LabelInkEnvelope {
+    pub(super) fn intersects(self, batch: &BondRenderBatchV1) -> Result<bool, String> {
         for operation in batch.operations() {
-            if operation_intersects_rectangle(operation, envelope.rectangle)? {
+            if operation_intersects_rectangle(operation, self.rectangle)? {
                 return Ok(true);
             }
         }
+        Ok(false)
     }
-    Ok(false)
 }
 
-/// Return whether final bond ink conflicts with either endpoint's non-core ink.
-pub(super) fn batch_intersects_endpoint_label_ink(
-    batch: &BondRenderBatchV1,
-    labels: &HashMap<RecordId, EndpointLabelInkExclusions>,
-    first_endpoint: &RecordId,
-    second_endpoint: &RecordId,
-) -> Result<bool, String> {
-    for endpoint in [first_endpoint, second_endpoint] {
-        let Some(exclusions) = labels.get(endpoint) else {
-            continue;
-        };
-        for &rectangle in &exclusions.rectangles {
-            for operation in batch.operations() {
-                if operation_intersects_rectangle(operation, rectangle)? {
-                    return Ok(true);
-                }
+impl EndpointLabelInkExclusions {
+    pub(super) fn intersects(&self, batch: &BondRenderBatchV1) -> Result<bool, String> {
+        for &rectangle in &self.rectangles {
+            if (LabelInkEnvelope { rectangle }).intersects(batch)? {
+                return Ok(true);
             }
         }
+        Ok(false)
     }
-    Ok(false)
 }
 
 fn operation_intersects_rectangle(

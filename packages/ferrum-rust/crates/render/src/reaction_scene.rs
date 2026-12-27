@@ -20,7 +20,7 @@ use crate::{
 };
 
 pub use crate::glyph_metrics::HydrogenLabelSide as ReactionHydrogenSide;
-pub use molecule::reaction_hydrogen_sides;
+pub use molecule::{ReactionHydrogenLayout, reaction_hydrogen_sides};
 
 /// Exact pixel coordinates and chemistry facts for one transient frame.
 #[derive(Clone, Debug, PartialEq)]
@@ -187,7 +187,7 @@ pub fn render_reaction_scene(
     let scale = scene_scale(scene);
     let metrics = molecule::scene_glyph_metrics()?;
     let depiction = molecule::DepictionProfile::new(scale)?;
-    let molecule = molecule::depict_molecule(scene, &depiction, metrics, None)?;
+    let molecule = molecule::depict_molecule(scene, &depiction, metrics)?;
 
     let highlights = highlights::lower_highlights(scene, &molecule, scale)?;
     let arrows = arrows::lower_arrows(&scene.arrows, &molecule, metrics, scale)?;

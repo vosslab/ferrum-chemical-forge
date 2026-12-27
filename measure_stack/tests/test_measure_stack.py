@@ -14,11 +14,17 @@ import numpy
 from measure_stack.contracts import (
     AtomLayer,
     BondLayer,
+    CaptureProfile,
     RASTER_LAYER_MANIFEST_V2_SCHEMA,
     SceneLayers,
 )
 from measure_stack.diagnostics import write_diagnostics
-from measure_stack.measure import MeasurementPolicy, measure_scene, violations
+from measure_stack.measure import (
+    MeasurementPolicy,
+    measure_scene,
+    static_bond_proportion_violations,
+    violations,
+)
 
 
 # ============================================
@@ -108,6 +114,97 @@ def _style_scene(style: str, good: bool) -> SceneLayers:
         shape[1],
         shape[0],
     )
+
+
+# ============================================
+def _regular_horizontal_scene(gap: int = 7, width: int = 6) -> SceneLayers:
+    """Build fixed-scale alpha evidence for an ordinary labeled horizontal bond."""
+    shape = (140, 220)
+    core_a = numpy.zeros(shape, dtype=bool)
+    core_b = numpy.zeros(shape, dtype=bool)
+    core_a[40:88, 12:36] = True
+    core_b[40:88, 164:188] = True
+    footprint = numpy.zeros(shape, dtype=bool)
+    footprint[61:61 + width, 35 + gap:165 - gap] = True
+    atoms = {
+        "a": AtomLayer("a", "C", core_a, core_a.copy()),
+        "b": AtomLayer("b", "O", core_b, core_b.copy()),
+    }
+    return SceneLayers(
+        RASTER_LAYER_MANIFEST_V2_SCHEMA,
+        core_a | core_b | footprint,
+        atoms,
+        (BondLayer("bond", "a", "b", "normal", footprint, footprint.astype(numpy.float64)),),
+        1.0,
+        shape[1],
+        shape[0],
+        capture_profile=CaptureProfile(
+            "fixed_profile", (0.0, 0.0, 220.0, 140.0), 220, 140, 1.0, "presentation",
+        ),
+    )
+
+
+# ============================================
+def _static_violations(scene: SceneLayers) -> list[str]:
+    """Evaluate the same measured endpoints as the two static capture lanes."""
+    return static_bond_proportion_violations(scene, measure_scene(scene))
+
+
+# ============================================
+def test_parallel_gap_detects_a_drop_at_fixed_scale() -> None:
+    """Distinguish the tight and corrected diagonal receipts on a 32-pixel cap."""
+    scene = _regular_horizontal_scene()
+    scene = dataclasses.replace(scene, bonds=(dataclasses.replace(scene.bonds[0], style="double"),))
+    report = measure_scene(scene)
+    endpoint = report["bonds"][0]["endpoints"][0]
+    endpoint["glyph_height_px"] = 32.0
+    endpoint["signed_gap_glyph_height"] = 3.95 / 32.0
+    assert static_bond_proportion_violations(scene, report) == []
+    endpoint["signed_gap_glyph_height"] = 3.27 / 32.0
+    assert any("gap is too tight" in item for item in static_bond_proportion_violations(scene, report))
+
+
+# ============================================
+def test_regular_horizontal_profile_uses_alpha_coverage_and_actual_glyph_height() -> None:
+    """The fixed-corpus gate separates ordinary gap and alpha-width regressions."""
+    assert _static_violations(_regular_horizontal_scene()) == []
+    faded = _regular_horizontal_scene()
+    # Six occupied rows, four equivalent opaque rows. Counting nonzero
+    # pixels alone would accept the thin stroke.
+    samples = (faded.bonds[0].footprint_mask * 170).astype(numpy.uint8)
+    faded = dataclasses.replace(faded, bonds=(dataclasses.replace(faded.bonds[0], alpha_coverage=samples),))
+    assert any("alpha width is too thin" in failure for failure in _static_violations(faded))
+    too_tight = _static_violations(_regular_horizontal_scene(gap=3))
+    assert any("gap is too tight" in failure for failure in too_tight)
+    too_thin = _static_violations(_regular_horizontal_scene(width=4))
+    assert any("alpha width is too thin" in failure for failure in too_thin)
+    too_wide = _static_violations(_regular_horizontal_scene(width=8))
+    assert any("alpha width is too wide" in failure for failure in too_wide)
+
+
+# ============================================
+def test_regular_horizontal_profile_skips_unfixed_or_nonhorizontal_bonds() -> None:
+    """The corpus gate leaves arbitrary authored and nonhorizontal bonds alone."""
+    assert _static_violations(_style_scene("normal", good=True)) == []
+    horizontal = _regular_horizontal_scene()
+    vertical = dataclasses.replace(
+        horizontal,
+        composite=numpy.rot90(horizontal.composite),
+        atoms={
+            atom_id: dataclasses.replace(
+                atom,
+                core_mask=numpy.rot90(atom.core_mask),
+                full_label_mask=numpy.rot90(atom.full_label_mask),
+            )
+            for atom_id, atom in horizontal.atoms.items()
+        },
+        bonds=(dataclasses.replace(
+            horizontal.bonds[0],
+            footprint_mask=numpy.rot90(horizontal.bonds[0].footprint_mask),
+            alpha_coverage=numpy.rot90(horizontal.bonds[0].alpha_coverage),
+        ),),
+    )
+    assert _static_violations(vertical) == []
 
 
 # ============================================

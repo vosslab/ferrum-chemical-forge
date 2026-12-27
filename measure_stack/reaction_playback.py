@@ -309,7 +309,7 @@ def _scene(root: xml.etree.ElementTree.Element, frame: dict[str, object]) -> tup
 				expectations.append(measure_stack.animation.TransitionExpectation(
 					bond_id,
 					measure_stack.animation.transition_state(
-						transition["from_order"], transition["to_order"],
+						transition["from_order"], transition["to_order"], transition["progress"],
 					),
 				))
 	# Chemical alignment admission considers only atom and bond ink.  Highlights

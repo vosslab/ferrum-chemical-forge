@@ -14,7 +14,7 @@ const DOCUMENT_MOLECULES_SDF_TEXT_LIMIT: NativeTextOutputLimit =
     NativeTextOutputLimit::ADAPTER_MAXIMUM;
 
 use super::document_molecule_graph_v1::{
-    DocumentMoleculeGraphError, document_molecule_coordinate_graph_v1,
+    DocumentMoleculeGraphError, document_molecule_coordinate_stereo_graph_v1,
 };
 use super::document_molecule_inspection_v1::{
     DocumentMoleculeInspectionErrorV1, copied_object_id, direct_projection_molecule_v1,
@@ -277,9 +277,20 @@ pub fn prepare_document_molecules_sdf_v2(
             let (name, value) = property.into_parts();
             properties.push(SdfProperty::new(name, value)?);
         }
-        let molecule = document_molecule_coordinate_graph_v1(&source.molecule)?
-            .into_parts()
-            .0;
+        let reports = document
+            .molecule_stereo_reports_for_source_id_v1(&source.source_id)
+            .map_err(DocumentMoleculeInspectionErrorV1::Document)?;
+        let molecule = document_molecule_coordinate_stereo_graph_v1(
+            &source.molecule,
+            reports
+                .as_ref()
+                .and_then(|reports| reports.semantics.as_ref()),
+            reports
+                .as_ref()
+                .and_then(|reports| reports.depictions.as_ref()),
+        )?
+        .into_parts()
+        .0;
         records.push(PreparedDocumentMoleculesSdfRecordV2 {
             molecule_id: source.molecule_id,
             record: SdfRecord::new(molecule, title, properties)?,

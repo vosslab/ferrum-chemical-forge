@@ -9,6 +9,8 @@ use crate::{
 
 use super::*;
 
+mod hydrogen;
+
 fn point(x: f64, y: f64) -> RenderPoint {
     RenderPoint::new(x, y).expect("finite scene point")
 }
@@ -325,6 +327,31 @@ fn assert_native_terminal_range(lines: &[LineOp]) {
     }
 }
 
+fn assert_parallel_lanes_have_clear_channels(lines: &[LineOp]) {
+    let stroke_width = lines
+        .first()
+        .expect("parallel lanes include at least one stroke")
+        .width()
+        .get();
+    assert!(
+        lines.iter().all(|line| line.width().get() == stroke_width),
+        "order transitions retain the native uniform stroke width"
+    );
+    let mut lane_y = lines
+        .iter()
+        .map(|line| line.start().y())
+        .collect::<Vec<_>>();
+    lane_y.sort_by(f64::total_cmp);
+    lane_y.dedup_by(|previous, next| (*previous - *next).abs() < 0.000_001);
+    for pair in lane_y.windows(2) {
+        let clear_channel = pair[1] - pair[0] - stroke_width;
+        assert!(
+            clear_channel >= stroke_width - 0.000_001,
+            "parallel lanes retain at least one stroke width of clear channel"
+        );
+    }
+}
+
 #[test]
 fn split_and_growing_bonds_keep_the_native_glyph_endpoints() {
     let mut scene = scene();
@@ -400,11 +427,12 @@ fn order_transition_lanes_are_symmetric_and_native_at_endpoints() {
         scene.bonds[0].transition = Some(ReactionBondTransition {
             from_order: from,
             to_order: to,
-            progress: 0.5,
+            progress: if from < to { 0.75 } else { 0.25 },
         });
         let double_midpoint = scene_bond_lines(&scene);
         assert_eq!(double_midpoint.len(), 2);
         assert!(double_midpoint[0].start().y() < double_midpoint[1].start().y());
+        assert_parallel_lanes_have_clear_channels(&double_midpoint);
     }
     scene.bonds[0].transition = Some(ReactionBondTransition {
         from_order: 1,
@@ -509,8 +537,25 @@ fn dense_transition_sweep_keeps_curved_glyph_tips_clipped_and_lanes_symmetric() 
                 "outer lanes must stay symmetric around the bond axis"
             );
             if from == 1 && to == 2 || from == 2 && to == 1 {
-                assert_eq!(lines.len(), 2);
-                assert_eq!(center_lanes, 0);
+                let lane_progress = if from < to { progress } else { 1.0 - progress };
+                if lane_progress <= 0.5 {
+                    assert_eq!(lines.len(), 1);
+                    assert_eq!(center_lanes, 1);
+                } else {
+                    assert_eq!(lines.len(), 2);
+                    assert_eq!(center_lanes, 0);
+                    assert_parallel_lanes_have_clear_channels(&lines);
+                }
+            } else if from == 1 && to == 3 || from == 3 && to == 1 {
+                let lane_progress = if from < to { progress } else { 1.0 - progress };
+                if lane_progress <= 5.0 / 7.0 {
+                    assert_eq!(lines.len(), 1);
+                    assert_eq!(center_lanes, 1);
+                } else {
+                    assert_eq!(lines.len(), 4);
+                    assert_eq!(center_lanes, 2);
+                    assert_parallel_lanes_have_clear_channels(&lines);
+                }
             } else {
                 assert!(
                     center_lanes == 0 || center_lanes >= 2,
@@ -522,7 +567,7 @@ fn dense_transition_sweep_keeps_curved_glyph_tips_clipped_and_lanes_symmetric() 
 }
 
 #[test]
-fn order_transition_parallel_lanes_reveal_continuously_in_both_directions() {
+fn order_transition_parallel_lanes_snap_to_center_before_revealing_in_both_directions() {
     let mut scene = curved_glyph_scene();
     scene.bonds[0].order = 2;
 
@@ -552,14 +597,58 @@ fn order_transition_parallel_lanes_reveal_continuously_in_both_directions() {
         let near_end = separation(from_order, to_order, 0.999_999);
         if increasing {
             assert!(
-                near_start < middle && middle < near_end,
-                "{from_order}->{to_order} must reveal its parallel lanes continuously"
+                near_start == 0.0 && middle == 0.0 && middle < near_end,
+                "{from_order}->{to_order} keeps one centered stroke until its lanes clear"
             );
         } else {
             assert!(
-                near_start > middle && middle > near_end,
-                "{from_order}->{to_order} must merge its parallel lanes continuously"
+                near_start > middle && middle == 0.0 && middle == near_end,
+                "{from_order}->{to_order} merges to one centered stroke before lanes crowd"
             );
+        }
+    }
+}
+
+#[test]
+fn order_transitions_keep_clear_channels_or_one_native_centered_stroke_at_every_scale() {
+    for &(scale, width, height) in &[(0.5, 640, 320), (1.0, 1280, 640), (2.0, 2560, 1280)] {
+        for &(from, to, compact_progress, parallel_progress, parallel_line_count) in &[
+            (1, 2, 0.25, 0.75, 2),
+            (2, 1, 0.75, 0.25, 2),
+            (1, 3, 0.70, 0.75, 4),
+            (3, 1, 0.30, 0.25, 4),
+        ] {
+            let mut scene = curved_glyph_scene();
+            scene.width = width;
+            scene.height = height;
+            scene.bonds[0].order = from.max(to);
+            scene.bonds[0].transition = Some(ReactionBondTransition {
+                from_order: from,
+                to_order: to,
+                progress: compact_progress,
+            });
+            let compact = scene_bond_lines(&scene);
+            assert_eq!(compact.len(), 1, "{from}->{to} at scale {scale}");
+            assert!((compact[0].start().y() - 240.0).abs() < 0.000_001);
+
+            scene.bonds[0]
+                .transition
+                .as_mut()
+                .expect("transition")
+                .progress = parallel_progress;
+            let parallel = scene_bond_lines(&scene);
+            assert_eq!(
+                parallel.len(),
+                parallel_line_count,
+                "{from}->{to} at scale {scale}"
+            );
+            for line in &parallel {
+                assert!(
+                    line.start().x() > 160.0 && line.end().x() < 270.0,
+                    "{from}->{to} at scale {scale} retains native glyph clipping"
+                );
+            }
+            assert_parallel_lanes_have_clear_channels(&parallel);
         }
     }
 }

@@ -50,8 +50,36 @@ pixels. It also checks the complete scene, declared layer coverage, connected
 components, and style-specific topology. Dashed topology uses complete
 component geometry--separation, elongation, centerline, and visible axial
 span--rather than renderer-selected dash phase. The algorithms are in
-[`measure_stack/measure.py`](../measure_stack/measure.py); threshold values are
-the one `MeasurementPolicy` authority in that file.
+[`measure_stack/measure.py`](../measure_stack/measure.py). Its `MeasurementPolicy`
+defines the general admission limits. A separate check protects the proportions
+of the fixed default-style corpus.
+
+### Regression checks for default drawings
+
+The ordinary gap is 0.10 em and the default stroke is 1/12 em. With the
+bundled Atkinson capitals these are roughly 15 and 12 percent of visible
+cap height. A general collision check alone can accept a visibly cramped
+endpoint. The fixed native and Qt fixtures therefore check the following.
+
+- Horizontal single bonds and parallel bonds keep gaps between 12.5 and
+  20 percent of the measured core height, allowing half a pixel for sampling.
+  This distinguishes a 3.27 px diagonal gap on a 32 px core from the earlier
+  [corrected example](active_plans/reports/glyph_bond_measure_stack_v2.md)
+  at about 3.95 px.
+- Horizontal single strokes occupy 10 to 15 percent of core height. Three
+  interior columns of the isolated bond provide the median alpha-weighted
+  width. This separates antialiasing from an actual change in line weight.
+  The general report's `bond_stroke_width_px` uses a binary distance
+  field for gap normalization. On a small raster that estimate can exceed
+  the line's actual weight. Use the alpha measurement for line weight.
+- The reaction visual tests check C-O and H-H spacing and line weight in
+  enlarged SVG, native PNG and RGBA, and decoded WebP motion frames.
+  The animation audits also require the expected number of lanes as order
+  changes. A merged stripe can pass a centerline check alone.
+
+When these checks fail, inspect both the isolated footprint and the composite
+at the capture scale. Diagnose the gap, width and axis independently before
+changing a threshold. Authored line widths retain the general admission limits.
 
 ## Renderer design being checked
 
@@ -59,8 +87,15 @@ Rust treats an atom label as semantic runs: structural element, isotope,
 explicit hydrogen/count, and charge. The structural element remains centered at
 the atom origin. Each resolved bond style supplies its complete terminal
 footprint as an attachment corridor, including approach direction, transverse
-extent, optical gap, and decoration clearance. The label solver selects the
-smallest conventional run translation that clears every incident corridor.
+extent, optical gap, and decoration clearance. Ferrum finds the smallest
+admitted decoration translations on each side, then optimizes attached
+hydrogen placement jointly. The H and its count move together. Mirroring
+the natural font gap preserves the spacing between H and its element.
+
+The [ATP fixture](../examples/structures/atp_neutral_acid.cdml) exercises
+two vertical bonds whose hydroxyls can face either way. The document test
+`hydrogen_placement` checks their orientation, core centers, cap alignment,
+baseline, scale and terminal gaps through the public render observation.
 
 Core glyph outline support determines axial clipping. Decorations constrain
 their own semantic placement. Final-operation admission then checks exact

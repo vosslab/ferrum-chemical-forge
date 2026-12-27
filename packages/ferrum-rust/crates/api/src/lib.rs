@@ -33,6 +33,7 @@
 //! ```
 
 mod cli;
+mod coordination;
 mod document_interchange_import_v1;
 mod interchange_capability_catalog_v1;
 mod interchange_capability_v1;
@@ -45,6 +46,7 @@ mod protocol;
 #[cfg(feature = "python-binding")]
 mod python_extension_binding_v1;
 pub mod reaction;
+pub mod sugar_projection;
 // Render interaction capabilities are owned by ferrum-document-render.
 
 pub use ferrum_document::{
@@ -59,6 +61,10 @@ pub use ferrum_document::{
 mod transport;
 
 pub use cli::{Cli, run};
+pub use coordination::{
+    CoordinationAtomIndexV1, CoordinationErrorV1, CoordinationSpecV1,
+    render_coordination_graph_svg_v1,
+};
 pub use ferrum_document_render::{
     CommittedRenderInteractionTranslationV1, CommittedStructureDeletionV1,
     ReactionAuthoringChoiceAvailabilityV1, ReactionAuthoringChoiceKindV1,
@@ -149,6 +155,7 @@ pub use protocol::{
     DocumentMoleculeReportStereoSemanticsSummaryV1, DocumentMoleculeReportSummaryV1,
     DocumentMoleculeReportTetrahedralParitySummaryV1,
     DocumentMoleculeReportTetrahedralStereoSummaryV1, DocumentRenderArtifactRequestV1,
+    DocumentRenderHighlightKindV1, DocumentRenderHighlightV1, DocumentRenderPresentationV1,
     DocumentRequestFenceV1, DocumentRewriteRequestV1, DocumentSmartsQueryInputV1,
     DocumentSmartsQueryLimitsV1, DocumentSmartsQueryMoleculeSummaryV1,
     DocumentSmartsQueryRequestV1, DocumentSmartsQuerySummaryV1,

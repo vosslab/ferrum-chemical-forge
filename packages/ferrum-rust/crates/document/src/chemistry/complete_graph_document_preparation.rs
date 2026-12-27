@@ -5,6 +5,8 @@ use super::{
     DocumentDoubleBondCarrierMarkV1, DocumentDoubleBondConfigurationV1, DocumentDoubleBondStereoV1,
     DocumentStereoDepictionReportV1, DocumentStereoLigandV1, DocumentStereoSemanticReportV1,
     DocumentTetrahedralParityV1, DocumentTetrahedralStereoV1, PreparedDocumentMoleculeV2,
+    canonical_tetrahedral_stereo_v1,
+    native_depiction_cleanup_v1::repair_crowded_native_depiction_v1,
 };
 use crate::{
     DocumentBondOrderV1, DocumentBondPresentationV1, MoleculeInsertionAtomV1,
@@ -40,6 +42,8 @@ pub fn prepare_complete_graph_for_document_v2<E: ChemEngine + ?Sized>(
     } else {
         graph.clone()
     };
+    let resolved = repair_crowded_native_depiction_v1(engine, resolved)
+        .map_err(|_| DocumentMoleculePreparationErrorV2::CoordinateRegenerationFailed)?;
     validate_resolved_aromaticity_v2(&resolved)?;
     validate_document_atom_facts_v2(&resolved)?;
 
@@ -126,26 +130,47 @@ fn admit_tetrahedral_stereo_v2(
                 }
             })
             .collect::<Vec<_>>();
-        match atom.explicit_hydrogens() {
-            Some(1) => ligands.push(DocumentStereoLigandV1::ExplicitHydrogen),
-            Some(0) | None => {}
-            Some(_) => {
-                return Err(
-                    DocumentMoleculePreparationErrorV2::UnrepresentableTetrahedral { center },
-                );
+        if is_neutral_sulfoxide_stereocenter_v2(graph, center) && ligands.len() == 3 {
+            ligands.push(DocumentStereoLigandV1::LonePair);
+        } else {
+            match atom.explicit_hydrogens() {
+                Some(1) => ligands.push(DocumentStereoLigandV1::ExplicitHydrogen),
+                Some(0) | None => {}
+                Some(_) => {
+                    return Err(
+                        DocumentMoleculePreparationErrorV2::UnrepresentableTetrahedral { center },
+                    );
+                }
             }
         }
-        ligands.sort_by_key(|ligand| match ligand {
-            DocumentStereoLigandV1::Atom(index) => (0, *index),
-            DocumentStereoLigandV1::ExplicitHydrogen => (1, 0),
-        });
         let ligands: [DocumentStereoLigandV1; 4] = ligands.try_into().map_err(|_| {
             DocumentMoleculePreparationErrorV2::UnrepresentableTetrahedral { center }
         })?;
+        let (ligands, parity) = canonical_tetrahedral_stereo_v1(center, ligands, parity)?;
         let descriptor = DocumentTetrahedralStereoV1::new(center, ligands, parity)?;
         tetrahedral.push(descriptor);
     }
     Ok(tetrahedral)
+}
+
+fn is_neutral_sulfoxide_stereocenter_v2(graph: &MolGraph, center: usize) -> bool {
+    let atom = &graph.atoms()[center];
+    atom.atomic_number().symbol() == "S"
+        && atom.formal_charge() == Some(0)
+        && atom.explicit_hydrogens() == Some(0)
+        && graph.bonds().iter().any(|bond| {
+            if bond.order() != BondOrder::Double {
+                return false;
+            }
+            let neighbor = if bond.start() == center {
+                Some(bond.end())
+            } else if bond.end() == center {
+                Some(bond.start())
+            } else {
+                None
+            };
+            neighbor.is_some_and(|index| graph.atoms()[index].atomic_number().symbol() == "O")
+        })
 }
 
 fn admit_directed_bond_depictions_v2(
@@ -269,6 +294,11 @@ fn admit_double_bond_carrier_marks_v2(
                         .expect("the preceding direction admission is exhaustive"),
                 ));
             }
+            // A tetrahedral wedge/hash can occupy an E/Z carrier. The
+            // double-bond descriptor retains its configuration, while the
+            // wedge/hash retains the tetrahedral drawing. A tetrahedral
+            // presentation does not determine an E/Z overlay side.
+            BondDirection::BeginWedge | BondDirection::BeginDash => {}
             _ => {
                 return Err(DocumentMoleculePreparationErrorV2::UnsupportedStereoClass {
                     bond_index: carrier_bond_index,
@@ -322,9 +352,12 @@ fn validate_native_stereo_directions_v2(
             BondDirection::BeginWedge | BondDirection::BeginDash => directed_depictions
                 .iter()
                 .any(|depiction| depiction.bond_index() == bond_index),
-            BondDirection::EndUpRight | BondDirection::EndDownRight => double_bond_carrier_marks
-                .iter()
-                .any(|mark| mark.carrier_bond_index() == bond_index),
+            BondDirection::EndUpRight | BondDirection::EndDownRight => {
+                double_bond_carrier_marks
+                    .iter()
+                    .any(|mark| mark.carrier_bond_index() == bond_index)
+                    || is_redundant_ez_direction_v2(graph, bond_index)
+            }
             BondDirection::Other => false,
         };
         if !admitted {
@@ -332,6 +365,36 @@ fn validate_native_stereo_directions_v2(
         }
     }
     Ok(())
+}
+
+fn is_redundant_ez_direction_v2(graph: &MolGraph, direction_bond_index: usize) -> bool {
+    let direction_bond = &graph.bonds()[direction_bond_index];
+    if direction_bond.order() != BondOrder::Single {
+        return false;
+    }
+    graph.bonds().iter().any(|double_bond| {
+        if !matches!(
+            double_bond.stereo(),
+            BondStereo::E | BondStereo::Z | BondStereo::Cis | BondStereo::Trans
+        ) || double_bond.order() != BondOrder::Double
+        {
+            return false;
+        }
+        let Some((start_ligand, end_ligand)) = double_bond.stereo_atoms() else {
+            return false;
+        };
+        if direction_bond.start() == double_bond.start() {
+            direction_bond.end() != start_ligand
+        } else if direction_bond.end() == double_bond.start() {
+            direction_bond.start() != start_ligand
+        } else if direction_bond.start() == double_bond.end() {
+            direction_bond.end() != end_ligand
+        } else if direction_bond.end() == double_bond.end() {
+            direction_bond.start() != end_ligand
+        } else {
+            false
+        }
+    })
 }
 
 fn bond_index_between_v2(graph: &MolGraph, first: usize, second: usize) -> Option<usize> {
@@ -473,6 +536,9 @@ pub enum DocumentMoleculePreparationErrorV2 {
     /// The chemistry engine did not return a durable non-aromatic graph.
     #[error("aromaticity resolution failed")]
     AromaticityResolutionFailed,
+    /// A native coordinate repair could not obtain an uncrowded depiction.
+    #[error("native coordinate regeneration failed")]
+    CoordinateRegenerationFailed,
     /// A source stereo reference is missing, out of range, or not adjacent as required.
     #[error("stereo references for bond {bond_index} are invalid")]
     InvalidStereoReference {

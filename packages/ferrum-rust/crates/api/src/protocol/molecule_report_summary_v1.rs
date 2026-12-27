@@ -228,6 +228,9 @@ fn stereo_summary(
                     DocumentStereoLigandV1::ExplicitHydrogen => {
                         super::super::dto::DocumentMoleculeReportStereoLigandSummaryV1::ExplicitHydrogen
                     }
+                    DocumentStereoLigandV1::LonePair => {
+                        super::super::dto::DocumentMoleculeReportStereoLigandSummaryV1::LonePair
+                    }
                 }),
                 parity: match value.parity() {
                     DocumentTetrahedralParityV1::Clockwise => {

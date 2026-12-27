@@ -90,6 +90,15 @@ pub(crate) enum Command {
         /// Artifact format; otherwise inferred from the output extension.
         #[arg(long = "to", value_enum)]
         output_format: Option<ArtifactOutputFormat>,
+        /// Add an atom halo using `ATOM_ID=RRGGBB`. Repeat for several atoms.
+        #[arg(long = "highlight-atom", value_name = "ATOM_ID=RRGGBB")]
+        atom_highlights: Vec<String>,
+        /// Add a bond halo using `BOND_ID=RRGGBB`. Repeat for several bonds.
+        #[arg(long = "highlight-bond", value_name = "BOND_ID=RRGGBB")]
+        bond_highlights: Vec<String>,
+        /// Hide eligible neutral carbon labels while retaining their bonds.
+        #[arg(long)]
+        skeletal: bool,
         /// Emit the complete operation-protocol envelope.
         #[arg(long)]
         json: bool,
@@ -139,10 +148,34 @@ pub(crate) enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Render one closed direct-glycosidic Haworth structural SMILES as SVG.
-    #[command(after_help = "Example:\n  ferrum haworth 'O1CCCCC1OCC2CCCCC2O' -o haworth.svg")]
+    /// Render an isomeric carbohydrate SMILES as a Haworth SVG.
+    #[command(
+        after_help = "Examples:\n  ferrum haworth 'OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O' -o haworth.svg\n  ferrum haworth 'O1CCCCC1OC2CCCCO2' -o glycoside.svg"
+    )]
     Haworth {
         /// Structural SMILES text, or `-` for standard input.
+        smiles: String,
+        /// SVG destination, or omit for standard output.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+    /// Render an open-chain isomeric carbohydrate SMILES as a Fischer SVG.
+    #[command(
+        after_help = "Example:\n  ferrum fischer 'O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO' -o fischer.svg"
+    )]
+    Fischer {
+        /// Isomeric SMILES text, or `-` for standard input.
+        smiles: String,
+        /// SVG destination, or omit for standard output.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+    /// Render an isomeric carbohydrate SMILES as a chair SVG.
+    #[command(
+        after_help = "Example:\n  ferrum chair 'OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O' -o chair.svg"
+    )]
+    Chair {
+        /// Isomeric SMILES text, or `-` for standard input.
         smiles: String,
         /// SVG destination, or omit for standard output.
         #[arg(short, long)]

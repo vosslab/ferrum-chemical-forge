@@ -21,6 +21,8 @@ REPORT_SCHEMA = "ferrum-measure-stack-report-v2"
 _LANE_STYLES = {"normal": 1, "bold": 1, "double": 2, "triple": 3}
 _HAWORTH_FRONT_STROKE_STYLES = frozenset(("haworth-front-stroke",))
 _HAWORTH_FRONT_WEDGE_STYLE = "haworth-front-wedge"
+_STATIC_GAP_GLYPH_HEIGHT = (0.125, 0.20)
+_REGULAR_HORIZONTAL_WIDTH_GLYPH_HEIGHT = (0.10, 0.15)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -177,6 +179,14 @@ def _cross_section(mask: numpy.ndarray, start: numpy.ndarray, end: numpy.ndarray
         row, column = numpy.rint(point + normal * offset).astype(int)
         result.append(0 <= row < mask.shape[0] and 0 <= column < mask.shape[1] and bool(mask[row, column]))
     return result
+
+
+# ============================================
+def _horizontal_width(coverage: numpy.ndarray, start: numpy.ndarray, end: numpy.ndarray) -> float:
+    """Integrate three columns across the isolated stroke, including antialiased edges."""
+    columns = numpy.rint(numpy.linspace(start[1], end[1], 11)[4:7]).astype(int)
+    maximum = numpy.iinfo(coverage.dtype).max if coverage.dtype.kind == "u" else 1.0
+    return float(numpy.median(coverage[:, columns].sum(axis=0)) / maximum)
 
 
 # ============================================
@@ -381,6 +391,45 @@ def _endpoint_report(scene: SceneLayers, bond: BondLayer, target_id: str, other_
         "own_full_label_collision_pixels": full_collision,
         "third_full_label_collision_pixels": third_collision,
     }
+
+
+# ============================================
+def static_bond_proportion_violations(scene: SceneLayers, report: Mapping[str, object]) -> list[str]:
+    """Check the default static corpus at its fixed capture scale."""
+    if scene.capture_profile is None:
+        return []
+    failures: list[str] = []
+    for bond, row in zip(scene.bonds, report["bonds"], strict=True):
+        width = None
+        if bond.style == "normal":
+            start = _center(scene.atoms[bond.start_atom].core_mask, bond.start_atom)
+            end = _center(scene.atoms[bond.end_atom].core_mask, bond.end_atom)
+            # Core masks can round their centers onto adjacent pixel rows.
+            if abs(float(start[0] - end[0])) > 1.0:
+                continue
+            if bond.alpha_coverage is None:
+                raise ValueError("static stroke measurement requires alpha coverage")
+            width = _horizontal_width(bond.alpha_coverage, start, end)
+        elif bond.style not in {"double", "triple"}:
+            continue
+        for endpoint in row["endpoints"]:
+            height = float(endpoint["glyph_height_px"])
+            gap = float(endpoint["signed_gap_glyph_height"])
+            label = f"{bond.bond_id}:{endpoint['target_atom']}"
+            # A half-pixel of quantization can move a compliant edge across the band.
+            uncertainty = 0.5 / height
+            if gap + uncertainty < _STATIC_GAP_GLYPH_HEIGHT[0]:
+                failures.append(f"{label}: static bond gap is too tight ({gap:.3f} glyph heights)")
+            if gap - uncertainty > _STATIC_GAP_GLYPH_HEIGHT[1]:
+                failures.append(f"{label}: static bond gap is too wide ({gap:.3f} glyph heights)")
+            if width is None:
+                continue
+            ratio = width / height
+            if ratio < _REGULAR_HORIZONTAL_WIDTH_GLYPH_HEIGHT[0]:
+                failures.append(f"{label}: horizontal alpha width is too thin ({ratio:.3f} glyph heights)")
+            if ratio > _REGULAR_HORIZONTAL_WIDTH_GLYPH_HEIGHT[1]:
+                failures.append(f"{label}: horizontal alpha width is too wide ({ratio:.3f} glyph heights)")
+    return failures
 
 
 # ============================================

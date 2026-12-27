@@ -65,6 +65,7 @@ pub use dto::{
     DocumentMoleculeReportStereoSemanticsSummaryV1, DocumentMoleculeReportSummaryV1,
     DocumentMoleculeReportTetrahedralParitySummaryV1,
     DocumentMoleculeReportTetrahedralStereoSummaryV1, DocumentRenderArtifactRequestV1,
+    DocumentRenderHighlightKindV1, DocumentRenderHighlightV1, DocumentRenderPresentationV1,
     DocumentRequestFenceV1, DocumentRewriteRequestV1, DocumentSmartsQueryInputV1,
     DocumentSmartsQueryLimitsV1, DocumentSmartsQueryMoleculeSummaryV1,
     DocumentSmartsQueryRequestV1, DocumentSmartsQuerySummaryV1,

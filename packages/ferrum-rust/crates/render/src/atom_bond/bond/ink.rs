@@ -1,9 +1,59 @@
 //! Final bond-ink footprints and parallel-terminal optical clearance.
 
+use ferrum_geometry::Vector2;
+
 use crate::bond_style::BondStyle;
 use crate::{PositiveFinite, RenderIssueKind};
 
-use super::super::BondInkClearance;
+use super::super::{BondInkClearance, EndpointClipGeometry, RenderEndpointGeometry};
+
+impl super::NormalBondEndpointClipPolicy {
+    /// An oblique approach can project a distant corner far past the ink
+    /// immediately facing the line. Credit only space proven clear across
+    /// the entire butt cap, retaining a minimum axial outline exclusion.
+    pub(super) fn single_terminal_clearance(
+        self,
+        endpoint: &RenderEndpointGeometry,
+        direction: Vector2,
+        offset: Vector2,
+    ) -> Result<BondInkClearance, RenderIssueKind> {
+        let EndpointClipGeometry::AtomLabelInk {
+            core_outline_support: outline,
+            ..
+        } = &endpoint.clipping
+        else {
+            return Ok(self.clearance);
+        };
+        let gap = self.clearance.gap().get();
+        let axial = outline.directional_extent(direction) - offset.dot(direction) + gap;
+        let distance = outline.distance_lower_bound(
+            offset.x() + direction.x() * axial,
+            offset.y() + direction.y() * axial,
+        );
+        let excess = distance - self.footprint.terminal_half_width() - gap;
+        if excess <= 0.0 {
+            return Ok(self.clearance);
+        }
+        // At most the smaller projected half-extent can come from a corner.
+        // This keeps face-on spacing intact even at the open side of a C.
+        let bounds =
+            outline
+                .axis_aligned_bounds()
+                .map_err(|error| RenderIssueKind::UnrenderableTarget {
+                    reason: error.to_string(),
+                })?;
+        let corner = (direction.x() * bounds.max_x())
+            .abs()
+            .min((direction.y() * bounds.max_y()).abs());
+        let floor = gap * (Self::MINIMUM_PROJECTION_EM / Self::LABEL_GAP_EM);
+        let adjusted = (gap - excess.min(corner)).max(floor);
+        PositiveFinite::new(adjusted)
+            .map(BondInkClearance::new)
+            .map_err(|error| RenderIssueKind::UnrenderableTarget {
+                reason: error.to_string(),
+            })
+    }
+}
 
 /// Final ink reaching one clipped bond endpoint.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -84,17 +134,12 @@ impl ParallelBondTerminalEnvelope {
         base: BondInkClearance,
     ) -> Result<BondInkClearance, RenderIssueKind> {
         const TERMINAL_WIDTH_GAP_FACTOR: f64 = 0.25;
-        // Animated parallel lanes begin coincident and only gradually reveal
-        // their transverse envelope. Their endpoint clip must nevertheless
-        // reserve the complete final-ink corridor; otherwise a narrow pair
-        // can approach a glyph more closely than a legible static bond. The
-        // 1.4 floor adds one font-relative device-space unit at the reaction
-        // depiction scale while staying beneath the 1.5 visual ceiling.
-        const MINIMUM_PARALLEL_CLEARANCE_FACTOR: f64 = 1.4;
+        // Even the narrowest animated pair needs more room than a single.
+        const MINIMUM_PARALLEL_CLEARANCE_FACTOR: f64 = 1.05;
         // Stay materially inside the independent 1.75-stroke visual ceiling.
         // A boundary-equal vector distance can grow by one device pixel when
-        // rasterized; 1.5 retains breathing room without backend dependence.
-        const MAXIMUM_BASE_CLEARANCE_FACTOR: f64 = 1.5;
+        // rasterized, especially in a reduced-size frame.
+        const MAXIMUM_BASE_CLEARANCE_FACTOR: f64 = 1.10;
 
         let base_clearance = base.gap().get();
         let width_clearance = self.width.get() * TERMINAL_WIDTH_GAP_FACTOR;
@@ -234,7 +279,62 @@ fn validate_clip_distance(distance: f64) -> Result<f64, RenderIssueKind> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::NormalBondEndpointClipPolicy;
     use super::*;
+    use crate::glyph_metrics::GlyphMetrics;
+    use crate::{
+        AtomLabelFacts, AtomLabelFontProfile, FerrumFontEnvironment, FontFace, RenderPaintV3,
+        Rgb24, VerifiedMoleculeLabelGlyphMetrics,
+    };
+
+    #[test]
+    fn single_gap_preserves_faces_and_accounts_for_remote_corners_at_any_scale() {
+        let environment = FerrumFontEnvironment::load().expect("bundled font");
+        let metrics = VerifiedMoleculeLabelGlyphMetrics::new(&environment).expect("label metrics");
+        for scale in [0.5, 1.0, 2.0] {
+            let size = PositiveFinite::new(12.0 * scale).expect("font size");
+            let stroke = PositiveFinite::new(scale).expect("stroke width");
+            let font = AtomLabelFontProfile::new(
+                FontFace::molecule_label(),
+                size,
+                RenderPaintV3::authored_rgb24(Rgb24::new("000000").expect("paint")),
+            );
+            let policy =
+                NormalBondEndpointClipPolicy::from_depiction(stroke, size).expect("policy");
+            let clearance = |element, x, y| {
+                let facts = AtomLabelFacts::new(element, None, 0, 0).expect("atom facts");
+                let layout = metrics.layout_atom_label(&facts, &font).expect("layout");
+                let endpoint = RenderEndpointGeometry {
+                    kind: ferrum_core::RecordKind::Atom,
+                    position: ferrum_geometry::Point2::new(310.0, 170.0).expect("position"),
+                    clipping: EndpointClipGeometry::AtomLabelInk {
+                        core_outline_support: layout.core_outline_support().clone(),
+                        label_mask_ink_bounds: None,
+                    },
+                };
+                let dir = Vector2::new(x, y)
+                    .expect("approach")
+                    .normalized()
+                    .expect("unit");
+                policy
+                    .single_terminal_clearance(
+                        &endpoint,
+                        dir,
+                        Vector2::new(0.0, 0.0).expect("axis"),
+                    )
+                    .expect("clearance")
+                    .gap()
+                    .get()
+                    / scale
+            };
+            for element in ["H", "C"] {
+                assert!((clearance(element, 1.0, 0.0) - 1.2).abs() < 1e-12);
+            }
+            for gap in [clearance("I", -37.0, -19.0), clearance("P", 58.0, 102.0)] {
+                assert!((0.75..1.2).contains(&gap), "oblique clearance {gap}");
+            }
+        }
+    }
 
     #[test]
     fn parallel_terminal_envelope_is_independent_of_axis_translation() {
@@ -255,7 +355,7 @@ mod tests {
 
     #[test]
     fn parallel_terminal_clearance_is_bounded_and_scale_equivariant() {
-        let base = BondInkClearance::new(PositiveFinite::new(0.75).expect("base clearance"));
+        let base = BondInkClearance::new(PositiveFinite::new(1.2).expect("base clearance"));
         let footprint = final_ink_footprint(
             &BondStyle::Double,
             PositiveFinite::new(1.0).expect("stroke width"),
@@ -275,7 +375,7 @@ mod tests {
             .expect("triple-bond clearance")
             .gap()
             .get();
-        assert_eq!(double, base.gap().get() * 1.5);
+        assert_eq!(double, base.gap().get() * 1.10);
         assert_eq!(triple, double);
 
         let scaled_footprint = final_ink_footprint(
@@ -300,7 +400,7 @@ mod tests {
 
     #[test]
     fn narrow_parallel_terminal_retains_the_calibrated_glyph_clearance() {
-        let base = BondInkClearance::new(PositiveFinite::new(0.75).expect("base clearance"));
+        let base = BondInkClearance::new(PositiveFinite::new(1.2).expect("base clearance"));
         let footprint = final_ink_footprint(
             &BondStyle::Double,
             PositiveFinite::new(1.0).expect("stroke width"),
@@ -316,8 +416,8 @@ mod tests {
         .expect("narrow parallel clearance")
         .gap()
         .get();
-        assert_eq!(clearance, base.gap().get() * 1.4);
-        assert!(clearance < base.gap().get() * 1.5);
+        assert_eq!(clearance, base.gap().get() * 1.05);
+        assert!(clearance < base.gap().get() * 1.10);
     }
 
     #[test]

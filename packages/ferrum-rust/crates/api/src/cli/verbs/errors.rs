@@ -10,6 +10,9 @@ use crate::protocol::OperationProtocolInputErrorV1;
 
 #[derive(Debug, Error)]
 pub enum VerbCliError {
+    /// A command-line presentation selector was malformed.
+    #[error("usage: {0}")]
+    InvalidArgument(String),
     #[error("input: could not decode {input} as UTF-8: {source}")]
     InvalidUtf8 {
         /// User-facing source label.
@@ -41,6 +44,9 @@ pub enum VerbCliError {
     /// The checked Haworth receipt could not be lowered or serialized.
     #[error("processing: Haworth SVG rendering failed: {0}")]
     HaworthRender(String),
+    /// Graph-derived carbohydrate projection preparation or rendering failed.
+    #[error("input: {0}")]
+    SugarProjection(String),
     /// A named source was not valid UTF-8.
     /// The document could not be admitted through the local V1 profile.
     #[error("input: {0}")]
@@ -152,6 +158,7 @@ impl VerbCliError {
             | Self::InputTooLarge { .. }
             | Self::HaworthInput(_)
             | Self::HaworthRender(_)
+            | Self::SugarProjection(_)
             | Self::InvalidUtf8 { .. }
             | Self::Json(_)
             | Self::ProtocolInput(_)
@@ -173,6 +180,7 @@ impl VerbCliError {
             | Self::MissingReactionFrameFormat
             | Self::MissingReactionAnimationFormat
             | Self::ConflictingReactionFormat { .. } => 1,
+            Self::InvalidArgument(_) => 1,
         }
     }
 }

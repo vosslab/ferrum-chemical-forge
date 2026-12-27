@@ -140,7 +140,7 @@ pub use direct_glycosidic_haworth::{
 };
 /// Immutable document projection resolver, render plans, and byte sinks.
 pub use document::depiction_profile::{
-    DEPICTION_PROFILE_SCHEMA_V1, DEPICTION_RESOLUTION_SCHEMA_V1, DepictionError,
+    AtomLabelModeV1, DEPICTION_PROFILE_SCHEMA_V1, DEPICTION_RESOLUTION_SCHEMA_V1, DepictionError,
     DepictionIssueCodeV1, DepictionIssueV1, DepictionProfileV1, DepictionResolutionV1,
     DepictionSuppressionV1, DirectGlycosidicHaworthStyleV1, MoleculeMemberDepictionIssueV1,
     render_document_projection_v1, resolve_attached_compact_group_pose_v2,
@@ -237,9 +237,9 @@ pub use presentation_path_v1::{
 };
 /// Transient reaction frames lowered through the native document render stream.
 pub use reaction_scene::{
-    ReactionBondTransition, ReactionHydrogenSide, ReactionScene, ReactionSceneArrow,
-    ReactionSceneAtom, ReactionSceneBond, ReactionSceneError, ReactionSceneHighlight,
-    reaction_hydrogen_sides, render_reaction_scene,
+    ReactionBondTransition, ReactionHydrogenLayout, ReactionHydrogenSide, ReactionScene,
+    ReactionSceneArrow, ReactionSceneAtom, ReactionSceneBond, ReactionSceneError,
+    ReactionSceneHighlight, reaction_hydrogen_sides, render_reaction_scene,
 };
 /// Closed V4 atom, compact-group, and bond render contracts.
 pub use render_batch::{

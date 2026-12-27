@@ -7,8 +7,9 @@ use ferrum_chemistry::{
 use thiserror::Error;
 
 use crate::{
-    CoreProjectionError, DocumentMoleculeGraphError, TypedClass, TypedDocument,
-    document_molecule_coordinate_graph_v1,
+    CDML_NAMESPACE, CoreProjectionError, DocumentMoleculeGraphError,
+    INTERCHANGE_IMPORT_NAMESPACE_V1, TypedClass, TypedDocument, UnrecognizedNode,
+    document_molecule_coordinate_stereo_graph_v1, observe_interchange_record_metadata_v1,
 };
 
 pub use ferrum_chemistry::INTERCHANGE_MAX_TEXT_BYTES_V1;
@@ -81,15 +82,40 @@ fn decode_cdml(text: &str) -> Result<Vec<InterchangeRecordV1>, InterchangeCodecE
         .map_err(InterchangeCodecErrorV1::CdmlProjection)?;
     let mut records = Vec::with_capacity(projection.molecules().len());
     for molecule in projection.molecules() {
-        let graph = document_molecule_coordinate_graph_v1(molecule)
-            .map_err(InterchangeCodecErrorV1::DocumentGraph)?
-            .into_parts()
-            .0;
-        records.push(InterchangeRecordV1::new(
-            graph,
-            molecule.name().map(str::to_owned),
-            Vec::new(),
-        ));
+        let metadata =
+            observe_interchange_record_metadata_v1(&document, molecule.source_id().as_str())
+                .map_err(InterchangeCodecErrorV1::InterchangeMetadata)?;
+        let reports = document
+            .molecule_stereo_reports_for_source_id_v1(molecule.source_id().as_str())
+            .map_err(InterchangeCodecErrorV1::TypedDocument)?;
+        let graph = document_molecule_coordinate_stereo_graph_v1(
+            molecule,
+            reports
+                .as_ref()
+                .and_then(|reports| reports.semantics.as_ref()),
+            reports
+                .as_ref()
+                .and_then(|reports| reports.depictions.as_ref()),
+        )
+        .map_err(InterchangeCodecErrorV1::DocumentGraph)?
+        .into_parts()
+        .0;
+        let (title, properties) = match metadata {
+            Some(metadata) => {
+                let (title, properties) = metadata.into_parts();
+                let properties = properties
+                    .into_iter()
+                    .map(|property| {
+                        let (name, value) = property.into_parts();
+                        InterchangePropertyV1::new(name, value)
+                            .map_err(|_| InterchangeCodecErrorV1::InvalidInterchangeProperty)
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                (Some(title), properties)
+            }
+            None => (molecule.name().map(str::to_owned), Vec::new()),
+        };
+        records.push(InterchangeRecordV1::new(graph, title, properties));
     }
     Ok(records)
 }
@@ -99,11 +125,28 @@ fn decode_cdml(text: &str) -> Result<Vec<InterchangeRecordV1>, InterchangeCodecE
 /// molecule, atom, bond, and point descendants, not only document-root data.
 fn has_unrepresentable_cdml_content(record: &crate::TypedRecord) -> bool {
     !record.unknown_attributes().is_empty()
-        || !record.unrecognized_children().is_empty()
+        || record
+            .unrecognized_children()
+            .iter()
+            .any(|child| !is_owned_interchange_child(record.class(), child.node()))
         || record
             .typed_children()
             .iter()
             .any(|child| has_unrepresentable_cdml_content(child.record()))
+}
+
+fn is_owned_interchange_child(parent: TypedClass, child: &UnrecognizedNode) -> bool {
+    if parent != TypedClass::Molecule {
+        return false;
+    }
+    let UnrecognizedNode::Element { name, .. } = child else {
+        return false;
+    };
+    matches!(
+        (name.namespace(), name.local_name()),
+        (CDML_NAMESPACE, "stereoSemantics" | "stereoDepictions")
+            | (INTERCHANGE_IMPORT_NAMESPACE_V1, "interchange-record")
+    )
 }
 
 fn encode_cdml(records: &[InterchangeRecordV1]) -> Result<String, InterchangeCodecErrorV1> {
@@ -279,6 +322,9 @@ pub enum InterchangeCodecErrorV1 {
     /// CDML could not be projected into Ferrum core molecule facts.
     #[error(transparent)]
     CdmlProjection(#[from] CoreProjectionError),
+    /// Ferrum-owned interchange metadata could not be recovered.
+    #[error(transparent)]
+    InterchangeMetadata(#[from] crate::InterchangeRecordMetadataErrorV1),
     /// A projected molecule could not be lowered into a complete interchange graph.
     #[error(transparent)]
     DocumentGraph(#[from] DocumentMoleculeGraphError),
@@ -379,6 +425,19 @@ mod tests {
     }
 
     #[test]
+    fn cdml_refuses_owned_stereo_markup_outside_a_molecule_root() {
+        let source = concat!(
+            "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\">",
+            "<atom id=\"a\" name=\"C\"><point x=\"0\" y=\"0\"/>",
+            "<stereoSemantics/></atom></molecule></cdml>"
+        );
+        let error =
+            decode_interchange_v1(&UnavailableChemEngine, InterchangeFormatV1::Cdml, source)
+                .expect_err("nested stereo markup cannot be discarded");
+        assert!(matches!(error, InterchangeCodecErrorV1::NonMolecularCdml));
+    }
+
+    #[test]
     fn cdml_refuses_ordered_sdf_metadata_instead_of_discarding_it() {
         let properties = vec![
             InterchangePropertyV1::new("SOURCE", "first").expect("property"),
@@ -397,5 +456,66 @@ mod tests {
             error,
             InterchangeCodecErrorV1::CdmlInterchangePropertiesUnsupported { record_index: 0 }
         ));
+    }
+
+    #[test]
+    fn cdml_reconstructs_tetrahedral_semantics_and_wedge_for_interchange() {
+        let source = concat!(
+            "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\">",
+            "<atom id=\"a0\" name=\"C\"><point x=\"0\" y=\"0\"/></atom>",
+            "<atom id=\"a1\" name=\"C\" explicit_hydrogens=\"1\"><point x=\"1\" y=\"0\"/></atom>",
+            "<atom id=\"a2\" name=\"O\"><point x=\"2\" y=\"0\"/></atom>",
+            "<atom id=\"a3\" name=\"F\"><point x=\"1\" y=\"1\"/></atom>",
+            "<bond id=\"b0\" type=\"w1\" start=\"a1\" end=\"a2\"/>",
+            "<bond id=\"b1\" type=\"n1\" start=\"a1\" end=\"a0\"/>",
+            "<bond id=\"b2\" type=\"n1\" start=\"a1\" end=\"a3\"/>",
+            "<bond id=\"b3\" type=\"n1\" start=\"a0\" end=\"a2\"/>",
+            "<stereoSemantics><tetrahedral center=\"1\" ligands=\"0,2,3,H\" parity=\"clockwise\"/></stereoSemantics>",
+            "<stereoDepictions><tetrahedralDirectedBond bondIndex=\"0\" start=\"1\" end=\"2\" presentation=\"w1\"/></stereoDepictions>",
+            "</molecule></cdml>"
+        );
+        let records =
+            decode_interchange_v1(&UnavailableChemEngine, InterchangeFormatV1::Cdml, source)
+                .expect("stereo CDML graph");
+        let graph = records[0].molecule();
+        assert_eq!(
+            graph.atoms()[1].chirality(),
+            ferrum_chemistry::AtomChirality::TetrahedralCcw
+        );
+        assert_eq!(
+            graph.bonds()[0].direction(),
+            ferrum_chemistry::BondDirection::BeginWedge
+        );
+    }
+
+    #[test]
+    fn cdml_reconstructs_double_bond_stereo_and_carrier_marks() {
+        let source = concat!(
+            "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\">",
+            "<atom id=\"a0\" name=\"C\"><point x=\"0\" y=\"0\"/></atom>",
+            "<atom id=\"a1\" name=\"C\"><point x=\"1\" y=\"0\"/></atom>",
+            "<atom id=\"a2\" name=\"F\"><point x=\"0\" y=\"1\"/></atom>",
+            "<atom id=\"a3\" name=\"Cl\"><point x=\"1\" y=\"1\"/></atom>",
+            "<bond id=\"b0\" type=\"n2\" start=\"a0\" end=\"a1\"/>",
+            "<bond id=\"b1\" type=\"n1\" start=\"a0\" end=\"a2\"/>",
+            "<bond id=\"b2\" type=\"n1\" start=\"a1\" end=\"a3\"/>",
+            "<stereoSemantics><doubleBond bondIndex=\"0\" startLigand=\"2\" endLigand=\"3\" configuration=\"E\"/></stereoSemantics>",
+            "<stereoDepictions><doubleBondCarrierMark doubleBondIndex=\"0\" carrierBondIndex=\"1\" mark=\"up\"/><doubleBondCarrierMark doubleBondIndex=\"0\" carrierBondIndex=\"2\" mark=\"down\"/></stereoDepictions>",
+            "</molecule></cdml>"
+        );
+        let records =
+            decode_interchange_v1(&UnavailableChemEngine, InterchangeFormatV1::Cdml, source)
+                .expect("E/Z CDML graph");
+        let graph = records[0].molecule();
+        assert_eq!(graph.bonds()[0].stereo(), ferrum_chemistry::BondStereo::E);
+        assert_eq!(graph.bonds()[0].stereo_atoms(), Some((2, 3)));
+        assert_eq!(
+            graph.bonds()[1].direction(),
+            ferrum_chemistry::BondDirection::EndUpRight
+        );
+        assert_eq!(
+            graph.bonds()[2].direction(),
+            ferrum_chemistry::BondDirection::EndDownRight
+        );
     }
 }

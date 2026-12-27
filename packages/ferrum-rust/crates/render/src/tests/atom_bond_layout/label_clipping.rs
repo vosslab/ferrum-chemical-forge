@@ -143,6 +143,102 @@ fn atom_bond_builder_returns_explicit_issues_for_invisible_unsupported_and_unren
 }
 
 #[test]
+fn skeletal_carbon_is_an_unlabeled_bond_vertex() {
+    let carbon = AtomRenderTarget::new(
+        context(0x61, RecordKind::Atom, "carbon", 1),
+        point(20.0, 20.0),
+        AtomLabelFacts::new("C", None, 0, 0).expect("carbon facts"),
+        TargetVisibility::SkeletalCarbon,
+    )
+    .expect("skeletal carbon");
+    let oxygen = AtomRenderTarget::new(
+        context(0x62, RecordKind::Atom, "oxygen", 3),
+        point(60.0, 20.0),
+        AtomLabelFacts::new("O", None, 0, 1).expect("hydroxyl facts"),
+        TargetVisibility::Visible,
+    )
+    .expect("oxygen");
+    let bond = BondRenderTarget::new(
+        context(0x63, RecordKind::Bond, "carbon-oxygen", 2),
+        record_id(RecordKind::Atom, "carbon"),
+        record_id(RecordKind::Atom, "oxygen"),
+        BondStyle::NormalSingle,
+        TargetVisibility::Visible,
+    )
+    .expect("bond");
+    let request = AtomBondRenderRequest::new(
+        RenderProvenance::new(RenderRevision::new(9).expect("revision"), [9; 32]),
+        vec![carbon, oxygen],
+        vec![bond],
+        atom_bond_font(),
+        size(1.0),
+        size(6.0),
+        BondInkClearance::new(size(1.25)),
+        paint("000000"),
+    )
+    .expect("request");
+
+    let plan = build_atom_bond_plan(&request, &atom_bond_metrics()).expect("plan");
+    assert!(plan.issues().is_empty(), "{:?}", plan.issues());
+    assert_eq!(plan.batches().len(), 2, "bond and oxygen label only");
+    let RenderBatchContentV4::Bond(bond) = plan.batches()[0].content() else {
+        panic!("first batch is the C-O bond")
+    };
+    let [BondRenderOpV1::Line(line)] = bond.operations() else {
+        panic!("ordinary C-O bond")
+    };
+    assert_eq!(line.start(), point(20.0, 20.0));
+    assert!(line.end().x() < 60.0);
+    let RenderBatchContentV4::Atom(label) = plan.batches()[1].content() else {
+        panic!("second batch is oxygen")
+    };
+    assert_eq!(label.label().text().runs()[0].text(), "O");
+}
+
+#[test]
+fn skeletal_carbon_preserves_stereochemical_bond_endpoints() {
+    for style in [BondStyle::SolidWedge, BondStyle::HashedWedge] {
+        let carbon = AtomRenderTarget::new(
+            context(0x71, RecordKind::Atom, "carbon", 1),
+            point(20.0, 20.0),
+            AtomLabelFacts::new("C", None, 0, 0).expect("carbon facts"),
+            TargetVisibility::SkeletalCarbon,
+        )
+        .expect("skeletal carbon");
+        let oxygen = AtomRenderTarget::new(
+            context(0x72, RecordKind::Atom, "oxygen", 3),
+            point(60.0, 20.0),
+            AtomLabelFacts::new("O", None, 0, 0).expect("oxygen facts"),
+            TargetVisibility::Visible,
+        )
+        .expect("oxygen");
+        let bond = BondRenderTarget::new(
+            context(0x73, RecordKind::Bond, "stereo", 2),
+            record_id(RecordKind::Atom, "carbon"),
+            record_id(RecordKind::Atom, "oxygen"),
+            style.clone(),
+            TargetVisibility::Visible,
+        )
+        .expect("stereo bond");
+        let request = AtomBondRenderRequest::new(
+            RenderProvenance::new(RenderRevision::new(10).expect("revision"), [10; 32]),
+            vec![carbon, oxygen],
+            vec![bond],
+            atom_bond_font(),
+            size(1.0),
+            size(6.0),
+            BondInkClearance::new(size(1.25)),
+            paint("000000"),
+        )
+        .expect("request");
+
+        let plan = build_atom_bond_plan(&request, &atom_bond_metrics()).expect("plan");
+        assert!(plan.issues().is_empty(), "{style:?}: {:?}", plan.issues());
+        assert_eq!(plan.batches().len(), 2, "{style:?}");
+    }
+}
+
+#[test]
 fn atom_bond_request_requires_typed_kinds_unique_order_and_explicit_label_facts() {
     assert!(AtomLabelFacts::new("cl", None, 0, 0).is_err());
     assert!(

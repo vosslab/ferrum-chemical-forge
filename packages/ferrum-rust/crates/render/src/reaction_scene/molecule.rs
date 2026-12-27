@@ -6,7 +6,10 @@ use std::sync::OnceLock;
 use ferrum_core::{Identifier, RecordId, RecordKind};
 
 use crate::atom_bond::bond::NormalBondEndpointClipPolicy;
-use crate::atom_bond::build_atom_bond_plan;
+use crate::atom_bond::{
+    DEFAULT_ATOM_FONT_SIZE, DEFAULT_BOND_STROKE, LANE_SPACING_IN_STROKES,
+    placement::HydrogenLayout, prepare_atom_bond_plan,
+};
 use crate::render_target::RenderPlanEntryContextV1;
 use crate::{
     AtomBondRenderRequest, AtomLabelFacts, AtomLabelFontProfile, AtomRenderTarget,
@@ -23,9 +26,9 @@ use super::{
 
 /// Discover native horizontal hydrogen placements available at a key frame.
 ///
-/// Results use scene atom IDs. The normal native choice comes first. An
+/// Results use scene atom IDs. The jointly optimized choice comes first. An
 /// alternative is listed only when it clears the ordinary native checks with
-/// all other atoms in their supplied placement. A render with several
+/// all other atoms held at the selected positions. A render with several
 /// simultaneous overrides still undergoes the complete collision checks.
 pub fn reaction_hydrogen_sides(
     scene: &ReactionScene,
@@ -35,48 +38,96 @@ pub fn reaction_hydrogen_sides(
     }
     let depiction = DepictionProfile::new(scene_scale(scene))?;
     let metrics = scene_glyph_metrics()?;
-    let plan = depict_molecule(scene, &depiction, metrics, None)?;
+    let plan = depict_molecule(scene, &depiction, metrics)?;
+    let mut pinned = scene.clone();
+    for batch in plan.batches() {
+        let RenderBatchContentV4::Atom(content) = batch.content() else {
+            continue;
+        };
+        let atom = &mut pinned.atoms[batch.paint_order() as usize - scene.bonds.len()];
+        if atom.explicit_hydrogens == 0 {
+            continue;
+        }
+        let label = content.label();
+        let text = label.text();
+        let hydrogen = &text.runs()[label.core_element_run_index() as usize + 1];
+        let ink = metrics.run_ink_bounds_at(text.origin(), text.size(), hydrogen)?;
+        atom.hydrogen_side = Some(if ink.max_x() <= 0.0 {
+            ReactionHydrogenSide::Left
+        } else {
+            ReactionHydrogenSide::Right
+        });
+    }
     let mut sides = BTreeMap::new();
     for (index, atom) in scene.atoms.iter().enumerate() {
         if atom.explicit_hydrogens == 0 {
             continue;
         }
-        let atom_order = scene.bonds.len() + index;
-        let batch = plan
-            .batches()
-            .iter()
-            .find(|batch| batch.paint_order() == atom_order as u32)
-            .ok_or_else(|| {
-                RenderError::InvalidRequest("reaction atom has no native label batch".to_owned())
-            })?;
-        let RenderBatchContentV4::Atom(content) = batch.content() else {
-            return Err(RenderError::InvalidRequest(
-                "reaction atom has no native label batch".to_owned(),
-            )
-            .into());
-        };
-        let label = content.label();
-        let text = label.text();
-        let hydrogen_index = label.core_element_run_index() as usize + 1;
-        let hydrogen_run = &text.runs()[hydrogen_index];
-        let ink = metrics.run_ink_bounds_at(text.origin(), text.size(), hydrogen_run)?;
-        let (preferred, alternative) = if ink.max_x() <= 0.0 {
-            (ReactionHydrogenSide::Left, ReactionHydrogenSide::Right)
-        } else {
-            (ReactionHydrogenSide::Right, ReactionHydrogenSide::Left)
+        let preferred = pinned.atoms[index].hydrogen_side.expect("typeset hydrogen");
+        let alternative = match preferred {
+            ReactionHydrogenSide::Left => ReactionHydrogenSide::Right,
+            ReactionHydrogenSide::Right => ReactionHydrogenSide::Left,
         };
         let mut candidates = vec![preferred];
-        match depict_molecule(scene, &depiction, metrics, Some((index, alternative))) {
+        pinned.atoms[index].hydrogen_side = Some(alternative);
+        match depict_molecule(&pinned, &depiction, metrics) {
             Ok(_) => candidates.push(alternative),
             Err(
                 ReactionSceneError::MoleculeIssue { .. }
-                | ReactionSceneError::AtomLabelOverlap { .. },
+                | ReactionSceneError::AtomLabelOverlap { .. }
+                | ReactionSceneError::OutsideCanvas { .. },
             ) => {}
             Err(error) => return Err(error),
         }
+        pinned.atoms[index].hydrogen_side = Some(preferred);
         sides.insert(atom.id.clone(), candidates);
     }
     Ok(sides)
+}
+
+/// Streaming placement of attached H groups across an animation. Each atom
+/// ID has a single side for all samples, even when other labels move.
+#[derive(Default)]
+pub struct ReactionHydrogenLayout {
+    layout: HydrogenLayout,
+}
+
+impl ReactionHydrogenLayout {
+    /// Include a sample in the joint optimization. Discard the accumulator
+    /// on error. Only placement costs and constraints survive this call.
+    ///
+    /// # Errors
+    /// Returns a geometry error if the frame cannot be lowered.
+    pub fn observe(&mut self, scene: &ReactionScene) -> Result<(), ReactionSceneError> {
+        let depiction = DepictionProfile::new(scene_scale(scene))?;
+        let request = molecule_request(scene, &depiction, SideMode::Explore)?;
+        let prepared = prepare_atom_bond_plan(&request, scene_glyph_metrics()?)?;
+        if let Some(issue) = prepared.first_issue() {
+            return Err(molecule_issue(scene, issue));
+        }
+        self.layout
+            .observe(&prepared, Some((scene.width, scene.height)))?;
+        for atom in &scene.atoms {
+            if atom.explicit_hydrogens > 0
+                && let Some(side) = atom.hydrogen_side
+            {
+                self.layout.pin(&atom.id, side);
+            }
+        }
+        Ok(())
+    }
+
+    /// Choose one joint assignment for every observed attached hydrogen.
+    ///
+    /// # Errors
+    /// Returns an error if no placement satisfies all sampled constraints.
+    pub fn solve(self) -> Result<BTreeMap<String, ReactionHydrogenSide>, ReactionSceneError> {
+        self.layout.solve().ok_or_else(|| {
+            ReactionSceneError::InvalidScene(
+                "no collision-free fixed hydrogen sides across the sampled reaction".to_owned(),
+            )
+        })
+    }
 }
 
 pub(super) struct DepictionProfile {
@@ -93,8 +144,9 @@ impl DepictionProfile {
             PositiveFinite::new(40.0 * scale)?,
             RenderPaintV3::document_foreground(),
         );
-        let line_width = PositiveFinite::new(3.0 * scale)?;
-        let lane_spacing = PositiveFinite::new(line_width.get() * 4.0)?;
+        let line_width =
+            PositiveFinite::new(font.size().get() * DEFAULT_BOND_STROKE / DEFAULT_ATOM_FONT_SIZE)?;
+        let lane_spacing = PositiveFinite::new(line_width.get() * LANE_SPACING_IN_STROKES)?;
         // Transient frames carry no durable CDML observation. This identity
         // serves the shared draw stream's internal consistency check.
         let provenance = RenderProvenance::new(RenderRevision::new(0)?, [0; 32]);
@@ -117,12 +169,18 @@ pub(super) fn scene_glyph_metrics()
         .map_err(Clone::clone)
 }
 
-pub(super) fn depict_molecule(
+enum SideMode {
+    // Collect the same candidate space across frames. Apply author pins
+    // to the joint problem after collecting the pair constraints.
+    Explore,
+    Render,
+}
+
+fn molecule_request(
     scene: &ReactionScene,
     depiction: &DepictionProfile,
-    metrics: &VerifiedMoleculeLabelGlyphMetrics,
-    side_override: Option<(usize, ReactionHydrogenSide)>,
-) -> Result<MoleculeRenderPlanV4, ReactionSceneError> {
+    mode: SideMode,
+) -> Result<AtomBondRenderRequest, ReactionSceneError> {
     let mut atoms = Vec::with_capacity(scene.atoms.len());
     let mut atom_records = HashMap::new();
     for (index, atom) in scene.atoms.iter().enumerate() {
@@ -140,10 +198,6 @@ pub(super) fn depict_molecule(
             atom.formal_charge,
             atom.explicit_hydrogens,
         )?;
-        let hydrogen_side = side_override
-            .filter(|(target, _)| *target == index)
-            .map(|(_, side)| side)
-            .or(atom.hydrogen_side);
         atoms.push(
             AtomRenderTarget::new(
                 entry_context(record, order),
@@ -152,7 +206,10 @@ pub(super) fn depict_molecule(
                 TargetVisibility::Visible,
             )?
             .with_marks(atom.marks.clone())
-            .with_hydrogen_side(hydrogen_side),
+            .with_hydrogen_side(match mode {
+                SideMode::Explore => None,
+                SideMode::Render => atom.hydrogen_side,
+            }),
         );
     }
 
@@ -184,18 +241,32 @@ pub(super) fn depict_molecule(
         RenderPaintV3::document_foreground(),
     )?;
 
-    let plan = build_atom_bond_plan(&request, metrics)?;
+    Ok(request)
+}
+
+fn molecule_issue(scene: &ReactionScene, issue: &crate::RenderIssue) -> ReactionSceneError {
+    let order = issue.paint_order() as usize;
+    let target = if let Some(bond) = scene.bonds.get(order) {
+        format!("{}--{}", bond.first, bond.second)
+    } else {
+        scene.atoms[order - scene.bonds.len()].id.clone()
+    };
+    ReactionSceneError::MoleculeIssue {
+        target,
+        issue: issue.kind().clone(),
+    }
+}
+
+pub(super) fn depict_molecule(
+    scene: &ReactionScene,
+    depiction: &DepictionProfile,
+    metrics: &VerifiedMoleculeLabelGlyphMetrics,
+) -> Result<MoleculeRenderPlanV4, ReactionSceneError> {
+    let request = molecule_request(scene, depiction, SideMode::Render)?;
+    let plan =
+        prepare_atom_bond_plan(&request, metrics)?.finish(Some((scene.width, scene.height)))?;
     if let Some(issue) = plan.issues().first() {
-        let order = issue.paint_order() as usize;
-        let target = if let Some(bond) = scene.bonds.get(order) {
-            format!("{}--{}", bond.first, bond.second)
-        } else {
-            scene.atoms[order - scene.bonds.len()].id.clone()
-        };
-        return Err(ReactionSceneError::MoleculeIssue {
-            target,
-            issue: issue.kind().clone(),
-        });
+        return Err(molecule_issue(scene, issue));
     }
     reject_overlapping_atom_labels(scene, &plan, metrics)?;
     transition_bond_ink(scene, plan)
@@ -353,7 +424,21 @@ fn resolved_partial_fraction(
             "reaction bond of length {length:.3} cannot show two attached transition terminals and a center gap at stroke width {stroke:.3}"
         ));
     }
-    Ok(requested_fraction.clamp(minimum_fraction, maximum_fraction))
+    // Interpolating fractional widths into scene coordinates can round an
+    // endpoint inward. Reserve a few coordinate ulps where there is slack.
+    let coordinate_scale = [
+        line.start().x(),
+        line.start().y(),
+        line.end().x(),
+        line.end().y(),
+    ]
+    .into_iter()
+    .map(f64::abs)
+    .fold(length, f64::max);
+    let margin = (8.0 * f64::EPSILON * coordinate_scale / length)
+        .min((maximum_fraction - minimum_fraction) * 0.5);
+    let upper = maximum_fraction - margin;
+    Ok(requested_fraction.clamp((minimum_fraction + margin).min(upper), upper))
 }
 
 fn transition_order_lines(
@@ -367,6 +452,9 @@ fn transition_order_lines(
         (transition.from_order, transition.to_order),
         (1, 3) | (3, 1) | (2, 3) | (3, 2)
     ) {
+        return Ok(lines.to_vec());
+    }
+    if lines.len() == 1 {
         return Ok(lines.to_vec());
     }
     let center = lines.get(1).ok_or_else(|| {
@@ -435,9 +523,6 @@ fn reject_overlapping_atom_labels(
     plan: &MoleculeRenderPlanV4,
     metrics: &VerifiedMoleculeLabelGlyphMetrics,
 ) -> Result<(), ReactionSceneError> {
-    if scene.atoms.len() < 2 {
-        return Ok(());
-    }
     // Keep runs separate so spaces beside isotope, hydrogen, and charge ink
     // remain available to other labels.
     let mut runs = Vec::new();
@@ -456,6 +541,16 @@ fn reject_overlapping_atom_labels(
                 anchor.x() + ink.max_x(),
                 anchor.y() + ink.max_y(),
             )?;
+            if bounds.min_x() < 0.0
+                || bounds.min_y() < 0.0
+                || bounds.max_x() > f64::from(scene.width)
+                || bounds.max_y() > f64::from(scene.height)
+            {
+                return Err(ReactionSceneError::OutsideCanvas {
+                    width: scene.width,
+                    height: scene.height,
+                });
+            }
             runs.push((bounds, index));
         }
     }
@@ -544,15 +639,34 @@ fn animated_bond_style(bond: &ReactionSceneBond) -> Result<(u8, Option<f64>), Re
         return Ok((to, None));
     }
     match (from, to) {
-        (1, 2) => Ok((2, Some(progress))),
-        (2, 1) => Ok((2, Some(1.0 - progress))),
+        (1, 2) => Ok(compact_parallel_lanes(2, progress, 0.5)),
+        (2, 1) => Ok(compact_parallel_lanes(2, 1.0 - progress, 0.5)),
         (2, 3) => Ok((3, Some((0.5 + 0.2 * progress) / 0.7))),
         (3, 2) => Ok((3, Some((0.7 - 0.2 * progress) / 0.7))),
-        (1, 3) => Ok((3, Some(progress))),
-        (3, 1) => Ok((3, Some(1.0 - progress))),
+        (1, 3) => Ok(compact_parallel_lanes(3, progress, 5.0 / 7.0)),
+        (3, 1) => Ok(compact_parallel_lanes(3, 1.0 - progress, 5.0 / 7.0)),
         _ => invalid_scene(format!(
             "unsupported reaction bond order transition {from} to {to}"
         )),
+    }
+}
+
+/// Keep transient parallel lanes separated by one stroke width of background.
+///
+/// Native double lanes are four stroke widths apart, so their pitch remains
+/// between two and four stroke widths once visible. Native triple outer lanes
+/// use 70 percent of that pitch, requiring five sevenths of their normal
+/// spacing before their channel is equally clear. Below those thresholds, one
+/// centered native stroke is the unambiguous order-transition presentation.
+fn compact_parallel_lanes(
+    order: u8,
+    lane_progress: f64,
+    minimum_lane_progress: f64,
+) -> (u8, Option<f64>) {
+    if lane_progress <= minimum_lane_progress {
+        (1, None)
+    } else {
+        (order, Some(lane_progress))
     }
 }
 

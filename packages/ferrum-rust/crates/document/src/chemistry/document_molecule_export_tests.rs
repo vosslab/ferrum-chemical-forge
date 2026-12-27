@@ -2,8 +2,8 @@ use std::cell::RefCell;
 
 use crate::{DocumentSession, SessionDocumentObservationV1};
 use ferrum_chemistry::{
-    ChemEngine, ChemistryError, Coordinates, InchiMode, MolGraph, MolblockVersion,
-    NativeTextOutputLimit, SdfRecord, SmilesMolecule,
+    AtomChirality, BondDirection, ChemEngine, ChemistryError, Coordinates, InchiMode, MolGraph,
+    MolblockVersion, NativeTextOutputLimit, SdfRecord, SmilesMolecule,
 };
 
 use super::{
@@ -19,6 +19,21 @@ const SOURCE: &str = concat!(
     "</molecule></cdml>",
 );
 
+const TETRAHEDRAL_SOURCE: &str = concat!(
+    "<cdml xmlns=\"urn:ferrum:cdml\" version=\"1.0\">",
+    "<molecule id=\"root\" name=\"Example\">",
+    "<atom id=\"a0\" name=\"C\" explicit_hydrogens=\"1\"><point x=\"-1\" y=\"-1\"/></atom>",
+    "<atom id=\"a1\" name=\"C\"><point x=\"1\" y=\"-1\"/></atom>",
+    "<atom id=\"a2\" name=\"O\"><point x=\"0\" y=\"1\"/></atom>",
+    "<atom id=\"a3\" name=\"F\"><point x=\"-2\" y=\"1\"/></atom>",
+    "<bond id=\"b0\" start=\"a0\" end=\"a1\" type=\"w1\"/>",
+    "<bond id=\"b1\" start=\"a0\" end=\"a2\" type=\"n1\"/>",
+    "<bond id=\"b2\" start=\"a0\" end=\"a3\" type=\"n1\"/>",
+    "<stereoSemantics><tetrahedral center=\"0\" ligands=\"1,2,3,H\" parity=\"clockwise\"/>",
+    "</stereoSemantics><stereoDepictions><tetrahedralDirectedBond bondIndex=\"0\" start=\"0\" ",
+    "end=\"1\" presentation=\"w1\"/></stereoDepictions></molecule></cdml>",
+);
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ExportCall {
     Molfile(MolblockVersion, u64),
@@ -29,13 +44,19 @@ enum ExportCall {
 
 struct RecordingEngine {
     calls: RefCell<Vec<ExportCall>>,
+    received: RefCell<Vec<MolGraph>>,
 }
 
 impl RecordingEngine {
     fn new() -> Self {
         Self {
             calls: RefCell::new(Vec::new()),
+            received: RefCell::new(Vec::new()),
         }
+    }
+
+    fn record_graph(&self, graph: &MolGraph) {
+        self.received.borrow_mut().push(graph.clone());
     }
 }
 
@@ -54,9 +75,10 @@ impl ChemEngine for RecordingEngine {
 
     fn molecule_to_smiles(
         &self,
-        _molecule: &MolGraph,
+        molecule: &MolGraph,
         limit: NativeTextOutputLimit,
     ) -> Result<String, ChemistryError> {
+        self.record_graph(molecule);
         self.calls
             .borrow_mut()
             .push(ExportCall::Smiles(limit.bytes()));
@@ -65,11 +87,12 @@ impl ChemEngine for RecordingEngine {
 
     fn molecule_to_molblock_with_title(
         &self,
-        _molecule: &MolGraph,
+        molecule: &MolGraph,
         version: MolblockVersion,
         title: &str,
         limit: NativeTextOutputLimit,
     ) -> Result<String, ChemistryError> {
+        self.record_graph(molecule);
         assert_eq!(title, "Example");
         self.calls
             .borrow_mut()
@@ -79,10 +102,11 @@ impl ChemEngine for RecordingEngine {
 
     fn molecule_to_inchi(
         &self,
-        _molecule: &MolGraph,
+        molecule: &MolGraph,
         mode: InchiMode,
         limit: NativeTextOutputLimit,
     ) -> Result<String, ChemistryError> {
+        self.record_graph(molecule);
         self.calls
             .borrow_mut()
             .push(ExportCall::Inchi(mode, limit.bytes()));
@@ -98,6 +122,7 @@ impl ChemEngine for RecordingEngine {
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].title(), "Example");
         assert!(records[0].properties().is_empty());
+        self.record_graph(records[0].molecule());
         self.calls
             .borrow_mut()
             .push(ExportCall::Sdf(version, limit.bytes()));
@@ -151,6 +176,11 @@ impl ChemEngine for LimitEngine {
 fn observation() -> SessionDocumentObservationV1 {
     let session = DocumentSession::load(SOURCE).expect("fixture loads");
     session.observe(0).expect("fixture projects")
+}
+
+fn tetrahedral_observation() -> SessionDocumentObservationV1 {
+    let session = DocumentSession::load(TETRAHEDRAL_SOURCE).expect("stereo fixture loads");
+    session.observe(0).expect("stereo fixture projects")
 }
 
 fn request(
@@ -228,6 +258,39 @@ fn every_selected_export_format_uses_its_exact_native_writer_and_preserves_prove
         );
         assert_eq!(receipt.text(), expected_text);
         assert_eq!(observation, before);
+    }
+}
+
+#[test]
+fn every_selected_export_format_restores_admitted_tetrahedral_stereo() {
+    let observation = tetrahedral_observation();
+    let formats = [
+        DocumentMoleculeExportFormat::MolfileV2000,
+        DocumentMoleculeExportFormat::MolfileV3000,
+        DocumentMoleculeExportFormat::SdfV2000,
+        DocumentMoleculeExportFormat::SdfV3000,
+        DocumentMoleculeExportFormat::CanonicalSmiles,
+        DocumentMoleculeExportFormat::InchiStandard,
+        DocumentMoleculeExportFormat::InchiFixedHydrogen,
+    ];
+
+    for format in formats {
+        let engine = RecordingEngine::new();
+        let prepared =
+            prepare_document_molecule_export(&observation, &request(&observation, format))
+                .expect("configured tetrahedral molecule prepares for every export");
+        export_prepared_document_molecule(&engine, prepared)
+            .expect("configured tetrahedral molecule exports through recording engine");
+        let received = engine.received.into_inner();
+        assert_eq!(received.len(), 1);
+        assert_eq!(
+            received[0].atoms()[0].chirality(),
+            AtomChirality::TetrahedralCw
+        );
+        assert_eq!(
+            received[0].bonds()[0].direction(),
+            BondDirection::BeginWedge
+        );
     }
 }
 

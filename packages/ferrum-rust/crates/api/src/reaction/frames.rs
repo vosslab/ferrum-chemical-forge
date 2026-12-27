@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-use ferrum_render::{ReactionHydrogenSide, reaction_hydrogen_sides};
+use ferrum_render::{ReactionHydrogenLayout, ReactionHydrogenSide};
 
 use super::{
     AnimationStyle, AtomId, BondRef, BondTransition, FrameBounds, Highlight, HydrogenSide, Motion,
@@ -147,8 +147,7 @@ fn bond_key(bond: &BondRef) -> (&AtomId, &AtomId) {
     ((&bond.a).min(&bond.b), (&bond.a).max(&bond.b))
 }
 
-/// Keep each displayed hydrogen group on one side of its atom. Earlier
-/// endpoints supply the preference, and later endpoints can rule a side out.
+/// Solve jointly for one side per stable atom across the playback samples.
 pub(super) fn assign_hydrogen_sides(plan: &mut PreparedReaction) -> Result<(), ReactionError> {
     if !plan.endpoints.iter().any(|frame| {
         frame
@@ -158,7 +157,7 @@ pub(super) fn assign_hydrogen_sides(plan: &mut PreparedReaction) -> Result<(), R
     }) {
         return Ok(());
     }
-    let mut allowed_sides = BTreeMap::<String, Vec<ReactionHydrogenSide>>::new();
+    let mut layout = ReactionHydrogenLayout::default();
     for at_ms in super::engine::animation_timestamps(plan) {
         let frame = sample_reaction(plan, at_ms)?;
         if !frame
@@ -170,39 +169,22 @@ pub(super) fn assign_hydrogen_sides(plan: &mut PreparedReaction) -> Result<(), R
         }
 
         let scene = export::scene_from_frame(&frame)?;
-        let available = reaction_hydrogen_sides(&scene).map_err(|error| {
+        layout.observe(&scene).map_err(|error| {
             ReactionError::Render(format!(
                 "hydrogen label layout at {} ms: {error}",
                 frame.at_ms
             ))
         })?;
-        for (id, sides) in available {
-            let allowed = match allowed_sides.entry(id) {
-                std::collections::btree_map::Entry::Vacant(entry) => entry.insert_entry(sides),
-                std::collections::btree_map::Entry::Occupied(mut entry) => {
-                    entry.get_mut().retain(|side| sides.contains(side));
-                    entry
-                }
-            };
-            if allowed.get().is_empty() {
-                return Err(ReactionError::Render(format!(
-                    "hydrogen label for atom {} has no fixed side through {} ms",
-                    allowed.key(),
-                    frame.at_ms
-                )));
-            }
-        }
     }
-
+    let selected = layout
+        .solve()
+        .map_err(|error| ReactionError::Render(error.to_string()))?;
     for frame in &mut plan.endpoints {
         for atom in &mut frame.atoms {
-            atom.hydrogen_side = allowed_sides
-                .get(atom.id.as_str())
-                .and_then(|sides| sides.first())
-                .map(|side| match side {
-                    ReactionHydrogenSide::Left => HydrogenSide::Left,
-                    ReactionHydrogenSide::Right => HydrogenSide::Right,
-                });
+            atom.hydrogen_side = selected.get(atom.id.as_str()).map(|side| match side {
+                ReactionHydrogenSide::Left => HydrogenSide::Left,
+                ReactionHydrogenSide::Right => HydrogenSide::Right,
+            });
         }
     }
     Ok(())
@@ -741,7 +723,8 @@ mod tests {
         update_bounds(&mut after).unwrap();
 
         let preferred_before =
-            reaction_hydrogen_sides(&export::scene_from_frame(&before).unwrap()).unwrap();
+            ferrum_render::reaction_hydrogen_sides(&export::scene_from_frame(&before).unwrap())
+                .unwrap();
         assert_eq!(
             preferred_before["source/a"].first(),
             Some(&ReactionHydrogenSide::Right)

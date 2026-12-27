@@ -4,7 +4,7 @@ use super::commands::{Cli, Command, DocumentCommand, ProtocolCommand};
 use crate::cli::protocol::{run_named_document_protocol, run_protocol, write_protocol_schema};
 use crate::cli::verbs::{
     convert, coords, document_export, document_export_sdf, formats, haworth, inspect,
-    inspect_graph, open, reaction, render, rewrite, validate,
+    inspect_graph, open, reaction, render, rewrite, sugar, validate,
 };
 use crate::interchange_import_v1::{InterchangeFormatDescriptorV1, InterchangeFormatRegistryV1};
 use crate::transport::errors::CliError;
@@ -55,12 +55,20 @@ pub fn run(
             output,
             input_format: _,
             output_format,
+            atom_highlights,
+            bond_highlights,
+            skeletal,
             json,
         } => Ok(render::run(
-            &document,
-            output.as_deref(),
-            output_format,
-            json,
+            render::RenderOptions {
+                input: &document,
+                output: output.as_deref(),
+                output_format,
+                atom_highlights: &atom_highlights,
+                bond_highlights: &bond_highlights,
+                skeletal,
+                json,
+            },
             stdin,
             stdout,
             stderr,
@@ -110,6 +118,22 @@ pub fn run(
         )?),
         Command::Haworth { smiles, output } => Ok(haworth::run(
             &smiles,
+            output.as_deref(),
+            stdin,
+            stdout,
+            stderr,
+        )?),
+        Command::Fischer { smiles, output } => Ok(sugar::run(
+            &smiles,
+            crate::sugar_projection::SugarProjectionStyleV1::Fischer,
+            output.as_deref(),
+            stdin,
+            stdout,
+            stderr,
+        )?),
+        Command::Chair { smiles, output } => Ok(sugar::run(
+            &smiles,
+            crate::sugar_projection::SugarProjectionStyleV1::Chair,
             output.as_deref(),
             stdin,
             stdout,

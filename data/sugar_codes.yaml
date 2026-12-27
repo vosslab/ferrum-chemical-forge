@@ -67,10 +67,10 @@ D-ketohexoses:
   MKLLDM: D-tagatose
 
 L-ketohexoses:
-  MKRRLM: L-psicose
+  MKRRLM: L-tagatose
   MKRLLM: L-fructose
   MKLRLM: L-sorbose
-  MKLLLM: L-tagatose
+  MKLLLM: L-psicose
 
 3-ketohexoses:
   MRKRDM: D-3-keto-allose

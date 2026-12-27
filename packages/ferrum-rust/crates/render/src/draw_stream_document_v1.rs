@@ -36,6 +36,9 @@ pub(crate) fn lower_document_plan_to_sink_v1<S: DrawSinkV1>(
         .map_err(|error| DrawStreamErrorV1::Font(error.to_string()))?;
     sink.begin_page(plan.page())
         .map_err(DrawStreamErrorV1::Sink)?;
+    if let Some(underlay) = plan.underlay() {
+        lower_document_vector(underlay, sink)?;
+    }
     for outcome in plan.outcomes() {
         let DocumentRenderOutcomeV1::Root(root) = outcome else {
             continue;

@@ -1,6 +1,6 @@
 //! Document façade over the shared capability-free molecule graph lowerer.
 
-use ferrum_chemistry::{MolGraph, MolGraphError};
+use ferrum_chemistry::{AtomChirality, BondDirection, BondStereo, MolGraph, MolGraphError};
 use ferrum_core::{Molecule, RecordId, VertexRef};
 use ferrum_document_projection::{
     DirectMoleculeGraphAtomFact, DirectMoleculeGraphAtomInput, DirectMoleculeGraphBondFact,
@@ -12,6 +12,12 @@ use ferrum_graph_lowering::{
 };
 use std::collections::{HashMap, HashSet};
 use thiserror::Error;
+
+use super::{
+    DocumentDoubleBondCarrierMarkV1, DocumentDoubleBondConfigurationV1,
+    DocumentStereoDepictionReportV1, DocumentStereoLigandV1, DocumentStereoSemanticReportV1,
+    DocumentTetrahedralParityV1, reorient_tetrahedral_parity_v1,
+};
 
 /// Lowered native molecule graph with source atom correspondence and edge order.
 pub struct DocumentMoleculeGraphV1 {
@@ -37,7 +43,7 @@ impl DocumentMoleculeGraphV1 {
 pub fn document_molecule_graph_v1(
     molecule: &Molecule,
 ) -> Result<DocumentMoleculeGraphV1, DocumentMoleculeGraphError> {
-    lower(molecule, false)
+    lower(molecule, false, false)
 }
 /// Lower a core molecule for coordinate-aware chemistry operations, preserving its authored positions.
 ///
@@ -47,12 +53,130 @@ pub fn document_molecule_graph_v1(
 pub fn document_molecule_coordinate_graph_v1(
     molecule: &Molecule,
 ) -> Result<DocumentMoleculeGraphV1, DocumentMoleculeGraphError> {
-    lower(molecule, true)
+    lower(molecule, true, false)
+}
+
+/// Lower one direct molecule with its admitted durable stereo reports.
+///
+/// CDML retains chemistry separately from its drawing tokens. This conversion
+/// reconstructs those facts before handing a graph to a chemistry exporter.
+/// Callers supply reports decoded by [`TypedDocument`] so malformed records
+/// cannot be used as graph annotations.
+pub(crate) fn document_molecule_coordinate_stereo_graph_v1(
+    molecule: &Molecule,
+    semantics: Option<&DocumentStereoSemanticReportV1>,
+    depictions: Option<&DocumentStereoDepictionReportV1>,
+) -> Result<DocumentMoleculeGraphV1, DocumentMoleculeGraphError> {
+    // The reports below restore every representable directional fact. Avoid
+    // treating their parallel CDML drawing token as an unsupported generic
+    // graph-lowering style before that restoration occurs.
+    let lowered = lower(molecule, true, true)?;
+    let (graph, edges, records) = lowered.into_parts_with_atom_records();
+    let mut atoms = graph.atoms().to_vec();
+    let mut bonds = graph.bonds().to_vec();
+    if let Some(semantics) = semantics {
+        for stereo in semantics.tetrahedral() {
+            let mut native_ligands = bonds
+                .iter()
+                .filter_map(|bond| {
+                    if bond.start() == stereo.center() {
+                        Some(DocumentStereoLigandV1::Atom(bond.end()))
+                    } else if bond.end() == stereo.center() {
+                        Some(DocumentStereoLigandV1::Atom(bond.start()))
+                    } else {
+                        None
+                    }
+                })
+                .collect::<Vec<_>>();
+            if let Some(sentinel) = stereo.ligands().iter().copied().find(|ligand| {
+                matches!(
+                    ligand,
+                    DocumentStereoLigandV1::ExplicitHydrogen | DocumentStereoLigandV1::LonePair
+                )
+            }) {
+                native_ligands.push(sentinel);
+            }
+            let native_ligands: [DocumentStereoLigandV1; 4] = native_ligands
+                .try_into()
+                .map_err(|_| DocumentMoleculeGraphError::InvalidStereoFacts)?;
+            let parity =
+                reorient_tetrahedral_parity_v1(stereo.parity(), stereo.ligands(), &native_ligands)
+                    .map_err(|_| DocumentMoleculeGraphError::InvalidStereoFacts)?;
+            let Some(atom) = atoms.get_mut(stereo.center()) else {
+                return Err(DocumentMoleculeGraphError::InvalidStereoFacts);
+            };
+            *atom = atom.clone().with_chirality(match parity {
+                DocumentTetrahedralParityV1::Clockwise => AtomChirality::TetrahedralCw,
+                DocumentTetrahedralParityV1::CounterClockwise => AtomChirality::TetrahedralCcw,
+            });
+        }
+        for stereo in semantics.double_bonds() {
+            let Some(bond) = bonds.get_mut(stereo.bond_index()) else {
+                return Err(DocumentMoleculeGraphError::InvalidStereoFacts);
+            };
+            let stereo_value = match stereo.configuration() {
+                DocumentDoubleBondConfigurationV1::E => BondStereo::E,
+                DocumentDoubleBondConfigurationV1::Z => BondStereo::Z,
+            };
+            *bond = bond.clone().with_stereo_facts(
+                stereo_value,
+                bond.direction(),
+                Some((stereo.start_ligand(), stereo.end_ligand())),
+            );
+        }
+    }
+    if let Some(depictions) = depictions {
+        for depiction in depictions.directed_bonds() {
+            let Some(bond) = bonds.get_mut(depiction.bond_index()) else {
+                return Err(DocumentMoleculeGraphError::InvalidStereoFacts);
+            };
+            let direction = match depiction.presentation() {
+                crate::DocumentBondPresentationV1::SolidWedge => BondDirection::BeginWedge,
+                crate::DocumentBondPresentationV1::HashedWedge => BondDirection::BeginDash,
+                _ => return Err(DocumentMoleculeGraphError::InvalidStereoFacts),
+            };
+            *bond = bond
+                .clone()
+                .with_stereo_facts(bond.stereo(), direction, bond.stereo_atoms());
+        }
+        for mark in depictions.double_bond_carrier_marks() {
+            let Some(bond) = bonds.get_mut(mark.carrier_bond_index()) else {
+                return Err(DocumentMoleculeGraphError::InvalidStereoFacts);
+            };
+            let direction = match mark.mark() {
+                DocumentDoubleBondCarrierMarkV1::Up => BondDirection::EndUpRight,
+                DocumentDoubleBondCarrierMarkV1::Down => BondDirection::EndDownRight,
+            };
+            *bond = bond
+                .clone()
+                .with_stereo_facts(bond.stereo(), direction, bond.stereo_atoms());
+        }
+    }
+    let graph = MolGraph::new(atoms, bonds, graph.coordinates().cloned())
+        .map_err(DocumentMoleculeGraphError::Graph)?;
+    Ok(DocumentMoleculeGraphV1 {
+        graph,
+        edges,
+        graph_position_to_record_id: records,
+    })
+}
+
+/// Lower connectivity for a position-only coordinate regeneration.
+///
+/// The regenerated graph intentionally omits existing coordinates and drawing
+/// styles. Ferrum retains both facts on the source molecule while applying the
+/// resulting atom positions, so the chemistry engine cannot reinterpret a
+/// wedge or hashed-wedge as chemical graph data.
+pub(crate) fn document_molecule_regeneration_graph_v1(
+    molecule: &Molecule,
+) -> Result<DocumentMoleculeGraphV1, DocumentMoleculeGraphError> {
+    lower(molecule, false, true)
 }
 
 fn lower(
     molecule: &Molecule,
     coordinates: bool,
+    omit_drawing_styles: bool,
 ) -> Result<DocumentMoleculeGraphV1, DocumentMoleculeGraphError> {
     let mut positions = HashMap::new();
     let atoms = molecule
@@ -112,7 +236,14 @@ fn lower(
                 endpoint(bond.start()),
                 endpoint(bond.end()),
                 bond.order(),
-                bond.style().cloned(),
+                // Depiction is retained in the source document. Coordinate generation
+                // needs only chemical connectivity, so omitting it here permits a
+                // position-only update without discarding a wedge or hashed wedge.
+                if omit_drawing_styles {
+                    None
+                } else {
+                    bond.style().cloned()
+                },
             )
         })
         .collect();
@@ -243,6 +374,9 @@ pub enum DocumentMoleculeGraphError {
     /// The resulting native graph failed validation.
     #[error(transparent)]
     Graph(#[from] MolGraphError),
+    /// Admitted CDML stereo facts did not fit the reconstructed graph.
+    #[error("admitted CDML stereo facts do not fit the molecule graph")]
+    InvalidStereoFacts,
     /// Storage for the lowered graph or atom correspondence could not be reserved.
     #[error("native chemistry graph could not reserve owned storage")]
     ResourceAllocation,

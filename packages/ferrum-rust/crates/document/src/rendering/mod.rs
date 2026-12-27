@@ -16,13 +16,15 @@ pub use complete_plan_v1::{
 };
 pub use native_artifact_v1::{
     DocumentNativeArtifactErrorV1, DocumentNativeArtifactProfileV1,
-    PreparedDocumentNativeArtifactV1, prepare_document_native_artifact_v1,
-    publish_prepared_document_native_artifact_v1,
+    DocumentNativeHighlightTargetV1, DocumentNativeHighlightV1, PreparedDocumentNativeArtifactV1,
+    prepare_document_native_artifact_v1, prepare_document_native_artifact_with_presentation_v1,
+    prepare_document_native_artifact_with_profile_v1, publish_prepared_document_native_artifact_v1,
 };
 pub use observation::{
     DOCUMENT_RENDER_OBSERVATION_SCHEMA_V2, DocumentRenderObservationErrorV1,
     DocumentRenderObservationV2, DocumentRenderObservationWireV2,
-    derive_document_render_observation_from_accepted_operation_v2, observe_document_render_v2,
+    derive_document_render_observation_from_accepted_operation_v2,
+    derive_document_render_observation_with_profile_v2, observe_document_render_v2,
 };
 pub use selection_svg_v1::{
     DOCUMENT_SELECTION_SVG_SCHEMA_V1, DocumentSelectionSvgErrorV1, DocumentSelectionSvgRootV1,

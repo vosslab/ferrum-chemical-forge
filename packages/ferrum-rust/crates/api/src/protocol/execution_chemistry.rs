@@ -21,6 +21,9 @@ pub(super) fn execute_chemistry_convert<R: ChemistryRuntimeV1>(
     {
         return execute_cdml_to_cdml_conversion(request);
     }
+    if request.output_format == InterchangeFormatV1::Cdml {
+        return execute_native_records_to_cdml_conversion(request, runtime);
+    }
     let cml_records = if request.input.format == InterchangeFormatV1::CmlSimpleMolecule {
         Some(
             crate::document_interchange_import_v1::decode_cml_simple_molecule_records_v1(
@@ -49,6 +52,36 @@ pub(super) fn execute_chemistry_convert<R: ChemistryRuntimeV1>(
             };
             Ok(Ok(OperationProtocolOutcomeV1::ChemistryConvert {
                 format: request.output_format,
+                text,
+                record_count,
+            }))
+        })
+        .map_err(map_runtime_conversion_error)?
+}
+
+/// Preserve chemistry-owned configuration when a native interchange record
+/// becomes a Ferrum document. Generic record encoding cannot represent CDML's
+/// separate semantic and depiction channels.
+fn execute_native_records_to_cdml_conversion<R: ChemistryRuntimeV1>(
+    request: ChemistryConvertRequestV1,
+    runtime: &R,
+) -> Result<OperationProtocolOutcomeV1, ExecutionFailureV1> {
+    runtime
+        .with_engine(|engine| {
+            let records =
+                match decode_interchange_v1(engine, request.input.format, &request.input.text) {
+                    Ok(records) => records,
+                    Err(error) => return Ok(Err(map_conversion_error(error))),
+                };
+            let (text, record_count) =
+                match crate::document_interchange_import_v1::convert_interchange_records_to_cdml_v1(
+                    engine, &records,
+                ) {
+                    Ok(result) => result,
+                    Err(error) => return Ok(Err(ExecutionFailureV1::conversion_failed(error))),
+                };
+            Ok(Ok(OperationProtocolOutcomeV1::ChemistryConvert {
+                format: InterchangeFormatV1::Cdml,
                 text,
                 record_count,
             }))

@@ -28,6 +28,21 @@ the same local program:
 source source_me.sh && python3 -m pytest
 ```
 
+## Place attached hydrogen labels
+
+Render the [neutral ATP example](../examples/structures/atp_neutral_acid.cdml) to see
+the adjacent ribose hydroxyl groups face outward as HO and OH.
+
+```bash
+build/bin/ferrum render examples/structures/atp_neutral_acid.cdml --output atp.svg
+```
+
+In a static CDML drawing, set `explicit_hydrogens="1" hydrogens="on"` on an oxygen.
+Ferrum chooses the side automatically. The oxygen stays on its authored point and owns
+the bond attachment. The same placement rule applies to groups such as NH2.
+The example shows the neutral acid with all six OH groups visible and omits stereochemistry.
+Use a separate H atom with its own ID and bond for a hydrogen that moves between atoms.
+
 ## Glyph-bond measurement evidence
 
 `measure_stack/` is a maintainer-quality, independent pixel measurement lane;
@@ -98,6 +113,111 @@ build/bin/ferrum render drawing.cdml --to png --output drawing.png
 Structural rewriting preserves admitted CDML structure and identity, not bytes.
 See [FILE_FORMATS.md](FILE_FORMATS.md) for the authoritative file contract.
 
+## Stereochemical drawings
+
+Start from isomeric SMILES when the configuration matters. `convert` creates
+CDML with semantic stereochemistry and directed wedge or hash depictions.
+`coords` changes the molecular coordinates while retaining that depiction.
+
+```bash
+printf '%s\n' 'OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O' > beta_d_glucose.smi
+build/bin/ferrum convert beta_d_glucose.smi --to cdml -o beta_d_glucose.cdml
+build/bin/ferrum coords beta_d_glucose.cdml -o beta_d_glucose_laid_out.cdml
+build/bin/ferrum render beta_d_glucose_laid_out.cdml -o beta_d_glucose.svg
+```
+
+Inspect the CDML if a pipeline will consume the molecule again. A configured
+structure contains `stereoSemantics` and `stereoDepictions` records. Ferrum
+refuses a conversion when it cannot represent required chemistry facts.
+
+## Skeletal drawings
+
+Use `--skeletal` to suppress labels only for eligible neutral carbon atoms.
+Their vertices and all connected bonds, including stereobonds, remain visible.
+Eligibility requires a carbon with no formal charge, isotope, atom number,
+marks, or custom label text. `explicit_hydrogens` does not change that
+eligibility. A separate hydrogen atom remains an independently labeled atom
+with its own bond, which is useful when the hydrogen participates in a
+reaction or must be addressed by ID.
+
+```bash
+build/bin/ferrum render examples/structures/atp_neutral_acid.cdml \
+  --skeletal --to svg -o atp_skeletal.svg
+```
+
+## Static highlights
+
+Use repeated `--highlight-atom` and `--highlight-bond` flags to add color
+underlays to an ordinary static drawing. Each target is a literal CDML ID,
+followed by `=` and a six-digit RGB value. Highlights leave the CDML unchanged
+and render below molecular ink, including stereobonds and labels.
+
+```bash
+build/bin/ferrum render examples/structures/atp_neutral_acid.cdml \
+  --skeletal \
+  --highlight-atom p_alpha=F9B233 \
+  --highlight-atom p_beta=7DCAB5 \
+  --highlight-atom p_gamma=EB7DA6 \
+  --highlight-bond b_palpha_obeta=4E79A7 \
+  --to svg -o atp_highlighted.svg
+```
+
+An unknown target, a target of the wrong kind, or an invalid color returns a
+render refusal. The same flags work for SVG, PDF, and transparent PNG output.
+
+## Matched and slide-scale structures
+
+The [examples/structures/phosphoinositide/README.md](../examples/structures/phosphoinositide/README.md)
+generator creates matched PIP2, DAG, and IP3 CDML views with shared mapped coordinates.
+
+```bash
+source source_me.sh && python3 examples/structures/phosphoinositide/generate_matched_views.py \
+  --output-dir /private/tmp/ferrum-phosphoinositide
+```
+
+For a 680-pixel POPC panel, use a CDML `standard` with `line_width="2"`,
+`bond_width="8"`, and `wedge_width="12"`. The
+[tests/e2e/e2e_lipid_strokes.py](../tests/e2e/e2e_lipid_strokes.py) contract
+checks the resulting two-pixel bond ink, cis double-bond separation, and
+glycerol hash stereobond.
+
+The [packages/ferrum-rust/crates/api/examples/coordination_chlorophyll.rs](../packages/ferrum-rust/crates/api/examples/coordination_chlorophyll.rs)
+example renders chlorophyll a and b with temporary, clipped dashed Mg--N links.
+
+```bash
+(
+  cd packages/ferrum-rust
+  cargo run --release --locked -p ferrum-api --example coordination_chlorophyll -- \
+    ../../build/runtime/python/.dylibs/libferrum_chem.dylib /private/tmp/ferrum-chlorophyll
+)
+```
+
+## Carbohydrate projections
+
+Ferrum accepts isomeric SMILES for carbohydrate projections. Each command
+writes SVG and uses the source graph as the authority for atom identity,
+connectivity, and stereochemistry. A positional `-` reads the SMILES from
+standard input.
+
+```bash
+build/bin/ferrum haworth 'OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O' \
+  -o beta_d_glucose_haworth.svg
+build/bin/ferrum fischer 'O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO' \
+  -o d_glucose_fischer.svg
+build/bin/ferrum chair 'OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O' \
+  -o beta_d_glucose_chair.svg
+```
+
+`fischer` accepts an unbranched open-chain aldose with a terminal carbonyl.
+`chair` accepts one unambiguous pyranose ring. `haworth` accepts configured
+five- or six-membered carbohydrate rings and linked glycosides. Each command
+refuses unsupported topology or stereochemical facts instead of changing a
+structure into a different projection.
+
+Rust callers use `ferrum_api::sugar_projection::render_sugar_projection_svg_v1`
+with `SugarProjectionStyleV1::{Haworth, Fischer, Chair}` and their existing
+`ChemEngine`. The API returns SVG text or a typed `SugarProjectionErrorV1`.
+
 ## Reaction animations
 
 Pass a `ferrum-reaction-v2` JSON script to the reaction commands. The script references
@@ -127,7 +247,7 @@ build/bin/ferrum reaction animate examples/reactions/highlight_oxygen.json -o et
 - `validate` checks each resolved structure, correspondence, chemistry, movement, and render
   geometry at every animation sample. The opt-in gallery audit measures strict native glyph
   attachment for every visible bond terminal. A positive split fragment keeps both terminals, with
-  1.5 stroke widths of length on each side and a center gap of at least one stroke width. Ferrum
+  2.5 stroke widths of length on each side and a center gap of at least one stroke width. Ferrum
   refuses a bond too short to satisfy those measurements.
   Use `--json` for `{"valid":true}`, or run
   `inspect --json` for the typed timeline and state report. Failures produce a diagnostic on

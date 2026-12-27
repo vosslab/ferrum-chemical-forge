@@ -103,10 +103,18 @@ fn projection_with_stereo_depictions(
 pub fn derive_document_render_observation_from_accepted_operation_v2(
     observation: &SessionDocumentObservationV1,
 ) -> Result<DocumentRenderObservationV2, DocumentRenderObservationErrorV1> {
-    DocumentRenderObservationV2::from_document(
-        observation.clone(),
+    derive_document_render_observation_with_profile_v2(
+        observation,
         DepictionProfileV1::ferrum_default(),
     )
+}
+
+/// Derive a session-authenticated render observation using one explicit depiction profile.
+pub fn derive_document_render_observation_with_profile_v2(
+    observation: &SessionDocumentObservationV1,
+    profile: DepictionProfileV1,
+) -> Result<DocumentRenderObservationV2, DocumentRenderObservationErrorV1> {
+    DocumentRenderObservationV2::from_document(observation.clone(), profile)
 }
 
 /// Acquire and resolve the exact current revision of one document session.

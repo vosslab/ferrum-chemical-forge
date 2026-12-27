@@ -16,13 +16,13 @@ use super::super::{
 use super::InsertionNames;
 
 #[derive(Clone)]
-pub(super) struct MoleculeStereoReports {
-    pub(super) semantics: Option<DocumentStereoSemanticReportV1>,
-    pub(super) depictions: Option<DocumentStereoDepictionReportV1>,
+pub(crate) struct MoleculeStereoReports {
+    pub(crate) semantics: Option<DocumentStereoSemanticReportV1>,
+    pub(crate) depictions: Option<DocumentStereoDepictionReportV1>,
 }
 
 struct MoleculeStereoGraph {
-    explicit_hydrogens: Vec<Option<u16>>,
+    atoms: Vec<MoleculeInsertionAtomV1>,
     bonds: Vec<MoleculeStereoGraphBond>,
 }
 
@@ -237,7 +237,7 @@ fn molecule_stereo_graph_facts(
     bonds: &[Node],
 ) -> Result<MoleculeStereoGraph, TypedDocumentError> {
     let mut atom_indices = BTreeMap::new();
-    let mut explicit_hydrogens = Vec::with_capacity(atoms.len());
+    let mut graph_atoms = Vec::with_capacity(atoms.len());
     for (index, atom) in atoms.iter().enumerate() {
         let Some(id) = attribute(tree, *atom, "id") else {
             return Err(TypedDocumentError::InvalidStereoSemantics);
@@ -252,7 +252,25 @@ fn molecule_stereo_graph_facts(
             },
             None => None,
         };
-        explicit_hydrogens.push(hydrogens);
+        let name =
+            attribute(tree, *atom, "name").ok_or(TypedDocumentError::InvalidStereoSemantics)?;
+        let formal_charge = match attribute(tree, *atom, "charge") {
+            Some(value) => match value.parse::<i32>() {
+                Ok(value) if value != 0 => Some(value),
+                _ => return Err(TypedDocumentError::InvalidStereoSemantics),
+            },
+            None => None,
+        };
+        graph_atoms.push(
+            MoleculeInsertionAtomV1::new(
+                name,
+                Point3V1::new(0.0, 0.0, 0.0).expect("literal origin is finite"),
+                formal_charge,
+                None,
+                hydrogens,
+            )
+            .map_err(|_| TypedDocumentError::InvalidStereoSemantics)?,
+        );
     }
     let mut graph_bonds = Vec::with_capacity(bonds.len());
     for bond in bonds {
@@ -267,7 +285,7 @@ fn molecule_stereo_graph_facts(
             return Err(TypedDocumentError::InvalidStereoSemantics);
         };
         let order = match attribute(tree, *bond, "type") {
-            Some("n1" | "w1" | "h1") => DocumentBondOrderV1::Single,
+            Some("n1" | "w1" | "h1" | "d1") => DocumentBondOrderV1::Single,
             Some("n2") => DocumentBondOrderV1::Double,
             Some("n3") => DocumentBondOrderV1::Triple,
             _ => return Err(TypedDocumentError::InvalidStereoSemantics),
@@ -279,7 +297,7 @@ fn molecule_stereo_graph_facts(
         });
     }
     Ok(MoleculeStereoGraph {
-        explicit_hydrogens,
+        atoms: graph_atoms,
         bonds: graph_bonds,
     })
 }
@@ -290,26 +308,13 @@ fn stereo_validation_molecule(
     bonds: &[Node],
 ) -> Result<MoleculeInsertionV1, TypedDocumentError> {
     let graph = molecule_stereo_graph_facts(tree, atoms, bonds)?;
-    let atoms = graph
-        .explicit_hydrogens
-        .into_iter()
-        .map(|explicit_hydrogens| {
-            MoleculeInsertionAtomV1::new(
-                "C",
-                Point3V1::new(0.0, 0.0, 0.0).expect("literal origin is finite"),
-                None,
-                None,
-                explicit_hydrogens,
-            )
-            .map_err(|_| TypedDocumentError::InvalidStereoSemantics)
-        })
-        .collect::<Result<Vec<_>, _>>()?;
     let bonds = graph
         .bonds
         .into_iter()
         .map(|bond| MoleculeInsertionBondV1::new(bond.start, bond.end, bond.order))
         .collect();
-    MoleculeInsertionV1::new(atoms, bonds).map_err(|_| TypedDocumentError::InvalidStereoSemantics)
+    MoleculeInsertionV1::new(graph.atoms, bonds)
+        .map_err(|_| TypedDocumentError::InvalidStereoSemantics)
 }
 
 pub(super) fn require_ez_depictions(
@@ -351,6 +356,7 @@ fn decode_tetrahedral(
         .split(',')
         .map(|value| match value {
             "H" => Ok(DocumentStereoLigandV1::ExplicitHydrogen),
+            "LP" => Ok(DocumentStereoLigandV1::LonePair),
             _ => {
                 let index = parse_usize(value, "ligands")?;
                 if index >= atoms {
@@ -505,6 +511,7 @@ pub(super) fn append_stereo_semantics(
                     encoded_ligands.push(index.to_string());
                 }
                 DocumentStereoLigandV1::ExplicitHydrogen => encoded_ligands.push("H".to_owned()),
+                DocumentStereoLigandV1::LonePair => encoded_ligands.push("LP".to_owned()),
             }
         }
         let node = tree.new_element(names.tetrahedral);

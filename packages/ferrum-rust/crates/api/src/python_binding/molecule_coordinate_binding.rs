@@ -248,6 +248,7 @@ fn map_build_error(
         | MoleculeCoordinateBuildError::UnsupportedBondEndpoint { .. }
         | MoleculeCoordinateBuildError::UnsupportedBondStyle { .. }
         | MoleculeCoordinateBuildError::UnsupportedBondOrder { .. }
+        | MoleculeCoordinateBuildError::InvalidStereoFacts
         | MoleculeCoordinateBuildError::NoUsableBondLength => {
             structured_error(py, UnsupportedMoleculeCoordinateError::new_err, error)
         }

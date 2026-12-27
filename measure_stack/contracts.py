@@ -42,6 +42,7 @@ class BondLayer:
     end_atom: str
     style: str
     footprint_mask: numpy.ndarray
+    alpha_coverage: numpy.ndarray | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -118,8 +119,8 @@ def _relative_path(root: pathlib.Path, value: object) -> pathlib.Path:
 
 
 # ============================================
-def _read_mask(path: pathlib.Path) -> numpy.ndarray:
-    """Read a bounded PNG into a boolean ink mask using alpha when available."""
+def _read_ink(path: pathlib.Path) -> numpy.ndarray:
+    """Retain the original alpha samples, or a binary mask for opaque layers."""
     image = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
     if image is None or image.ndim not in {2, 3}:
         raise ValueError(f"could not read image: {path}")
@@ -130,8 +131,14 @@ def _read_mask(path: pathlib.Path) -> numpy.ndarray:
     if image.shape[2] not in {1, 2, 3, 4}:
         raise ValueError("image has unsupported channel count")
     if image.shape[2] == 4:
-        return image[:, :, 3] != 0
+        return image[:, :, 3].copy()
     return numpy.any(image != 0, axis=2)
+
+
+# ============================================
+def _read_mask(path: pathlib.Path) -> numpy.ndarray:
+    """Recover boolean support from the same samples used for width measurement."""
+    return _read_ink(path) != 0
 
 
 # ============================================
@@ -323,7 +330,8 @@ def load_raster_manifest_v2(manifest_path: pathlib.Path) -> SceneLayers:
             raise ValueError("bond_layers identities must exactly match graph bonds")
         path, _digest = _hashed_layer(root, entry["final_bond_layer"], "final_bond_layer")
         start, end, style = bond_graph[bond_id]
-        bonds.append(BondLayer(bond_id, start, end, style, _read_mask(path)))
+        coverage = _read_ink(path)
+        bonds.append(BondLayer(bond_id, start, end, style, coverage != 0, coverage))
         seen_bonds.add(bond_id)
         paths.append(path)
     if len(set(paths)) != len(paths):

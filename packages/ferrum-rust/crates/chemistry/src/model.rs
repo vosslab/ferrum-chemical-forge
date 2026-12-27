@@ -199,6 +199,16 @@ impl MolAtom {
         self.chirality
     }
 
+    /// Return this atom with the supplied durable chirality assignment.
+    ///
+    /// The containing [`MolGraph`] validates graph-wide compatibility.  This
+    /// builder keeps graph reconstruction independent of native adapter code.
+    #[must_use]
+    pub const fn with_chirality(mut self, chirality: AtomChirality) -> Self {
+        self.chirality = chirality;
+        self
+    }
+
     /// Return the exact radical-electron count.
     #[must_use]
     pub const fn radical_electrons(&self) -> u8 {
@@ -240,6 +250,20 @@ impl MolAtom {
             no_implicit,
             atom_map_number: (atom_map_number != 0).then_some(atom_map_number),
         })
+    }
+
+    /// Return this atom with the source graph's stereochemical annotations.
+    ///
+    /// Kekulization changes aromatic assignments while preserving atom order
+    /// and identity. Its compact native wire format therefore carries the
+    /// changed atom facts and restores stereo from the checked source graph.
+    #[must_use]
+    pub(crate) const fn with_stereo_facts_from(mut self, source: &Self) -> Self {
+        self.chirality = source.chirality;
+        self.radical_electrons = source.radical_electrons;
+        self.no_implicit = source.no_implicit;
+        self.atom_map_number = source.atom_map_number;
+        self
     }
 }
 
@@ -381,6 +405,23 @@ impl MolBond {
         self.stereo_atoms
     }
 
+    /// Return this bond with durable stereo and directional facts.
+    ///
+    /// The containing [`MolGraph`] validates endpoint references and the
+    /// permitted order and direction combinations.
+    #[must_use]
+    pub const fn with_stereo_facts(
+        mut self,
+        stereo: BondStereo,
+        direction: BondDirection,
+        stereo_atoms: Option<(usize, usize)>,
+    ) -> Self {
+        self.stereo = stereo;
+        self.direction = direction;
+        self.stereo_atoms = stereo_atoms;
+        self
+    }
+
     pub(crate) const fn from_native(
         start: usize,
         end: usize,
@@ -399,6 +440,19 @@ impl MolBond {
             direction,
             stereo_atoms,
         }
+    }
+
+    /// Return this bond with the source graph's stereochemical annotations.
+    ///
+    /// Kekulization changes aromatic assignments while preserving bond order
+    /// and identity. Its compact native wire format therefore carries the
+    /// changed bond facts and restores stereo from the checked source graph.
+    #[must_use]
+    pub(crate) const fn with_stereo_facts_from(mut self, source: &Self) -> Self {
+        self.stereo = source.stereo;
+        self.direction = source.direction;
+        self.stereo_atoms = source.stereo_atoms;
+        self
     }
 }
 
@@ -612,6 +666,26 @@ impl MolGraph {
     #[must_use]
     pub fn coordinates(&self) -> Option<&Coordinates> {
         self.coordinates.as_ref()
+    }
+
+    /// Return this graph with its atom-order-aligned coordinates replaced.
+    ///
+    /// This intentionally preserves every atom, bond, aromaticity flag, and
+    /// stereochemical fact carried by the parsed graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MolGraphError::IncompleteCoordinates`] when the coordinate
+    /// count does not match the graph's atom count.
+    pub fn with_coordinates(mut self, coordinates: Coordinates) -> Result<Self, MolGraphError> {
+        if coordinates.points().len() != self.atoms.len() {
+            return Err(MolGraphError::IncompleteCoordinates {
+                atom_count: self.atoms.len(),
+                coordinate_count: coordinates.points().len(),
+            });
+        }
+        self.coordinates = Some(coordinates);
+        Ok(self)
     }
 
     /// Validate the stricter aromatic form accepted by a kekulization engine.

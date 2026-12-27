@@ -109,6 +109,24 @@ impl crate::protocol::runtime::ChemistryRuntimeV1 for InjectedSdfRuntime {
     }
 }
 
+#[test]
+fn decoded_native_records_lower_through_the_prepared_document_transaction() {
+    let engine = InjectedSdfEngine;
+    let records = engine
+        .sdf_to_records(SINGLE_ATOM_SDF)
+        .expect("injected record decoding")
+        .into_iter()
+        .map(ferrum_chemistry::interchange_record_from_sdf_v1)
+        .collect::<Vec<_>>();
+
+    let (cdml, record_count) = convert_interchange_records_to_cdml_v1(&engine, &records)
+        .expect("native records should become an admitted document");
+
+    ferrum_document::TypedDocument::parse(&cdml).expect("converted CDML must be typed-valid");
+    assert_eq!(record_count, 1);
+    assert!(cdml.contains("<molecule"));
+}
+
 fn temporary_path(name: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!(
         "ferrum-interchange-{name}-{}-{}",

@@ -287,6 +287,46 @@ pub(crate) fn convert_cml_simple_molecule_to_cdml_v1(
     ))
 }
 
+/// Convert already-decoded native chemistry records through the same typed
+/// document transaction used by interchange imports.
+///
+/// Native SMILES and SDF codecs retain stereo in their chemistry graphs. This
+/// path lowers those graphs through `PreparedDocumentMoleculeV2`, so the CDML
+/// carries both semantic configuration and directed wedge or hash depiction.
+pub(crate) fn convert_interchange_records_to_cdml_v1(
+    engine: &dyn ChemEngine,
+    records: &[InterchangeRecordV1],
+) -> Result<(String, usize), String> {
+    let mut session =
+        DocumentSession::create_empty_document_v1().map_err(|error| error.to_string())?;
+    let baseline = session.snapshot().map_err(|error| error.to_string())?;
+    let page = session
+        .observe(baseline.revision())
+        .map_err(|error| error.to_string())?
+        .projection()
+        .paper_layout()
+        .page();
+    let anchor = Point2::new(
+        (page.scene_left() + page.scene_right()) / 2.0,
+        (page.scene_top() + page.scene_bottom()) / 2.0,
+    )
+    .map_err(|error| error.to_string())?;
+    let placement = MoleculePlacementV1::new(IMPORT_BOND_LENGTH_PT_V1, anchor)
+        .map_err(|error| error.to_string())?;
+    let batch = build_interchange_record_batch_insertion_v1(engine, records, placement)
+        .map_err(|error| error.to_string())?;
+    session
+        .apply_document_operation_v1(
+            baseline.revision(),
+            SessionOperation::V1(SessionOperationV1::InsertInterchangeRecordBatchV1(batch)),
+        )
+        .map_err(|error| error.to_string())?;
+    let snapshot = session.snapshot().map_err(|error| error.to_string())?;
+    require_clean_document_render(&session, snapshot.revision())
+        .map_err(|_| "document rendering refused the converted molecule".to_owned())?;
+    Ok((snapshot.cdml().to_owned(), records.len()))
+}
+
 /// Admit and prepare one regular local interchange file through a
 /// descriptor-owned decoder and capability policy.
 ///

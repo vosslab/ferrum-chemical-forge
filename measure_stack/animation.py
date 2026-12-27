@@ -14,7 +14,11 @@ import measure_stack.measure
 
 
 ANIMATION_REPORT_SCHEMA = "ferrum-measure-stack-animation-report-v1"
-_STATES = frozenset(("full", "split", "order_1_2", "order_1_3", "order_2_3"))
+_STATES = frozenset((
+	"full", "split", "order_2_3",
+	"order_1_2_single", "order_1_2_pair",
+	"order_1_3_single", "order_1_3_triple",
+))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -80,15 +84,20 @@ def _without_transition_topology(
 
 
 # ============================================
-def transition_state(from_order: int, to_order: int) -> str:
-	"""Return the required visible topology for an in-flight bond transition."""
+def transition_state(from_order: int, to_order: int, progress: float) -> str:
+	"""Resolve the required topology from the direction and progress of an in-flight bond."""
+	if type(progress) not in {int, float} or not numpy.isfinite(progress):
+		raise ValueError("transition progress must be finite")
+	if not 0.0 <= progress <= 1.0:
+		raise ValueError("transition progress must be inside its closed interval")
 	if from_order == 0 or to_order == 0:
 		return "split"
 	orders = tuple(sorted((from_order, to_order)))
+	lane_progress = progress if to_order > from_order else 1.0 - progress
 	if orders == (1, 2):
-		return "order_1_2"
+		return "order_1_2_single" if lane_progress <= 0.5 else "order_1_2_pair"
 	if orders == (1, 3):
-		return "order_1_3"
+		return "order_1_3_single" if lane_progress <= 5.0 / 7.0 else "order_1_3_triple"
 	if orders == (2, 3):
 		return "order_2_3"
 	return "full"
@@ -141,11 +150,23 @@ def _order_transition_topology(
 	components = topology["components"]
 	lanes = topology["midpoint_lane_count"]
 	bridge = _bridge_at_bond_center(bond.footprint_mask)
-	if state == "order_1_2":
-		if bridge and components in {1, 2} and lanes in {1, 2}:
+	if state == "order_1_2_single":
+		if bridge and components == 1 and lanes == 1:
 			return []
-		return [f"{bond.bond_id}: 1<->2 transition lacks one or two connected lanes"]
-	if state in {"order_1_3", "order_2_3"}:
+		return [f"{bond.bond_id}: 1<->2 transition requires one connected centered lane"]
+	if state == "order_1_2_pair":
+		if bridge and components == 2 and lanes == 2:
+			return []
+		return [f"{bond.bond_id}: 1<->2 transition requires two separated connected lanes"]
+	if state == "order_1_3_single":
+		if bridge and components == 1 and lanes == 1:
+			return []
+		return [f"{bond.bond_id}: 1<->3 transition requires one connected centered lane"]
+	if state == "order_1_3_triple":
+		if bridge and components == 4 and lanes == 2:
+			return []
+		return [f"{bond.bond_id}: 1<->3 transition requires two outer lanes and split center lane"]
+	if state == "order_2_3":
 		if bridge and components == 4 and lanes == 2:
 			return []
 		return [f"{bond.bond_id}: triple-order transition lacks two outer lanes and split center lane"]

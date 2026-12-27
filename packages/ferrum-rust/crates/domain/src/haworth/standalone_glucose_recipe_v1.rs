@@ -149,26 +149,27 @@ pub fn standalone_d_glucose_haworth_recipe_v1(
     let point = |x, y| HaworthPoint { x, y };
     let mut atoms = if pyranose {
         vec![
-            atom("O5", "O", point(-40.0, -40.0)),
-            atom("C1", "C", point(40.0, -40.0)),
-            atom("C2", "C", point(60.0, 0.0)),
-            atom("C3", "C", point(20.0, 30.0)),
-            atom("C4", "C", point(-20.0, 30.0)),
-            atom("C5", "C", point(-60.0, 0.0)),
-            atom("C6", "C", point(-90.0, -35.0)),
+            atom("O5", "O", point(25.0, -60.0)),
+            atom("C1", "C", point(70.0, -20.0)),
+            atom("C2", "C", point(30.0, 20.0)),
+            atom("C3", "C", point(-20.0, 20.0)),
+            atom("C4", "C", point(-65.0, -20.0)),
+            atom("C5", "C", point(-25.0, -60.0)),
+            atom("C6", "C", point(-55.0, -95.0)),
             atom(
                 "O1",
                 "O",
                 if beta {
-                    point(70.0, -80.0)
+                    point(105.0, -65.0)
                 } else {
-                    point(40.0, 40.0)
+                    // The alpha hydroxyl points down and out from C1.
+                    point(110.0, 25.0)
                 },
             ),
-            atom("O2", "O", point(95.0, 25.0)),
-            atom("O3", "O", point(20.0, 75.0)),
-            atom("O4", "O", point(-30.0, 75.0)),
-            atom("O6", "O", point(-125.0, -60.0)),
+            atom("O2", "O", point(45.0, 70.0)),
+            atom("O3", "O", point(-20.0, -25.0)),
+            atom("O4", "O", point(-105.0, 25.0)),
+            atom("O6", "O", point(-85.0, -130.0)),
         ]
     } else {
         vec![
@@ -194,30 +195,31 @@ pub fn standalone_d_glucose_haworth_recipe_v1(
     }
     let ring = if pyranose { 6 } else { 5 };
     let mut bonds = Vec::new();
-    // Canonical O-C1-C2-C3-C4[-C5]-O cycle. q1 is the lower front edge;
-    // the two directed shoulders point from the outer carbons toward that edge.
+    // Canonical O-C1-C2-C3-C4[-C5]-O cycle. Pyranose's three contiguous
+    // front edges share one heavy stroke, avoiding a mixed front edge.
     for index in 0..ring {
         let (start, end) = if index == 3 {
             (4, 3)
         } else {
             (index, (index + 1) % ring)
         };
-        let (token, position) = if (start, end) == (2, 3) {
-            (
-                StandaloneHaworthBondTokenV1::Q1,
-                Some(StandaloneHaworthPositionV1::Front),
-            )
-        } else if matches!((start, end), (1, 2) | (4, 3)) {
-            (
-                StandaloneHaworthBondTokenV1::W1,
-                Some(StandaloneHaworthPositionV1::Front),
-            )
-        } else {
-            (
-                StandaloneHaworthBondTokenV1::N1,
-                Some(StandaloneHaworthPositionV1::Back),
-            )
-        };
+        let (token, position) =
+            if (start, end) == (2, 3) || (pyranose && matches!((start, end), (1, 2) | (4, 3))) {
+                (
+                    StandaloneHaworthBondTokenV1::Q1,
+                    Some(StandaloneHaworthPositionV1::Front),
+                )
+            } else if matches!((start, end), (1, 2) | (4, 3)) {
+                (
+                    StandaloneHaworthBondTokenV1::W1,
+                    Some(StandaloneHaworthPositionV1::Front),
+                )
+            } else {
+                (
+                    StandaloneHaworthBondTokenV1::N1,
+                    Some(StandaloneHaworthPositionV1::Back),
+                )
+            };
         bonds.push(StandaloneHaworthBondV1 {
             start,
             end,

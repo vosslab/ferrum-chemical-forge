@@ -71,6 +71,15 @@ impl CompactGroupLabelInkEnvelope {
         Ok(Self { minimum, maximum })
     }
 
+    pub(crate) fn scene_bounds(self) -> Result<GlyphBounds, RenderError> {
+        GlyphBounds::new(
+            self.minimum.x(),
+            self.minimum.y(),
+            self.maximum.x(),
+            self.maximum.y(),
+        )
+    }
+
     /// Return whether a forward ray crosses this envelope's open interior.
     pub(crate) fn ray_enters_interior(&self, origin: Point2, direction: Vector2) -> bool {
         let x = ray_slab(

@@ -36,7 +36,7 @@ struct PreparationContext<'cache, 'sources, 'resolver, 'canvas> {
 ///
 /// Returns [`ReactionError::Invalid`] for unsupported input, timing, or state changes.
 /// Returns [`ReactionError::Render`] if a fixed hydrogen label side cannot be
-/// assigned across the endpoints.
+/// assigned across the playback samples and exact step boundaries.
 pub fn prepare_reaction(
     mut input: ReactionDocument,
     sources: &ReactionSources<'_>,
