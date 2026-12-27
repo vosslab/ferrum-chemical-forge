@@ -76,7 +76,7 @@ impl BondInkFootprint {
         let optical_clearance = clearance.max(endpoint_width * ENDPOINT_WIDTH_GAP_FACTOR);
         let reserve =
             optical_clearance + self.endpoint_radius + self.axial_overhang - self.axial_retreat;
-        validate_clip_distance(reserve)
+        super::clip::validate_clip_distance(reserve)
     }
 
     pub(super) fn terminal_half_width(self) -> f64 {
@@ -270,16 +270,6 @@ fn terminal_occupied_width(
     } else {
         Err(RenderIssueKind::UnrenderableTarget {
             reason: "parallel-bond terminal width is not representable".to_owned(),
-        })
-    }
-}
-
-fn validate_clip_distance(distance: f64) -> Result<f64, RenderIssueKind> {
-    if distance.is_finite() && distance >= 0.0 {
-        Ok(distance)
-    } else {
-        Err(RenderIssueKind::UnrenderableTarget {
-            reason: "bond endpoint clip distance is not representable".to_owned(),
         })
     }
 }

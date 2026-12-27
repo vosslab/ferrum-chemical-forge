@@ -410,28 +410,25 @@ def check_convert_format_boundaries(
 def check_haworth(
 		ferrum: pathlib.Path, temp: pathlib.Path,
 		) -> None:
-	"""Verify Haworth SVG publication and invalid structural-SMILES refusal."""
-	destination = temp / "haworth.svg"
+	"""Check the short-code route and a common refusal across both output formats."""
+	destination = temp / "xylose.cdml"
 	success = run(
-		ferrum, "haworth", "O1CCCCC1OC2CCCCO2", "-o", str(destination),
+		ferrum, "haworth", "--sugar-code", "ALRLM", "--ring", "furanose",
+		"--anomer", "beta", "--cdml", "-o", str(destination),
 	)
-	require_exit(success, 0, "haworth SVG publication")
-	haworth_svg = semantic_xml(destination.read_text(encoding="utf-8"))
-	if (
-		success.stdout
-		or success.stderr
-		or haworth_svg[0] != "{http://www.w3.org/2000/svg}svg"
-	):
-		raise VerbE2eError("haworth did not publish an SVG artifact")
-	refused_destination = temp / "refused-haworth.svg"
-	refusal = run(ferrum, "haworth", "C=O", "-o", str(refused_destination))
-	require_exit(refusal, 1, "haworth invalid SMILES refusal")
-	if (
-		refusal.stdout
-		or not refusal.stderr.startswith("ferrum: ")
-		or refused_destination.exists()
-	):
-		raise VerbE2eError("haworth refusal published an artifact or missed its diagnostic")
+	require_exit(success, 0, "beta-L-xylofuranose CDML")
+	root = lxml.etree.fromstring(destination.read_bytes(), parser=_XML_PARSER)
+	ring = root.findall(".//{*}bond[@haworth_position]")
+	arm = root.findall(".//{*}bond[@condensed='hydroxymethyl']")
+	if success.stdout or success.stderr or len(ring) != 5 or len(arm) != 1:
+		raise VerbE2eError("xylose must form a five-membered ring with one CH2OH arm")
+	# An unconfigured bridge cannot choose a stereochemical face for either output.
+	for flags in ((), ("--cdml",)):
+		refused = temp / "refused-haworth"
+		result = run(ferrum, "haworth", *flags, "O1CCCCC1OC2CCCCO2", "-o", str(refused))
+		require_exit(result, 1, "haworth unconfigured bridge")
+		if result.stdout or "configuration" not in result.stderr or refused.exists():
+			raise VerbE2eError("an unconfigured bridge must fail before publication")
 
 
 #============================================

@@ -278,6 +278,7 @@ pub(crate) fn prepare_atom_bond_plan<'a>(
         );
     }
 
+    let alkenes = bond::alkene::offset_lanes(&request.bonds, &endpoints, request.bond_lane_spacing);
     for bond in &request.bonds {
         let context = bond.context.clone();
         let outcome = if let Some(kind) = bond.visibility.issue("bond target") {
@@ -296,11 +297,9 @@ pub(crate) fn prepare_atom_bond_plan<'a>(
             build_bond_batch(
                 bond,
                 &endpoints,
-                appearance.stroke_width,
-                appearance.lane_spacing,
-                appearance.wedge_width,
+                &alkenes,
+                appearance,
                 request.normal_single_clip_policy,
-                appearance.paint,
             )
         };
         match outcome {

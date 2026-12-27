@@ -2,7 +2,7 @@
 
 use thiserror::Error;
 
-use super::{DocumentObjectIdV1, Point3V1};
+use super::{DocumentObjectIdV1, DocumentStereoDepictionReportV1, Point3V1};
 
 /// Immutable atom-order-aligned coordinates prepared from one document revision.
 ///
@@ -15,6 +15,7 @@ pub struct MoleculeCoordinateUpdateV1 {
     source_digest: [u8; 32],
     molecule_id: DocumentObjectIdV1,
     positions: Vec<Point3V1>,
+    stereo_depictions: Option<DocumentStereoDepictionReportV1>,
 }
 
 impl MoleculeCoordinateUpdateV1 {
@@ -33,6 +34,7 @@ impl MoleculeCoordinateUpdateV1 {
             source_digest,
             molecule_id,
             positions,
+            stereo_depictions: None,
         })
     }
 
@@ -58,6 +60,25 @@ impl MoleculeCoordinateUpdateV1 {
     #[must_use]
     pub fn positions(&self) -> &[Point3V1] {
         &self.positions
+    }
+
+    /// Attach drawing facts recomputed for the replacement positions.
+    ///
+    /// Coordinate generation owns this value because a wedge/hash or E/Z carrier
+    /// mark has meaning only relative to the ligand positions it accompanies.
+    #[must_use]
+    pub fn with_stereo_depictions(
+        mut self,
+        stereo_depictions: Option<DocumentStereoDepictionReportV1>,
+    ) -> Self {
+        self.stereo_depictions = stereo_depictions;
+        self
+    }
+
+    /// Return the stereo drawing facts prepared with the replacement positions.
+    #[must_use]
+    pub fn stereo_depictions(&self) -> Option<&DocumentStereoDepictionReportV1> {
+        self.stereo_depictions.as_ref()
     }
 }
 

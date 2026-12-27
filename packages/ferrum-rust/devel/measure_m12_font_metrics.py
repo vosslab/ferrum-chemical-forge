@@ -13,6 +13,11 @@ import PySide6
 import PySide6.QtGui
 import PySide6.QtWidgets
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from engine_lib.local_runtime_receipt import local_cargo_source_sha256
+
 
 EXPECTED_SHA256 = "88ed5c31a71584c7772963b02d04bef1eb7e3d2e9c8b9cb204339b1f82cf432c"
 EXPECTED_BYTES = 65068
@@ -28,22 +33,12 @@ def digest_file(path: Path) -> str:
 
 
 #============================================
-def command_output(command: list[str], root: Path) -> str:
-	"""Run one local inspection command and return its standard output."""
-	# Callers below supply only fixed, read-only Git commands from this module.
-	completed = subprocess.run(  # nosec B603
-		command, cwd=root, check=True, text=True, capture_output=True
-	)
-	output = completed.stdout
-	return output
-
-
-#============================================
-def ferrum_rows(root: Path) -> list[dict]:
+def ferrum_rows() -> list[dict]:
 	"""Collect Ferrum's current closed-corpus design-metric rows."""
 	command = [
 		"cargo",
 		"test",
+		"--locked",
 		"-p",
 		"ferrum-render",
 		"metric_receipt_rows_cover_the_complete_pre_tolerance_corpus",
@@ -53,7 +48,7 @@ def ferrum_rows(root: Path) -> list[dict]:
 	]
 	# This exact Cargo test is fixed local maintainer tooling, not external input.
 	completed = subprocess.run(  # nosec B603
-		command, cwd=root, check=False, text=True, capture_output=True
+		command, cwd=ROOT, check=False, text=True, capture_output=True
 	)
 	if completed.returncode:
 		sys.stderr.write(completed.stderr)
@@ -212,10 +207,9 @@ def main() -> int:
 	if not sys.dont_write_bytecode:
 		raise RuntimeError(
 			"bytecode writing is enabled; run `source source_me.sh && python3 -B "
-			"devel/measure_m12_font_metrics.py`"
+			"packages/ferrum-rust/devel/measure_m12_font_metrics.py`"
 		)
-	root = Path(__file__).resolve().parent.parent
-	asset = root / (
+	asset = ROOT / (
 		"crates/render/assets/fonts/atkinson_hyperlegible_next/ttf/"
 		"atkinson_hyperlegible_next_regular.ttf"
 	)
@@ -235,7 +229,7 @@ def main() -> int:
 	)
 	if not font.isValid() or font.unitsPerEm() != 1000.0:
 		raise RuntimeError("Qt QRawFont did not open the pinned Atkinson Hyperlegible Next design face")
-	rows = ferrum_rows(root)
+	rows = ferrum_rows()
 	comparisons = []
 	for row in rows:
 		qt_baseline = normalized_qt_baseline(font, 12.0)
@@ -283,18 +277,12 @@ def main() -> int:
 			"bytes": len(contents),
 			"sha256": hashlib.sha256(contents).hexdigest(),
 			"license_path": str(
-				root / "crates/render/assets/licenses/atkinson_hyperlegible_next_ofl_1_1.txt"
+				ROOT / "crates/render/assets/licenses/atkinson_hyperlegible_next_ofl_1_1.txt"
 			),
 		},
 		"ferrum": {
-			"git_revision": command_output(["git", "rev-parse", "HEAD"], root).strip(),
-			"git_status_porcelain_sha256": hashlib.sha256(
-				command_output(["git", "status", "--porcelain=v1"], root).encode()
-			).hexdigest(),
-			"git_head_diff_sha256": hashlib.sha256(
-				command_output(["git", "diff", "HEAD", "--binary"], root).encode()
-			).hexdigest(),
-			"cargo_lock_sha256": digest_file(root / "Cargo.lock"),
+			"cargo_source_sha256": local_cargo_source_sha256(),
+			"cargo_lock_sha256": digest_file(ROOT / "Cargo.lock"),
 			"metric_backend": "ttf-parser-design",
 		},
 		"independent_reference": {

@@ -17,8 +17,21 @@ pub struct Layout {
     /// Haworth cycles in oxygen-first order, followed by the anomeric carbon.
     /// Other projection styles have no ring-depth presentation.
     pub rings: Vec<Vec<usize>>,
+    /// Directed stereo bonds at skeletal side-chain centers.
+    pub wedges: Vec<SideChainWedge>,
     /// Implicit-hydrogen endpoints keyed by their source atom index.
     pub hydrogens: Vec<(usize, [f64; 2])>,
+}
+
+/// A directed bond from a CHOH stereocenter to its hydroxyl oxygen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SideChainWedge {
+    /// Narrow, skeletal end.
+    pub center: usize,
+    /// Wide end at the hydroxyl.
+    pub oxygen: usize,
+    /// Solid when the oxygen projects toward the viewer, hashed otherwise.
+    pub toward: bool,
 }
 
 /// Return graph neighbors in stable source-bond order.

@@ -23,6 +23,7 @@ mod native_depiction_cleanup_v1;
 mod peptide_structure_plan_document_adapter_v1;
 mod sdf_source_v1;
 mod smiles_molecule_insertion_v1;
+mod stereo_placement;
 
 #[cfg(test)]
 mod document_bond_capacity_v1_tests;
@@ -99,7 +100,8 @@ pub use molblock_molecule_insertion_v1::{
 };
 pub use molblock_source_v1::{MolblockSourceErrorV1, read_molblock_file_v1};
 pub use molecule_coordinate_generation_v1::{
-    MoleculeCoordinateBuildError, build_molecule_coordinate_update_v1,
+    MoleculeCoordinateBuildError, build_explicit_molecule_coordinate_update_v1,
+    build_molecule_coordinate_update_v1,
 };
 pub use peptide_structure_plan_document_adapter_v1::{
     PeptideStructurePlanDocumentPreparationErrorV1, prepare_peptide_structure_plan_for_document_v1,

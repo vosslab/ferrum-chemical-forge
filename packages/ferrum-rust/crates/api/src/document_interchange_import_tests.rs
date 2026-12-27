@@ -4,7 +4,8 @@ use super::*;
 use std::{fs, io::Cursor};
 
 use ferrum_chemistry::{
-    AtomicNumber, ChemistryError, ImportedSdfRecord, KekulizeOptions, SmilesMolecule,
+    AtomicNumber, BondOrder, ChemistryError, ImportedSdfRecord, KekulizeOptions, MolBond,
+    SmilesMolecule,
 };
 
 const TWO_FRAGMENT_CDXML: &str = r#"<CDXML Name="import"><page HeightPages="1"><fragment id="source-first"><n id="carbon" p="0 0"/></fragment><fragment id="source-second"><n id="oxygen" p="30 0" Element="8"/></fragment></page></CDXML>"#;
@@ -125,6 +126,46 @@ fn decoded_native_records_lower_through_the_prepared_document_transaction() {
     ferrum_document::TypedDocument::parse(&cdml).expect("converted CDML must be typed-valid");
     assert_eq!(record_count, 1);
     assert!(cdml.contains("<molecule"));
+}
+
+#[test]
+fn direct_native_conversion_scales_only_a_molecule_that_exceeds_the_page() {
+    let atoms = (0..20)
+        .map(|_| {
+            MolAtom::new(
+                AtomicNumber::try_from(6).expect("carbon"),
+                Some(0),
+                None,
+                None,
+                false,
+            )
+            .expect("carbon atom")
+        })
+        .collect();
+    let bonds = (0..19)
+        .map(|index| MolBond::new(index, index + 1, BondOrder::Single, false))
+        .collect();
+    let points = (0..20)
+        .map(|index| ChemistryPoint2::new(index as f64 * 100.0, 0.0).expect("finite point"))
+        .collect();
+    let graph =
+        MolGraph::new(atoms, bonds, Some(Coordinates::new(points))).expect("long graph is valid");
+    let records = vec![InterchangeRecordV1::new(graph, None, Vec::new())];
+    let session = DocumentSession::create_empty_document_v1().expect("empty document");
+    let page = session
+        .observe(0)
+        .expect("initial observation")
+        .projection()
+        .paper_layout()
+        .page();
+    let anchor = Point2::new(
+        (page.scene_left() + page.scene_right()) / 2.0,
+        (page.scene_top() + page.scene_bottom()) / 2.0,
+    )
+    .expect("finite page center");
+    let placement = direct_conversion_placement(&records, page, anchor)
+        .expect("long direct graph has a finite placement");
+    assert!(placement.bond_length() < IMPORT_BOND_LENGTH_PT_V1);
 }
 
 fn temporary_path(name: &str) -> std::path::PathBuf {

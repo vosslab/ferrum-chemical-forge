@@ -31,6 +31,72 @@ struct MoleculeRecordInsertion<'a> {
 }
 
 impl TypedDocument {
+    /// Return a detached molecule candidate with regenerated stereo drawing facts.
+    ///
+    /// Chemical stereo semantics stay immutable here.  Coordinate regeneration
+    /// replaces only the visual carriers that encode those semantics on the new
+    /// two-dimensional ligand arrangement.
+    pub(crate) fn with_molecule_stereo_depictions(
+        &self,
+        molecule_id: &PersistentId,
+        depictions: &DocumentStereoDepictionReportV1,
+    ) -> Result<Option<Self>, TypedDocumentError> {
+        let mut candidate = self.detached_candidate()?;
+        let indexed = candidate.detached_indexed_mut();
+        let root = indexed
+            .xml
+            .tree
+            .document_element(indexed.xml.document)
+            .expect("a parsed CDML document has a document element");
+        let molecule = indexed.xml.tree.children(root).find(|node| {
+            is_cdml_element(&indexed.xml.tree, *node, "molecule")
+                && attribute(&indexed.xml.tree, *node, "id") == Some(molecule_id.as_str())
+        });
+        let Some(molecule) = molecule else {
+            return Ok(None);
+        };
+        let namespace = element_name(&indexed.xml.tree, root)
+            .map(|(_, namespace)| valid_cdml_namespace(namespace))
+            .expect("a parsed CDML document has a document element name");
+        let names = InsertionNames::new(&mut indexed.xml.tree, namespace);
+        let bonds = indexed
+            .xml
+            .tree
+            .children(molecule)
+            .filter(|node| is_cdml_element(&indexed.xml.tree, *node, "bond"))
+            .collect::<Vec<_>>();
+        for directed in depictions.directed_bonds() {
+            let bond = bonds
+                .get(directed.bond_index())
+                .ok_or(TypedDocumentError::InvalidStereoSemantics)?;
+            let presentation = match directed.presentation() {
+                super::DocumentBondPresentationV1::SolidWedge => "w1",
+                super::DocumentBondPresentationV1::HashedWedge => "h1",
+                _ => return Err(TypedDocumentError::InvalidStereoSemantics),
+            };
+            indexed
+                .xml
+                .tree
+                .set_attribute(*bond, names.bond_type, presentation);
+        }
+        let existing = indexed
+            .xml
+            .tree
+            .children(molecule)
+            .filter(|node| is_cdml_element(&indexed.xml.tree, *node, "stereoDepictions"))
+            .collect::<Vec<_>>();
+        for node in existing {
+            indexed
+                .xml
+                .tree
+                .remove(node)
+                .map_err(TypedDocumentError::Mutation)?;
+        }
+        append_stereo_depictions(&mut indexed.xml.tree, molecule, &names, depictions)?;
+        let serialized = candidate.to_xml()?;
+        Self::parse(&serialized).map(Some)
+    }
+
     /// Return the admitted durable stereo semantics for one direct molecule.
     ///
     /// The descriptor is decoded from the retained canonical CDML rather than

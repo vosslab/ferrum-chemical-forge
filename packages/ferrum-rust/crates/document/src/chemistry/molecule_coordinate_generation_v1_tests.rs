@@ -8,8 +8,12 @@ use ferrum_chemistry::{
     AtomChirality, BondDirection, BondStereo, ChemEngine, ChemistryError, Coordinates,
     KekulizeOptions, MolGraph, Point2 as ChemistryPoint2, SmilesMolecule,
 };
+use ferrum_geometry::Point2;
 
-use super::{build_molecule_coordinate_update_v1, fit_factor};
+use super::{
+    build_explicit_molecule_coordinate_update_v1, build_molecule_coordinate_update_v1, fit_factor,
+    orient_generated_points_to_page, regenerated_stereo_depictions,
+};
 
 struct FixedCoordinateEngine {
     coordinates: Coordinates,
@@ -77,7 +81,7 @@ fn tiny_source() -> &'static str {
 fn tetrahedral_source() -> &'static str {
     concat!(
         "<cdml xmlns=\"urn:ferrum:cdml\" version=\"1.0\"><molecule id=\"m1\">",
-        "<atom id=\"a0\" name=\"C\" explicit_hydrogens=\"1\"><point x=\"-1\" y=\"-1\"/></atom>",
+        "<atom id=\"a0\" name=\"C\" explicit_hydrogens=\"1\"><point x=\"-1\" y=\"-1\" z=\"3\"/></atom>",
         "<atom id=\"a1\" name=\"C\"><point x=\"1\" y=\"-1\"/></atom>",
         "<atom id=\"a2\" name=\"O\"><point x=\"0\" y=\"1\"/></atom>",
         "<atom id=\"a3\" name=\"F\"><point x=\"-2\" y=\"1\"/></atom>",
@@ -91,6 +95,24 @@ fn tetrahedral_source() -> &'static str {
     )
 }
 
+fn e_alkene_source() -> &'static str {
+    concat!(
+        "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\">",
+        "<atom id=\"a0\" name=\"C\"><point x=\"0\" y=\"0\"/></atom>",
+        "<atom id=\"a1\" name=\"C\"><point x=\"1\" y=\"0\"/></atom>",
+        "<atom id=\"a2\" name=\"F\"><point x=\"0\" y=\"1\"/></atom>",
+        "<atom id=\"a3\" name=\"Cl\"><point x=\"1\" y=\"-1\"/></atom>",
+        "<bond id=\"b0\" type=\"n2\" start=\"a0\" end=\"a1\"/>",
+        "<bond id=\"b1\" type=\"n1\" start=\"a0\" end=\"a2\"/>",
+        "<bond id=\"b2\" type=\"n1\" start=\"a1\" end=\"a3\"/>",
+        "<stereoSemantics><doubleBond bondIndex=\"0\" startLigand=\"2\" endLigand=\"3\" ",
+        "configuration=\"E\"/></stereoSemantics><stereoDepictions>",
+        "<doubleBondCarrierMark doubleBondIndex=\"0\" carrierBondIndex=\"1\" mark=\"up\"/>",
+        "<doubleBondCarrierMark doubleBondIndex=\"0\" carrierBondIndex=\"2\" mark=\"down\"/>",
+        "</stereoDepictions></molecule></cdml>"
+    )
+}
+
 #[test]
 fn incomplete_engine_coordinates_are_rejected_before_clearance_checks() {
     let session = DocumentSession::load(&source("N", "n1")).expect("source must load");
@@ -101,7 +123,7 @@ fn incomplete_engine_coordinates_are_rejected_before_clearance_checks() {
 }
 
 #[test]
-fn generated_coordinates_preserve_existing_centroid_scale_and_z_in_one_history_entry() {
+fn generated_coordinates_move_only_the_clipped_axis_and_preserve_scale_z_and_undo() {
     let engine = engine(&[(0.0, 0.0), (0.0, 2.0)]);
     let mut session = DocumentSession::load(&source("N", "n1")).expect("source must load");
     let observation = session.observe(0).expect("source must project");
@@ -124,11 +146,11 @@ fn generated_coordinates_preserve_existing_centroid_scale_and_z_in_one_history_e
     let atoms = result.observation().projection().molecules()[0].atoms();
     assert_eq!(
         (atoms[0].position().x(), atoms[0].position().y()),
-        (30.0, 40.0)
+        (30.0, super::PAGE_EDGE_MARGIN + 40.0)
     );
     assert_eq!(
         (atoms[1].position().x(), atoms[1].position().y()),
-        (30.0, 0.0)
+        (30.0, super::PAGE_EDGE_MARGIN)
     );
     assert_eq!(atoms[0].position().z(), 3.0);
     assert_eq!(atoms[1].position().z(), 0.0);
@@ -198,6 +220,24 @@ fn page_fit_reduces_only_the_dimension_that_exceeds_available_space() {
 }
 
 #[test]
+fn coordinate_regeneration_turns_a_wide_depiction_to_preserve_label_clearance() {
+    let session = DocumentSession::load(tiny_source()).expect("source must load");
+    let observation = session.observe(0).expect("source must project");
+    let page = observation.projection().paper_layout().page();
+    let points = (0..22)
+        .map(|index| Point2::new(index as f64, 0.0).expect("finite point"))
+        .collect::<Vec<_>>();
+    let edges = (0..21).map(|index| (index, index + 1)).collect::<Vec<_>>();
+    let placement =
+        super::retained_placement(&points, &edges, page).expect("wide depiction needs a placement");
+    let oriented = orient_generated_points_to_page(&points, &edges, placement, page)
+        .expect("wide depiction needs an orientation");
+    let (minimum_x, maximum_x, minimum_y, maximum_y) =
+        super::bounds(&oriented).expect("oriented points have bounds");
+    assert!(maximum_y - minimum_y > maximum_x - minimum_x);
+}
+
+#[test]
 fn coordinate_regeneration_retains_authored_wedge_depiction() {
     let engine = engine(&[(0.0, 0.0), (2.0, 0.0)]);
     let mut session = DocumentSession::load(&source("N", "w1")).expect("source must load");
@@ -224,22 +264,8 @@ fn coordinate_regeneration_retains_authored_wedge_depiction() {
 }
 
 #[test]
-fn double_bond_geometry_uses_semantics_and_preserves_authored_carrier_marks() {
-    let source = concat!(
-        "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\">",
-        "<atom id=\"a0\" name=\"C\"><point x=\"0\" y=\"0\"/></atom>",
-        "<atom id=\"a1\" name=\"C\"><point x=\"1\" y=\"0\"/></atom>",
-        "<atom id=\"a2\" name=\"F\"><point x=\"0\" y=\"1\"/></atom>",
-        "<atom id=\"a3\" name=\"Cl\"><point x=\"1\" y=\"-1\"/></atom>",
-        "<bond id=\"b0\" type=\"n2\" start=\"a0\" end=\"a1\"/>",
-        "<bond id=\"b1\" type=\"n1\" start=\"a0\" end=\"a2\"/>",
-        "<bond id=\"b2\" type=\"n1\" start=\"a1\" end=\"a3\"/>",
-        "<stereoSemantics><doubleBond bondIndex=\"0\" startLigand=\"2\" endLigand=\"3\" ",
-        "configuration=\"E\"/></stereoSemantics><stereoDepictions>",
-        "<doubleBondCarrierMark doubleBondIndex=\"0\" carrierBondIndex=\"1\" mark=\"up\"/>",
-        "<doubleBondCarrierMark doubleBondIndex=\"0\" carrierBondIndex=\"2\" mark=\"down\"/>",
-        "</stereoDepictions></molecule></cdml>"
-    );
+fn double_bond_geometry_uses_semantics_and_reorients_carrier_marks() {
+    let source = e_alkene_source();
     let engine = engine(&[(0.0, 0.0), (2.0, 0.0), (-1.0, 1.5), (3.0, -1.5)]);
     let mut session = DocumentSession::load(source).expect("configured alkene");
     let observation = session.observe(0).expect("source must project");
@@ -263,8 +289,62 @@ fn double_bond_geometry_uses_semantics_and_preserves_authored_carrier_marks() {
         .expect("apply alkene layout");
     let cdml = result.observation().snapshot().cdml();
     assert!(cdml.contains("configuration=\"E\""));
-    assert!(cdml.contains("carrierBondIndex=\"1\" mark=\"up\""));
-    assert!(cdml.contains("carrierBondIndex=\"2\" mark=\"down\""));
+    let depictions = result
+        .observation()
+        .molecule_stereo_depictions_v1(id)
+        .expect("updated document must decode depictions")
+        .expect("configured alkene keeps depictions");
+    assert_eq!(
+        depictions.double_bond_carrier_marks()[0].mark(),
+        crate::DocumentDoubleBondCarrierMarkV1::Down
+    );
+    assert_eq!(
+        depictions.double_bond_carrier_marks()[1].mark(),
+        crate::DocumentDoubleBondCarrierMarkV1::Up
+    );
+}
+
+#[test]
+fn coordinate_regeneration_flips_ez_carrier_marks_when_ligand_sides_reverse() {
+    let source = e_alkene_source();
+    let session = DocumentSession::load(source).expect("configured alkene must load");
+    let observation = session.observe(0).expect("source must project");
+    let id = observation.projection().molecules()[0]
+        .document_object_id()
+        .clone();
+    let document = crate::TypedDocument::parse(observation.snapshot().cdml())
+        .expect("configured alkene must parse");
+    let points = |coordinates: &[(f64, f64)]| {
+        coordinates
+            .iter()
+            .map(|&(x, y)| Point2::new(x, y).expect("finite point"))
+            .collect::<Vec<_>>()
+    };
+    let source = points(&[(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, -1.0)]);
+    let placed = points(&[(0.0, 0.0), (2.0, 0.0), (-1.0, -1.5), (3.0, 1.5)]);
+    let depictions = regenerated_stereo_depictions(
+        document
+            .molecule_stereo_semantics_v1(&id)
+            .expect("semantics must decode")
+            .as_ref(),
+        document
+            .molecule_stereo_depictions_v1(&id)
+            .expect("depictions must decode")
+            .as_ref(),
+        &[(0, 1), (0, 2), (1, 3)],
+        &source,
+        &placed,
+    )
+    .expect("the placement must preserve stereo")
+    .expect("stereo depictions must be rebuilt");
+    assert_eq!(
+        depictions.double_bond_carrier_marks()[0].mark(),
+        crate::DocumentDoubleBondCarrierMarkV1::Down
+    );
+    assert_eq!(
+        depictions.double_bond_carrier_marks()[1].mark(),
+        crate::DocumentDoubleBondCarrierMarkV1::Up
+    );
 }
 
 #[test]
@@ -298,7 +378,173 @@ fn coordinate_regeneration_retains_tetrahedral_semantics_and_directed_depiction(
         .expect("configured coordinate update must commit");
     let cdml = result.observation().snapshot().cdml();
     assert!(cdml.contains("<tetrahedral center=\"0\" ligands=\"1,2,3,H\" parity=\"clockwise\"/>"));
-    assert!(cdml.contains(
-        "<tetrahedralDirectedBond bondIndex=\"0\" start=\"0\" end=\"1\" presentation=\"w1\"/>"
+    let depictions = result
+        .observation()
+        .molecule_stereo_depictions_v1(&molecule_id)
+        .expect("updated document must decode depictions")
+        .expect("configured tetrahedron keeps its directed depiction");
+    assert_eq!(
+        depictions.directed_bonds()[0].presentation(),
+        crate::DocumentBondPresentationV1::HashedWedge
+    );
+}
+
+#[test]
+fn coordinate_regeneration_flips_wedge_when_ligand_cycle_reverses() {
+    let session = DocumentSession::load(tetrahedral_source()).expect("source must load");
+    let observation = session.observe(0).expect("source must project");
+    let id = observation.projection().molecules()[0]
+        .document_object_id()
+        .clone();
+    let document =
+        crate::TypedDocument::parse(observation.snapshot().cdml()).expect("source must parse");
+    let source = [(-1.0, -1.0), (1.0, -1.0), (0.0, 1.0), (-2.0, 1.0)];
+    let placed = [(-1.0, -1.0), (1.0, -1.0), (-2.0, 1.0), (0.0, 1.0)];
+    let points = |coordinates: &[(f64, f64)]| {
+        coordinates
+            .iter()
+            .map(|&(x, y)| Point2::new(x, y).expect("finite point"))
+            .collect::<Vec<_>>()
+    };
+    let depictions = regenerated_stereo_depictions(
+        document
+            .molecule_stereo_semantics_v1(&id)
+            .expect("semantics must decode")
+            .as_ref(),
+        document
+            .molecule_stereo_depictions_v1(&id)
+            .expect("depictions must decode")
+            .as_ref(),
+        &[(0, 1), (0, 2), (0, 3)],
+        &points(&source),
+        &points(&placed),
+    )
+    .expect("the placement must preserve stereo")
+    .expect("stereo depictions must be rebuilt");
+    assert_eq!(
+        depictions.directed_bonds()[0].presentation(),
+        crate::DocumentBondPresentationV1::HashedWedge
+    );
+}
+
+#[test]
+fn explicit_coordinates_refresh_directed_stereo_and_retain_depth() {
+    let mut session = DocumentSession::load(tetrahedral_source()).expect("source must load");
+    let observation = session.observe(0).expect("source must project");
+    let id = observation.projection().molecules()[0]
+        .document_object_id()
+        .clone();
+    let update = build_explicit_molecule_coordinate_update_v1(
+        &observation,
+        &id,
+        &[(-1.0, -1.0), (1.0, -1.0), (-2.0, 1.0), (0.0, 1.0)],
+    )
+    .expect("mapped points must prepare one complete update");
+    let result = session
+        .apply_document_operation_v1(
+            0,
+            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
+        )
+        .expect("mapped update must commit");
+    let atoms = result.observation().projection().molecules()[0].atoms();
+    assert_eq!(atoms[0].position().z(), 3.0);
+    let depictions = result
+        .observation()
+        .molecule_stereo_depictions_v1(&id)
+        .expect("updated document must decode depictions")
+        .expect("configured tetrahedron keeps its directed depiction");
+    assert_eq!(
+        depictions.directed_bonds()[0].presentation(),
+        crate::DocumentBondPresentationV1::HashedWedge
+    );
+}
+
+#[test]
+fn explicit_coordinates_reject_incomplete_or_degenerate_stereo_geometry() {
+    let session = DocumentSession::load(tetrahedral_source()).expect("source must load");
+    let observation = session.observe(0).expect("source must project");
+    let id = observation.projection().molecules()[0]
+        .document_object_id()
+        .clone();
+    let incomplete =
+        build_explicit_molecule_coordinate_update_v1(&observation, &id, &[(-1.0, -1.0)])
+            .expect_err("mapped update must name every atom");
+    assert!(matches!(
+        incomplete,
+        super::MoleculeCoordinateBuildError::ExplicitCoordinateCount { .. }
     ));
+    let degenerate = build_explicit_molecule_coordinate_update_v1(
+        &observation,
+        &id,
+        &[(-1.0, -1.0), (1.0, -1.0), (0.0, 1.0), (0.0, 1.0)],
+    )
+    .expect_err("mapped update must reject collinear stereobond face");
+    assert!(matches!(
+        degenerate,
+        super::MoleculeCoordinateBuildError::DegenerateStereoGeometry
+    ));
+}
+
+#[test]
+fn explicit_coordinates_reject_ez_ligands_on_the_wrong_page_sides() {
+    let session = DocumentSession::load(e_alkene_source()).expect("source must load");
+    let observation = session.observe(0).expect("source must project");
+    let id = observation.projection().molecules()[0]
+        .document_object_id()
+        .clone();
+    let contradictory = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)];
+    let error = build_explicit_molecule_coordinate_update_v1(&observation, &id, &contradictory)
+        .expect_err("E descriptor cannot accept Z page geometry");
+    assert!(matches!(
+        error,
+        super::MoleculeCoordinateBuildError::ConflictingDoubleBondGeometry
+    ));
+    // Semantic geometry remains required when no carrier marks were authored.
+    let document =
+        crate::TypedDocument::parse(observation.snapshot().cdml()).expect("typed source");
+    let points = contradictory.map(|(x, y)| Point2::new(x, y).expect("finite point"));
+    assert!(matches!(
+        regenerated_stereo_depictions(
+            document
+                .molecule_stereo_semantics_v1(&id)
+                .expect("configured E")
+                .as_ref(),
+            None,
+            &[(0, 1), (0, 2), (1, 3)],
+            &[],
+            &points,
+        ),
+        Err(super::MoleculeCoordinateBuildError::ConflictingDoubleBondGeometry)
+    ));
+}
+
+#[test]
+fn explicit_coordinates_remain_bound_to_the_observed_revision() {
+    let mut session = DocumentSession::load(tetrahedral_source()).expect("source must load");
+    let observation = session.observe(0).expect("source must project");
+    let id = observation.projection().molecules()[0]
+        .document_object_id()
+        .clone();
+    let update = build_explicit_molecule_coordinate_update_v1(
+        &observation,
+        &id,
+        &[(-1.0, -1.0), (1.0, -1.0), (-2.0, 1.0), (0.0, 1.0)],
+    )
+    .expect("mapped points must prepare one complete update");
+    session
+        .apply_document_operation_v1(
+            0,
+            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions {
+                update: update.clone(),
+            }),
+        )
+        .expect("current update must commit");
+    assert!(
+        session
+            .apply_document_operation_v1(
+                1,
+                SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
+            )
+            .is_err()
+    );
 }

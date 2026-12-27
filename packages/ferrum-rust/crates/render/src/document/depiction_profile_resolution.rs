@@ -434,7 +434,11 @@ pub(super) fn resolve_bond(
     let wedge_width = resolved_bond_wedge_width(bond, projection, profile)?;
     let style = render_bond_style(bond);
     BondRenderTarget::new(context, first, second, style, TargetVisibility::Visible)
-        .map(|target| target.with_appearance(width, lane_spacing, wedge_width, paint))
+        .map(|target| {
+            target
+                .with_appearance(width, lane_spacing, wedge_width, paint)
+                .with_double_bond_centering(bond.center())
+        })
         .map_err(|error| {
             issue(
                 DepictionIssueCodeV1::UnsupportedFeature,

@@ -99,6 +99,7 @@ pub fn fischer(graph: &MolGraph) -> Result<Layout, String> {
     Ok(Layout {
         points,
         rings: Vec::new(),
+        wedges: Vec::new(),
         hydrogens,
     })
 }

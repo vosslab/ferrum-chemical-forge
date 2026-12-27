@@ -10,6 +10,7 @@ Ferrum CLI template catalog E2E	e2e_template_catalog_cli.py	cli
 Ferrum CLI stereo and depiction E2E	e2e_stereo_depiction.py	cli
 Ferrum CLI slide-scale lipid strokes E2E	e2e_lipid_strokes.py	cli
 Ferrum CLI complex molecular depictions E2E	e2e_complex_depictions.py	cli
+Ferrum CLI phosphoinositide cleavage views E2E	e2e_phosphoinositide.py	cli
 Ferrum document SDF export E2E	e2e_document_export_sdf_cli.py	cli
 Ferrum singular selected-root export E2E	e2e_document_molecule_export_cli.py	cli
 Ferrum CLI CDXML open E2E	e2e_cdxml_open_cli.py	cli

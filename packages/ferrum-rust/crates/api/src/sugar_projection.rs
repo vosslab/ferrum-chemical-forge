@@ -155,7 +155,8 @@ fn projection_cdml_v1(graph: &MolGraph, layout: &Layout) -> Result<String, Sugar
             output.push('\"');
         }
         if atom.atomic_number().get() == 6
-            && layout.rings.iter().any(|cycle| cycle.contains(&index))
+            && (layout.rings.iter().any(|cycle| cycle.contains(&index))
+                || layout.wedges.iter().any(|wedge| wedge.center == index))
         {
             output.push_str(" show=\"no\"");
         } else if let Some(count) = displayed_hydrogens(graph, layout, index) {
@@ -183,6 +184,18 @@ fn projection_cdml_v1(graph: &MolGraph, layout: &Layout) -> Result<String, Sugar
         let pair = [bond.start(), bond.end()];
         let (start, end, token, depth) = match edges.get(&undirected(pair)) {
             Some(edge) => (edge.start, edge.end, edge.token, Some(edge.depth)),
+            None if let Some(wedge) = layout
+                .wedges
+                .iter()
+                .find(|wedge| undirected([wedge.center, wedge.oxygen]) == undirected(pair)) =>
+            {
+                (
+                    wedge.center,
+                    wedge.oxygen,
+                    if wedge.toward { "w1" } else { "h1" },
+                    None,
+                )
+            }
             None => (pair[0], pair[1], bond_token(bond.order())?, None),
         };
         output.push_str(&format!(

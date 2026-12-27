@@ -1,5 +1,85 @@
 # Ferrum 26.12 handoff execution
 
+Track progress in the [Ferrum 26.12 handoff checklist](ferrum_26_12_handoff_checklist.md).
+This handoff holds the reproduction steps, evidence and execution ledger.
+
+## BIOL 301 acceptance recheck
+
+The [repaired build](#repaired-build) uses CLI payload `4829548c4890`. The
+earlier report used `71be019b4529`. Both print `26.12.0`. Use the
+[build fingerprints](#december-26-recheck) to identify the executable.
+
+To recheck the local installation, run these from the Ferrum root. The
+commands verify the selected binary and use the same public workflows
+as the aggregate test runner.
+
+```bash
+source source_me.sh
+python3 packages/ferrum-rust/local_runtime_receipt.py validate --runtime-root build/runtime/python
+shasum -a 256 build/bin/ferrum.program
+python3 tests/e2e/e2e_lipid_strokes.py --ferrum build/bin/ferrum
+python3 tests/e2e/e2e_complex_depictions.py --ferrum build/bin/ferrum
+python3 tests/e2e/e2e_phosphoinositide.py --ferrum build/bin/ferrum
+```
+
+### Earlier failures
+
+The original December 26 run passed seven CLI suites and six reference and
+binding cases. The independent check of rendered ink and exported molecules
+found these failures in that earlier build.
+
+- **H02, mixed stereo export.** The [three eicosanoids](../../../packages/ferrum-rust/crates/api/python/tests/test_eicosanoid_stereo_binding.py)
+  retained E at bond 6 in CDML but lost it in SMILES, including after
+  `coords`. Thromboxane A2 and prostacyclin retained their other Z bond.
+- **H04, layout stereo.** POPC center 19 and thromboxane A2 and prostacyclin
+  center 5 kept a hash when their neighbors reversed order on the page.
+  Their recorded parity stayed unchanged.
+- **H04, page fit.** Direct conversion placed 21 of 52 POPC atom centers and
+  atom 0 of prostacyclin outside the SVG. POPC atoms 49-51 still extended
+  past the right edge after `coords`.
+- **H15, coverage.** Counting bonds missed a clipped, trans-looking POPC
+  and incorrect substituent sides in rifampicin.
+- **PIP2 cleavage.** The old input reversed PIP2 centers 30-33 relative to
+  [PubChem CID 5497157](https://pubchem.ncbi.nlm.nih.gov/compound/5497157).
+  The neutral parent gave `CNWINRVXAYPOMW-HCEOJQSMSA-N`. Transferring
+  its wedges inverted IP3 centers 1-4.
+- **Source build.** One work-in-progress build lacked `Layout.wedges`
+  in an API test and failed aldoheptose and deoxy-tail tests. Another
+  stopped at `crates/domain/src/sugar_projection/code.rs:109` with E0369.
+
+ATP highlights, the original 96 short codes, the 20 graph and catalog
+Haworth checks, glucose chairs, Fischer series and glycogen branch passed
+that run.
+
+### Reproduce the drawing failures
+
+Use the POPC, rifampicin and eicosanoid constants linked above, one SMILES per input file.
+Run from the Ferrum root with a fresh output directory for each molecule.
+
+```bash
+f=build/bin/ferrum
+w=$(mktemp -d)
+"$f" convert input.smi --to cdml -o "$w/direct.cdml"
+"$f" coords "$w/direct.cdml" -o "$w/fitted.cdml"
+for form in direct fitted; do
+  "$f" render "$w/$form.cdml" --skeletal -o "$w/$form.svg"
+  "$f" convert "$w/$form.cdml" --to smiles -o -
+done
+```
+
+Indices are zero-based in these fixtures. For each CDML `doubleBond`, read its two
+named ligand points. Take their signed distances from the same directed double-bond
+axis. Equal signs mean the same side (Z) and opposite signs mean opposite sides (E).
+Check the SVG lanes against those coordinates. The original fitted POPC gave -25.39
+and +25.39 drawing units even though the record said Z. These are the old results.
+
+| Input | Bond index | Expected | Direct drawing | After coords |
+| --- | ---: | --- | --- | --- |
+| POPC | 42 | Z | Z, clipped | E, tail clipped |
+| Thromboxane A2 | 16 | Z | Z | E |
+| Rifampicin | 2 | E | Z | Z |
+| Rifampicin | 25 | E | E | Z |
+
 ## Scope and source
 
 This execution ledger turns the evidence in the slide-builder
@@ -35,6 +115,116 @@ The baseline also found an incorrect beta-D-fructofuranose record and two
 swapped L-ketohexose names. Those data corrections are independent of layout
 or rendering work.
 
+## Repaired build
+
+The installed 26.12.0 payload `4829548c4890` passed direct and regenerated
+drawings of 24 BIOL 301 molecules. The comparison covered every entry with
+a directional SMILES bond plus the configured complex molecules and cleavage
+participants. All ten Ferrum reference inputs matched the lecture SMILES.
+Each of the 48 drawings went through `convert` and `document export`.
+The latter selected the molecule by its durable ID. RDKit independently
+read all 96 SMILES and 96 V2000 exports and recovered the original isomeric
+graphs. The [CLI checks](../../../tests/e2e/checks.tsv) use Ferrum fixtures
+and standard InChI so they run without the slide repository.
+
+### Drawn configuration
+
+The signed distances below are observations in scene points. A global turn or
+reflection may change both signs. The [geometry checks](../../../tests/e2e/stereo_geometry.py)
+require the correct relative sides and independently sample the ink of both
+ligand bonds against the two visible lanes.
+
+| Molecule | Bond | Expected | Direct offsets | Regenerated offsets |
+| --- | ---: | --- | ---: | ---: |
+| POPC | 42 | Z | +12.93, +12.93 | -29.36, -29.36 |
+| Thromboxane A2 | 16 | Z | -34.58, -34.58 | -34.58, -34.58 |
+| Prostacyclin | 14 | Z | +24.20, +25.90 | +24.20, +25.90 |
+| Rifampicin | 2 | E | -29.78, +9.02 | -23.05, +18.85 |
+| Rifampicin | 4 | Z | -31.33, -3.71 | -38.39, -10.34 |
+| Rifampicin | 25 | E | -28.77, +11.74 | -19.34, +9.53 |
+| Rifampicin | 49 | E | +33.67, -33.63 | +33.38, -33.43 |
+
+[POPC](../../../tests/e2e/e2e_lipid_strokes.py) retained all 52 atoms, 51 bonds
+and both tails inside each viewport. The mark at glycerol center 19 changed
+from a hash to a wedge as the arrangement reversed. The [complex cases](../../../tests/e2e/e2e_complex_depictions.py)
+cover the same change at center 5 of thromboxane and prostacyclin. The
+opposite face of the directed ligand determines the sign of the tetrahedral
+center. An implicit H or lone pair projects at the center. This preserves
+the bridge assignments at thromboxane centers 10 and 12 and the wedge at
+rifampicin center 28.
+
+The independent run rejected 20 altered SVGs with the original CDML intact.
+Changes included reflecting a ligand, hiding a lane, collapsing the two
+lanes, clipping or deleting a tail, and reversing a wedge. The only crossing
+in the 48 reference drawings was the N-containing bridge over the aromatic
+bridge in both morphine layouts (bond pair 19 and 20).
+
+### Label measurements
+
+The independent comparison covered 48 lecture drawings and three matched
+views. It sampled isolated SVG layers at 8x using the [measurement stack](../../../measure_stack/measure.py)
+ink convention. It measured each core letter from its visible outline and
+used the opposite atom's position for the direction to a skeletal vertex.
+This supplements the two pixel-only Rust and Qt fixture runs.
+
+| Labeled ends | Count | Median directed gap | Largest centering error |
+| --- | ---: | ---: | ---: |
+| Single | 334 | 13.68% | 2.49% |
+| Double | 134 | 14.40% | 0.87% |
+| Hash | 46 | 13.67% | 0.84% |
+| Solid wedge | 36 | 13.66% | 0.58% |
+
+Percentages use measured core height. All 550 endpoints passed the general
+gap and centerline limits. The median gap was 13.79%. No sampled bond
+overlapped a label. The [permanent checks](../../../tests/e2e/stereo_geometry.py)
+also compare complete labels, including H and charges, with all bond ink.
+
+### Matched coordinates
+
+The [cleavage check](../../../tests/e2e/e2e_phosphoinositide.py) renders all
+three structures directly, after `coords`, and after matched placement.
+All 46 DAG and 24 IP3 positions match their parent atoms. The shared cleavage
+oxygen has charge zero in PIP2 and DAG and -1 in IP3. Both lipid drawings
+retain four Z bonds. The [example](../../../examples/structures/phosphoinositide/README.md)
+uses the document API to refresh directed stereo on the final coordinates.
+A separate Rust consumer compiled the documented example against the public
+crate. It applied one translated placement to each document and recovered
+all 139 requested positions at revision one.
+
+The independent check of each matched SMILES and V2000 export compared the
+depicted charge first, then the full InChIKey. Only PIP2 required protonating
+the five anionic oxygens for comparison with the neutral PubChem reference.
+
+| Structure | Charge drawn | Reference | Compared InChIKey |
+| --- | ---: | --- | --- |
+| PIP2 | -5 | [5497157](https://pubchem.ncbi.nlm.nih.gov/compound/5497157) | `CNWINRVXAYPOMW-FCNJXWMTSA-N` |
+| DAG | 0 | [6438587](https://pubchem.ncbi.nlm.nih.gov/compound/6438587) | `NSXLMTYRMFVYNT-IUJDHQGTSA-N` |
+| IP3 | -6 | [21761708](https://pubchem.ncbi.nlm.nih.gov/compound/21761708) | `MMWCIQZXVOZEGG-XJTPDSDZSA-H` |
+
+### Projection recheck
+
+All 25 projection tests passed with the installed adapter, including C5,
+deoxy ring sites and rejection of sites beyond closure. The [reference tests](../../../tests/test_biomolecule_reference_data.py)
+also check the names of both heptose series and 3-ketoses.
+
+```bash
+export FERRUM_SUGAR_PROJECTION_ADAPTER="$(realpath build/runtime/python/.dylibs/libferrum_chem.dylib)"
+(cd packages/ferrum-rust && cargo test --locked -p ferrum-domain -p ferrum-api \
+  --lib sugar_projection -- --include-ignored)
+```
+
+### Integration results
+
+The December 26 rebuild passed `./check_rust.sh` with 1,461 tests. Separate
+native adapter, font, raster and projection runs covered all eight opt-in
+tests. The installed `./all_test.sh` run passed the CLI and Qt workflows,
+10,269 repository checks, 293 binding tests and 442 Qt tests.
+
+The measurement suite passed 62 tests and seven instrument controls.
+Both strict alignment runs passed 14 fixtures. The reaction audit measured
+1,075 samples across 13 reactions. The gallery decoded 1,038 frames across
+12 WebP animations. All 1,512 playback comparisons passed.
+
 ## December 26 recheck
 
 The updated slide-builder handoff identifies the original failures as historical.
@@ -45,7 +235,7 @@ The slide data includes a three-residue branch. The accompanying
 figure's upper C1 to the lower middle C6, with the free reducing OH down.
 The audit follows the projected graph through all six rings and five bridges.
 
-The [gallery](../../HAWORTH_GALLERY.md) checks 96 simple sugars from codes.
+The [gallery](../../HAWORTH_GALLERY.md) checks 336 projections from short codes.
 Cellotetraose requires the reducing end to be configured. The source with
 unspecified C1 fails at atom 25. The beta fixture exercises the configured
 molecule. Alternating cellulose illustrations, repeat brackets, hydrogen bonds,
@@ -60,9 +250,28 @@ from earlier runs carrying the same 26.12.0 version.
 | --- | --- |
 | Slide-builder handoff | `67c77923002dd8115c64786ff87026cac90b791797bba812ea0e81ef205aed8e` |
 | Linked illustration review | `0cc23fedd99d0037afa1b07f19002a931d9b1b6df1f94afbc75a6a427901eea3` |
-| Cargo source | `39a571c42ce34bc84d4cdc9ca39f6ad5c7f4bc2228e404daae02c437eb793644` |
+| Cargo source | `cf1fcb00dfdb9b6c5ed7a1135b4f7142a02e434f4bed13b034cdd6b564224da2` |
+| Native source | `843b733482e53f920949c16a6151691dffdda4310e0a789352c8ed698c4b87a8` |
 | CLI launcher | `8ea6103742eef8ccc133e5b71004e67132fe1b5a9e947af359902cf7530516b9` |
-| CLI payload | `5eab7e5f872d559997938e780f4815eb4c8152242f5fbc59d7baf968ff61a455` |
+| Repaired CLI payload | `4829548c489040ce0ca20ba2e05b9815ff867e944a7582944e34be6c27448a36` |
+| Earlier CLI payload | `71be019b4529a9ecc5255c365f08466fefb282cfe105785d49a2959346d4c1c8` |
+
+### Measured Haworth geometry
+
+The [measurement runner](../../GLYPH_BOND_MEASUREMENT.md#haworth-projections)
+sampled the final SVG ink at four times drawing scale. The table expresses
+distances as percentages of visible capital height. These observations give
+a comparison point for future font and clipping changes. The measurement
+policy defines the acceptance limits.
+
+| Set | Glyph endpoints | Painted gap range | Median gap | Largest centering error | Ordinary stroke width range |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 336 short-code drawings | 2,488 | 11.8-19.9% | 14.6% | 3.03% | 11.2-12.9% |
+| 20 catalog and graph drawings | 249 | 12.2-18.1% | 14.6% | 1.90% | 11.6-12.9% |
+
+No measured endpoint overlapped its label. The two sets include some of the
+same sugars through different input paths. The gallery measured 3,912 drawn
+bonds. The catalog and graph set measured 391, including the six-ring branch.
 
 ## Decisions
 
@@ -92,9 +301,9 @@ from earlier runs carrying the same 26.12.0 version.
 | ID | Owner | Outcome | Depends on | Completion evidence | Status |
 | --- | --- | --- | --- | --- | --- |
 | H01 | `aromatic` | Preserve chirality, directions, and bond stereo through native aromatic kekulization. | Native graph adapter | `e2e_stereo_depiction.py` compares semantic records and visible ink for aromatic ibuprofen R/S and ATP. | Complete |
-| H02 | `convert` | Preserve direct SMILES to CDML and CDML to SMILES stereo facts. | H01 | Public CLI checks retain glucose and R/S configuration through CDML, SMILES, and InChI. Selected-root document export now uses admitted stereo reports for every chemistry format. | Complete |
+| H02 | `convert` | Preserve direct SMILES to CDML and CDML to SMILES stereo facts. | H01 | Public CLI checks retain glucose and R/S configuration through CDML, SMILES, and InChI. SMILES export derives slash directions from configured double bonds after clearing drawing marks. | Complete |
 | H03 | `sdf` | Regenerate SDF wedge and hash directions from retained tetrahedral parity. | Native SDF adapter | The Rust `native_sdf_stereo_adapter` test and public CLI V2000 round trips reopen alpha/beta and R/S with distinct parity and wedge/hash ink. Native import calls one RDKit `wedgeMolBonds` pass before wire export. | Complete |
-| H04 | `coords` | Scale and fit generated coordinates in CDML drawing space. | H02 | CLI coordinate checks require normal bond scale, page fit, retained stereo, and readable labels for glucose. | Complete |
+| H04 | `coords` | Scale and fit generated coordinates in CDML drawing space. | H02 | CLI coordinate checks require normal bond scale, page fit, retained stereo, and complete ink for glucose, POPC, rifampicin and eicosanoids. | Complete |
 | H05 | `glucose` | Correct catalog glucose geometry and hydrogen labels. | None | The four D-glucopyranose and D-glucofuranose recipes preserve their ring faces and C1 inversion. CLI checks count five hydroxyls, one methylene, 12 chemical edges and 11 drawn bonds per drawing. | Complete |
 | H06 | `reference` | Correct fructofuranose and L-ketohexose data. | None | Configured InChI and sugar-code tests. | Complete |
 | H07 | `skeletal` | Keep eligible hidden-carbon bond vertices in the render plan. | H01-H03 for stereo cases | Ethanol and stereo fixtures retain every expected source bond. Neutral terminal hydroxyls show one hydrogen when skeletal facts permit it. | Complete |
@@ -103,14 +312,14 @@ from earlier runs carrying the same 26.12.0 version.
 | H10 | `cyclic` | Generate graph-driven Haworth layouts for configured sugars and linked rings. | H09 | CLI and native-adapter tests cover glucose, ribose, deoxyribose, sucrose, lactose, maltose, and alpha(1-6) isomaltose. Tests also cover maltotriose, three- and six-residue glycogen branches and beta-cellotetraose. Only a marked terminal CH2OH can imply its C-O stroke. The sucrose fructofuranose rotates as a complete unit, retaining the same molecular front face even though its bold edges appear above the rotated ring on the page. | Complete |
 | H11 | `fischer` | Generate open-chain Fischer projections from configured graphs. | H09 | CLI checks require CHO-to-CH2OH placement and D-glucose OH sides right, left, right, right. They check C2 ketones, including fructose and dihydroxyacetone. | Complete |
 | H12 | `chair` | Generate the beta-D-glucopyranose 4C1 chair. | H09, H10 | Domain and CLI checks render both anomers with a nonplanar contour, distinct output, and all 12 source bonds. | Complete |
-| H13 | `sugar_api` | Publish Haworth, Fischer, and chair CLI and Rust routes. | H09-H12 | Public CLI and Rust API routes accept configured SMILES, refuse unsupported topology, and publish complete SVGs. | Complete |
+| H13 | `sugar_api` | Publish Haworth, Fischer, and chair CLI and Rust routes. | H09-H12 | Public CLI and Rust API routes accept configured SMILES, refuse unsupported topology, and publish complete SVGs. Haworth also accepts short codes and uses the same projection for SVG and editable CDML. | Complete |
 | H14 | `mixed` | Admit mixed alkene and tetrahedral stereo for the verified eicosanoids. | H01 | Python binding tests compare source-derived configured tetrahedral centers and E/Z maps for prostaglandin E1, thromboxane A2, and prostacyclin. | Complete |
-| H15 | `handoff_e2e` | Add permanent public CLI regression coverage for this handoff. | H01-H14 | Registered CLI checks cover stereo, selected-root and batch V2000 export, skeletal bonds, ATP highlights, Haworth measurements, Fischer and chair projections, POPC strokes, morphine, alpha-amanitin and rifampicin. | Complete |
+| H15 | `handoff_e2e` | Add permanent public CLI regression coverage for this handoff. | H01-H14 | Registered CLI checks cover stereo, selected-root and batch V2000 export, skeletal bonds, ATP highlights, Haworth measurements, Fischer and chair projections, POPC strokes, morphine, alpha-amanitin and rifampicin. The complex cases compare stereo on reimport with the source. | Complete |
 
 ## Broader chemistry cases
 
-The cases below extend the completed Ferrum work. Ferrum-owned examples and tests cover the
-first three. Run the PIP2 generator separately for its mapping and clearance checks.
+The cases below extend the core Ferrum work. Ferrum-owned examples and tests cover the
+first three. The registered cleavage check runs the matched generator.
 Watson-Crick and RNA/DNA comparisons remain slide-level authoring artifacts and
 are outside this repository's completed scope.
 
@@ -135,10 +344,10 @@ output or approve a drawing.
 | --- | --- | --- |
 | Charged ATP | `e2e_stereo_depiction.py` | Native ATP retains all four ribose centers. Charged and neutral drawings retain their molecular strokes under three phosphorus highlights and a bond highlight. |
 | Adenine amino group | `e2e_stereo_depiction.py` and skeletal depiction unit tests | Both terminal N and bracketed NH2 produce the three amino glyphs. Explicit hydrogen suppression, charge and double-bond attachment prevent inference. |
-| Sugar identity | `e2e_sugar_projections.py` and `e2e_measure_haworth.py` | The D-glucose reference code `ARLRDM` names the sugar. The code path requires explicit ring form and anomer. Configured SMILES and four catalog keys also supply these facts. Only C1 changes side between alpha and beta. |
+| Sugar identity | `e2e_ferrum_verb_cli.py` and `devel/capture_haworth_gallery.py` | The D-glucose reference code `ARLRDM` names the sugar. The code path requires explicit ring form and anomer. Configured SMILES and four catalog keys also supply these facts. Only C1 changes side between alpha and beta. |
 | Projection comparison | `e2e_sugar_projections.py` and native sugar tests | C1 switches sides in both chair and Haworth forms. Fischer shows CHO and CH2OH termini and the right, left, right, right OH sequence. |
 | Haworth ink | `e2e_measure_haworth.py` | All four catalog and 16 graph projections retain their source edges, front profiles and continuous ring junctions, with no crossings or glyph violations. The manager reruns this after changes to geometry, labels or clipping. |
-| Skeletal connectivity | `e2e_complex_depictions.py` and `e2e_lipid_strokes.py` | Morphine retains 23 bonds and five directed stereobonds through conversion and coordinate regeneration. POPC retains both tails, separated cis double-bond strokes and the glycerol stereobond. |
+| Skeletal connectivity | `e2e_complex_depictions.py` and `e2e_lipid_strokes.py` | Morphine retains 25 bonds and five directed stereobonds through conversion and coordinate regeneration. POPC retains both tails, separated cis double-bond strokes and the glycerol stereobond. |
 
 Run all CLI checks through `./all_test.sh`. The [Haworth check](../../GLYPH_BOND_MEASUREMENT.md#haworth-projections)
 writes plain SVGs and machine-readable measurements to `output/haworth/`.
@@ -175,5 +384,5 @@ alignment audit. Review failure has one response: correct the owning boundary,
 rerun its focused evidence, then repeat the affected integration checks.
 
 Known external evidence belongs to the handoff source at
-`/Users/vosslab/Documents/teaching/CLASS/djot-slide-builder/docs/active_plans/audits/ferrum_26_12_handoff.md`.
+`/Users/vosslab/djot-slide-builder/docs/active_plans/audits/ferrum_26_12_handoff.md`.
 This ledger intentionally has no runtime dependency on that path.

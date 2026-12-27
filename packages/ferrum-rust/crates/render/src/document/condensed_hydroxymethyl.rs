@@ -103,7 +103,7 @@ pub(super) fn validate_condensed_hydroxymethyl(
     })
 }
 
-fn atom_endpoints(
+pub(super) fn atom_endpoints(
     bond: &BondProjectionV1,
 ) -> Result<(&DocumentObjectIdV1, &DocumentObjectIdV1), &'static str> {
     if bond.start().kind() != BondEndpointKindV1::Atom

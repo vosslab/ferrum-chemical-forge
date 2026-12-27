@@ -68,6 +68,13 @@ extern "C" uint32_t ferrum_chem_molecule_to_smiles_v1(
 				"canonical SMILES upper bound exceeds the requested text limit", response);
 		}
 		RDKit::MolOps::sanitizeMol(molecule);
+		// A drawing wedge can occupy one of the slash carriers required by
+		// SMILES. Discard presentation directions before deriving a complete
+		// set from the configured double bonds. Atom chirality stays intact.
+		for (auto *bond : molecule.bonds()) {
+			bond->setBondDir(RDKit::Bond::NONE);
+		}
+		RDKit::MolOps::setDoubleBondNeighborDirections(molecule);
 		RDKit::SmilesWriteParams parameters;
 		parameters.doIsomericSmiles = true;
 		parameters.doKekule = false;

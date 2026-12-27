@@ -106,6 +106,11 @@ impl<'a> AtomChoices<'a> {
                     core.min_x() - built.non_core[last].max_x()
                 };
                 let natural_gap = layout.non_core_run_ink_bounds()[first].min_x() - core.max_x();
+                // A ring's reading direction is worth one natural inter-letter
+                // gap. Collisions still disqualify the candidate altogether.
+                if atom.preferred_side.is_some() && atom.preferred_side != side {
+                    cost += natural_gap / font.size().get();
+                }
                 let excess = (distance - natural_gap) / font.size().get();
                 // Ignore only arithmetic roundoff from the left translation.
                 if excess > 8.0 * f64::EPSILON {

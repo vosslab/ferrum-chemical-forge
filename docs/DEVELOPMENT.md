@@ -62,6 +62,9 @@ sealed extension runtime, validates that exact extension import, and prevents
 bytecode-cache writes. Do not substitute a globally installed Ferrum package.
 See [LOCAL_BUILD.md](LOCAL_BUILD.md) for build ownership, leases, and cleanup.
 
+To upgrade Homebrew's Rustup and update the installed Rust toolchains, run
+`./devel/update_rust.sh` from the repository root.
+
 ## Choose the validation lane
 
 Run the narrowest lane that proves the edited contract while iterating, then run
@@ -223,7 +226,7 @@ local program and capture the complete GUI tour from an active desktop session:
 
 ```bash
 ./build.sh
-./capture_gui_screenshots.sh
+source source_me.sh && python3 devel/capture_gui_screenshots.py
 ```
 
 The capture harness validates its staged scene postconditions and full-window

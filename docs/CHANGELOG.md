@@ -3,18 +3,54 @@
 Earlier history begins in [CHANGELOG-2026-09a.md](CHANGELOG-2026-09a.md), whose
 archive navigation continues chronologically back through 2026-08-11.
 
+## 2026-12-27
+
+### Removals and Deprecations
+
+- Retired two redundant root scripts to clear the root script budget warning.
+  Use `./devel/update_rust.sh` for toolchain updates and
+  `source source_me.sh && python3 devel/capture_gui_screenshots.py` for the
+  [GUI tour](GUI_TOUR.md). The shared shell setup checks the staged extension.
+
 ## 2026-12-26
 
 ### Additions and New Features
 
+- Added [mapped coordinates](USAGE.md#matched-and-slide-scale-structures) to the Rust and Python document APIs.
+  The PIP2 cleavage example now places DAG and IP3 through the same revision
+  and stereochemistry checks as regenerated coordinates.
+- Added a [CLI check](../tests/e2e/e2e_phosphoinositide.py) for the three
+  phosphoinositide structures. It reimports SMILES and V2000 from direct,
+  regenerated and matched drawings. Lipid checks now include EPA and DHA.
+- Added a [beta-sheet gallery](BETA_SHEET_GALLERY.md) with two mixed sheets,
+  parallel and antiparallel pairs, and a close-up of hydrogen-bond partners.
+  Each amide H has a covalent bond to N. Dashed contacts stay outside the graph.
+- Added a [fatty acid gallery](FATTY_ACID_GALLERY.md) with 23 neutral acids,
+  a cis/trans comparison and a searchable index of double-bond positions.
+  Linked both galleries from the README and added an
+  [offline capture command](USAGE.md#refresh-the-biochemistry-galleries).
 - Restored the sugar-code path in Rust. `ferrum haworth --sugar-code ALRLM
   --ring furanose --anomer beta` builds a configured graph for beta-L-xylofuranose.
   The CLI and Rust API share the editable CDML projection and SVG renderer.
+- Removed the separate C/O-only SMILES parser and fixed-viewport CLI rendering
+  path. Haworth SVG and CDML now reject the same unconfigured sugar bridges.
 - Added [HAWORTH_GALLERY.md](HAWORTH_GALLERY.md) and a linked glucopyranose plate in
-  the README. The 24 comparison plates cover all 96 D/L and alpha/beta projections
-  with at most one carbon outside the ring. The capture tool checks the Fischer
-  configuration and rendered ink in temporary files. Only plates and short codes
-  appear in the gallery.
+  the README. The 84 plates cover 336 projections, including 192 seven-carbon
+  sugars. The capture tool checks the Fischer configuration and rendered ink
+  before publishing WebP plates with short codes.
+- Corrected the 16 swapped aldoheptose names, the eight 3-hexulose descriptors
+  and two spellings in [sugar_codes.yaml](../data/sugar_codes.yaml). Verified
+  all 106 open-chain structures against PubChem and recorded the
+  [comparison with OASA](active_plans/audits/haworth_oasa_comparison.md).
+- Used the ring closure to orient the side chain and C5 to assign aldoheptose
+  anomers. Crowded interior groups use 90% label size. Both atoms of a condensed
+  CH2OH scale together, with the bond still aimed at carbon.
+- Preserved E/Z through mixed stereo SMILES export. Generated drawings fit
+  the page and use the final ligand positions to orient wedges and hashes.
+  Added checks for POPC, eicosanoids and rifampicin through both layout routes.
+- Corrected four PIP2 ring centers and synchronized the DAG and IP3 bond
+  drawings with their directed stereo records. The cleavage example checks
+  the neutral parent identity, mapped oxygen charge and cis double bonds.
 - Restored round molecular bond ends across native exports, the Qt canvas and reaction
   frames. The render plan carries the cap shape. Clipping accounts for its radius.
   Haworth ring oxygens default to dark red while hydroxyl and bridge oxygens retain
@@ -71,6 +107,18 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
+- Shared native layout cleanup between initial drawing and `coords`. Bounded
+  rigid moves open folded polyunsaturated tails and separate crossing branches
+  while preserving bond lengths and configured alkene geometry.
+- Checked visible ligand sides, wedge direction, label collisions, exposed carbon
+  vertices and page edges in [skeletal SVGs](GLYPH_BOND_MEASUREMENT.md#stereochemistry-in-the-published-svg).
+  Added a POPC control that reflects just the ligand stroke. Corrected the
+  morphine fixture to the complete 21-atom, 25-bond structure.
+- Joined skeletal alkene strokes at the carbon vertices and shortened the
+  second stroke toward same-side substituents. Kept symmetric carbonyls,
+  explicit centering and the original E/Z records.
+- Corrected the EPA entry to all-cis PubChem CID 446284, added elaidic acid
+  and distinguished palmitate (504166) from neutral palmitic acid (985).
 - Placed inward CH2OH labels between the pyranose back edge and side vertices.
   Alpha-L-allopyranose exercises this placement against two inward hydroxyls.
 - Corrected the C3 hydroxyl face in both D-glucofuranose catalog recipes. All four
@@ -154,6 +202,19 @@ archive navigation continues chronologically back through 2026-08-11.
   inside the ordinary document page.
 
 ### Developer Tests and Notes
+
+- Verified all 23 fatty acids and tetraglycine against PubChem standard InChIs.
+  The [gallery checks](GLYPH_BOND_MEASUREMENT.md#skeletal-gallery-checks)
+  measure native glyphs and bonds, then count hydrogen-bond dashes in the
+  decoded WebP plates. Moved endpoint clipping into its own Rust module.
+- Track the original H01-H15 work and related chemistry checks in the
+  [Ferrum 26.12 handoff checklist](active_plans/audits/ferrum_26_12_handoff_checklist.md).
+- Record [BIOL 301 acceptance failures](active_plans/audits/ferrum_26_12_handoff.md#biol-301-acceptance-recheck)
+  for mixed stereo export, drawn bond geometry, clipped tails and the PIP2 reference structure.
+- The Atkinson comparison tool uses the same Cargo source fingerprint as the
+  local runtime. It runs in a source tree without repository history.
+- Retired the obsolete structural parser tests. The public CLI check exercises
+  short-code xylose and rejects an unconfigured bridge in both output formats.
 
 - Consolidated Qt group materialization into one workflow for Me, NO2 and OMe.
   Whole-field comparisons distinguish C3H8 from C3H8O in the molecule report.

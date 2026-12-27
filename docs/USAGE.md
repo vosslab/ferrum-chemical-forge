@@ -117,7 +117,18 @@ See [FILE_FORMATS.md](FILE_FORMATS.md) for the authoritative file contract.
 
 Start from isomeric SMILES when the configuration matters. `convert` creates
 CDML with semantic stereochemistry and directed wedge or hash depictions.
-`coords` changes the molecular coordinates while retaining that depiction.
+`coords` computes a new layout with the same configuration. The wedge and
+hash can switch when that layout reverses the order of the ligands on the
+page. Ferrum checks each configured double bond against its named ligands
+and fits the new layout to the page. When a long chain would be compressed,
+it can turn the drawing a quarter turn to keep more space for labels.
+
+Ferrum tries rigid moves around single bonds to separate crossing branches.
+On regeneration it also tries to unfold terminal chains with multiple cis
+bends. A move can lengthen the end-to-end span without stretching the bonds.
+The search spends fewer trials on larger graphs and skips these optional
+moves above 999 atoms or bonds. Stereo validation still applies. For a
+specific arrangement, supply [mapped coordinates](#matched-and-slide-scale-structures).
 
 ```bash
 printf '%s\n' 'OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O' > beta_d_glucose.smi
@@ -175,7 +186,10 @@ render refusal. The same flags work for SVG, PDF, and transparent PNG output.
 ## Matched and slide-scale structures
 
 The [examples/structures/phosphoinositide/README.md](../examples/structures/phosphoinositide/README.md)
-generator creates matched PIP2, DAG, and IP3 CDML views with shared mapped coordinates.
+generator creates matched PIP2, DAG, and IP3 CDML views. Its
+[mapped coordinate API](../examples/structures/phosphoinositide/README.md#mapped-coordinate-api)
+shows how to place an existing molecule from Rust or Python while keeping
+the chemical graph and the drawing synchronized.
 
 ```bash
 source source_me.sh && python3 examples/structures/phosphoinositide/generate_matched_views.py \
@@ -186,7 +200,7 @@ For a 680-pixel POPC panel, use a CDML `standard` with `line_width="2"`,
 `bond_width="8"`, and `wedge_width="12"`. The
 [tests/e2e/e2e_lipid_strokes.py](../tests/e2e/e2e_lipid_strokes.py) contract
 checks the resulting two-pixel bond ink, cis double-bond separation, and
-glycerol hash stereobond.
+glycerol stereobond against the final positions of its neighbors.
 
 The [packages/ferrum-rust/crates/api/examples/coordination_chlorophyll.rs](../packages/ferrum-rust/crates/api/examples/coordination_chlorophyll.rs)
 example renders chlorophyll a and b with temporary, clipped dashed Mg--N links.
@@ -201,7 +215,7 @@ example renders chlorophyll a and b with temporary, clipped dashed Mg--N links.
 
 ## Carbohydrate projections
 
-The [Haworth gallery](HAWORTH_GALLERY.md) compares 96 projections on 24 plates.
+The [Haworth gallery](HAWORTH_GALLERY.md) compares 336 projections on 84 plates.
 Use the short code under a plate, its ring form and the anomer to recreate a
 drawing. For example, the lower right panel of [xylofuranose](HAWORTH_GALLERY.md#xylofuranose)
 is beta-L-xylofuranose.
@@ -215,8 +229,18 @@ Each code character describes one backbone carbon. Start with `A` for an aldose
 or `MK` for a 2-ketose. Interior `R` and `L` give the hydroxyl side in the Fischer
 projection. Lowercase `d` means deoxy, as in `AdRDM` for 2-deoxy-D-ribose.
 The final `DM` or `LM` gives the series and terminal CH2OH. The ring closes
-at the last or penultimate carbon. The code route builds a configured graph
-directly in Rust. SVG output passes through the same CDML projection as `--cdml`.
+at C4 or C5 for an aldose and C5 or C6 for a 2-ketose, in furanose and
+pyranose order. The closing carbon needs a hydroxyl. Extra carbons after
+closure form a configured side chain ending in CH2OH. The CLI accepts up
+to seven carbons and supports deoxy positions inside the ring. SVG output
+passes through the same Rust graph and CDML projection as `--cdml`.
+
+To compare both ring sizes of D-glycero-D-gluco-heptose, run
+
+```bash
+build/bin/ferrum haworth --sugar-code ARLRRDM --ring pyranose --anomer alpha -o heptopyranose.svg
+build/bin/ferrum haworth --sugar-code ARLRRDM --ring furanose --anomer alpha -o heptofuranose.svg
+```
 
 Ferrum accepts isomeric SMILES for carbohydrate projections. Each command
 writes SVG and uses the source graph as the authority for atom identity,
@@ -281,7 +305,27 @@ projected substituent faces against the sugar codes and checks the CLI's SVG ink
 It keeps the intermediate SVG and CDML files in a temporary directory, publishes
 the comparison plates under `docs/screenshots/` and writes a local report at
 `output/haworth/gallery_measurements.json`.
-All inputs come from this checkout.
+Add `--check-cdml` to verify just the structural projections without publishing
+plates. Use `--ferrum PATH` to exercise a specific build. All inputs come from
+this checkout.
+
+## Refresh the biochemistry galleries
+
+The [beta sheets](BETA_SHEET_GALLERY.md) and [fatty acids](FATTY_ACID_GALLERY.md)
+use the local CLI, [development dependencies](../pip_requirements-dev.txt)
+and `cwebp` from `brew install webp`. After `./build.sh`, run
+
+```bash
+source source_me.sh && python3 devel/capture_biochemistry_galleries.py
+```
+
+Add `--check` to render into temporary storage, check the drawings, decode
+the published plates and verify the index and image links without replacing files.
+The [capture script](../devel/capture_biochemistry_galleries.py) starts from
+[local PubChem records](../data/pubchem_molecules_data.yml) and needs no
+network connection. It arranges the molecules in memory, checks their standard
+InChIs, then measures the CLI's [rendered ink](GLYPH_BOND_MEASUREMENT.md#skeletal-gallery-checks).
+Only the WebP plates and the fatty acid index are published.
 
 ## Reaction animations
 

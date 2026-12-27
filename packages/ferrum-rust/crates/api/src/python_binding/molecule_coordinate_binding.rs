@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use ferrum_chemistry::{ChemistryError as RustChemistryError, NativeChemEngine};
 use ferrum_document::{
     CleanGeometryBuildError, MoleculeCoordinateBuildError, build_clean_geometry_update_v1,
-    build_molecule_coordinate_update_v1,
+    build_explicit_molecule_coordinate_update_v1, build_molecule_coordinate_update_v1,
 };
 use ferrum_document::{CleanGeometryUpdateV1, DocumentObjectIdV1, MoleculeCoordinateUpdateV1};
 use pyo3::create_exception;
@@ -143,13 +143,36 @@ pub(crate) fn prepare_molecule_coordinates_v1(
         ),
         Err(NativePreparationFailure::Molecule(error)) => Err(map_build_error(
             py,
-            MOLECULE_OPERATION,
-            &library_path,
+            Some((MOLECULE_OPERATION, &library_path)),
             error,
         )?),
         Err(NativePreparationFailure::Clean(_)) => {
             unreachable!("molecule preparation maps Molecule")
         }
+    }
+}
+
+/// Bind complete mapped XY coordinates to one exact observed molecule.
+///
+/// The mapping caller supplies only a complete atom-order-aligned point tuple.
+/// Rust preserves depth and refreshes page-dependent stereobond presentation.
+#[pyfunction]
+pub(crate) fn prepare_mapped_coordinates_v1(
+    py: Python<'_>,
+    observation: PyRef<'_, PySessionDocumentObservationV1>,
+    molecule_id: String,
+    positions: &Bound<'_, PyAny>,
+) -> PyResult<PyPreparedMoleculeCoordinatesV1> {
+    let molecule_id = DocumentObjectIdV1::parse(molecule_id)
+        .map_err(|error| super::binding::operation_validation_error(py, error.to_string()))?;
+    let positions = exact_coordinate_pairs(py, positions)?;
+    let observation = observation.observation().clone();
+    let result = py.detach(move || {
+        build_explicit_molecule_coordinate_update_v1(&observation, &molecule_id, &positions)
+    });
+    match result {
+        Ok(update) => Ok(PyPreparedMoleculeCoordinatesV1 { update }),
+        Err(error) => Err(map_build_error(py, None, error)?),
     }
 }
 
@@ -222,12 +245,14 @@ pub(crate) fn prepare_clean_geometry_v1(
 
 fn map_build_error(
     py: Python<'_>,
-    operation: &'static str,
-    library_path: &std::path::Path,
+    engine: Option<(&'static str, &std::path::Path)>,
     error: MoleculeCoordinateBuildError,
 ) -> PyResult<PyErr> {
     match error {
         MoleculeCoordinateBuildError::Chemistry(error) => {
+            let Some((operation, library_path)) = engine else {
+                return structured_error(py, MoleculeCoordinateError::new_err, error);
+            };
             super::chemistry_binding::map_packaged_operation_error(
                 py,
                 operation,
@@ -255,6 +280,9 @@ fn map_build_error(
         MoleculeCoordinateBuildError::Document(_)
         | MoleculeCoordinateBuildError::CoreProjection(_)
         | MoleculeCoordinateBuildError::DuplicateAtomIdentity { .. }
+        | MoleculeCoordinateBuildError::ExplicitCoordinateCount { .. }
+        | MoleculeCoordinateBuildError::DegenerateStereoGeometry
+        | MoleculeCoordinateBuildError::ConflictingDoubleBondGeometry
         | MoleculeCoordinateBuildError::Graph(_)
         | MoleculeCoordinateBuildError::ResourceAllocation
         | MoleculeCoordinateBuildError::Update(_) => {
@@ -275,7 +303,7 @@ fn map_clean_build_error(
             super::binding::operation_validation_error(py, error.to_string()),
         ),
         CleanGeometryBuildError::Target { source, .. } => {
-            map_build_error(py, CLEAN_OPERATION, library_path, source)
+            map_build_error(py, Some((CLEAN_OPERATION, library_path)), source)
         }
         CleanGeometryBuildError::Geometry(error) => Ok(super::geometry_binding::geometry_error(
             py,
@@ -319,6 +347,63 @@ fn exact_positive_finite(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<f
         })
 }
 
+fn exact_coordinate_pairs(
+    py: Python<'_>,
+    positions: &Bound<'_, PyAny>,
+) -> PyResult<Vec<(f64, f64)>> {
+    if !positions.is_exact_instance_of::<PyTuple>() {
+        return Err(super::binding::operation_validation_error(
+            py,
+            "mapped coordinates must be an exact built-in tuple".to_owned(),
+        ));
+    }
+    let positions = positions.cast::<PyTuple>()?;
+    positions
+        .iter()
+        .map(|pair| {
+            if !pair.is_exact_instance_of::<PyTuple>() {
+                return Err(super::binding::operation_validation_error(
+                    py,
+                    "mapped coordinates must be exact two-item tuples".to_owned(),
+                ));
+            }
+            let pair = pair.cast::<PyTuple>()?;
+            if pair.len() != 2 {
+                return Err(super::binding::operation_validation_error(
+                    py,
+                    "mapped coordinates must be exact two-item tuples".to_owned(),
+                ));
+            }
+            let x = exact_finite_coordinate(py, &pair.get_item(0)?)?;
+            let y = exact_finite_coordinate(py, &pair.get_item(1)?)?;
+            Ok((x, y))
+        })
+        .collect()
+}
+
+fn exact_finite_coordinate(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<f64> {
+    if !(value.is_exact_instance_of::<PyFloat>() || value.is_exact_instance_of::<PyInt>())
+        || value.is_instance_of::<PyBool>()
+    {
+        return Err(super::binding::operation_validation_error(
+            py,
+            "mapped coordinate components must be exact finite ints or floats".to_owned(),
+        ));
+    }
+    let value = value.extract::<f64>().map_err(|_| {
+        super::binding::operation_validation_error(
+            py,
+            "mapped coordinate component is outside finite f64".to_owned(),
+        )
+    })?;
+    value.is_finite().then_some(value).ok_or_else(|| {
+        super::binding::operation_validation_error(
+            py,
+            "mapped coordinate components must be finite".to_owned(),
+        )
+    })
+}
+
 fn structured_error(
     py: Python<'_>,
     constructor: impl FnOnce(String) -> PyErr,
@@ -346,6 +431,7 @@ pub(crate) fn initialize(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyPreparedMoleculeCoordinatesV1>()?;
     module.add_class::<PyPreparedCleanGeometryV1>()?;
     module.add_function(wrap_pyfunction!(prepare_molecule_coordinates_v1, module)?)?;
+    module.add_function(wrap_pyfunction!(prepare_mapped_coordinates_v1, module)?)?;
     module.add_function(wrap_pyfunction!(prepare_clean_geometry_v1, module)?)?;
     Ok(())
 }

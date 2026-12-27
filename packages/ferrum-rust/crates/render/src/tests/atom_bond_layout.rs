@@ -12,6 +12,8 @@ mod carrier_marks;
 mod haworth_front;
 #[path = "atom_bond_layout/label_clipping.rs"]
 mod label_clipping;
+#[path = "atom_bond_layout/skeletal_alkenes.rs"]
+mod skeletal_alkenes;
 
 fn record_id(kind: RecordKind, id: &str) -> RecordId {
     let identifier = Identifier::new(id).expect("test source identifier is valid");

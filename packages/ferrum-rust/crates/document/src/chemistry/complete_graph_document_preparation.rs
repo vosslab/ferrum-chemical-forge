@@ -7,6 +7,7 @@ use super::{
     DocumentTetrahedralParityV1, DocumentTetrahedralStereoV1, PreparedDocumentMoleculeV2,
     canonical_tetrahedral_stereo_v1,
     native_depiction_cleanup_v1::repair_crowded_native_depiction_v1,
+    stereo_placement::validate_alkenes,
 };
 use crate::{
     DocumentBondOrderV1, DocumentBondPresentationV1, MoleculeInsertionAtomV1,
@@ -48,14 +49,20 @@ pub fn prepare_complete_graph_for_document_v2<E: ChemEngine + ?Sized>(
     validate_document_atom_facts_v2(&resolved)?;
 
     let tetrahedral = admit_tetrahedral_stereo_v2(&resolved)?;
-    let directed_depictions = admit_directed_bond_depictions_v2(&resolved)?;
+    let mut directed_depictions = admit_directed_bond_depictions_v2(&resolved)?;
     let (double_bonds, double_bond_carrier_marks) = admit_double_bond_stereo_v2(&resolved)?;
     validate_native_stereo_directions_v2(
         &resolved,
         &directed_depictions,
         &double_bond_carrier_marks,
     )?;
-    let insertion = build_document_insertion_v2(&resolved, placement, &directed_depictions)?;
+    let insertion = build_document_insertion_v2(
+        &resolved,
+        placement,
+        &tetrahedral,
+        &double_bonds,
+        &mut directed_depictions,
+    )?;
     let semantics = DocumentStereoSemanticReportV1::new(tetrahedral, double_bonds);
     let depictions =
         DocumentStereoDepictionReportV1::new(directed_depictions, double_bond_carrier_marks);
@@ -444,7 +451,9 @@ fn validate_resolved_aromaticity_v2(
 fn build_document_insertion_v2(
     graph: &MolGraph,
     placement: MoleculePlacementV1,
-    directed_depictions: &[DocumentDirectedBondDepictionV1],
+    tetrahedral: &[DocumentTetrahedralStereoV1],
+    double_bonds: &[DocumentDoubleBondStereoV1],
+    directed_depictions: &mut [DocumentDirectedBondDepictionV1],
 ) -> Result<MoleculeInsertionV1, DocumentMoleculePreparationErrorV2> {
     let coordinates = graph
         .coordinates()
@@ -472,6 +481,13 @@ fn build_document_insertion_v2(
         .map(|bond| (bond.start(), bond.end()))
         .collect::<Vec<_>>();
     let placed = place_molecule_depiction_v1(&source_points, &edges, placement)?;
+    validate_alkenes(double_bonds, &edges, &placed)
+        .map_err(|_| DocumentMoleculePreparationErrorV2::CoordinateRegenerationFailed)?;
+    for depiction in directed_depictions.iter_mut() {
+        *depiction = depiction
+            .project_on_page(tetrahedral, &placed)
+            .map_err(|_| DocumentMoleculePreparationErrorV2::CoordinateRegenerationFailed)?;
+    }
     let atoms = graph
         .atoms()
         .iter()

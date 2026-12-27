@@ -66,6 +66,7 @@ pub fn chair(graph: &MolGraph) -> Result<Layout, String> {
         // equatorial attachments. Haworth front strokes would falsely add a
         // second perspective convention and obscure the central bonds.
         rings: Vec::new(),
+        wedges: Vec::new(),
         hydrogens: Vec::new(),
     })
 }

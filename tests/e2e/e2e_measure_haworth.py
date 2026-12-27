@@ -175,11 +175,11 @@ def ring_carbons(atoms: list[lxml.etree._Element], bonds: list[lxml.etree._Eleme
 def implicit_haworth_carbons(
 	atoms: list[lxml.etree._Element], bonds: list[lxml.etree._Element],
 ) -> set[str]:
-	"""Return skeletal ring carbons and the furanose C5 hash-bond junction."""
+	"""Return skeletal ring carbons and the directed side-chain stereo centers."""
 	atom_by_id = {atom.attrib["id"]: atom for atom in atoms}
 	implicit = ring_carbons(atoms, bonds)
 	for bond in bonds:
-		if bond.attrib["type"] == "h1" and atom_by_id[bond.attrib["start"]].attrib["name"] == "C":
+		if bond.attrib["type"] in {"h1", "w1"} and atom_by_id[bond.attrib["start"]].attrib["name"] == "C":
 			implicit.add(bond.attrib["start"])
 	return implicit
 
@@ -348,6 +348,8 @@ def capture(svg: pathlib.Path, document: pathlib.Path) -> tuple[contracts.SceneL
 			style = "haworth-front-stroke"
 		elif bond.attrib["type"] == "h1":
 			style = "hashed-wedge"
+		elif bond.attrib["type"] == "w1":
+			style = "solid-wedge"
 		alpha = alpha_layer(group, profile)
 		stroke = contracts.BondLayer(
 			bond.attrib["id"], bond.attrib["start"], bond.attrib["end"], style, alpha != 0, alpha,
@@ -368,7 +370,9 @@ def capture(svg: pathlib.Path, document: pathlib.Path) -> tuple[contracts.SceneL
 	):
 		capture_violations.append(f"{svg.name} has ink outside its SVG viewBox")
 	audit_composite = numpy.zeros_like(composite)
-	for atom in labels.values():
+	for atom_id, atom in labels.items():
+		if numpy.any(audit_composite & atom.full_label_mask):
+			capture_violations.append(f"{svg.name} label {atom_id} overlaps another label")
 		audit_composite |= atom.full_label_mask
 	for stroke in all_strokes:
 		audit_composite |= stroke.footprint_mask
@@ -568,6 +572,44 @@ def bare_junction_receipt(facts: dict) -> tuple[list[str], list[dict]]:
 
 
 #============================================
+def label_size_receipt(scene: contracts.SceneLayers, facts: dict) -> tuple[list[str], list[dict]]:
+	"""Compare each terminal label with the full-sized O on its own ring."""
+	atoms = {atom.attrib["id"]: atom for atom in facts["atoms"]}
+	points = {key: raster_point(atom, facts["profile"]) for key, atom in atoms.items()}
+	heights = {key: int(numpy.ptp(numpy.where(layer.core_mask)[0])) + 1 for key, layer in scene.atoms.items()}
+	neighbours = collections.defaultdict(set)
+	condensed = {}
+	for bond in facts["bonds"]:
+		a, b = bond.attrib["start"], bond.attrib["end"]
+		neighbours[a].add(b)
+		neighbours[b].add(a)
+		if bond.attrib.get("condensed") == "hydroxymethyl":
+			carbon, oxygen = (a, b) if atoms[a].attrib["name"] == "C" else (b, a)
+			condensed[carbon] = oxygen
+	receipts = []
+	errors = []
+	for ring in sorted(ring_cycles(facts["atoms"], facts["bonds"]), key=sorted):
+		ring_oxygen, = (key for key in ring if atoms[key].attrib["name"] == "O")
+		polygon = cv2.convexHull(numpy.float32([points[key] for key in ring]))
+		roots = {
+			end for key in ring for end in neighbours[key] - ring
+			if end in condensed or (end in heights and len(neighbours[end]) == 1)
+		}
+		inside = {key for key in roots if cv2.pointPolygonTest(polygon, tuple(points[key]), False) > 0}
+		for key in sorted(roots):
+			scale = 0.9 if key in inside and len(inside) >= 2 else 1.0
+			for glyph in ([key, condensed[key]] if key in condensed else [key]):
+				receipts.append({
+					"glyph": glyph, "inside": key in inside, "expected_scale": scale,
+					"core_height_px": heights[glyph], "reference_height_px": heights[ring_oxygen],
+				})
+				# Each measured outline can gain one sample from fractional positioning.
+				if abs(heights[glyph] - scale * heights[ring_oxygen]) > 2:
+					errors.append(f"{glyph} has incorrect label size relative to {ring_oxygen}")
+	return errors, receipts
+
+
+#============================================
 def ordinary_stroke_receipt(scene: contracts.SceneLayers, facts: dict) -> tuple[list[str], list[dict]]:
 	"""Integrate the actual alpha across the middle of each ordinary stroke."""
 	atom_by_id = {atom.attrib["id"]: atom for atom in facts["atoms"]}
@@ -608,6 +650,8 @@ def inspect_ink(svg: pathlib.Path, document: pathlib.Path) -> dict:
 	failures.extend(endpoint_failures)
 	junction_failures, junction_receipts = bare_junction_receipt(facts)
 	failures.extend(junction_failures)
+	size_failures, size_receipts = label_size_receipt(scene, facts)
+	failures.extend(size_failures)
 	weight_failures, weight_receipts = ordinary_stroke_receipt(scene, facts)
 	failures.extend(weight_failures)
 	for index, bond in enumerate(facts["all_strokes"]):
@@ -638,6 +682,7 @@ def inspect_ink(svg: pathlib.Path, document: pathlib.Path) -> dict:
 		"glyph_endpoints": endpoint_receipts,
 		"bare_junctions": junction_receipts,
 		"ordinary_stroke_weights": weight_receipts,
+		"terminal_label_sizes": size_receipts,
 		"violations": sorted(set(failures)),
 		"report": report,
 	}

@@ -159,8 +159,8 @@ tour:
 
 ```bash
 ./build.sh
-./capture_gui_screenshots.sh --list
-./capture_gui_screenshots.sh
+source source_me.sh && python3 devel/capture_gui_screenshots.py --list
+source source_me.sh && python3 devel/capture_gui_screenshots.py
 ```
 
 The capture command uses the same staged runtime that `source_me.sh` validates.
@@ -176,7 +176,7 @@ then falls back to a Qt capture of the visible Ferrum window. If the explicit
 permission or use the deterministic Qt route:
 
 ```bash
-./capture_gui_screenshots.sh --backend qt
+source source_me.sh && python3 devel/capture_gui_screenshots.py --backend qt
 ```
 
 The capture harness requires a 1440 by 900 logical Ferrum window, confirms that
@@ -201,12 +201,12 @@ Use the named-scene route to isolate the reported workflow without replacing the
 other images:
 
 ```bash
-./capture_gui_screenshots.sh --scene template_catalog --backend qt
+source source_me.sh && python3 devel/capture_gui_screenshots.py --scene template_catalog --backend qt
 ```
 
-If the focused capture succeeds after the underlying application repair, run
-`./capture_gui_screenshots.sh --backend qt` to refresh the complete tour from
-one local build. If the focused scene still reports a missing command, control,
+After the focused capture succeeds, rerun the same command without
+`--scene template_catalog` to refresh the complete tour from one local build.
+If the focused scene still reports a missing command, control,
 or completed document state, preserve the last complete published tour and
 record the scene as a failed GUI capability.
 
@@ -215,7 +215,7 @@ record the scene as a failed GUI capability.
 Use a named scene only for a focused diagnostic update:
 
 ```bash
-./capture_gui_screenshots.sh --scene template_catalog
+source source_me.sh && python3 devel/capture_gui_screenshots.py --scene template_catalog
 ```
 
 It publishes that one verified PNG and leaves the other tour images intact.

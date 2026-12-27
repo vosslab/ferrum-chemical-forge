@@ -10,26 +10,36 @@ page_mm: [600.0, 400.0]
 structures:
   pip2_18_0_20_4:
     name: 1-stearoyl-2-arachidonoyl PI(4,5)P2(5-)
-    smiles: CCCCCCCCCCCCCCCCCC(=O)OC[C@H](COP(=O)([O-])O[C@@H]1[C@@H]([C@H]([C@@H]([C@H]([C@@H]1O)OP(=O)([O-])[O-])OP(=O)([O-])[O-])O)O)OC(=O)CCC/C=C\C/C=C\C/C=C\C/C=C\CCCCC
+    pubchem_cid: 5497157
+    pubchem_inchi_key: CNWINRVXAYPOMW-FCNJXWMTSA-N
+    reference_protonation: neutral
+    depicted_net_charge: -5
+    smiles: CCCCCCCCCCCCCCCCCC(=O)OC[C@H](COP(=O)([O-])O[C@@H]1[C@@H]([C@@H]([C@H]([C@@H]([C@H]1O)OP(=O)([O-])[O-])OP(=O)([O-])[O-])O)O)OC(=O)CCC/C=C\C/C=C\C/C=C\C/C=C\CCCCC
     source: https://pubchem.ncbi.nlm.nih.gov/compound/5497157
     expected: {atoms: 69, bonds: 69, tetrahedral_centers: 7}
   dag_18_0_20_4:
     name: 1-stearoyl-2-arachidonoyl-sn-glycerol
+    pubchem_cid: 6438587
+    pubchem_inchi_key: NSXLMTYRMFVYNT-IUJDHQGTSA-N
+    reference_protonation: as_authored
+    depicted_net_charge: 0
     smiles: CCCCCCCCCCCCCCCCCC(=O)OC[C@H](CO)OC(=O)CCC/C=C\C/C=C\C/C=C\C/C=C\CCCCC
     source: https://pubchem.ncbi.nlm.nih.gov/compound/6438587
     expected: {atoms: 46, bonds: 45, tetrahedral_centers: 1}
   ip3_145:
     name: 1D-myo-inositol 1,4,5-trisphosphate(6-)
+    pubchem_cid: 21761708
+    pubchem_inchi_key: MMWCIQZXVOZEGG-XJTPDSDZSA-H
+    reference_protonation: as_authored
+    depicted_net_charge: -6
     smiles: '[C@H]1([C@@H]([C@H]([C@@H]([C@H]([C@@H]1OP(=O)([O-])[O-])O)OP(=O)([O-])[O-])OP(=O)([O-])[O-])O)O'
     source: https://pubchem.ncbi.nlm.nih.gov/compound/21761708
     expected: {atoms: 24, bonds: 24, tetrahedral_centers: 6}
 correspondences:
   # Each [child, parent] pair is a retained atom mapped by the reaction.
-  # `alignment` orients the source before the complete parent geometry is
-  # copied. `pairs` verifies every shared glycerol or inositol/phosphate atom
-  # ends at its parent coordinate.
+  # Every product atom appears once in `pairs`, so mapped parent coordinates
+  # fully determine the final product placement.
   dag_18_0_20_4:
-    alignment: [[20, 20], [21, 21]]
     pairs:
       - {child_start: 0, parent_start: 0, count: 24}
       - {child_start: 24, parent_start: 47, count: 22}
@@ -37,7 +47,6 @@ correspondences:
     # The parent ring begins at the phosphatidylated carbon. IP3 begins at a
     # different ring atom. This map keeps all three phosphate-bearing carbons
     # chemically matched without reflecting the inositol drawing.
-    alignment: [[5, 28], [0, 29]]
     pairs:
       - [0, 29]
       - [1, 30]

@@ -12,8 +12,7 @@ origin belongs there too. Rules: [REPO_STYLE.md](REPO_STYLE.md).
 
 - Give me automated results and independent agent assessments. I do not want HTML
   galleries to inspect. Never embed Base64 content in HTML.
-- Atkinson HyperLegible https://www.brailleinstitute.org/freefont/ is my
-  favorite for written text and mononoki font https://madmalik.github.io/mononoki/ for monospace
+- My preferred fonts are Atkinson Hyperlegible Next and Atkinson Hyperlegible Mono.
 - Vendor all forms of Atkinson Hyperlegible Next, including Atkinson Hyperlegible Mono, and use
   proportional Atkinson Hyperlegible Next Regular as the default.
 - Keep it simple: avoid speculative machinery when a focused durable design will do.
@@ -38,6 +37,12 @@ origin belongs there too. Rules: [REPO_STYLE.md](REPO_STYLE.md).
   LibreOffice ribbon and original BKChem icon language as visual direction.
 - I noticed the letters are poorly aligned with the bond lines, we spend significant time and make
   crazy tests for OASA to perfect this.
+- Keep bond ends rounded for all molecules. Hold bond-to-glyph alignment to a strict
+  standard in every frame. Small misalignments and wrongly sized H labels stand out.
+- Keep the custom Haworth ring shapes and dark red ring oxygen. Rerender every
+  sugar and measure the results after changing the drawing rules.
+- Use short sugar codes to recreate Haworth drawings. The gallery shows what Ferrum
+  can draw. I do not want downloadable CDML files there.
 - Ordinary chemical structures in screenshots should come from SMILES. Do not hand-author sucrose
   unless the screenshot deliberately teaches a Fischer or Haworth projection.
 - When the repository PubChem YAML supplies a molecule, use it as the real documentation and

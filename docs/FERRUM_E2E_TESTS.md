@@ -122,8 +122,8 @@ E2E suite. Build Ferrum, list the available scenes, and capture the tour with:
 
 ```bash
 ./build.sh
-./capture_gui_screenshots.sh --list
-./capture_gui_screenshots.sh
+source source_me.sh && python3 devel/capture_gui_screenshots.py --list
+source source_me.sh && python3 devel/capture_gui_screenshots.py
 ```
 
 The capture script drives the locally built Qt application and publishes

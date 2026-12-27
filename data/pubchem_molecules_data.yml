@@ -2055,6 +2055,14 @@ cid_to_data:
     Molecular weight: 245.28
     Partition coefficient: -4.5
     SMILES: C[C@@H](C(=O)N[C@@H](CCCN=C(N)N)C(=O)O)N
+  446284:
+    Abbreviation: eicosapentaenoic acid
+    CID: 446284
+    Full name: (5Z,8Z,11Z,14Z,17Z)-icosa-5,8,11,14,17-pentaenoic acid
+    Molecular formula: C20H30O2
+    Molecular weight: 302.5
+    Partition coefficient: 5.6
+    SMILES: CC/C=C\C/C=C\C/C=C\C/C=C\C/C=C\CCCC(=O)O
   446569:
     Abbreviation: tetragastrin
     CID: 446569
@@ -2119,6 +2127,14 @@ cid_to_data:
     Molecular weight: 328.4
     Partition coefficient: -1.7
     SMILES: C1=CC=C(C=C1)C[C@@H](C(=O)N[C@@H](CC2=CC=C(C=C2)O)C(=O)O)N
+  637517:
+    Abbreviation: elaidic acid
+    CID: 637517
+    Full name: Elaidic acid
+    Molecular formula: C18H34O2
+    Molecular weight: 282.5
+    Partition coefficient: 6.5
+    SMILES: CCCCCCCC/C=C/CCCCCCCC(=O)O
   736715:
     Abbreviation: urocanic acid
     CID: 736715
@@ -2247,14 +2263,6 @@ cid_to_data:
     Molecular weight: 330.29
     Partition coefficient: 1.7
     SMILES: COC1=CC(=CC(=C1O)OC)C2=CC(=O)C3=C(C=C(C=C3O2)O)O
-  5282847:
-    Abbreviation: eicosapentaenoic acid
-    CID: 5282847
-    Full name: all cis-5,8,11,14,17-Eicosapentaenoic Acid
-    Molecular formula: C20H30O2
-    Molecular weight: 302.5
-    Partition coefficient: 5.6
-    SMILES: CC/C=C/C/C=C/C/C=C/C/C=C/C/C=C/CCCC(=O)O
   5283562:
     Abbreviation: n-lauroyl-d-erythro-sphingosine
     CID: 5283562
@@ -3421,7 +3429,8 @@ name_to_cid:
   docosahexaenoic acid: 445580
   docosapentaenoic acid: 5497182
   drostanolone propionate: 224004
-  eicosapentaenoic acid: 5282847
+  eicosapentaenoic acid: 446284
+  elaidic acid: 637517
   endomorphin 2: 5311081
   endomorphin-2: 5311081
   epimelibiose: 440656

@@ -6,17 +6,17 @@ timing, image bytes, or display access to `all_test.sh`.
 
 ## Capture command
 
-Build the local application first, then run this command from the repository root with
-an active desktop session:
+Install the Python 3.12 dependencies in [INSTALL.md](INSTALL.md), including PySide6.
+Run the following commands from the repository root in an active desktop session.
 
 ```bash
 ./build.sh
-./capture_gui_screenshots.sh
+source source_me.sh && python3 devel/capture_gui_screenshots.py
 ```
 
-The command uses `source_me.sh` and the promoted `build/current` program through the
-stable `build/runtime/python` and `build/bin` links, then starts the PySide6 application.
-It applies the light document theme transiently
+`source_me.sh` checks the native extension under `build/runtime/python` and sets
+the local Qt import path. The capture script starts the PySide6 application
+and applies the light document theme transiently
 for deterministic documentation contrast without changing the user's saved theme.
 Each scene receives a fresh temporary workspace. Ordinary chemistry begins as direct
 SMILES insertion; capability-specific scenes use the real CDXML File/Open route and
@@ -39,11 +39,11 @@ selected image.
 Use the following optional commands during local diagnosis:
 
 ```bash
-./capture_gui_screenshots.sh --list
-./capture_gui_screenshots.sh --backend qt
-./capture_gui_screenshots.sh --backend easy-screenshot
-./capture_gui_screenshots.sh --scene template_catalog
-./capture_gui_screenshots.sh --scene workspace --ribbon-tab reactions
+source source_me.sh && python3 devel/capture_gui_screenshots.py --list
+source source_me.sh && python3 devel/capture_gui_screenshots.py --backend qt
+source source_me.sh && python3 devel/capture_gui_screenshots.py --backend easy-screenshot
+source source_me.sh && python3 devel/capture_gui_screenshots.py --scene template_catalog
+source source_me.sh && python3 devel/capture_gui_screenshots.py --scene workspace --ribbon-tab reactions
 ```
 
 `--backend auto` is the default. It prefers the `easy-screenshot` `screenshot`

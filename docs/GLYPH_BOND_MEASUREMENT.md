@@ -104,6 +104,54 @@ keeps parallel lanes attached as one visual terminal while preserving isotope,
 hydrogen, and charge notation. Wavy amplitude and the actual angle-derived
 miter extent participate in the same final-footprint check.
 
+## Skeletal gallery checks
+
+The [biochemistry capture](USAGE.md#refresh-the-biochemistry-galleries) checks
+all complete peptide and fatty acid scenes before composing the plates.
+[gallery_ink.py](../devel/gallery_ink.py) rasterizes each native stroke group
+and atom outline in the same local frame at six samples per point. It measures
+the approach to the element glyph, clearance from the entire label, cap
+heights, line weight, lane count and continuity through unlabeled carbons.
+It also checks that the native strokes have round ends. The shared
+[hydrogen checks](../measure_stack/animation_hydrogen.py) measure the size
+and baseline of explicit amide H and attached hydrogens, including the
+subscript on the terminal amino group.
+
+The [sheet capture](../devel/beta_sheet_gallery.py) checks every H-to-O
+contact against the intended strand directions and counts the separated
+dashes in the decoded sheets and close-ups. The [chain layout](../devel/fatty_acid_geometry.py)
+checks each drawn double bond against its E/Z descriptor using the positions
+of both neighboring carbons. The cis/trans close-ups also check which side
+of the horizontal double bond each chain leaves on the final plate.
+
+## Stereochemistry in the published SVG
+
+The [CLI checks](../tests/e2e/stereo_cli.py) compare direct CDML, regenerated
+coordinates and mapped views with the source structure. The
+[geometry checks](../tests/e2e/stereo_geometry.py) read the named ligands
+on each configured double bond. A Z pair must lie on the same side of its
+axis and an E pair on opposite sides. For each tetrahedral assignment, check
+the other three ligands in parity order, using the center for an implicit H
+or lone pair. Check the order of the directed bond endpoints too.
+
+The checks render the original SVG viewport in memory, then sample individual
+bond groups at four samples per scene point. This isolates one source bond from
+its neighbors. A filled wedge or series of hashes must widen toward the correct
+end. A hidden carbon must have ink within one stroke width of its vertex,
+allowing for the first dash or a narrow apex. This is a continuity check at an
+unlabeled vertex. The glyph clearance policy still governs labeled atoms.
+
+For a configured double bond, the two painted lanes determine the visible axis.
+The neighboring strokes must leave it on the correct sides. The check also
+rejects missing strokes, a clipped viewport and unexpected bond crossings.
+The morphine fixture identifies its one projected bridge crossing explicitly.
+The checks isolate complete labels, including H and charges, and reject
+shared pixels with any molecular stroke. A POPC control reflects the outgoing
+stroke across the double bond with the original CDML intact. If that drawing
+passes, check how the sampler identifies the two ligand strokes and the
+double-bond lanes. All sampling is local to the tests. Ferrum delivers
+vector paths and strokes.
+
 ## Haworth projections
 
 After building the CLI, `./all_test.sh` rerenders and measures all 16 configured
@@ -142,7 +190,10 @@ requirement. The wide end must meet the heavy center.
 
 Alpha-L-allopyranose exercises the crowded case where the rear CH2OH and two front
 hydroxyls project into the ring. The [gallery capture](USAGE.md#refresh-the-haworth-gallery)
-applies these same measurements to all 96 monosaccharide drawings before publishing.
+applies these measurements to all 336 monosaccharide drawings before publishing.
+The [comparison with OASA](active_plans/audits/haworth_oasa_comparison.md) lists
+the differences by code and ring. It records how shrinking crowded interior
+groups to 90% and choosing OH or HO changed the clearance to unrelated ink.
 
 The connectivity check uses the convex hull of the measured core glyph. A
 horizontal bond approaching the opening of C can be correctly centered while
@@ -151,6 +202,15 @@ collision checks still use the actual ink. The synthetic suite checks both
 the centered case and a detached stroke.
 
 ## Run the lanes
+
+To diagnose font differences on macOS, compare the bundled Atkinson face in
+Rust and Qt QRawFont. The JSON reports the selected glyphs, baseline and ink
+measurements for C, Cl, Br, H2, NH3+ and I. It identifies the Cargo source
+and font by digest. These measurements are diagnostic.
+
+```bash
+source source_me.sh && python3 packages/ferrum-rust/devel/measure_m12_font_metrics.py
+```
 
 First run the deterministic contract oracle. It creates controlled good and bad
 pixel scenes, then proves that every named bad fixture reaches its named failure

@@ -189,7 +189,6 @@ pub fn prepare_document_native_artifact_with_presentation_v1(
     {
         return Err(DocumentNativeArtifactErrorV1::ExcludedRoots);
     }
-
     let bytes = match profile {
         DocumentNativeArtifactProfileV1::Svg => {
             let budget = SvgOutputBudgetV1::new(LOCAL_SVG_COMPLETED_BYTES_V1)

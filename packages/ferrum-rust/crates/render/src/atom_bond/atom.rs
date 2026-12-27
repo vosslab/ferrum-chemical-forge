@@ -73,6 +73,12 @@ impl AtomLabelFontProfile {
         self.size
     }
 
+    /// Return this presentation with a proportionally scaled text size.
+    pub(crate) fn scaled(mut self, factor: f64) -> Result<Self, RenderError> {
+        self.size = PositiveFinite::new(self.size.get() * factor)?;
+        Ok(self)
+    }
+
     /// Return the exact requested label paint.
     #[must_use]
     pub const fn paint(&self) -> &RenderPaintV3 {
@@ -291,6 +297,7 @@ pub struct AtomRenderTarget {
     pub(super) font: Option<AtomLabelFontProfile>,
     number_label: Option<AtomNumberLabelFacts>,
     marks: Vec<AtomMarkRenderFacts>,
+    pub(super) preferred_side: Option<HydrogenLabelSide>,
     pub(super) hydrogen_side: Option<HydrogenLabelSide>,
 }
 impl AtomRenderTarget {
@@ -314,6 +321,7 @@ impl AtomRenderTarget {
             font: None,
             number_label: None,
             marks: Vec::new(),
+            preferred_side: None,
             hydrogen_side: None,
         })
     }
@@ -335,6 +343,18 @@ impl AtomRenderTarget {
         self
     }
 
+    pub(crate) fn font_profile(&self) -> Option<&AtomLabelFontProfile> {
+        self.font.as_ref()
+    }
+
+    pub(crate) fn label_facts(&self) -> &AtomLabelFacts {
+        &self.label
+    }
+
+    pub(crate) const fn position(&self) -> RenderPoint {
+        self.position
+    }
+
     /// Attach one fully resolved visible atom-number annotation.
     #[must_use]
     pub fn with_number_label(mut self, number_label: AtomNumberLabelFacts) -> Self {
@@ -346,6 +366,11 @@ impl AtomRenderTarget {
     #[must_use]
     pub fn with_marks(mut self, marks: Vec<AtomMarkRenderFacts>) -> Self {
         self.marks = marks;
+        self
+    }
+
+    pub(crate) fn with_preferred_side(mut self, side: Option<HydrogenLabelSide>) -> Self {
+        self.preferred_side = side;
         self
     }
 

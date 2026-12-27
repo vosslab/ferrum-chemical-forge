@@ -2,6 +2,7 @@
 
 mod connections;
 mod rings;
+mod side_chain;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -44,6 +45,7 @@ pub fn haworth(graph: &MolGraph) -> Result<Layout, String> {
         place_ring(&mut points, cycle, translations[index])?;
     }
     connections::place_bridges(&mut points, &translations, &connections)?;
+    let wedges = side_chain::place(graph, &cycles, &translations, &mut points)?;
     place_substituents(graph, &cycles, &translations, &mut points)?;
     let points = points
         .into_iter()
@@ -53,6 +55,7 @@ pub fn haworth(graph: &MolGraph) -> Result<Layout, String> {
     Ok(Layout {
         points,
         rings: cycles,
+        wedges,
         hydrogens: Vec::new(),
     })
 }

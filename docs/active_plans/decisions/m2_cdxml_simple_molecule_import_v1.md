@@ -142,8 +142,8 @@ normal single until they have their own correspondence contract.
 
 | Style | Required renderer policy |
 | --- | --- |
-| Bold | One butt-capped clipped `LineOp`, semantic bond paint, width `2 * base_width`. Source `BoldWidth` is not retained. |
-| Dashed | Explicit finite butt-capped `LineOp`s: period `6w`, dash `3w`, gap `3w`; whole dashes are symmetric after clipping; cap at 4096. No sink dash primitive or solid fallback. |
+| Bold | One round-capped clipped `LineOp`, semantic bond paint, width `2 * base_width`. Source `BoldWidth` is not retained. |
+| Dashed | Explicit round-capped `LineOp`s. Each painted dash spans `3w`. Gaps share the remainder equally and measure at least `3w`. Both ends carry a dash. The limit is 4096 dashes. |
 | Wavy | One finite round-capped cubic `PathOpV3`: wavelength `12w`, amplitude `min(2w, span/6)`, ties-even whole-wave count capped at 4096, and exact clipped endpoints. |
 
 All primitives retain resolved `RenderPaintV3`, source paint order, ordinary display

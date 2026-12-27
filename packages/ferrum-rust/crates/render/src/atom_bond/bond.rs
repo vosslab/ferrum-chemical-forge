@@ -1,5 +1,7 @@
 //! Bond target validation, clipping geometry, and stereo lowering.
 
+pub(super) mod alkene;
+mod clip;
 mod ink;
 
 use std::collections::HashMap;
@@ -93,11 +95,11 @@ impl NormalBondEndpointClipPolicy {
         bounds: GlyphBounds,
         direction: Vector2,
     ) -> Result<f64, RenderIssueKind> {
-        let distance = glyph_bounds_directional_extent(bounds, direction)
+        let distance = clip::glyph_bounds_directional_extent(bounds, direction)
             + self
                 .footprint
                 .axial_clip_reserve(self.clearance.gap().get())?;
-        validate_clip_distance(distance)
+        clip::validate_clip_distance(distance)
     }
 
     pub(crate) fn has_positive_visible_segment(
@@ -115,7 +117,7 @@ impl NormalBondEndpointClipPolicy {
         direction: Vector2,
         local_offset: Vector2,
     ) -> Result<f64, RenderIssueKind> {
-        endpoint_clip_distance_with_footprint(
+        clip::endpoint_distance(
             endpoint,
             direction,
             local_offset,
@@ -134,6 +136,7 @@ pub struct BondRenderTarget {
     pub(super) style: BondStyle,
     pub(super) visibility: TargetVisibility,
     pub(super) appearance: Option<BondLineAppearance>,
+    center: Option<bool>,
     carrier_marks: Vec<CarrierMarkRenderFact>,
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -277,6 +280,7 @@ impl BondRenderTarget {
             style,
             visibility,
             appearance: None,
+            center: None,
             carrier_marks: Vec::new(),
         })
     }
@@ -293,6 +297,12 @@ impl BondRenderTarget {
 
     pub(super) const fn endpoints(&self) -> (&RecordId, &RecordId) {
         (&self.first_endpoint, &self.second_endpoint)
+    }
+
+    /// Retain an explicit CDML centering request when choosing the skeletal layout.
+    pub(crate) fn with_double_bond_centering(mut self, center: Option<bool>) -> Self {
+        self.center = center;
+        self
     }
 
     /// Attach source-resolved stroke and parallel-lane facts for this bond only.
@@ -337,12 +347,16 @@ impl BondRenderTarget {
 pub(super) fn build_bond_batch(
     bond: &BondRenderTarget,
     endpoints: &HashMap<RecordId, RenderEndpointGeometry>,
-    stroke_width: PositiveFinite,
-    lane_spacing: PositiveFinite,
-    wedge_width: PositiveFinite,
+    alkenes: &HashMap<&RecordId, alkene::OffsetLane>,
+    appearance: ResolvedBondLineAppearance,
     resolved_normal_single_policy: NormalBondEndpointClipPolicy,
-    paint: RenderPaintV3,
 ) -> Result<RenderBatchV4, RenderIssueKind> {
+    let ResolvedBondLineAppearance {
+        stroke_width,
+        lane_spacing,
+        wedge_width,
+        paint,
+    } = appearance;
     let Some(first) = endpoints.get(&bond.first_endpoint) else {
         return Err(RenderIssueKind::UnrenderableTarget {
             reason: "first bond endpoint has no renderable geometry".to_owned(),
@@ -455,14 +469,18 @@ pub(super) fn build_bond_batch(
             reason: format!("styled bond batch is not renderable: {error}"),
         });
     }
-    let lane_offsets = bond_lane_offsets(&bond.style, lane_spacing)?;
+    let alkene = alkenes.get(bond.context.record_id());
+    let lane_offsets = match alkene {
+        Some(lane) => vec![0.0, lane.offset],
+        None => bond_lane_offsets(&bond.style, lane_spacing)?,
+    };
     // A double or triple bond is one chemical connection with a multi-lane
     // final footprint.  Clip its complete lane envelope once at each label,
     // then lower every symmetric lane from those shared axial positions.
     // Per-lane clipping permits a near lane to enter label ink while a farther
     // lane happens to stop safely, which is neither a valid final footprint
     // nor a stable attachment relation.
-    let shared_parallel_clips = (lane_offsets.len() > 1)
+    let shared_parallel_clips = (alkene.is_none() && lane_offsets.len() > 1)
         .then(|| parallel_endpoint_clips(&line_context, &lane_offsets, clip))
         .transpose()?;
     let mut operations = Vec::with_capacity(lane_offsets.len());
@@ -472,7 +490,10 @@ pub(super) fn build_bond_batch(
             offset,
             stroke_width,
             clip,
-            shared_parallel_clips,
+            match alkene {
+                Some(lane) if index == 1 => Some(lane.clips),
+                _ => shared_parallel_clips,
+            },
             paint.clone(),
             10 + i32::try_from(index).expect("bond line count fits i32"),
         )?;
@@ -480,7 +501,13 @@ pub(super) fn build_bond_batch(
             line.with_line_cap(VectorStrokeLineCapV1::Round),
         ));
     }
-    for (index, mark) in bond.carrier_marks.iter().enumerate() {
+    // The offset alkene and its two substituents already show E/Z geometry.
+    // Keep the source carrier records for interchange without painting extra ticks.
+    let visible_marks = bond
+        .carrier_marks
+        .iter()
+        .filter(|mark| !alkenes.contains_key(&mark.central_double_bond));
+    for (index, mark) in visible_marks.enumerate() {
         let RenderOp::Line(carrier_line) = &operations[0] else {
             unreachable!("ordinary carrier bonds begin with their base line")
         };
@@ -752,7 +779,7 @@ impl BondClipConfiguration {
     ) -> Result<f64, RenderIssueKind> {
         self.normal_single_policy.map_or_else(
             || {
-                endpoint_clip_distance_with_footprint(
+                clip::endpoint_distance(
                     endpoint,
                     direction,
                     local_offset,
@@ -772,7 +799,7 @@ impl BondClipConfiguration {
     ) -> Result<f64, RenderIssueKind> {
         self.normal_single_policy.map_or_else(
             || {
-                endpoint_clip_distance_with_footprint(
+                clip::endpoint_distance(
                     endpoint,
                     direction,
                     local_offset,
@@ -783,112 +810,6 @@ impl BondClipConfiguration {
             |policy| policy.endpoint_clip_distance(endpoint, direction, local_offset),
         )
     }
-}
-
-fn endpoint_clip_distance_with_footprint(
-    endpoint: &RenderEndpointGeometry,
-    direction: Vector2,
-    local_offset: Vector2,
-    clearance: BondInkClearance,
-    footprint: BondInkFootprint,
-) -> Result<f64, RenderIssueKind> {
-    match &endpoint.clipping {
-        EndpointClipGeometry::AtomLabelInk {
-            core_outline_support,
-            label_mask_ink_bounds,
-        } => {
-            // Only the structural core owns axial attachment. The complete
-            // emitted bond is checked against endpoint decorations after style
-            // lowering, so collision can produce a typed refusal rather than
-            // an artificially detached terminal.
-            let core_distance = core_outline_support.directional_extent(direction)
-                - local_offset.dot(direction)
-                + footprint.axial_clip_reserve(clearance.gap().get())?;
-            let mut distance = validate_clip_distance(core_distance)?;
-            if let Some(mask) = label_mask_ink_bounds {
-                let mask_distance = clip_glyph_distance(*mask, direction, local_offset)?
-                    + footprint.axial_clip_reserve(clearance.gap().get())?;
-                distance = distance.max(validate_clip_distance(mask_distance)?);
-            }
-            Ok(distance)
-        }
-        EndpointClipGeometry::FixedConnectionPoint {
-            label_ink_exclusion,
-        } => {
-            let origin = ferrum_geometry::Point2::new(
-                endpoint.position.x() + local_offset.x(),
-                endpoint.position.y() + local_offset.y(),
-            )
-            .map_err(|error| RenderIssueKind::UnrenderableTarget {
-                reason: format!("compact-group endpoint offset is not representable: {error}"),
-            })?;
-            if label_ink_exclusion.ray_enters_interior(origin, direction) {
-                return Err(RenderIssueKind::UnrenderableTarget {
-                    reason: "compact-group exterior bond approaches through label ink".to_owned(),
-                });
-            }
-            Ok(0.0)
-        }
-        EndpointClipGeometry::BareAtomPoint => Ok(0.0),
-    }
-}
-
-fn glyph_bounds_directional_extent(bounds: GlyphBounds, direction: Vector2) -> f64 {
-    let x = if direction.x() >= 0.0 {
-        bounds.max_x()
-    } else {
-        bounds.min_x()
-    };
-    let y = if direction.y() >= 0.0 {
-        bounds.max_y()
-    } else {
-        bounds.min_y()
-    };
-    x * direction.x() + y * direction.y()
-}
-
-fn validate_clip_distance(distance: f64) -> Result<f64, RenderIssueKind> {
-    if distance.is_finite() && distance >= 0.0 {
-        Ok(distance)
-    } else {
-        Err(RenderIssueKind::UnrenderableTarget {
-            reason: "bond endpoint clip distance is not representable".to_owned(),
-        })
-    }
-}
-
-fn clip_glyph_distance(
-    bounds: GlyphBounds,
-    direction: Vector2,
-    origin: Vector2,
-) -> Result<f64, RenderIssueKind> {
-    let x = ray_slab(bounds.min_x(), bounds.max_x(), origin.x(), direction.x());
-    let y = ray_slab(bounds.min_y(), bounds.max_y(), origin.y(), direction.y());
-    let near = x.0.max(y.0);
-    let far = x.1.min(y.1);
-    if far < near || far < 0.0 {
-        return Ok(0.0);
-    }
-    let distance = far.max(0.0);
-    if !distance.is_finite() {
-        return Err(RenderIssueKind::UnrenderableTarget {
-            reason: "glyph clipping distance is not finite".to_owned(),
-        });
-    }
-    Ok(distance)
-}
-
-fn ray_slab(minimum: f64, maximum: f64, origin: f64, direction: f64) -> (f64, f64) {
-    if direction == 0.0 {
-        return if origin < minimum || origin > maximum {
-            (f64::INFINITY, f64::NEG_INFINITY)
-        } else {
-            (f64::NEG_INFINITY, f64::INFINITY)
-        };
-    }
-    let first = (minimum - origin) / direction;
-    let second = (maximum - origin) / direction;
-    (first.min(second), first.max(second))
 }
 
 fn negated(vector: Vector2) -> Result<Vector2, RenderIssueKind> {

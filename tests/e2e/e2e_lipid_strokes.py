@@ -1,14 +1,20 @@
 """Measure slide-scale POPC bond ink through the public Ferrum CLI."""
 
 # Standard Library
-import argparse
 import math
-from pathlib import Path
-import subprocess
-import tempfile
+import pathlib
+import sys
 
-# Third-party modules
+# PIP3 modules
 import lxml.etree
+import yaml
+
+# Local modules
+if __package__ is None:
+	sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+
+from e2e import stereo_cli
+from e2e import stereo_geometry
 
 
 POPC = (
@@ -16,157 +22,76 @@ POPC = (
 	"CCCCCCC/C=C\\CCCCCCCC"
 )
 CDML_NAMESPACE = "urn:ferrum:cdml"
-PAGE_WIDTH = 595.2755905511812
 SLIDE_PANEL_WIDTH = 680.0
 LINE_WIDTH = 2.0
 LANE_GAP = 8.0
-XML_PARSER = lxml.etree.XMLParser(
-	load_dtd=False,
-	resolve_entities=False,
-	no_network=True,
-	huge_tree=False,
-)
+CATALOG = pathlib.Path(__file__).resolve().parents[2] / "data/pubchem_molecules_data.yml"
 
 
 #============================================
-class LipidStrokeE2eError(RuntimeError):
-	"""Report one lost slide-scale POPC depiction contract."""
-
-
-#============================================
-def parse_arguments() -> argparse.Namespace:
-	"""Read the staged Ferrum executable path."""
-	parser = argparse.ArgumentParser(description=__doc__)
-	parser.add_argument("--ferrum", type=Path, required=True)
-	return parser.parse_args()
-
-
-#============================================
-def run(ferrum: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
-	"""Run one public CLI command with captured standard streams."""
-	return subprocess.run(
-		[str(ferrum), *arguments],
-		text=True,
-		stdout=subprocess.PIPE,
-		stderr=subprocess.PIPE,
-		check=False,
-	)
-
-
-#============================================
-def require_success(result: subprocess.CompletedProcess[str], label: str) -> None:
-	"""Require one public command to succeed."""
-	if result.returncode != 0:
-		raise LipidStrokeE2eError(
-			f"{label} failed: {result.returncode}: {result.stderr.strip()}"
-		)
-
-
-#============================================
-def parse_xml(text: str, label: str) -> lxml.etree._Element:
-	"""Parse trusted CLI XML without external entity resolution."""
+def reject_reflected_carrier(document: lxml.etree._Element, scene: lxml.etree._Element) -> None:
+	"""Keep every Z record and both lanes, but draw the outgoing chain on the wrong side."""
+	points = stereo_geometry.document_atoms(document)
+	(x, y), (u, v) = points[42:44]
+	angle = math.degrees(math.atan2(v - y, u - x))
+	order = len(points) + 43
+	group, = scene.findall(f".//{{*}}g[@data-ferrum-space='scene'][@data-ferrum-source-order='{order}']")
+	group.set("transform", (
+		f"translate({u} {v}) rotate({angle}) scale(1 -1) rotate({-angle}) translate({-u} {-v}) "
+		+ group.get("transform", "")
+	))
 	try:
-		return lxml.etree.fromstring(text.encode("utf-8"), parser=XML_PARSER)
-	except lxml.etree.XMLSyntaxError as error:
-		raise LipidStrokeE2eError(f"{label} emitted invalid XML: {error.msg}") from error
+		stereo_geometry.require_skeletal_scene(document, lxml.etree.tostring(scene, encoding="unicode"), "POPC")
+	except ValueError as error:
+		if "bond 43" in str(error) or "bond 42" in str(error):
+			return
+		raise
+	raise ValueError("The cis check accepted POPC with a reflected ligand stroke")
 
 
 #============================================
-def prepared_cdml(ferrum: Path, directory: Path) -> Path:
-	"""Create a fitted POPC drawing with Ferrum-owned slide stroke settings."""
-	smiles = directory / "popc.smi"
-	cdml = directory / "popc.cdml"
-	fitted = directory / "popc.fitted.cdml"
-	styled = directory / "popc.slide.cdml"
-	smiles.write_text(POPC + "\n", encoding="utf-8")
-	require_success(run(ferrum, "convert", str(smiles), "--to", "cdml", "-o", str(cdml)), "convert POPC")
-	require_success(run(ferrum, "coords", str(cdml), "-o", str(fitted)), "fit POPC coordinates")
-	root = parse_xml(fitted.read_text(encoding="utf-8"), "fitted POPC CDML")
+def check_popc(ferrum: pathlib.Path) -> None:
+	"""Check the two ordinary layouts first, then the slide-weight rendering of the fitted lipid."""
+	case = stereo_cli.Molecule("popc", POPC, 52, 51, {19}, {42: "Z"})
+	direct, fitted = stereo_cli.checked_drawings(ferrum, case)
+	for root in (direct, fitted):
+		alkene, = root.findall(".//{*}doubleBond")
+		carriers = root.findall(".//{*}doubleBondCarrierMark")
+		if (alkene.attrib["startLigand"], alkene.attrib["endLigand"]) != ("41", "44") or len(carriers) != 2:
+			raise ValueError("POPC did not retain the two cis ligands and their carrier marks")
+
 	standard = lxml.etree.Element(f"{{{CDML_NAMESPACE}}}standard")
 	standard.set("line_width", str(LINE_WIDTH))
 	standard.set("bond_width", str(LANE_GAP))
 	standard.set("wedge_width", "12")
-	root.insert(0, standard)
-	styled.write_bytes(lxml.etree.tostring(root, encoding="utf-8"))
-	require_success(run(ferrum, "validate", str(styled)), "validate slide POPC")
-	return styled
-
-
-#============================================
-def segment_length(line: lxml.etree._Element) -> float:
-	"""Return one SVG line length in scene units."""
-	return math.hypot(
-		float(line.attrib["x2"]) - float(line.attrib["x1"]),
-		float(line.attrib["y2"]) - float(line.attrib["y1"]),
-	)
-
-
-#============================================
-def parallel_gap(first: lxml.etree._Element, second: lxml.etree._Element) -> float:
-	"""Measure perpendicular midpoint spacing between two parallel bond lanes."""
-	first_x1, first_y1 = float(first.attrib["x1"]), float(first.attrib["y1"])
-	first_x2, first_y2 = float(first.attrib["x2"]), float(first.attrib["y2"])
-	dx, dy = first_x2 - first_x1, first_y2 - first_y1
-	length = math.hypot(dx, dy)
-	if length <= 0.0:
-		raise LipidStrokeE2eError("POPC emitted a zero-length double-bond lane")
-	normal_x, normal_y = -dy / length, dx / length
-	first_mid_x, first_mid_y = (first_x1 + first_x2) / 2.0, (first_y1 + first_y2) / 2.0
-	second_mid_x = (float(second.attrib["x1"]) + float(second.attrib["x2"])) / 2.0
-	second_mid_y = (float(second.attrib["y1"]) + float(second.attrib["y2"])) / 2.0
-	return abs((second_mid_x - first_mid_x) * normal_x + (second_mid_y - first_mid_y) * normal_y)
-
-
-#============================================
-def require_cis_semantics(document: Path) -> None:
-	"""Require the fitted CDML to retain the POPC Z bond and its carrier marks."""
-	root = parse_xml(document.read_text(encoding="utf-8"), "slide POPC CDML")
-	semantics = root.xpath("//*[local-name()='stereoSemantics']/*[local-name()='doubleBond']")
-	carriers = root.xpath("//*[local-name()='stereoDepictions']/*[local-name()='doubleBondCarrierMark']")
-	if len(semantics) != 1 or semantics[0].attrib.get("configuration") != "Z" or len(carriers) != 2:
-		raise LipidStrokeE2eError("slide POPC did not retain its cis double-bond semantics and marks")
-
-
-#============================================
-def require_slide_ink(svg: str) -> None:
-	"""Require thick, separated, stereospecific ink at the actual panel scale."""
-	root = parse_xml(svg, "slide POPC SVG")
-	groups = root.xpath("//*[local-name()='g'][@data-ferrum-space='scene']")
-	if len(groups) < 51:
-		raise LipidStrokeE2eError("slide POPC omitted molecular bond scene groups")
-	lines = root.xpath("//*[local-name()='g'][@data-ferrum-space='scene']/*[local-name()='line']")
+	fitted.insert(0, standard)
+	source = lxml.etree.tostring(fitted, encoding="unicode")
+	stereo_cli.run(ferrum, "validate", "-", source=source)
+	svg = stereo_cli.run(ferrum, "render", "-", "--skeletal", "--to", "svg", "-o", "-", source=source)
+	gaps = stereo_geometry.require_skeletal_scene(fitted, svg, "slide POPC")
+	scene = lxml.etree.fromstring(svg.encode("utf-8"))
+	lines = scene.findall(".//{*}g[@data-ferrum-space='scene']/{*}line")
 	if not lines or any(float(line.attrib["stroke-width"]) != LINE_WIDTH for line in lines):
-		raise LipidStrokeE2eError("slide POPC did not retain the requested two-unit stroke width")
-	physical_stroke = LINE_WIDTH * SLIDE_PANEL_WIDTH / PAGE_WIDTH
+		raise ValueError("Slide POPC did not retain the requested two-unit stroke width")
+	page_width = float(scene.attrib["viewBox"].split()[2])
+	physical_stroke = LINE_WIDTH * SLIDE_PANEL_WIDTH / page_width
 	if physical_stroke < 2.0:
-		raise LipidStrokeE2eError("slide POPC single-bond ink is below two physical pixels")
-	hashed_groups = []
-	double_gaps = []
-	for group in groups:
-		group_lines = group.xpath("./*[local-name()='line']")
-		if len(group_lines) >= 8:
-			hashed_groups.append(group_lines)
-		if len(group_lines) == 2 and min(map(segment_length, group_lines)) > 10.0:
-			double_gaps.append(parallel_gap(group_lines[0], group_lines[1]))
-	if not hashed_groups or max(map(len, hashed_groups)) < 8:
-		raise LipidStrokeE2eError("slide POPC omitted the glycerol hashed stereobond")
-	if not any(gap >= LANE_GAP - 0.01 for gap in double_gaps):
-		raise LipidStrokeE2eError("slide POPC did not keep double-bond lanes visibly separated")
+		raise ValueError("Slide POPC single-bond ink is below two physical pixels")
+	if gaps[42] < LANE_GAP - 0.01:
+		raise ValueError("Slide POPC did not keep its requested cis lane gap")
+	reject_reflected_carrier(fitted, scene)
+
+
+#============================================
 def main() -> None:
-	"""Exercise POPC conversion, fitting, styling, and ordinary CLI rendering."""
-	arguments = parse_arguments()
-	ferrum = arguments.ferrum.resolve()
-	if not ferrum.is_file():
-		raise LipidStrokeE2eError("--ferrum must name an executable file")
-	with tempfile.TemporaryDirectory(
-		dir="/private/tmp", prefix="ferrum-lipid-strokes-",
-	) as temporary_directory:
-		directory = Path(temporary_directory)
-		styled = prepared_cdml(ferrum, directory)
-		require_cis_semantics(styled)
-		result = run(ferrum, "render", str(styled), "--skeletal", "--to", "svg")
-		require_success(result, "render slide POPC")
-		require_slide_ink(result.stdout)
+	"""Include methylene-interrupted polyenes that can fold back on themselves during layout."""
+	ferrum = stereo_cli.executable(__doc__)
+	check_popc(ferrum)
+	catalog = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))["cid_to_data"]
+	for name, cid, atoms, count in (("epa", 446284, 22, 5), ("dha", 445580, 24, 6)):
+		cis = {2 + 3 * index: "Z" for index in range(count)}
+		case = stereo_cli.Molecule(name, catalog[cid]["SMILES"], atoms, atoms - 1, set(), cis)
+		stereo_cli.checked_drawings(ferrum, case)
 
 
 if __name__ == "__main__":

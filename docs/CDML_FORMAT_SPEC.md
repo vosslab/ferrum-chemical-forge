@@ -692,6 +692,20 @@ These are only written when their values differ from the document `<standard>`.
 | `haworth_position` | enum | -- | `"front"` or `"back"`; Haworth depth metadata used with established Haworth styles |
 | `condensed` | enum | -- | `"hydroxymethyl"` on an ordinary `n1` terminal C-O bond |
 
+### Skeletal double bonds
+
+For an `n2` between two unlabeled skeletal carbons, each with one visible
+ordinary single-bond substituent, Ferrum can draw one stroke along the chain
+and offset the second. At a substituent on the same side, the offset stroke
+stops at the angle bisector. This follows
+[IUPAC GR-1.10](https://www.epfl.ch/labs/lcso/wp-content/uploads/2018/06/IUPAC-drawing-rules.pdf#page=20).
+The drawing retains the E/Z and carrier records in CDML and omits the extra
+carrier ticks when the skeletal geometry shows the configuration.
+
+An explicit `center="yes"` keeps the two strokes symmetric. Labeled endpoints,
+including carbonyl oxygen, continue to use the shared terminal clearance for
+both strokes. See the [cis and trans drawings](FATTY_ACID_GALLERY.md#three-18-carbon-chains).
+
 ### Haworth sugar drawings
 
 Catalog and graph projections share the front-face convention. In a glucose ring,
@@ -713,34 +727,33 @@ the same y coordinate. Place oxygen to the right of carbon for CH2OH or to the
 left for HOH2C. The renderer measures the font outlines to set the final spacing.
 The external bond attaches to carbon. A glycosidic C-O-C bridge stays explicit.
 
+A ring with two or more inward terminal OH or condensed CH2OH groups uses
+90% of the default size for those groups. The attachment point of O or C
+must lie inside the marked polygon. Both halves of a condensed label scale
+together. Explicit atom fonts take precedence. External hydroxyls prefer
+their hydrogen on the outside. The placement solver can reverse the label
+to maintain clearance.
+
+In an extended side chain, a skeletal CHOH carbon connects to its hydroxyl
+by a directed `w1` or `h1` without `haworth_position`. Place the narrow end
+at carbon. This bond carries stereochemistry, unlike the perspective shoulders.
+
 ### Direct-glycosidic Haworth profile
 
-The 26.07 CDML vocabulary reserves a bounded direct-glycosidic Haworth profile
-for a future native authoring operation. The profile is two vertex-disjoint
-five- or six-member C/O rings joined by one single, degree-two exterior oxygen
-bridge, not a general carbohydrate stereochemistry model. When a future document
-operation authors this profile, its durable output will use the ordinary bond
-order with established `q`, `w`, or `n` depiction style and
-`haworth_position="front"` or `"back"` where applicable. The format reader/writer
-can preserve these typed facts; current M14 supplies only the non-mutating
-topology, depiction, and local-rendering handoff.
+The Qt **Insert Direct-Glycosidic Haworth** tool places two disjoint
+five- or six-membered C/O rings linked by a single exterior oxygen. Each
+ring has one `q1` front edge, two `w1` front shoulders pointing toward
+that edge, and `n1` back edges. Both bonds to the bridge oxygen are
+ordinary singles without a Haworth depth. On reopening a document, Ferrum
+checks the saved topology and roles before treating it as this profile.
 
-This profile describes an unambiguous two-dimensional Haworth drawing
-convention. It does not infer, validate, or claim alpha/beta anomeric state,
-tetrahedral configuration, or a general reaction/carbohydrate semantics model.
-Fused, spiro, bridged, indirect-link, non-single-bridge, and other multi-ring
-topologies are outside this bounded future profile; compatible imported CDML
-retains its content through ordinary opaque/compatibility preservation.
+This structural drawing conveys ring depth only. For a specified sugar,
+use the [configured carbohydrate projection](USAGE.md#carbohydrate-projections).
+The CLI checks the graph's stereochemistry before writing SVG or CDML.
+The projection supports substituted and branched sugars beyond this
+two-ring drawing tool.
 
-The pure-domain `DirectGlycosidicHaworthDepictionSpecV1` records the closed
-depiction handoff for each checked canonical ring: exactly one `q1`/front bond,
-two adjacent `w1`/front shoulders directed from outer endpoint to the shared-q
-endpoint, and `n1`/back for every remaining cycle bond. The `q1` and `n1`
-endpoint pairs retain canonical cycle order. Its bridge bond is ordinary and
-has no Haworth role, style, or depth. Copied snapshot-local source order is
-provenance only, not CDML child, map, or paint order. M14's local renderer may
-consume this handoff, but neither layer is an authoring, serialization, or
-document route.
+### Bond stroke geometry
 
 The renderer consumes the closed presentation selected by the token table.
 Single, double, triple, bold, dashed and wavy bond strokes have round ends.

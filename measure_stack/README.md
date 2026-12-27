@@ -18,7 +18,9 @@ developer commands, read
 | Can the checks catch deliberately bad scenes? | [Synthetic runner](runner.py) |
 | Did native Rust place the glyphs and bonds correctly? | [Rust capture](../devel/run_measure_stack_rust.sh) and [batch measurements](batch.py) |
 | Does the installed Qt application reproduce the intended geometry? | [Qt capture](../devel/run_measure_stack_qt.sh) in strict or baseline mode |
+| Do Rust and Qt measure the same Atkinson glyphs? | [Design metric comparison](../packages/ferrum-rust/devel/measure_m12_font_metrics.py) |
 | Are the catalog and graph-derived Haworth drawings complete and aligned? | [Haworth SVG measurements](../tests/e2e/e2e_measure_haworth.py) |
+| Does every sugar code produce the correct faces and visible bonds? | [Gallery capture](../devel/capture_haworth_gallery.py) |
 | Which endpoint failed and where is it in the image? | [Pixel measurements](measure.py) and [annotated contact sheets](diagnostics.py) |
 | How do I reproduce reaction evidence from the public API? | [Rust capture example](../packages/ferrum-rust/crates/api/examples/reaction_audit.rs) |
 | Do the visible terminals, hydrogen labels and motion survive export? | [Archival audit](reaction_animation_audit.py), [transition checks](animation.py) and [hydrogen checks](animation_hydrogen.py) |

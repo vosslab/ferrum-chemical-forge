@@ -82,6 +82,10 @@ This keeps the gap at the open side of a horizontal C while avoiding a
 detached diagonal at a narrow I. Double and triple bonds use one combined
 terminal envelope. Its width sets the reserve within 105 to 110 percent
 of the base gap, inside the independent 1.75-stroke raster ceiling.
+Rust reserves the round cap radius when clipping each molecular stroke.
+Qt, exports and reaction frames use the issued cap. Measure clearance from
+the painted end, including both halves of a splitting bond. Filled wedges
+and perpendicular hatch marks retain their own geometry.
 Wavy amplitude, terminal caps, axial overhang, and
 true angle-derived miter extent are part of final footprint geometry. The
 renderer emits a typed issue when no complete placement exists and performs an
@@ -389,12 +393,15 @@ interchange import and conversion operations.
 ### Carbohydrate projections derive from graphs
 
 **Decision.** Haworth, Fischer, and chair output derives from a decoded
-isomeric molecular graph and a checked projection layout. Catalog drawings
+isomeric molecular graph and a checked projection layout. Haworth accepts
+configured SMILES or a Fischer code with ring and anomer. Both formats use
+the [same CDML projection](CDML_FORMAT_SPEC.md#haworth-sugar-drawings). Catalog drawings
 remain authored examples and do not determine projection stereochemistry.
 
 **Why.** Hand-positioned sugar recipes can swap a substituent side, cross a
 ring bond, or drift from the supplied configuration. Molecular graph topology
 and tetrahedral parity make those relationships independently checkable.
+The former SVG-only parser could draw an unconfigured bridge that CDML refused.
 
 **Consequence.** The projection API keeps source atom indices and all source
 bonds, calculates positions from topology and parity, and validates every

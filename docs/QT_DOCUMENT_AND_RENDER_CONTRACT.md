@@ -75,6 +75,9 @@ coordinate space and exactly one closed atom, compact-group, or bond content
 payload. Atom content carries renderer-issued molecule-label runs, structural core
 run, exact full/core ink bounds, and positive bond-ink clearance. Ordered typed
 operations contain the established line, mask, text, ellipse, and path leaves.
+Every line carries its required `line_cap`. Rust clips the centerline so the
+painted end of a round molecular stroke clears the glyph. Qt uses that cap
+for drawing and hit testing. Perpendicular hatch marks retain flat ends.
 A path is a finite validated stream of
 `MoveTo`, `LineTo`, `CubicTo`, and `Close` commands with explicit optional
 stroke, fill, and z facts. Scene-space bond batches admit received lines and

@@ -2,7 +2,9 @@
 """Render, measure and publish the Ferrum Haworth gallery."""
 
 # Standard Library
+import argparse
 import concurrent.futures
+import itertools
 import json
 import pathlib
 import subprocess
@@ -33,12 +35,27 @@ END = "<!-- screenshots:end -->"
 
 
 #============================================
+def parse_args() -> argparse.Namespace:
+	"""Select publication or a temporary CDML-only verification run."""
+	parser = argparse.ArgumentParser(description=__doc__)
+	parser.add_argument(
+		"--check-cdml", action="store_true",
+		help="verify all projections without publishing gallery artifacts",
+	)
+	parser.add_argument(
+		"--ferrum", type=pathlib.Path, default=CLI, help="Ferrum executable to verify",
+	)
+	return parser.parse_args()
+
+
+#============================================
 def render_case(
 	case: series.GalleryCase, cdml: bool, destination: pathlib.Path,
+	ferrum: pathlib.Path,
 ) -> None:
 	"""Ask the native code-to-Haworth command for one publication artifact."""
 	command = [
-		str(CLI), "haworth", "--sugar-code", case.code, "--ring", case.form,
+		str(ferrum), "haworth", "--sugar-code", case.code, "--ring", case.form,
 		"--anomer", case.anomer, "-o", str(destination),
 	]
 	if cdml:
@@ -49,29 +66,42 @@ def render_case(
 
 
 #============================================
-def capture(
-	case: series.GalleryCase, drawings: pathlib.Path, documents: pathlib.Path,
-) -> dict:
+def capture(case: series.GalleryCase, staging: pathlib.Path, ferrum: pathlib.Path) -> dict:
 	"""Require both the configured faces and the rendered ink before publication."""
-	svg = drawings / f"{case.slug}.svg"
-	document = documents / f"{case.slug}.cdml"
-	render_case(case, True, document)
-	series.check_projection(case, document)
-	render_case(case, False, svg)
+	svg = staging / f"{case.slug}.svg"
+	document = staging / f"{case.slug}.cdml"
+	check_cdml(case, staging, ferrum)
+	render_case(case, False, svg, ferrum)
 	result = audit.inspect_ink(svg, document)
-	ring = case.title.split("-", 2)[2]
-	result["image"] = f"docs/screenshots/haworth_{ring}.webp"
+	result["image"] = f"docs/screenshots/haworth_{case.plate_slug}.webp"
 	result.update(code=case.code, form=case.form, anomer=case.anomer)
 	return result
 
 
 #============================================
+def check_cdml(case: series.GalleryCase, staging: pathlib.Path, ferrum: pathlib.Path) -> None:
+	"""Verify one CDML projection without rendering or publishing an image."""
+	document = staging / f"{case.slug}.cdml"
+	render_case(case, True, document, ferrum)
+	series.check_projection(case, document)
+
+
+#============================================
+def check_cdml_cases(cases: list[series.GalleryCase], ferrum: pathlib.Path) -> None:
+	"""Run the complete structural contract in temporary storage only."""
+	with tempfile.TemporaryDirectory() as temporary:
+		staging = pathlib.Path(temporary).resolve()
+		with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
+			list(executor.map(check_cdml, cases, itertools.repeat(staging), itertools.repeat(ferrum)))
+
+
+#============================================
 def panel(
-	case: series.GalleryCase, drawings: pathlib.Path, documents: pathlib.Path,
+	case: series.GalleryCase, staging: pathlib.Path,
 ) -> tuple[str, tuple[float, ...]]:
 	"""Register each CLI drawing on the midpoint of its heavy foreground edge."""
-	svg = stereo.xml((drawings / f"{case.slug}.svg").read_text(), case.slug)
-	document = stereo.xml((documents / f"{case.slug}.cdml").read_text(), case.slug)
+	svg = stereo.xml((staging / f"{case.slug}.svg").read_text(), case.slug)
+	document = stereo.xml((staging / f"{case.slug}.cdml").read_text(), case.slug)
 	front = document.find(".//{*}bond[@type='q1']")
 	vertices = [
 		document.find(f".//{{*}}atom[@id='{front.attrib[end]}']/{{*}}point")
@@ -90,11 +120,11 @@ def panel(
 
 #============================================
 def plate(
-	cases: list[series.GalleryCase], drawings: pathlib.Path, documents: pathlib.Path,
+	cases: list[series.GalleryCase], staging: pathlib.Path,
 	destination: pathlib.Path,
 ) -> None:
 	"""Compose four unmodified vector drawings on a shared scale and white background."""
-	panels = [panel(case, drawings, documents) for case in cases]
+	panels = [panel(case, staging) for case in cases]
 	left, top, right, bottom = zip(*(bounds for _, bounds in panels))
 	width = max(right) - min(left)
 	height = max(bottom) - min(top)
@@ -109,8 +139,8 @@ def plate(
 	for index, (case, (group, _)) in enumerate(zip(cases, panels, strict=True)):
 		row, column = divmod(index, 2)
 		color = ("#00675f", "#54458a")[row]
-		# The bundled Atkinson face covers the spelled-out anomer names.
-		caption = case.title
+		# The bundled Atkinson face keeps the concise heptose captions readable.
+		caption = case.compact_title
 		parts.extend([
 			f'<g transform="translate({800 * column} {800 * row})">',
 			f'<text x="400" y="80" text-anchor="middle" fill="{color}" font-size="53" '
@@ -141,43 +171,48 @@ def check_plate(webp: pathlib.Path) -> None:
 
 
 #============================================
-def description(case: series.GalleryCase) -> str:
-	"""Expose the stereochemical difference between plates in the image description."""
-	first = 3 if case.code.startswith("MK") else 2
-	last = first + series.RING_CARBONS[case.form] - 3
-	faces = ["up" if marker == "L" else "down" for marker in case.code[first - 1:last]]
-	return f"{case.name} hydroxyls from C{first} to C{last} point {', '.join(faces)}"
+def paired_cases(cases: list[series.GalleryCase]) -> dict[tuple[str, str], list[series.GalleryCase]]:
+	"""Arrange each code and its mirror as alpha/beta rows on one plate."""
+	groups = {}
+	for case in cases:
+		groups.setdefault(case.plate_key, {})[case.code, case.anomer] = case
+	plates = {}
+	for key, members in groups.items():
+		code, _form = key
+		mirror = members[code, "alpha"].mirror_code
+		ordered = [members[source, anomer] for source in (code, mirror) for anomer in ("alpha", "beta")]
+		plates[key] = ordered
+	return plates
 
 
 #============================================
 def gallery_text(cases: list[series.GalleryCase], staging: pathlib.Path) -> str:
 	"""Build a linked index and a comparison plate for every eligible ring."""
-	groups = {}
-	for case in cases:
-		ring = case.title.split("-", 2)[2]
-		groups.setdefault(ring, {})[case.name[0], case.anomer] = case
+	groups = paired_cases(cases)
 	index = []
 	body = []
 	for form in ("pyranose", "furanose"):
-		rings = sorted(ring for ring in groups if ring.endswith(form))
+		plates = [ordered for (_, plate_form), ordered in groups.items() if plate_form == form]
+		plates.sort(key=lambda ordered: ordered[0].ring_title.lower())
 		index.append(f"**{form.capitalize()}s**")
 		index.append("")
-		index.append(" &middot;\n".join(f"[{ring.capitalize()}](#{ring})" for ring in rings))
+		index.append(" &middot;\n".join(
+			f"[{ordered[0].ring_title}](#{ordered[0].ring_title.lower()})"
+			for ordered in plates
+		))
 		index.append("")
 		body.extend([f"## {form.capitalize()}s", ""])
-		for ring in rings:
-			ordered = [groups[ring][side, anomer] for side in "DL" for anomer in ("alpha", "beta")]
-			filename = f"haworth_{ring}.webp"
-			plate(
-				ordered, staging / "haworth", staging / "cdml",
-				staging / "screenshots" / filename,
-			)
-			alt = f"{ring.capitalize()} with alpha left, beta right, D above and L below. "
-			alt += description(ordered[0]) + ". The L series reverses these positions."
+		for ordered in plates:
+			ring = ordered[0].ring_title
+			filename = f"haworth_{ordered[0].plate_slug}.webp"
+			plate(ordered, staging, staging / filename)
+			alt = f"{ring} with alpha left and beta right. "
+			alt += f"{ordered[0].name} above and {ordered[2].name} below."
 			body.extend([
-				f"### {ring.capitalize()}", "",
+				f"### {ring}", "",
 				f"![{alt}](screenshots/{filename})", "",
-				f"{ordered[0].name} `{ordered[0].code}` &middot; {ordered[2].name} `{ordered[2].code}`",
+				f"{ordered[0].name} `{ordered[0].code}` &middot; "
+				f"{ordered[2].name} `{ordered[2].code}`",
 			])
 			body.extend(["", "[Back to the index](#find-a-sugar)", ""])
 	source = GALLERY.read_text(encoding="utf-8")
@@ -192,29 +227,27 @@ def gallery_text(cases: list[series.GalleryCase], staging: pathlib.Path) -> str:
 #============================================
 def main() -> None:
 	"""Stage all drawings before updating the durable gallery and measurement report."""
+	args = parse_args()
 	cases = series.gallery_cases()
+	if args.check_cdml:
+		check_cdml_cases(cases, args.ferrum)
+		print(f"Verified {len(cases)} Haworth CDML projections")
+		return
 	output = ROOT / "output/haworth"
 	output.mkdir(parents=True, exist_ok=True)
 	receipt = output / "gallery_measurements.json"
 	receipt.unlink(missing_ok=True)
 	with tempfile.TemporaryDirectory(dir=output) as temporary:
-		staging = pathlib.Path(temporary)
-		drawings = staging / "haworth"
-		drawings.mkdir()
-		# CDML is evidence for this run only. The sugar-code command recreates it.
-		documents = staging / "cdml"
-		documents.mkdir()
-		(staging / "screenshots").mkdir()
+		staging = pathlib.Path(temporary).resolve()
 		with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
-			results = list(executor.map(capture, cases, [drawings] * len(cases), [documents] * len(cases)))
+			results = list(executor.map(capture, cases, itertools.repeat(staging), itertools.repeat(args.ferrum)))
 		failures = [case.title for case, row in zip(cases, results, strict=True) if row["violations"]]
 		if failures:
 			raise ValueError(f"Haworth ink violations in {failures}")
 		text = gallery_text(cases, staging)
 		report = json.dumps({"drawings": results}, indent=2, allow_nan=False)
 		(DOCS / "screenshots").mkdir(exist_ok=True)
-		for path in (staging / "screenshots").glob("haworth_*.webp"):
-			path.chmod(0o644)
+		for path in staging.glob("haworth_*.webp"):
 			path.replace(DOCS / "screenshots" / path.name)
 		GALLERY.write_text(text, encoding="utf-8")
 		receipt.write_text(report + "\n", encoding="utf-8")

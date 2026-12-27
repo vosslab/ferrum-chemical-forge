@@ -1,9 +1,10 @@
 //! Rust-owned existing-molecule coordinate regeneration.
 
 use crate::{
-    CoreProjectionError, DocumentObjectIdV1, MoleculeCoordinateUpdateV1,
-    MoleculeCoordinateUpdateV1Error, Point3V1, ProjectionError, SessionDocumentObservationV1,
-    TypedDocument, TypedDocumentError,
+    CoreProjectionError, DocumentDoubleBondCarrierMarkDepictionV1, DocumentDoubleBondCarrierMarkV1,
+    DocumentObjectIdV1, DocumentStereoDepictionReportV1, DocumentStereoSemanticReportV1,
+    MoleculeCoordinateUpdateV1, MoleculeCoordinateUpdateV1Error, Point3V1, ProjectionError,
+    SessionDocumentObservationV1, TypedDocument, TypedDocumentError,
 };
 use ferrum_chemistry::{ChemEngine, ChemistryError, MolGraph, MolGraphError};
 use ferrum_core::Molecule;
@@ -14,6 +15,7 @@ use super::document_molecule_graph_v1::{
     DocumentMoleculeGraphError, document_molecule_graph_v1,
     document_molecule_regeneration_stereo_graph_v1,
 };
+use super::stereo_placement::{StereoPlacementError, orientation, validate_alkenes};
 
 /// Native documents use 40 scene points as the ordinary heavy-atom bond length.
 const NATIVE_BOND_LENGTH: f64 = 40.0;
@@ -29,11 +31,68 @@ const PAGE_EDGE_MARGIN: f64 = NATIVE_BOND_LENGTH / 2.0;
 /// positions, and a bonded molecule retains its current mean bond length when it
 /// can support labels. Tiny or off-page imports instead use the native document
 /// scale and the resolved page center. Authored stereobond depiction remains on
-/// the source bonds because this operation updates positions only.
+/// the source bonds and is reoriented whenever their ligand order reverses.
 pub fn build_molecule_coordinate_update_v1<E: ChemEngine + ?Sized>(
     engine: &E,
     observation: &SessionDocumentObservationV1,
     molecule_id: &DocumentObjectIdV1,
+) -> Result<MoleculeCoordinateUpdateV1, MoleculeCoordinateBuildError> {
+    prepare_coordinate_update(observation, molecule_id, |graph, current_points, edges| {
+        let generated = super::native_depiction_cleanup_v1::repair_generated_coordinates(
+            graph,
+            engine.generate_2d_coordinates(graph)?,
+        )?;
+        let generated_points = generated
+            .points()
+            .iter()
+            .map(|point| Point2::new(point.x(), point.y()))
+            .collect::<Result<Vec<_>, _>>()?;
+        let page = observation.projection().paper_layout().page();
+        let placement = retained_placement(current_points, edges, page)?;
+        let generated_points =
+            orient_generated_points_to_page(&generated_points, edges, placement, page)?;
+        let placement = fit_placement_to_page(&generated_points, edges, placement, page)?;
+        Ok(place_molecule_depiction_v1(
+            &generated_points,
+            edges,
+            placement,
+        )?)
+    })
+}
+
+/// Prepare an authored XY placement in the selected molecule's atom order.
+///
+/// The caller maps atoms to points. Ferrum preserves depth and recomputes
+/// directed marks from the final page geometry. The operation refuses missing
+/// points, an ambiguous stereocenter face or a change to a configured alkene.
+pub fn build_explicit_molecule_coordinate_update_v1(
+    observation: &SessionDocumentObservationV1,
+    molecule_id: &DocumentObjectIdV1,
+    coordinates: &[(f64, f64)],
+) -> Result<MoleculeCoordinateUpdateV1, MoleculeCoordinateBuildError> {
+    prepare_coordinate_update(observation, molecule_id, |_, source, _| {
+        if source.len() != coordinates.len() {
+            return Err(MoleculeCoordinateBuildError::ExplicitCoordinateCount {
+                expected: source.len(),
+                actual: coordinates.len(),
+            });
+        }
+        coordinates
+            .iter()
+            .map(|&(x, y)| Point2::new(x, y).map_err(Into::into))
+            .collect()
+    })
+}
+
+/// Both placement routes share graph admission, stereo projection and revision binding.
+fn prepare_coordinate_update(
+    observation: &SessionDocumentObservationV1,
+    molecule_id: &DocumentObjectIdV1,
+    place: impl FnOnce(
+        &MolGraph,
+        &[Point2],
+        &[(usize, usize)],
+    ) -> Result<Vec<Point2>, MoleculeCoordinateBuildError>,
 ) -> Result<MoleculeCoordinateUpdateV1, MoleculeCoordinateBuildError> {
     let document = TypedDocument::parse(observation.snapshot().cdml())?;
     let molecule = document.core_molecule(molecule_id)?.ok_or_else(|| {
@@ -42,23 +101,19 @@ pub fn build_molecule_coordinate_update_v1<E: ChemEngine + ?Sized>(
         }
     })?;
     let semantics = document.molecule_stereo_semantics_v1(molecule_id)?;
+    let depictions = document.molecule_stereo_depictions_v1(molecule_id)?;
     let (graph, current_points, edges, z_values) =
         regeneration_coordinate_graph(&molecule, semantics.as_ref())?;
-    let generated = super::native_depiction_cleanup_v1::repair_generated_coordinates(
-        &graph,
-        engine.generate_2d_coordinates(&graph)?,
+    let placed = place(&graph, &current_points, &edges)?;
+    let stereo_depictions = regenerated_stereo_depictions(
+        semantics.as_ref(),
+        depictions.as_ref(),
+        &edges,
+        &current_points,
+        &placed,
     )?;
-    let generated_points = generated
-        .points()
-        .iter()
-        .map(|point| Point2::new(point.x(), point.y()))
-        .collect::<Result<Vec<_>, _>>()?;
-    let page = observation.projection().paper_layout().page();
-    let placement = retained_placement(&current_points, &edges, page)?;
-    let placement = fit_placement_to_page(&generated_points, &edges, placement, page)?;
-    let placed = place_molecule_depiction_v1(&generated_points, &edges, placement)?;
     let positions = placed
-        .into_iter()
+        .iter()
         .zip(z_values)
         .map(|(point, z)| Point3V1::new(point.x(), point.y(), z))
         .collect::<Result<Vec<_>, _>>()?;
@@ -68,7 +123,91 @@ pub fn build_molecule_coordinate_update_v1<E: ChemEngine + ?Sized>(
         molecule_id.clone(),
         positions,
     )
+    .map(|update| update.with_stereo_depictions(stereo_depictions))
     .map_err(Into::into)
+}
+
+/// Resolve every configured alkene independently of optional drawing marks,
+/// then place the directed bonds and update retained slash carriers.
+pub(super) fn regenerated_stereo_depictions(
+    semantics: Option<&DocumentStereoSemanticReportV1>,
+    depictions: Option<&DocumentStereoDepictionReportV1>,
+    edges: &[(usize, usize)],
+    source: &[Point2],
+    placed: &[Point2],
+) -> Result<Option<DocumentStereoDepictionReportV1>, MoleculeCoordinateBuildError> {
+    let Some(semantics) = semantics else {
+        return Ok(None);
+    };
+    validate_alkenes(semantics.double_bonds(), edges, placed)?;
+    let Some(depictions) = depictions else {
+        return Ok(None);
+    };
+    let mut directed_bonds = Vec::with_capacity(depictions.directed_bonds().len());
+    for depiction in depictions.directed_bonds() {
+        directed_bonds.push(depiction.project_on_page(semantics.tetrahedral(), placed)?);
+    }
+    let mut carrier_marks = Vec::with_capacity(depictions.double_bond_carrier_marks().len());
+    for mark in depictions.double_bond_carrier_marks() {
+        let after = carrier_side(mark, edges, placed)
+            .ok_or(MoleculeCoordinateBuildError::DegenerateStereoGeometry)?;
+        let reversed = carrier_side(mark, edges, source).is_some_and(|before| before != after);
+        carrier_marks.push(DocumentDoubleBondCarrierMarkDepictionV1::new(
+            mark.double_bond_index(),
+            mark.carrier_bond_index(),
+            if reversed {
+                flip_mark(mark.mark())
+            } else {
+                mark.mark()
+            },
+        ));
+    }
+    Ok(Some(DocumentStereoDepictionReportV1::new(
+        directed_bonds,
+        carrier_marks,
+    )))
+}
+
+impl From<StereoPlacementError> for MoleculeCoordinateBuildError {
+    fn from(error: StereoPlacementError) -> Self {
+        match error {
+            StereoPlacementError::DegenerateFace => Self::DegenerateStereoGeometry,
+            StereoPlacementError::ConflictingDoubleBondGeometry => {
+                Self::ConflictingDoubleBondGeometry
+            }
+            StereoPlacementError::MissingPosition | StereoPlacementError::MissingDirectedLigand => {
+                Self::InvalidStereoFacts
+            }
+        }
+    }
+}
+
+fn carrier_side(
+    mark: &crate::DocumentDoubleBondCarrierMarkDepictionV1,
+    edges: &[(usize, usize)],
+    points: &[Point2],
+) -> Option<bool> {
+    let &(double_start, double_end) = edges.get(mark.double_bond_index())?;
+    let &(carrier_start, carrier_end) = edges.get(mark.carrier_bond_index())?;
+    let remote = if carrier_start == double_start || carrier_start == double_end {
+        carrier_end
+    } else if carrier_end == double_start || carrier_end == double_end {
+        carrier_start
+    } else {
+        return None;
+    };
+    orientation(
+        *points.get(double_start)?,
+        *points.get(double_end)?,
+        *points.get(remote)?,
+    )
+}
+
+fn flip_mark(mark: DocumentDoubleBondCarrierMarkV1) -> DocumentDoubleBondCarrierMarkV1 {
+    match mark {
+        DocumentDoubleBondCarrierMarkV1::Up => DocumentDoubleBondCarrierMarkV1::Down,
+        DocumentDoubleBondCarrierMarkV1::Down => DocumentDoubleBondCarrierMarkV1::Up,
+    }
 }
 
 pub(crate) type CoordinateGraphFacts = (MolGraph, Vec<Point2>, Vec<(usize, usize)>, Vec<f64>);
@@ -178,17 +317,84 @@ fn fit_placement_to_page(
     let available_width = page.scene_right() - page.scene_left() - 2.0 * PAGE_EDGE_MARGIN;
     let available_height = page.scene_bottom() - page.scene_top() - 2.0 * PAGE_EDGE_MARGIN;
     let scale = fit_factor(width, height, available_width, available_height);
-    if scale >= 1.0 {
-        return Ok(placement);
-    }
+    // Placement anchors the centroid. For an asymmetric molecule, centering
+    // that point on the page can still clip a tail after scaling to fit.
+    let anchor = placement.anchor();
+    let fit_axis = |center: f64, low: f64, high: f64, start: f64, end: f64| {
+        let minimum = start + PAGE_EDGE_MARGIN + (center - low) * scale;
+        let maximum = end - PAGE_EDGE_MARGIN - (high - center) * scale;
+        center.max(minimum).min(maximum)
+    };
     MoleculePlacementV1::new(
         placement.bond_length() * scale,
         Point2::new(
-            (page.scene_left() + page.scene_right()) / 2.0,
-            (page.scene_top() + page.scene_bottom()) / 2.0,
+            fit_axis(
+                anchor.x(),
+                minimum_x,
+                maximum_x,
+                page.scene_left(),
+                page.scene_right(),
+            ),
+            fit_axis(
+                anchor.y(),
+                minimum_y,
+                maximum_y,
+                page.scene_top(),
+                page.scene_bottom(),
+            ),
         )?,
     )
     .map_err(Into::into)
+}
+
+fn orient_generated_points_to_page(
+    generated_points: &[Point2],
+    edges: &[(usize, usize)],
+    placement: MoleculePlacementV1,
+    page: ferrum_document_projection::PaperPageV1,
+) -> Result<Vec<Point2>, MoleculeCoordinateBuildError> {
+    let quarter_turn = generated_points
+        .iter()
+        .map(|point| Point2::new(-point.y(), point.x()))
+        .collect::<Result<Vec<_>, _>>()?;
+    let available_width = page.scene_right() - page.scene_left() - 2.0 * PAGE_EDGE_MARGIN;
+    let available_height = page.scene_bottom() - page.scene_top() - 2.0 * PAGE_EDGE_MARGIN;
+    let original_fit = placement_fit_factor(
+        generated_points,
+        edges,
+        placement,
+        available_width,
+        available_height,
+    )?;
+    let quarter_turn_fit = placement_fit_factor(
+        &quarter_turn,
+        edges,
+        placement,
+        available_width,
+        available_height,
+    )?;
+    Ok(if quarter_turn_fit > original_fit {
+        quarter_turn
+    } else {
+        generated_points.to_vec()
+    })
+}
+
+fn placement_fit_factor(
+    points: &[Point2],
+    edges: &[(usize, usize)],
+    placement: MoleculePlacementV1,
+    available_width: f64,
+    available_height: f64,
+) -> Result<f64, MoleculeCoordinateBuildError> {
+    let placed = place_molecule_depiction_v1(points, edges, placement)?;
+    let (minimum_x, maximum_x, minimum_y, maximum_y) = bounds(&placed)?;
+    Ok(fit_factor(
+        maximum_x - minimum_x,
+        maximum_y - minimum_y,
+        available_width,
+        available_height,
+    ))
 }
 
 fn bounds(points: &[Point2]) -> Result<(f64, f64, f64, f64), GeometryError> {
@@ -319,6 +525,20 @@ pub enum MoleculeCoordinateBuildError {
     /// Admitted CDML stereo facts could not be reconstructed into a graph.
     #[error("admitted CDML stereo facts do not fit the molecule graph")]
     InvalidStereoFacts,
+    /// Exact positions must name each atom in the selected molecule once.
+    #[error("explicit coordinate update names {actual} atoms but the molecule has {expected}")]
+    ExplicitCoordinateCount {
+        /// Atom count in the selected molecule.
+        expected: usize,
+        /// Point count supplied by the caller.
+        actual: usize,
+    },
+    /// Final positions collapse a required stereochemical page relation.
+    #[error("coordinate update has degenerate configured stereo geometry")]
+    DegenerateStereoGeometry,
+    /// Final positions place configured E/Z ligand sides opposite their durable fact.
+    #[error("coordinate update contradicts configured double-bond geometry")]
+    ConflictingDoubleBondGeometry,
 }
 
 #[cfg(test)]

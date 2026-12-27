@@ -84,6 +84,7 @@ mod document {
     pub(crate) mod condensed_hydroxymethyl;
     pub(crate) mod depiction_profile;
     pub(crate) mod depiction_profile_resolution;
+    pub(crate) mod haworth_labels;
     pub(crate) mod observation;
     pub(crate) mod plan;
 }

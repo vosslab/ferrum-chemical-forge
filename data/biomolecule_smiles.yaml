@@ -44,9 +44,8 @@ lipids:
       smiles: "CCCCCCCCCCCCCCCC(=O)O"
     palmitate_anion:
       label: Plmt
-      cid: 985
+      cid: 504166
       smiles: "CCCCCCCCCCCCCCCC(=O)[O-]"
-      note: "Same as sodium palmitate SMILES, but without the [Na+]."
   glycerol_backbone:
     glycerol:
       label: Glyc

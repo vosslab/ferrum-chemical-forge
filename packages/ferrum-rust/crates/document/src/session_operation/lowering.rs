@@ -422,6 +422,12 @@ impl SessionOperation {
                             update.molecule_id().as_str().to_owned(),
                         )
                     })?;
+                let candidate = match update.stereo_depictions() {
+                    Some(depictions) => candidate
+                        .with_molecule_stereo_depictions(&molecule_id, depictions)?
+                        .expect("coordinate target was retained in the detached candidate"),
+                    None => candidate,
+                };
                 if candidate.to_xml()? == current.to_xml()? {
                     Ok(Candidate::NoChange)
                 } else {
@@ -463,7 +469,32 @@ impl SessionOperation {
                     })?;
                     replacements.push((molecule_id, entry.positions().to_vec()));
                 }
-                let candidate = current.with_molecule_atom_positions_batch(&replacements)?;
+                let mut candidate = current.with_molecule_atom_positions_batch(&replacements)?;
+                for entry in update.updates() {
+                    let Some(depictions) = entry.stereo_depictions() else {
+                        continue;
+                    };
+                    let record = candidate
+                        .resolve_document_object_id(entry.molecule_id())?
+                        .ok_or_else(|| {
+                            SessionOperationError::UnknownDocumentObject(
+                                entry.molecule_id().as_str().to_owned(),
+                            )
+                        })?;
+                    let source_id = record.attribute("id").ok_or_else(|| {
+                        SessionOperationError::InvalidMoleculeCoordinateTarget(
+                            entry.molecule_id().as_str().to_owned(),
+                        )
+                    })?;
+                    let molecule_id = PersistentId::new(source_id.to_owned()).map_err(|_| {
+                        SessionOperationError::InvalidMoleculeCoordinateTarget(
+                            entry.molecule_id().as_str().to_owned(),
+                        )
+                    })?;
+                    candidate = candidate
+                        .with_molecule_stereo_depictions(&molecule_id, depictions)?
+                        .expect("coordinate target was retained in the detached candidate");
+                }
                 if candidate.to_xml()? == current.to_xml()? {
                     Ok(Candidate::NoChange)
                 } else {

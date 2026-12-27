@@ -47,6 +47,7 @@ fn ring_presentation_is_independent_of_source_bond_direction() {
         &Layout {
             points: vec![[0.0, 0.0]; 6],
             rings: vec![vec![0, 1, 2, 3, 4]],
+            wedges: Vec::new(),
             hydrogens: vec![],
         },
     )

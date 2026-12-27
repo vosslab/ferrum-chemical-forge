@@ -40,13 +40,31 @@ boundary and [docs/ROADMAP.md](docs/ROADMAP.md) for the remaining release work.
 
 ## Compare Haworth projections
 
-The [Haworth gallery](docs/HAWORTH_GALLERY.md) shows 96 sugar structures in 24 plates.
+The [Haworth gallery](docs/HAWORTH_GALLERY.md) shows 336 drawings on 84 plates,
+including all 192 aldoheptose and 2-ketoheptose projections.
 Compare alpha and beta glucopyranose below, or follow ribose from a five-membered ring
 to a six-membered ring. Each plate gives the short sugar codes for both series.
 
 <!-- screenshots:begin (managed by screenshot-docs) -->
 
 [![Alpha and beta glucopyranose in the D and L series](docs/screenshots/haworth_glucopyranose.webp)](docs/HAWORTH_GALLERY.md#glucopyranose)
+
+## Follow a hydrogen bond
+
+In the [beta-sheet gallery](docs/BETA_SHEET_GALLERY.md), follow the dashed
+lines from each amide hydrogen to a carbonyl oxygen. The middle strand below
+runs alongside A and opposite C. The [close-up](docs/BETA_SHEET_GALLERY.md#follow-one-residue)
+shows how that switch changes the partners of a single residue.
+
+[![Mixed beta sheet with three parallel and three antiparallel hydrogen bonds](docs/screenshots/beta_sheet_mixed.webp)](docs/BETA_SHEET_GALLERY.md)
+
+## Compare common fatty acids
+
+The [fatty-acid gallery](docs/FATTY_ACID_GALLERY.md) shows 23 acids at a
+common scale. Compare stearic, oleic and elaidic acids below, then follow
+the last double bond in each [omega-3 chain](docs/FATTY_ACID_GALLERY.md#omega-3-fatty-acids).
+
+[![Three 18-carbon acids with a single, cis double or trans double bond at carbon 9](docs/screenshots/fatty_acids_cis_trans.webp)](docs/FATTY_ACID_GALLERY.md)
 
 ## The desktop workspace
 

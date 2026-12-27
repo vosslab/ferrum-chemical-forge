@@ -8,8 +8,8 @@ use crate::{
     VerifiedMoleculeLabelGlyphMetrics,
 };
 use ferrum_document_projection::{
-    AtomProjectionV1, DocumentObjectIdV1, DocumentProjectionV1, MoleculeProjectionV1,
-    PresentationRootProjectionV1, ProjectionIssueCodeV1,
+    DocumentObjectIdV1, DocumentProjectionV1, MoleculeProjectionV1, PresentationRootProjectionV1,
+    ProjectionIssueCodeV1,
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -17,8 +17,8 @@ use thiserror::Error;
 use super::condensed_hydroxymethyl::{CondensedHydroxymethylV1, validate_condensed_hydroxymethyl};
 use super::depiction_profile_resolution::{
     apply_double_bond_carrier_marks, positive, resolve_atom, resolve_bond,
-    resolve_normal_single_clip_policy, resolved_atom_label, resolved_default_bond_lane_spacing,
-    resolved_font, resolved_line_paint, resolved_line_width,
+    resolve_normal_single_clip_policy, resolved_default_bond_lane_spacing, resolved_font,
+    resolved_line_paint, resolved_line_width,
 };
 use crate::glyph_metrics::GlyphMetrics;
 use crate::{DocumentMoleculeRenderPlanV4, DocumentPlusRenderV1, DocumentTextRenderV1};
@@ -30,6 +30,7 @@ pub const DEPICTION_PROFILE_SCHEMA_V1: &str = "ferrum-depiction-profile-v1";
 pub const DEPICTION_RESOLUTION_SCHEMA_V1: &str = "ferrum-depiction-resolution-v1";
 
 const BUILTIN_DIRECT_GLYCOSIDIC_HAWORTH_WEDGE_WIDTH: f64 = 5.0;
+const CROWDED_HAWORTH_LABEL_SCALE: f64 = 0.90;
 /// Rust-owned, non-serializable presentation policy for the first Ferrum profile.
 ///
 /// The private representation deliberately prevents a frontend or decoded input from
@@ -415,6 +416,7 @@ fn render_with_verified_molecule_label_metrics(
                 )),
             }
         }
+        let haworth = super::haworth_labels::haworth_labels(molecule, &condensed_pairs);
         let mut atoms = Vec::new();
         let mut atom_indices = HashMap::new();
         let mut endpoint_targets = std::collections::HashMap::new();
@@ -427,23 +429,33 @@ fn render_with_verified_molecule_label_metrics(
                 profile,
             ) {
                 Ok((target, record_id)) => {
+                    let target = if haworth.compact.contains(atom.document_object_id()) {
+                        let Some(font) = target.font_profile().cloned() else {
+                            return Err(DepictionError::Render(
+                                crate::RenderError::InvalidRequest(
+                                    "resolved Haworth label lacks font facts".to_owned(),
+                                ),
+                            ));
+                        };
+                        target.with_font_profile(font.scaled(CROWDED_HAWORTH_LABEL_SCALE)?)
+                    } else {
+                        target
+                    };
                     endpoint_targets.insert(atom.document_object_id().clone(), record_id);
-                    atoms.push(target.with_hydrogen_side(
-                        condensed_atom_sides.get(atom.document_object_id()).copied(),
-                    ));
+                    atoms.push(
+                        target
+                            .with_preferred_side(
+                                haworth.preferred.get(atom.document_object_id()).copied(),
+                            )
+                            .with_hydrogen_side(
+                                condensed_atom_sides.get(atom.document_object_id()).copied(),
+                            ),
+                    );
                     atom_indices.insert(atom.document_object_id().clone(), atoms.len() - 1);
                 }
                 Err(issue) => member_issues.push(member_issue(atom.document_object_id(), issue)),
             }
         }
-        let font = match resolved_font(projection, profile, None, None) {
-            Ok(value) => value,
-            Err(issue) => {
-                return Err(DepictionError::Render(crate::RenderError::InvalidRequest(
-                    issue.detail().to_owned(),
-                )));
-            }
-        };
         for condensed in &condensed_pairs {
             let Some(carbon) = molecule
                 .atoms()
@@ -459,8 +471,23 @@ fn render_with_verified_molecule_label_metrics(
             else {
                 continue;
             };
+            let Some(carbon_target) = atom_indices
+                .get(carbon.document_object_id())
+                .and_then(|index| atoms.get(*index))
+            else {
+                continue;
+            };
+            let Some(oxygen_target) = atom_indices
+                .get(oxygen.document_object_id())
+                .and_then(|index| atoms.get(*index))
+            else {
+                continue;
+            };
             let Ok(position) = condensed_hydroxymethyl_oxygen_position(
-                carbon, oxygen, condensed, molecule, projection, profile, metrics,
+                carbon_target,
+                oxygen_target,
+                condensed,
+                metrics,
             ) else {
                 member_issues.push(MoleculeMemberDepictionIssueV1::new(
                     carbon.document_object_id().clone(),
@@ -481,6 +508,14 @@ fn render_with_verified_molecule_label_metrics(
                     .with_visibility(TargetVisibility::Visible);
             }
         }
+        let font = match resolved_font(projection, profile, None, None) {
+            Ok(value) => value,
+            Err(issue) => {
+                return Err(DepictionError::Render(crate::RenderError::InvalidRequest(
+                    issue.detail().to_owned(),
+                )));
+            }
+        };
         let line_width = match resolved_line_width(projection, profile) {
             Ok(value) => value,
             Err(issue) => {
@@ -655,34 +690,19 @@ fn render_with_verified_molecule_label_metrics(
 }
 
 fn condensed_hydroxymethyl_oxygen_position(
-    carbon: &AtomProjectionV1,
-    oxygen: &AtomProjectionV1,
+    carbon: &crate::AtomRenderTarget,
+    oxygen: &crate::AtomRenderTarget,
     condensed: &CondensedHydroxymethylV1,
-    molecule: &MoleculeProjectionV1,
-    projection: &DocumentProjectionV1,
-    profile: &DepictionProfileV1,
     metrics: &VerifiedMoleculeLabelGlyphMetrics,
 ) -> Result<RenderPoint, crate::RenderError> {
-    let font_for = |atom: &AtomProjectionV1| {
-        resolved_font(
-            projection,
-            profile,
-            atom.label_font(),
-            atom.background_color().or_else(|| {
-                projection
-                    .drawing_standard()
-                    .and_then(|standard| standard.area_color())
-            }),
-        )
-        .map_err(|issue| crate::RenderError::InvalidRequest(issue.detail().to_owned()))
-    };
-    let carbon_font = font_for(carbon)?;
-    let oxygen_font = font_for(oxygen)?;
-    let layout_for = |atom: &AtomProjectionV1, font: &crate::AtomLabelFontProfile| {
-        let label = resolved_atom_label(atom, molecule.bonds(), projection, profile)
-            .map_err(|issue| crate::RenderError::InvalidRequest(issue.detail().to_owned()))?;
+    let layout_for = |atom: &crate::AtomRenderTarget| {
+        let font = atom.font_profile().ok_or_else(|| {
+            crate::RenderError::InvalidRequest(
+                "condensed hydroxymethyl label lacks font facts".to_owned(),
+            )
+        })?;
         metrics
-            .layout_atom_label(&label, font)?
+            .layout_atom_label(atom.label_facts(), font)?
             .place_decorations_around_attachment_corridors(
                 &[],
                 PositiveFinite::new(font.size().get() * 0.05)?,
@@ -691,8 +711,8 @@ fn condensed_hydroxymethyl_oxygen_position(
                 Some(condensed.side()),
             )
     };
-    let carbon_layout = layout_for(carbon, &carbon_font)?;
-    let oxygen_layout = layout_for(oxygen, &oxygen_font)?;
+    let carbon_layout = layout_for(carbon)?;
+    let oxygen_layout = layout_for(oxygen)?;
     // Match the natural O-H spacing so the two labels read as one abbreviation.
     let core = oxygen_layout.attachment().core_element_ink_bounds();
     let [hydrogen] = oxygen_layout.non_core_run_ink_bounds() else {
