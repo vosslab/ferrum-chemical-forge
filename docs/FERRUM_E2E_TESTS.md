@@ -53,6 +53,15 @@ runner while developing an E2E, then use `./all_test.sh` to detect integration,
 hygiene, and registered-test drift. A build, a focused E2E, and the full suite
 answer different questions; none substitutes for the others.
 
+The Rust integration tests that load RDKit directly share the staged adapter.
+Run them from the repository root after `./build.sh`.
+
+```bash
+FERRUM_CHEM_TEST_ADAPTER="$PWD/build/runtime/python/.dylibs/libferrum_chem.dylib" \
+  cargo test --locked --manifest-path packages/ferrum-rust/Cargo.toml \
+  -p ferrum-chemistry --tests -- --ignored
+```
+
 ## Suite ownership
 
 The registered entries in [tests/e2e/run_all.sh](../tests/e2e/run_all.sh) are

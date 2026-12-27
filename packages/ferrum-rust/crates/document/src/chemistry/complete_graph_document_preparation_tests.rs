@@ -184,13 +184,35 @@ fn v2_preparation_refuses_residual_aromaticity_before_constructing_a_payload() {
 }
 
 #[test]
+fn v2_preparation_preserves_radical_electrons_and_explicit_zero_hydrogens() {
+    let radical = MolAtom::new(
+        AtomicNumber::from_symbol("C").expect("test element is supported"),
+        Some(0),
+        None,
+        Some(0),
+        false,
+    )
+    .expect("test atom is valid")
+    .with_radical_electrons(1);
+    let graph = MolGraph::new(vec![radical], vec![], Some(coordinates(&[(0.0, 0.0)])))
+        .expect("one radical atom is a valid graph");
+
+    let prepared =
+        prepare_complete_graph_for_document_v2(&PassThroughKekulizeEngine, &graph, placement())
+            .expect("one-electron radical has an exact CDML representation");
+    let atom = &prepared.molecule_insertion().atoms()[0];
+    assert_eq!(atom.radical_electrons(), 1);
+    assert_eq!(atom.explicit_hydrogens(), Some(0));
+}
+
+#[test]
 fn v2_admission_accepts_native_no_implicit_explicit_hydrogen_fact() {
     assert_eq!(
-        unsupported_document_atom_fact_v2(AtomChirality::TetrahedralCw, 0, true, Some(1), None,),
+        unsupported_document_atom_fact_v2(AtomChirality::TetrahedralCw, true, Some(1), None,),
         None
     );
     assert_eq!(
-        unsupported_document_atom_fact_v2(AtomChirality::Unspecified, 0, true, None, None),
+        unsupported_document_atom_fact_v2(AtomChirality::Unspecified, true, None, None),
         Some("no-implicit-hydrogen policy")
     );
 }

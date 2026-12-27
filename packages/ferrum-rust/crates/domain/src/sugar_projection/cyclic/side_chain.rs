@@ -62,8 +62,8 @@ fn chain(
 /// groups. Compute the stereo direction only after placing the branch.
 fn branch_vectors(inward: bool, lower: bool, index: usize, length: usize) -> ([f64; 2], [f64; 2]) {
     if inward {
-        // Fan under the back edge, leaving the OH to the left of the junction.
-        ([-0.36, 0.49], [0.61, 0.42])
+        // Stagger the two labels between the shoulder and the front hydroxyls.
+        ([-0.27, 0.44], [0.52, 0.21])
     } else if lower && index == 0 {
         // Follow the left shoulder outside its downward hydroxyl corridor.
         ([-0.72, -0.10], [-0.19, 0.71])
@@ -108,13 +108,13 @@ pub(super) fn place(
                     "Haworth side chain extends beyond the supported heptose layout".into(),
                 );
             }
-            // A branch under the back edge needs room for an entire Y above
-            // the opposing OH row. Preserve the silhouette and stroke widths.
             if inward {
+                // Give the extra CHOH junction room without moving any one corner.
                 for &atom in cycle {
-                    let point = points[atom].ok_or("missing ring point")?;
-                    let local = subtract(point, pose.translation);
-                    points[atom] = Some(add(pose.translation, local.map(|v| v * 1.5)));
+                    let point = points[atom].as_mut().ok_or("missing ring point")?;
+                    for (coordinate, origin) in point.iter_mut().zip(pose.translation) {
+                        *coordinate = origin + 1.30 * (*coordinate - origin);
+                    }
                 }
             }
             let arm = if inward {

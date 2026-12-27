@@ -29,18 +29,22 @@ fn furanose_layout_has_only_finite_scaled_coordinates() {
 }
 
 #[test]
-fn approved_templates_have_oxygen_first_haworth_silhouettes() {
-    assert_eq!(
-        ring_template(RingForm::Pyranose),
-        &[
-            [0.45, -0.75],
-            [1.25, 0.0],
-            [0.55, 0.70],
-            [-0.55, 0.70],
-            [-1.25, 0.0],
-            [-0.45, -0.75],
-        ]
-    );
+fn pyranose_corners_share_columns_and_the_widest_vertices_share_a_midline() {
+    let ring = ring_template(RingForm::Pyranose);
+    let [oxygen, c1, c2, c3, c4, c5] = ring else {
+        panic!("expected six vertices");
+    };
+    assert_eq!(oxygen[0], c2[0]);
+    assert_eq!(c5[0], c3[0]);
+    assert_eq!(c1[1], c4[1]);
+    assert_eq!(oxygen[1], c5[1]);
+    assert_eq!(c2[1], c3[1]);
+    assert_eq!(c1[1], (oxygen[1] + c2[1]) / 2.0);
+    assert!(c4[0] < c3[0] && c3[0] < c2[0] && c2[0] < c1[0]);
+}
+
+#[test]
+fn furanose_starts_at_the_back_oxygen() {
     assert_eq!(
         ring_template(RingForm::Furanose),
         &[

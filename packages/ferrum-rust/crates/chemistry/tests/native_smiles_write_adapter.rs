@@ -23,10 +23,10 @@ fn atom(
 }
 
 #[test]
-#[ignore = "requires FERRUM_CHEM_SMILES_WRITE_ADAPTER naming a sealed ABI-4 closure"]
+#[ignore = "requires FERRUM_CHEM_TEST_ADAPTER naming a sealed native adapter"]
 fn sealed_adapter_writes_canonical_isotope_and_charge_smiles() {
-    let adapter = std::env::var("FERRUM_CHEM_SMILES_WRITE_ADAPTER")
-        .expect("set FERRUM_CHEM_SMILES_WRITE_ADAPTER to the sealed adapter path");
+    let adapter = std::env::var("FERRUM_CHEM_TEST_ADAPTER")
+        .expect("set FERRUM_CHEM_TEST_ADAPTER to the sealed adapter path");
     let engine = NativeChemEngine::load(Path::new(&adapter)).expect("load sealed adapter");
     let ethanol = MolGraph::new(
         vec![

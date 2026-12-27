@@ -73,13 +73,11 @@ fn execute_native_records_to_cdml_conversion<R: ChemistryRuntimeV1>(
                     Ok(records) => records,
                     Err(error) => return Ok(Err(map_conversion_error(error))),
                 };
-            let (text, record_count) =
-                match crate::document_interchange_import_v1::convert_interchange_records_to_cdml_v1(
-                    engine, &records,
-                ) {
-                    Ok(result) => result,
-                    Err(error) => return Ok(Err(ExecutionFailureV1::conversion_failed(error))),
-                };
+            let record_count = records.len();
+            let text = match encode_interchange_v1(engine, InterchangeFormatV1::Cdml, &records) {
+                Ok(text) => text,
+                Err(error) => return Ok(Err(map_conversion_error(error))),
+            };
             Ok(Ok(OperationProtocolOutcomeV1::ChemistryConvert {
                 format: InterchangeFormatV1::Cdml,
                 text,
@@ -131,11 +129,11 @@ fn execute_cml_to_cdml_conversion(
     })
 }
 
-/// Complete CDML-to-CDML projection without acquiring a chemistry runtime.
+/// Validate and retain CDML without acquiring a chemistry runtime.
 ///
-/// The document interchange codec preserves its explicit refusal behavior for
-/// nonrepresentable presentation or opaque content; the unavailable engine is
-/// never reached for this closed same-format conversion.
+/// Record decoding preserves the established interchange admission boundary.
+/// Returning the admitted source directly avoids reducing a document to records,
+/// which would discard its paper and presentation data.
 pub(super) fn execute_cdml_to_cdml_conversion(
     request: ChemistryConvertRequestV1,
 ) -> Result<OperationProtocolOutcomeV1, ExecutionFailureV1> {
@@ -143,11 +141,9 @@ pub(super) fn execute_cdml_to_cdml_conversion(
     let records = decode_interchange_v1(&engine, request.input.format, &request.input.text)
         .map_err(map_conversion_error)?;
     let record_count = records.len();
-    let text = encode_interchange_v1(&engine, request.output_format, &records)
-        .map_err(map_conversion_error)?;
     Ok(OperationProtocolOutcomeV1::ChemistryConvert {
         format: request.output_format,
-        text,
+        text: request.input.text,
         record_count,
     })
 }

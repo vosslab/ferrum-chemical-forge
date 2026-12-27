@@ -30,7 +30,6 @@ pub const DEPICTION_PROFILE_SCHEMA_V1: &str = "ferrum-depiction-profile-v1";
 pub const DEPICTION_RESOLUTION_SCHEMA_V1: &str = "ferrum-depiction-resolution-v1";
 
 const BUILTIN_DIRECT_GLYCOSIDIC_HAWORTH_WEDGE_WIDTH: f64 = 5.0;
-const CROWDED_HAWORTH_LABEL_SCALE: f64 = 0.90;
 /// Rust-owned, non-serializable presentation policy for the first Ferrum profile.
 ///
 /// The private representation deliberately prevents a frontend or decoded input from
@@ -429,7 +428,8 @@ fn render_with_verified_molecule_label_metrics(
                 profile,
             ) {
                 Ok((target, record_id)) => {
-                    let target = if haworth.compact.contains(atom.document_object_id()) {
+                    let target = if let Some(&scale) = haworth.scales.get(atom.document_object_id())
+                    {
                         let Some(font) = target.font_profile().cloned() else {
                             return Err(DepictionError::Render(
                                 crate::RenderError::InvalidRequest(
@@ -437,7 +437,7 @@ fn render_with_verified_molecule_label_metrics(
                                 ),
                             ));
                         };
-                        target.with_font_profile(font.scaled(CROWDED_HAWORTH_LABEL_SCALE)?)
+                        target.with_font_profile(font.scaled(scale)?)
                     } else {
                         target
                     };

@@ -512,6 +512,7 @@ impl SessionOperation {
                     return Err(SessionOperationError::MoleculeCoordinateDigestMismatch);
                 }
                 let mut replacements = Vec::with_capacity(update.molecules().len());
+                let mut source_positions = Vec::with_capacity(update.molecules().len());
                 for molecule in update.molecules() {
                     let object_id = molecule.molecule_id().as_str().to_owned();
                     let record = current
@@ -530,9 +531,53 @@ impl SessionOperation {
                     let molecule_id = PersistentId::new(source_id.to_owned()).map_err(|_| {
                         SessionOperationError::InvalidMoleculeCoordinateTarget(object_id)
                     })?;
+                    let source = current
+                        .core_molecule(molecule.molecule_id())
+                        .map_err(|_| crate::TypedDocumentError::InvalidStereoSemantics)?
+                        .ok_or_else(|| {
+                            SessionOperationError::InvalidMoleculeCoordinateTarget(
+                                molecule.molecule_id().as_str().to_owned(),
+                            )
+                        })?
+                        .atoms()
+                        .iter()
+                        .map(|atom| {
+                            ferrum_geometry::Point2::new(atom.position().x(), atom.position().y())
+                                .expect("core molecule positions are finite")
+                        })
+                        .collect::<Vec<_>>();
+                    source_positions.push((
+                        molecule.molecule_id().clone(),
+                        molecule_id.clone(),
+                        source,
+                    ));
                     replacements.push((molecule_id, molecule.positions().to_vec()));
                 }
-                let candidate = current.with_clean_geometry_positions(&replacements)?;
+                let mut candidate = current.with_clean_geometry_positions(&replacements)?;
+                for (object_id, molecule_id, source) in source_positions {
+                    let placed = candidate
+                        .core_molecule(&object_id)
+                        .map_err(|_| crate::TypedDocumentError::InvalidStereoSemantics)?
+                        .expect("validated clean-geometry target remains in detached candidate")
+                        .atoms()
+                        .iter()
+                        .map(|atom| {
+                            ferrum_geometry::Point2::new(atom.position().x(), atom.position().y())
+                                .expect("core molecule positions are finite")
+                        })
+                        .collect::<Vec<_>>();
+                    let depictions = crate::chemistry::refresh_molecule_stereo_depictions(
+                        current, &object_id, &source, &placed,
+                    )
+                    .map_err(|_| crate::TypedDocumentError::InvalidStereoSemantics)?;
+                    if let Some(depictions) = depictions {
+                        candidate = candidate
+                            .with_molecule_stereo_depictions(&molecule_id, &depictions)?
+                            .expect(
+                                "validated clean-geometry target remains in detached candidate",
+                            );
+                    }
+                }
                 if candidate.to_xml()? == current.to_xml()? {
                     Ok(Candidate::NoChange)
                 } else {

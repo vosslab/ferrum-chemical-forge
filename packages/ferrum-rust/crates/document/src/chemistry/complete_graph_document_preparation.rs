@@ -78,7 +78,6 @@ fn validate_document_atom_facts_v2(
     for (atom_index, atom) in graph.atoms().iter().enumerate() {
         let fact = unsupported_document_atom_fact_v2(
             atom.chirality(),
-            atom.radical_electrons(),
             atom.no_implicit(),
             atom.explicit_hydrogens(),
             atom.atom_map_number(),
@@ -95,15 +94,12 @@ fn validate_document_atom_facts_v2(
 
 fn unsupported_document_atom_fact_v2(
     chirality: AtomChirality,
-    radical_electrons: u8,
     no_implicit: bool,
     explicit_hydrogens: Option<u16>,
     atom_map_number: Option<u32>,
 ) -> Option<&'static str> {
     if chirality == AtomChirality::Other {
         Some("chirality")
-    } else if radical_electrons != 0 {
-        Some("radical electrons")
     } else if no_implicit && explicit_hydrogens.is_none() {
         Some("no-implicit-hydrogen policy")
     } else if atom_map_number.is_some() {
@@ -237,13 +233,6 @@ fn admit_double_bond_stereo_v2(
                 let (start_ligand, end_ligand) = bond.stereo_atoms().ok_or(
                     DocumentMoleculePreparationErrorV2::InvalidStereoReference { bond_index },
                 )?;
-                if !valid_double_bond_reference(graph, bond, start_ligand, true)
-                    || !valid_double_bond_reference(graph, bond, end_ligand, false)
-                {
-                    return Err(DocumentMoleculePreparationErrorV2::InvalidStereoReference {
-                        bond_index,
-                    });
-                }
                 let start_carrier = bond_index_between_v2(graph, bond.start(), start_ligand)
                     .expect("validated double-bond start ligand has a carrier bond");
                 let end_carrier = bond_index_between_v2(graph, bond.end(), end_ligand)
@@ -268,6 +257,9 @@ fn admit_double_bond_stereo_v2(
                     admitted_marks,
                 )?);
             }
+            // A crossed V2000 double bond explicitly leaves its configuration
+            // unassigned. CDML expresses that by omitting an E/Z descriptor.
+            BondStereo::Any if bond.order() == BondOrder::Double => {}
             BondStereo::Any | BondStereo::Other => {
                 return Err(DocumentMoleculePreparationErrorV2::UnsupportedStereoClass {
                     bond_index,
@@ -421,22 +413,6 @@ fn document_double_bond_configuration_v2(
     }
 }
 
-fn valid_double_bond_reference(
-    graph: &MolGraph,
-    bond: &ferrum_chemistry::MolBond,
-    ligand: usize,
-    start: bool,
-) -> bool {
-    let endpoint = if start { bond.start() } else { bond.end() };
-    ligand < graph.atoms().len()
-        && ligand != bond.start()
-        && ligand != bond.end()
-        && graph.bonds().iter().any(|candidate| {
-            (candidate.start() == endpoint && candidate.end() == ligand)
-                || (candidate.end() == endpoint && candidate.start() == ligand)
-        })
-}
-
 fn validate_resolved_aromaticity_v2(
     graph: &MolGraph,
 ) -> Result<(), DocumentMoleculePreparationErrorV2> {
@@ -494,13 +470,16 @@ fn build_document_insertion_v2(
         .zip(placed)
         .map(|(atom, position)| {
             let position = Point3V1::new(position.x(), position.y(), 0.0)?;
+            let radical_electrons = atom.radical_electrons();
             MoleculeInsertionAtomV1::new(
                 atom.atomic_number().symbol(),
                 position,
                 atom.formal_charge().filter(|value| *value != 0),
                 atom.isotope(),
-                atom.explicit_hydrogens().filter(|value| *value != 0),
+                atom.explicit_hydrogens()
+                    .filter(|count| *count != 0 || atom.no_implicit() || radical_electrons != 0),
             )
+            .map(|atom| atom.with_radical_electrons(radical_electrons))
             .map_err(DocumentMoleculePreparationErrorV2::from)
         })
         .collect::<Result<Vec<_>, _>>()?;

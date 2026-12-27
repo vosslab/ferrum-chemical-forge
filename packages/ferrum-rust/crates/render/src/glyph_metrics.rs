@@ -361,7 +361,7 @@ impl LaidOutAtomLabel {
     /// The structural element stays invariant. Isotope placement remains in
     /// the upper-left semantic register, explicit hydrogen may occupy either
     /// baseline side, and formal charge prefers the upper-right before the
-    /// open space above, below, or upper-left of the core. These are semantic
+    /// open space above, upper-left, or below the core. These are semantic
     /// placements, not molecule-specific pixel offsets.
     pub(crate) fn place_decorations_around_attachment_corridors(
         self,
@@ -613,17 +613,17 @@ fn charge_translations(
             ),
             (
                 RunTranslation {
-                    x: -charge_center_x,
-                    y: core_bounds.max_y() + spacing.get() - charge.min_y(),
-                },
-                movement(0.0, 1.0)?,
-            ),
-            (
-                RunTranslation {
                     x: core_bounds.min_x() - preferred_gap - charge.max_x(),
                     y: 0.0,
                 },
                 movement(-1.0, -1.0)?,
+            ),
+            (
+                RunTranslation {
+                    x: -charge_center_x,
+                    y: core_bounds.max_y() + spacing.get() - charge.min_y(),
+                },
+                movement(0.0, 1.0)?,
             ),
         ],
         corridors,
@@ -644,8 +644,9 @@ fn semantic_translations(
     spacing: PositiveFinite,
 ) -> Result<Vec<RunTranslation>, RenderError> {
     let mut candidates = Vec::with_capacity(bases.len() * 2);
+    // Try every conventional position before sliding a sign away from its atom.
+    candidates.extend(bases.iter().map(|(base, _)| *base));
     for (base, movement) in bases {
-        candidates.push(*base);
         let translated = translated_bounds(bounds, *base)?;
         let distance = corridors
             .iter()
@@ -660,7 +661,8 @@ fn semantic_translations(
             });
         }
     }
-    candidates.sort_by(|first, second| first.x.hypot(first.y).total_cmp(&second.x.hypot(second.y)));
+    candidates[bases.len()..]
+        .sort_by(|first, second| first.x.hypot(first.y).total_cmp(&second.x.hypot(second.y)));
     candidates.dedup();
     Ok(candidates)
 }

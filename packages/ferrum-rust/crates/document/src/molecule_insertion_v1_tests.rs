@@ -67,6 +67,84 @@ fn insertion_graph_rejects_ambiguous_or_impossible_edges() {
 }
 
 #[test]
+fn insertion_serializes_exact_radical_mark_and_multiplicity() {
+    for (electrons, multiplicity, radical_marks, biradical_marks) in
+        [(1, 2, 1, 0), (2, 3, 0, 1), (3, 4, 1, 1)]
+    {
+        let radical = MoleculeInsertionAtomV1::new(
+            "C",
+            Point3V1::new(30.0, 60.0, 0.0).expect("finite test position"),
+            None,
+            None,
+            Some(0),
+        )
+        .expect("valid test atom")
+        .with_radical_electrons(electrons);
+        let molecule = MoleculeInsertionV1::new(vec![radical], vec![]).expect("one atom is valid");
+        let mut session = DocumentSession::load(SOURCE).expect("source loads");
+        let mut prepared = session
+            .prepare_session_operation_transition_v1(request(0, molecule))
+            .expect("radical insertion prepares");
+        let accepted = session
+            .commit_session_operation_transition_v1(&mut prepared)
+            .expect("radical insertion commits");
+        let cdml = accepted.observation().snapshot().cdml();
+
+        assert!(cdml.contains(&format!("multiplicity=\"{multiplicity}\"")));
+        assert_eq!(cdml.matches("type=\"radical\"").count(), radical_marks);
+        assert_eq!(cdml.matches("type=\"biradical\"").count(), biradical_marks);
+        assert!(cdml.contains("explicit_hydrogens=\"0\""));
+    }
+}
+
+#[test]
+fn insertion_places_generated_radical_marks_in_the_free_bond_sector() {
+    let radical = MoleculeInsertionAtomV1::new(
+        "C",
+        Point3V1::new(30.0, 60.0, 0.0).expect("finite radical position"),
+        None,
+        None,
+        Some(0),
+    )
+    .expect("valid radical")
+    .with_radical_electrons(1);
+    let neighbor = MoleculeInsertionAtomV1::new(
+        "C",
+        Point3V1::new(90.0, 60.0, 0.0).expect("finite neighbor position"),
+        None,
+        None,
+        Some(0),
+    )
+    .expect("valid neighbor");
+    let molecule = MoleculeInsertionV1::new(
+        vec![radical, neighbor],
+        vec![MoleculeInsertionBondV1::new(
+            0,
+            1,
+            DocumentBondOrderV1::Single,
+        )],
+    )
+    .expect("valid radical bond");
+    let mut session = DocumentSession::load(SOURCE).expect("source loads");
+    let accepted = session
+        .apply_document_operation_v1(
+            0,
+            SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(molecule.into())),
+        )
+        .expect("radical insertion commits");
+    let cdml = accepted.observation().snapshot().cdml();
+    let bearing = |source: &str| {
+        let session = DocumentSession::load(source).expect("radical reopens");
+        let observed = session.observe(0).expect("observe radical");
+        observed.projection().molecules()[0].atoms()[0].marks()[0].angle_degrees()
+    };
+    assert_eq!(bearing(cdml), 180.0);
+    // The radical must follow the empty sector as its neighbor moves.
+    let moved = cdml.replace("x=\"90\"", "x=\"10\"");
+    assert_eq!(bearing(&moved), 0.0);
+}
+
+#[test]
 fn generic_molecule_insertion_publishes_ids_only_after_commit_and_is_one_history_step() {
     let mut session = DocumentSession::load(SOURCE).expect("source loads");
     let baseline = session.snapshot().expect("baseline snapshot");

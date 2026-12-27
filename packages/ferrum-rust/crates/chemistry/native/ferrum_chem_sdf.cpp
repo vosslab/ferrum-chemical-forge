@@ -1,5 +1,6 @@
 #include "ferrum_chem_adapter.h"
 #include "ferrum_chem_molblock_request.h"
+#include "ferrum_chem_molblock_stereo.h"
 #include "ferrum_chem_text_response.h"
 #include "ferrum_chem_text_output_limit.h"
 #include "ferrum_chem_utf8.h"
@@ -210,6 +211,8 @@ bool parse_record(Reader *reader, uint32_t index, std::string *output,
 		property_names.push_back(std::move(name));
 	}
 	const bool force_v3000 = format == FERRUM_CHEM_MOLBLOCK_FORMAT_V3000;
+	molecule.updatePropertyCache(false);
+	ferrum_chem::mark_unassigned_potential_double_bonds_as_unknown(molecule);
 	ferrum_chem::record_native_text_writer_invocation(
 		ferrum_chem::NativeTextWriter::Sdf);
 	const std::string record = RDKit::SDWriter::getText(

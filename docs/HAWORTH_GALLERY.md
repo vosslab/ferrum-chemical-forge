@@ -9,6 +9,11 @@ can form these rings. The [sugar table](../data/sugar_codes.yaml) also lists
 open-chain 3-ketoses. The [comparison with OASA](active_plans/audits/haworth_oasa_comparison.md)
 explains the seven-carbon assignments and compact interior labels.
 
+Compare [L-glycero-L-allo](#d-glycero-d-allo-heptopyranose) in the lower row
+with [D-glycero-L-manno](#d-glycero-l-manno-heptopyranose) in the upper row.
+In both, the two-carbon arm turns into the ring. The OH and CH2OH sit at
+different heights and the interior labels use 75% of the normal size.
+
 ## Three comparisons to try
 
 - **Anomers.** Follow the hydroxyl on the carbon just right of the ring oxygen.

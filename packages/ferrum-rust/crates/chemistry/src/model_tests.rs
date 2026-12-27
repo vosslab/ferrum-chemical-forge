@@ -66,6 +66,27 @@ fn rejects_invalid_bond_endpoints_and_duplicate_edges() {
 }
 
 #[test]
+fn stereo_references_follow_endpoint_connectivity_in_any_record_order() {
+    let butene = |pair| {
+        MolGraph::new(
+            vec![carbon(false); 4],
+            vec![
+                MolBond::new(0, 1, BondOrder::Double, false).with_stereo_facts(
+                    BondStereo::Z,
+                    BondDirection::None,
+                    Some(pair),
+                ),
+                MolBond::new(2, 0, BondOrder::Single, false),
+                MolBond::new(1, 3, BondOrder::Single, false),
+            ],
+            None,
+        )
+    };
+    assert!(butene((2, 3)).is_ok());
+    assert_eq!(butene((3, 2)), Err(MolGraphError::InvalidStereoReferences));
+}
+
+#[test]
 fn public_directed_bonds_preserve_each_supported_direction() {
     for direction in [
         BondDirection::BeginWedge,
@@ -83,6 +104,16 @@ fn public_directed_bonds_preserve_each_supported_direction() {
 }
 
 #[test]
+fn public_ez_carriers_accept_an_aromatic_neighbor() {
+    let bond = MolBond::directed(2, 0, BondOrder::Aromatic, true, BondDirection::EndUpRight)
+        .expect("an aromatic E/Z carrier is valid");
+
+    assert_eq!(bond.order(), BondOrder::Aromatic);
+    assert!(bond.is_aromatic());
+    assert_eq!(bond.direction(), BondDirection::EndUpRight);
+}
+
+#[test]
 fn public_directed_bonds_refuse_unmodeled_or_invalid_requests() {
     assert_eq!(
         MolBond::directed(0, 1, BondOrder::Single, false, BondDirection::None),
@@ -96,73 +127,43 @@ fn public_directed_bonds_refuse_unmodeled_or_invalid_requests() {
     );
     assert_eq!(
         MolBond::directed(0, 1, BondOrder::Double, false, BondDirection::BeginWedge),
-        Err(
-            MolBondDirectionError::DirectionRequiresNonAromaticSingleBond {
-                direction: BondDirection::BeginWedge,
-                order: BondOrder::Double,
-                aromatic: false,
-            }
-        )
+        Err(MolBondDirectionError::InvalidCarrier {
+            direction: BondDirection::BeginWedge,
+            order: BondOrder::Double,
+            aromatic: false,
+        })
     );
     assert_eq!(
         MolBond::directed(0, 1, BondOrder::Single, true, BondDirection::BeginDash),
-        Err(
-            MolBondDirectionError::DirectionRequiresNonAromaticSingleBond {
-                direction: BondDirection::BeginDash,
-                order: BondOrder::Single,
-                aromatic: true,
-            }
-        )
+        Err(MolBondDirectionError::InvalidCarrier {
+            direction: BondDirection::BeginDash,
+            order: BondOrder::Single,
+            aromatic: true,
+        })
     );
 }
 
 #[test]
 fn graph_rejects_invalid_native_modeled_directions_but_accepts_other() {
     let plain = carbon(false);
-    let aromatic = carbon(true);
-    for (bond, expected) in [
-        (
-            MolBond::from_native(
-                0,
-                1,
-                BondOrder::Double,
-                false,
-                BondStereo::None,
-                BondDirection::BeginWedge,
-                None,
-            ),
-            MolGraphError::DirectedBondRequiresNonAromaticSingleBond {
-                bond_index: 0,
-                direction: BondDirection::BeginWedge,
-                order: BondOrder::Double,
-                aromatic: false,
-            },
-        ),
-        (
-            MolBond::from_native(
-                0,
-                1,
-                BondOrder::Single,
-                true,
-                BondStereo::None,
-                BondDirection::EndDownRight,
-                None,
-            ),
-            MolGraphError::DirectedBondRequiresNonAromaticSingleBond {
-                bond_index: 0,
-                direction: BondDirection::EndDownRight,
-                order: BondOrder::Single,
-                aromatic: true,
-            },
-        ),
-    ] {
-        let atoms = if bond.is_aromatic() {
-            vec![aromatic.clone(), aromatic.clone()]
-        } else {
-            vec![plain.clone(), plain.clone()]
-        };
-        assert_eq!(MolGraph::new(atoms, vec![bond], None), Err(expected));
-    }
+    let wedge = MolBond::from_native(
+        0,
+        1,
+        BondOrder::Double,
+        false,
+        BondStereo::None,
+        BondDirection::BeginWedge,
+        None,
+    );
+    assert_eq!(
+        MolGraph::new(vec![plain.clone(), plain.clone()], vec![wedge], None),
+        Err(MolGraphError::InvalidDirectionCarrier {
+            bond_index: 0,
+            direction: BondDirection::BeginWedge,
+            order: BondOrder::Double,
+            aromatic: false,
+        })
+    );
 
     let other = MolBond::from_native(
         0,

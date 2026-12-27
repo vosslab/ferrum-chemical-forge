@@ -90,23 +90,6 @@ const FACT_MASK: u32 = FERRUM_CHEM_KEKULIZE_FACT_FORMAL_CHARGE
     | FERRUM_CHEM_KEKULIZE_FACT_ISOTOPE
     | FERRUM_CHEM_KEKULIZE_FACT_EXPLICIT_HYDROGENS;
 
-/// Fixed wire policy for deterministic 2D depictions.
-///
-/// The graph envelope is shared with Kekulize, but this policy never exposes
-/// or accepts Kekulize's bond-form or search-budget controls.
-#[derive(Clone, Copy)]
-struct DepictionRequestOptions;
-
-impl DepictionRequestOptions {
-    const fn option_bits(self) -> u32 {
-        0
-    }
-
-    const fn parser_backtrack_sentinel(self) -> u32 {
-        1
-    }
-}
-
 /// A safe, dynamically loaded native chemistry engine.
 ///
 /// It owns the adapter library and is intentionally neither `Send` nor `Sync`;
@@ -330,7 +313,7 @@ impl ChemEngine for NativeChemEngine {
     }
 
     fn generate_2d_coordinates(&self, molecule: &MolGraph) -> Result<Coordinates, ChemistryError> {
-        let request = encode_depiction_request(molecule)?;
+        let request = graph_wire::encode(molecule)?;
         let response = self.adapter.generate_2d(&request).map_err(adapter_error)?;
         decode_coordinate_response(&response, molecule.atoms().len())
     }

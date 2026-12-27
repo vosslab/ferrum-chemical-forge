@@ -5,7 +5,6 @@
 #include "ferrum_chem_text_output_limit.h"
 #include "ferrum_chem_writer_probe.h"
 
-#include <GraphMol/Depictor/RDDepictor.h>
 #include <GraphMol/RWMol.h>
 #include <GraphMol/inchi.h>
 
@@ -124,17 +123,7 @@ extern "C" uint32_t ferrum_chem_inchi_to_molecule_v1(
 			return emit_import_failure(FERRUM_CHEM_RESULT_INVALID_MOLECULE,
 				bounded_detail(inchi_result.messagePtr, "RDKit could not parse InChI"), response);
 		}
-		RDDepict::Compute2DCoordParameters parameters;
-		parameters.canonOrient = true;
-		parameters.clearConfs = true;
-		parameters.forceRDKit = true;
-		parameters.nFlipsPerSample = 0;
-		parameters.nSamples = 0;
-		parameters.useRingTemplates = false;
-		const unsigned int conformer_id = RDDepict::compute2DCoords(*molecule, parameters);
-		return ferrum_chem::emit_molecule_response(
-			FERRUM_CHEM_RESULT_OK, "", molecule.get(),
-			&molecule->getConformer(conformer_id), response) ? FERRUM_CHEM_CALL_OK :
+		return ferrum_chem::emit_generated_molecule(*molecule, response) ? FERRUM_CHEM_CALL_OK :
 			FERRUM_CHEM_CALL_ALLOCATION_FAILURE;
 	} catch (const std::bad_alloc &) {
 		return FERRUM_CHEM_CALL_ALLOCATION_FAILURE;

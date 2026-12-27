@@ -69,9 +69,14 @@ endpoint. The fixed native and Qt fixtures therefore check the following.
 - Horizontal single strokes occupy 10 to 15 percent of core height. Three
   interior columns of the isolated bond provide the median alpha-weighted
   width. This separates antialiasing from an actual change in line weight.
-  The general report's `bond_stroke_width_px` uses a binary distance
-  field for gap normalization. On a small raster that estimate can exceed
-  the line's actual weight. Use the alpha measurement for line weight.
+  For gap normalization, `bond_stroke_width_px` measures typical thickness
+  along the center of the binary ink. A one-pixel line and a two-pixel
+  line both have a maximum distance of one pixel to the background.
+  Measuring both halves of the stroke distinguishes them. A three-pixel
+  gap on the moving C-O bond measures 1.5 stroke widths. The same gap
+  on a one-pixel hairline fails the 1.75-stroke limit. Sampling the
+  center also keeps short hatches from looking thinner than long ones.
+  Use the alpha measurement for line weight.
 - The reaction visual tests check C-O and H-H spacing and line weight in
   enlarged SVG, native PNG and RGBA, and decoded WebP motion frames.
   The animation audits also require the expected number of lanes as order
@@ -87,10 +92,14 @@ Rust treats an atom label as semantic runs: structural element, isotope,
 explicit hydrogen/count, and charge. The structural element remains centered at
 the atom origin. Each resolved bond style supplies its complete terminal
 footprint as an attachment corridor, including approach direction, transverse
-extent, optical gap, and decoration clearance. Ferrum finds the smallest
-admitted decoration translations on each side, then optimizes attached
-hydrogen placement jointly. The H and its count move together. Mirroring
-the natural font gap preserves the spacing between H and its element.
+extent, optical gap, and decoration clearance. Ferrum tries conventional
+positions on each side before moving a decoration farther from its element.
+Both placement and the final ink check reserve half the normal bond gap
+around decorations. In the [angled bond tests](../packages/ferrum-rust/crates/render/src/tests/atom_label_attachment_corridors.rs),
+the minus stays above oxygen on the open side of a nitro or phosphate bond.
+Ferrum optimizes attached hydrogen placement jointly. The H and its count
+move together. Mirroring the natural font gap preserves the spacing between
+H and its element.
 
 The [ATP fixture](../examples/structures/atp_neutral_acid.cdml) exercises
 two vertical bonds whose hydroxyls can face either way. The document test
@@ -191,9 +200,12 @@ requirement. The wide end must meet the heavy center.
 Alpha-L-allopyranose exercises the crowded case where the rear CH2OH and two front
 hydroxyls project into the ring. The [gallery capture](USAGE.md#refresh-the-haworth-gallery)
 applies these measurements to all 336 monosaccharide drawings before publishing.
-The [comparison with OASA](active_plans/audits/haworth_oasa_comparison.md) lists
-the differences by code and ring. It records how shrinking crowded interior
-groups to 90% and choosing OH or HO changed the clearance to unrelated ink.
+For each pyranose, the capture checks the two rows of corners, their shared
+columns, and the midline through the two tips. It measures terminal letters
+against the ring oxygen. Inward two-carbon arms use 75% labels, other crowded
+interiors use 90%, and the stroke-width reference stays full size. The
+[comparison with OASA](active_plans/audits/haworth_oasa_comparison.md) records
+the earlier clearance trials and the current label counts.
 
 The connectivity check uses the convex hull of the measured core glyph. A
 horizontal bond approaching the opening of C can be correctly centered while

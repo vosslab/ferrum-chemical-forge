@@ -230,6 +230,16 @@ def check_projection(case: GalleryCase, document: pathlib.Path) -> None:
 		previous, center = center, following
 	if center != oxygen:
 		raise ValueError(f"{case.title} does not close through the ring oxygen")
+	if len(path) == 5:
+		# Check actual CLI output after coordinate placement and serialization.
+		o, right, front_right, front_left, left, back_left = (coordinates[key] for key in [oxygen, *path])
+		pairs = (
+			(o[0], front_right[0]), (back_left[0], front_left[0]), (left[1], right[1]),
+			(o[1], back_left[1]), (front_left[1], front_right[1]),
+			(left[1], (front_left[1] + back_left[1]) / 2),
+		)
+		if any(not math.isclose(a, b, abs_tol=1e-9) for a, b in pairs):
+			raise ValueError(f"{case.title} pyranose corners do not share rows and columns")
 	last_carbon = first_carbon + len(path) - 1
 	closure_marker = _closing_marker(case, last_carbon)
 	anomer_reference = _anomer_reference_marker(case)

@@ -124,7 +124,7 @@ pub(super) fn resolve_atom(
         font = font.with_paint(paint("8b0000"));
     }
     let label = resolved_atom_label(atom, molecule.bonds(), projection, profile)?;
-    let visibility = resolved_atom_visibility(atom, profile);
+    let visibility = resolved_atom_visibility(atom, molecule.bonds(), profile);
     let number_label = match (atom.number(), atom.show_number()) {
         (Some(number), Some(VisibilityV1::Enabled)) => Some(
             AtomNumberLabelFacts::new(
@@ -201,8 +201,14 @@ pub(super) fn resolve_atom(
     Ok((target, record_id))
 }
 
+fn connects(bond: &BondProjectionV1, atom: &AtomProjectionV1) -> bool {
+    let id = Some(atom.document_object_id());
+    bond.start().object_id() == id || bond.end().object_id() == id
+}
+
 fn resolved_atom_visibility(
     atom: &AtomProjectionV1,
+    bonds: &[BondProjectionV1],
     profile: &DepictionProfileV1,
 ) -> TargetVisibility {
     let eligible_skeletal_carbon = atom.element() == Some("C")
@@ -210,7 +216,8 @@ fn resolved_atom_visibility(
         && atom.isotope().is_none()
         && atom.number().is_none()
         && atom.marks().is_empty()
-        && atom.label_text().is_none();
+        && atom.label_text().is_none()
+        && bonds.iter().any(|bond| connects(bond, atom));
     if eligible_skeletal_carbon
         && (atom.show() == Some(VisibilityV1::Disabled)
             || profile.atom_label_mode() == AtomLabelModeV1::Skeletal)
@@ -308,28 +315,18 @@ pub(super) fn resolved_atom_label(
                 "formal charge is outside V1 label range",
             )
         })?;
-    let hydrogens = if effective_hydrogens(atom.hydrogens(), projection) {
-        atom.explicit_hydrogens()
-            .unwrap_or_default()
-            .try_into()
-            .map_err(|_| {
-                issue(
-                    DepictionIssueCodeV1::UnrenderableExplicitHydrogenCount,
-                    atom.projection_key().as_str(),
-                    "explicit hydrogen count is outside V1 label range",
-                )
-            })?
+    let count = if effective_hydrogens(atom.hydrogens(), projection) {
+        atom.explicit_hydrogens().unwrap_or_default()
     } else {
         skeletal_terminal_hydrogens(atom, bonds, profile)
-            .try_into()
-            .map_err(|_| {
-                issue(
-                    DepictionIssueCodeV1::UnrenderableExplicitHydrogenCount,
-                    atom.projection_key().as_str(),
-                    "explicit hydrogen count is outside V1 label range",
-                )
-            })?
     };
+    let hydrogens = count.try_into().map_err(|_| {
+        issue(
+            DepictionIssueCodeV1::UnrenderableExplicitHydrogenCount,
+            atom.projection_key().as_str(),
+            "explicit hydrogen count is outside V1 label range",
+        )
+    })?;
     AtomLabelFacts::new(element, atom.isotope(), charge, hydrogens).map_err(|error| {
         issue(
             DepictionIssueCodeV1::UnsupportedFeature,
@@ -339,45 +336,52 @@ pub(super) fn resolved_atom_label(
     })
 }
 
-/// Return the compact hydrogen count shown on an eligible skeletal terminal.
+/// Return the compact hydrogen count shown on an eligible skeletal atom.
 ///
-/// The molecule graph remains the authority for this compact label.  A terminal,
-/// neutral, unisotopic oxygen with exactly one single-bond attachment is an OH
-/// group unless its source explicitly records zero hydrogens.  The same graph
-/// facts make a terminal neutral nitrogen H2N when no hydrogen count is authored.
-/// An authored nonzero count remains authoritative. Every authored hydrogen-display
-/// setting still takes priority.
+/// The molecule graph remains the authority for this compact label. An isolated
+/// C, N, or O shows its authored positive count or the ordinary neutral count.
+/// A terminal, neutral, unisotopic oxygen with exactly one single-bond attachment
+/// is an OH group unless its source explicitly records zero hydrogens. The same
+/// graph facts make a terminal neutral nitrogen H2N when no hydrogen count is
+/// authored. Every authored hydrogen-display setting still takes priority.
 fn skeletal_terminal_hydrogens(
     atom: &AtomProjectionV1,
     bonds: &[BondProjectionV1],
     profile: &DepictionProfileV1,
 ) -> u16 {
-    let eligible = profile.atom_label_mode() == AtomLabelModeV1::Skeletal
-        && matches!(atom.element(), Some("O" | "N"))
-        && atom.formal_charge().unwrap_or_default() == 0
-        && atom.isotope().is_none()
-        && atom.explicit_hydrogens() != Some(0)
-        && atom.label_text().is_none()
-        && atom.show() != Some(VisibilityV1::Disabled)
-        && atom.hydrogens() != Some(VisibilityV1::Disabled);
-    if !eligible {
+    if profile.atom_label_mode() != AtomLabelModeV1::Skeletal
+        || atom.show() == Some(VisibilityV1::Disabled)
+        || atom.hydrogens() == Some(VisibilityV1::Disabled)
+        || atom.explicit_hydrogens() == Some(0)
+        || atom.label_text().is_some()
+    {
         return 0;
     }
-    let atom_id = atom.document_object_id();
-    let attachments = bonds
-        .iter()
-        .filter(|bond| {
-            bond.start().object_id() == Some(atom_id) || bond.end().object_id() == Some(atom_id)
-        })
-        .collect::<Vec<_>>();
-    if attachments.len() == 1 && attachments[0].order() == Some(BondOrder::Single) {
-        match atom.element() {
-            Some("O") => 1,
-            Some("N") => atom.explicit_hydrogens().unwrap_or(2),
+    let mut attachments = bonds.iter().filter(|bond| connects(bond, atom));
+    let first = attachments.next();
+    if first.is_none()
+        && let Some(count) = atom.explicit_hydrogens()
+    {
+        return count;
+    }
+    if atom.formal_charge().unwrap_or_default() != 0 || atom.isotope().is_some() {
+        return 0;
+    }
+    match first {
+        None if atom.marks().is_empty() => match atom.element() {
+            Some("C") => 4,
+            Some("N") => 3,
+            Some("O") => 2,
             _ => 0,
+        },
+        Some(bond) if bond.order() == Some(BondOrder::Single) && attachments.next().is_none() => {
+            match atom.element() {
+                Some("O") => 1,
+                Some("N") => atom.explicit_hydrogens().unwrap_or(2),
+                _ => 0,
+            }
         }
-    } else {
-        0
+        _ => 0,
     }
 }
 

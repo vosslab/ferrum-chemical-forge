@@ -92,6 +92,7 @@ pub(crate) use document_stereo_semantics_v1::{
 pub use inchi_molecule_insertion_v1::{
     InchiMoleculePreparationErrorV2, prepare_inchi_molecule_for_document_v2,
 };
+pub(crate) use interchange_record_insertion_v1::place_record_batch;
 pub use interchange_record_insertion_v1::{
     InterchangeRecordBuildErrorV1, build_interchange_record_batch_insertion_v1,
 };
@@ -102,6 +103,9 @@ pub use molblock_source_v1::{MolblockSourceErrorV1, read_molblock_file_v1};
 pub use molecule_coordinate_generation_v1::{
     MoleculeCoordinateBuildError, build_explicit_molecule_coordinate_update_v1,
     build_molecule_coordinate_update_v1,
+};
+pub(crate) use molecule_coordinate_generation_v1::{
+    refresh_molecule_stereo_depictions, regenerated_stereo_depictions,
 };
 pub use peptide_structure_plan_document_adapter_v1::{
     PeptideStructurePlanDocumentPreparationErrorV1, prepare_peptide_structure_plan_for_document_v1,

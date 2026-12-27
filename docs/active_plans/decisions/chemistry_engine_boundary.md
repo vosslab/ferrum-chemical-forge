@@ -21,7 +21,7 @@ The native layer converts the graph at the ABI boundary and returns a new
   the stable package-relative target, reloads the ABI in a fresh process, and reruns
   the safe Rust semantic operation. The E2E deliberately pairs a `Release` wheel
   adapter with a distinct-byte `RelWithDebInfo` replacement.
-- ABI version 4 uses owned request and response byte buffers. The native caller owns
+- ABI version 7 uses owned request and response byte buffers. The native caller owns
   each returned buffer until it releases it through the matching versioned free
   function. FCM1 is the strict molecule response for SMILES, including canonical
   text, complete atom and bond facts, and atom-order-aligned finite coordinates.
@@ -54,9 +54,19 @@ This is a contract for the current operation, not a promise that every future RD
 entry point shares its defaults. Each new operation states its own defaults and
 validates its own output invariants.
 
-ABI 4 also supplies complete SMILES parsing, deterministic 2D generation, and bounded
-V2000/V3000 and SDF import/export. The
-adapter calls `SmilesToMol`, canonical `MolToSmiles`, and RDKit depiction with:
+The layout call uses the same `FCG1` graph as matching and export. It carries
+atom chirality, radical counts, bond directions, double-bond configuration and
+the indices of both reference ligands. The smaller kekulization request omits
+those stereo facts. Using it for layout previously made cis and trans graphs
+indistinguishable.
+
+SMILES and InChI import share layout and wedge assignment. CDML stores
+alternating bond orders. When a coordinate request has no aromatic flags,
+RDKit perceives aromatic rings on the temporary graph before ranking atoms.
+This keeps a Kekule drawing of the same ring from changing the layout ranks.
+The adapter orders a copy by degree and canonical rank, computes the layout,
+then returns each finite point in source atom order. The following settings
+control RDKit depiction.
 
 | Option | Value |
 | --- | --- |
@@ -66,36 +76,20 @@ adapter calls `SmilesToMol`, canonical `MolToSmiles`, and RDKit depiction with:
 | random samples | none |
 | ring templates | disabled |
 
-The adapter advertises only the implemented capability subset: kekulization, SMILES
-molecule parsing, 2D generation, SMARTS export, molblock import/export, and SDF
-import/export. The loader rejects unknown capability bits and checks the required bit
-before every call.
+The adapter also handles SMILES parsing and writing, SMARTS export and matching,
+molecular composition, InChI and bounded V2000, V3000 and SDF import and export.
+The loader checks each operation against the advertised capabilities.
 
 ## Packaging boundary
 
-The native-wheel input manifest is version 3 and seals the specific installed RDKit
+The native-wheel input manifest is version 4 and seals the specific installed RDKit
 and Boost-header trees used to rebuild the adapter. It records the profile, source
 archive facts, required headers, and native-library aliases and digests. A replacement
 adapter build must validate that manifest before it reuses the native input tree.
 
-For the current ABI-4 chemistry adapter, the expected packaged macOS arm64 closure is
-exactly 15 libraries:
-
-- `libferrum_chem.dylib`
-- `libRDKitAlignment.1.dylib`
-- `libRDKitChemTransforms.1.dylib`
-- `libRDKitDepictor.1.dylib`
-- `libRDKitEigenSolvers.1.dylib`
-- `libRDKitFileParsers.1.dylib`
-- `libRDKitGenericGroups.1.dylib`
-- `libRDKitGraphMol.1.dylib`
-- `libRDKitMolAlign.1.dylib`
-- `libRDKitMolTransforms.1.dylib`
-- `libRDKitRDGeometryLib.1.dylib`
-- `libRDKitDataStructs.1.dylib`
-- `libRDKitRDGeneral.1.dylib`
-- `libRDKitSmilesParse.1.dylib`
-- `libRDKitSubstructMatch.1.dylib`
+The macOS arm64 bundle contains the adapter and its RDKit dependencies.
+The staged `build/runtime/engine-v1/ferrum-engine-bundle-v1.json` records
+the exact filenames and digests for the build.
 
 Compiled Boost libraries, Python RDKit, SWIG, Boost.Python, NumPy, and every path
 under `OTHER_REPOS` are outside this product boundary. Boost headers are a controlled
@@ -119,11 +113,9 @@ retains future platform expansion. The one-time orientation measurement remains
 archived in [`rdkit_layout_orientation.json`](../reports/rdkit_layout_orientation.json),
 not a pytest case.
 
-The document insertion writer is narrower than the ABI molecule model. It stores
-elements, finite 2D points, nonzero formal charge, isotope, nonzero explicit hydrogen
-count, and single/double/triple bonds. Aromatic molecules are explicitly kekulized
-before persistence. Chirality, bond stereo and direction, radicals, no-implicit
-policy, atom maps, stereo references, unresolved aromaticity, and quadruple bonds
-are rejected before session mutation until their exact CDML mappings and round trips
-are proven. These are current writer-contract gaps, not claims that CDML itself is
-incapable of representing the concepts.
+The document writer kekulizes aromatic input before insertion. CDML retains
+formal charges, isotopes, explicit hydrogen counts, multiplicity, directed
+bonds and stereo references. An explicit zero blocks hydrogen inference.
+Automatic radical marks follow the atom's neighbors when coordinates change.
+The writer rejects unrepresentable facts, including source atom maps and
+unsupported chirality, before changing the document.

@@ -198,8 +198,59 @@ fn validates_atom_facts_before_observer_and_coordinates_or_bonds() {
 }
 
 #[test]
-fn refuses_authored_atom_fields_and_unsupported_bond_orders() {
-    for field in ["valence", "multiplicity", "free_sites"] {
+fn lowers_multiplicity_to_exact_radical_electron_count() {
+    for (multiplicity, radical_electrons) in [
+        (None, 0),
+        (Some(1), 0),
+        (Some(2), 1),
+        (Some(4), 3),
+        (Some(256), 255),
+    ] {
+        let input = DirectMoleculeGraphAtomInput {
+            element: Some("C".to_owned()),
+            position: Point3V1::new(0.0, 0.0, 0.0).expect("finite point"),
+            formal_charge: None,
+            isotope: None,
+            explicit_hydrogens: Some(0),
+            valence: None,
+            multiplicity,
+            free_sites: None,
+        };
+        let graph = lower_direct_molecule_graph(&facts(
+            vec![DirectMoleculeGraphAtomFact::new(input)],
+            Vec::new(),
+            Vec::new(),
+        ))
+        .expect("representable multiplicity lowers");
+        let (graph, _) = graph.into_parts();
+        assert_eq!(graph.atoms()[0].radical_electrons(), radical_electrons);
+        assert_eq!(graph.atoms()[0].explicit_hydrogens(), Some(0));
+    }
+    for multiplicity in [0, 257] {
+        let input = DirectMoleculeGraphAtomInput {
+            element: Some("C".to_owned()),
+            position: Point3V1::new(0.0, 0.0, 0.0).expect("finite point"),
+            formal_charge: None,
+            isotope: None,
+            explicit_hydrogens: None,
+            valence: None,
+            multiplicity: Some(multiplicity),
+            free_sites: None,
+        };
+        assert!(matches!(
+            lower_direct_molecule_graph(&facts(
+                vec![DirectMoleculeGraphAtomFact::new(input)],
+                Vec::new(),
+                Vec::new(),
+            )),
+            Err(MoleculeGraphLoweringError::UnsupportedAtomFact { .. })
+        ));
+    }
+}
+
+#[test]
+fn refuses_other_authored_atom_fields_and_unsupported_bond_orders() {
+    for field in ["valence", "free_sites"] {
         let mut input = DirectMoleculeGraphAtomInput {
             element: Some("C".to_owned()),
             position: Point3V1::new(0.0, 0.0, 0.0).expect("finite point"),
@@ -212,7 +263,6 @@ fn refuses_authored_atom_fields_and_unsupported_bond_orders() {
         };
         match field {
             "valence" => input.valence = Some(4),
-            "multiplicity" => input.multiplicity = Some(1),
             "free_sites" => input.free_sites = Some(1),
             _ => unreachable!(),
         }

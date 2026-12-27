@@ -18,6 +18,7 @@ pub struct MoleculeInsertionAtomV1 {
     formal_charge: Option<i32>,
     isotope: Option<u16>,
     explicit_hydrogens: Option<u16>,
+    radical_electrons: u8,
 }
 
 impl MoleculeInsertionAtomV1 {
@@ -46,6 +47,7 @@ impl MoleculeInsertionAtomV1 {
             formal_charge,
             isotope,
             explicit_hydrogens,
+            radical_electrons: 0,
         })
     }
 
@@ -73,10 +75,25 @@ impl MoleculeInsertionAtomV1 {
         self.isotope
     }
 
-    /// Return the optional positive explicit-hydrogen count.
+    /// Return the optional explicit-hydrogen count, including an authored zero.
     #[must_use]
     pub fn explicit_hydrogens(&self) -> Option<u16> {
         self.explicit_hydrogens
+    }
+
+    /// Return this atom with an exact radical-electron count.
+    ///
+    /// CDML serializes this count with radical and biradical marks.
+    #[must_use]
+    pub const fn with_radical_electrons(mut self, radical_electrons: u8) -> Self {
+        self.radical_electrons = radical_electrons;
+        self
+    }
+
+    /// Return the exact radical-electron count carried by this insertion atom.
+    #[must_use]
+    pub const fn radical_electrons(&self) -> u8 {
+        self.radical_electrons
     }
 }
 
@@ -294,6 +311,26 @@ impl MoleculeInsertionV1 {
             bonds,
             name: None,
         })
+    }
+
+    /// A quarter turn and translation preserve all bond lengths and stereo reports.
+    pub(crate) fn placed(
+        &self,
+        quarter_turn: bool,
+        dx: f64,
+        dy: f64,
+    ) -> Result<Self, crate::ProjectionError> {
+        let mut copy = self.clone();
+        for atom in &mut copy.atoms {
+            let point = atom.position;
+            let (x, y) = if quarter_turn {
+                (-point.y(), point.x())
+            } else {
+                (point.x(), point.y())
+            };
+            atom.position = Point3V1::new(x + dx, y + dy, point.z())?;
+        }
+        Ok(copy)
     }
 
     /// Return atoms in their durable source order.

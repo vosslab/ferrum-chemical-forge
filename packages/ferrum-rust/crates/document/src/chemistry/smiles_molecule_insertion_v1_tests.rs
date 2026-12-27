@@ -2,12 +2,15 @@ use std::cell::Cell;
 
 use crate::DocumentSession;
 use ferrum_chemistry::{
-    AtomicNumber, BondOrder, ChemEngine, ChemistryError, Coordinates, KekulizeOptions, MolAtom,
-    MolBond, MolGraph, Point2 as ChemistryPoint2, SmilesMolecule,
+    AtomicNumber, BondDirection, BondOrder, BondStereo, ChemEngine, ChemistryError, Coordinates,
+    KekulizeOptions, MolAtom, MolBond, MolGraph, Point2 as ChemistryPoint2, SmilesMolecule,
 };
 use ferrum_geometry::{MoleculePlacementV1, Point2};
 
-use super::{SmilesMoleculeBuildError, SmilesMoleculeInsertionError, prepare_smiles_molecule_v1};
+use super::{
+    SmilesMoleculeBuildError, SmilesMoleculeInsertionError,
+    prepare_smiles_molecule_for_document_v2, prepare_smiles_molecule_v1,
+};
 
 struct FixedEngine {
     parsed: SmilesMolecule,
@@ -74,6 +77,44 @@ fn engine(parsed: MolGraph, kekulized: Option<MolGraph>) -> FixedEngine {
     }
 }
 
+fn aromatic_exocyclic_alkene_graph(aromatic: bool) -> MolGraph {
+    let points = Coordinates::new(
+        [(0.0, 0.0), (-1.0, 1.0), (2.0, 0.0), (3.0, -1.0)]
+            .into_iter()
+            .map(|(x, y)| ChemistryPoint2::new(x, y).expect("finite point"))
+            .collect(),
+    );
+    let carrier_order = if aromatic {
+        BondOrder::Aromatic
+    } else {
+        BondOrder::Single
+    };
+    let carrier = MolBond::new(0, 1, carrier_order, aromatic).with_stereo_facts(
+        BondStereo::None,
+        BondDirection::EndUpRight,
+        None,
+    );
+    MolGraph::new(
+        vec![
+            carbon(aromatic),
+            carbon(aromatic),
+            carbon(false),
+            carbon(false),
+        ],
+        vec![
+            carrier,
+            MolBond::new(0, 2, BondOrder::Double, false).with_stereo_facts(
+                BondStereo::E,
+                BondDirection::None,
+                Some((1, 3)),
+            ),
+            MolBond::new(2, 3, BondOrder::Single, false),
+        ],
+        Some(points),
+    )
+    .expect("aromatic exocyclic alkene graph is valid")
+}
+
 fn placement() -> MoleculePlacementV1 {
     MoleculePlacementV1::new(40.0, Point2::new(100.0, 200.0).expect("finite anchor"))
         .expect("positive placement")
@@ -103,6 +144,34 @@ fn aromatic_smiles_is_kekulized_placed_and_prepared_as_one_document_candidate() 
             .snapshot()
             .cdml()
             .contains("charge=\"0\"")
+    );
+}
+
+#[test]
+fn aromatic_ez_carrier_survives_kekulization_into_document_semantics_and_depiction() {
+    let engine = engine(
+        aromatic_exocyclic_alkene_graph(true),
+        Some(aromatic_exocyclic_alkene_graph(false)),
+    );
+
+    let prepared = prepare_smiles_molecule_for_document_v2(&engine, "c1cc1/C=C/F", placement())
+        .expect("aromatic E/Z carrier prepares");
+
+    assert_eq!(engine.kekulize_calls.get(), 1);
+    let semantics = prepared
+        .stereo_semantics()
+        .expect("E/Z configuration remains durable");
+    assert_eq!(semantics.double_bonds().len(), 1);
+    assert_eq!(semantics.double_bonds()[0].bond_index(), 1);
+    assert_eq!(semantics.double_bonds()[0].start_ligand(), 1);
+    assert_eq!(semantics.double_bonds()[0].end_ligand(), 3);
+    let depictions = prepared
+        .stereo_depictions()
+        .expect("the native carrier remains drawable");
+    assert_eq!(depictions.double_bond_carrier_marks().len(), 1);
+    assert_eq!(
+        depictions.double_bond_carrier_marks()[0].carrier_bond_index(),
+        0
     );
 }
 

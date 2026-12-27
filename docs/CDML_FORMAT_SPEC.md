@@ -715,6 +715,11 @@ from C4 to C3. All three carry `haworth_position="front"`. Other cycle bonds use
 depicts depth and does not assign a tetrahedral configuration. Ring carbons use
 `show="no"` and their incident strokes join at the carbon position.
 
+In the generated pyranose projection, the front corners sit directly below
+the rear corners. Both tips share the horizontal midline between those rows.
+An inward CHOH-CH2OH branch enlarges the entire ring uniformly. Its two
+terminal groups fan out from the CHOH carbon at different heights.
+
 An oxygen joining two declared back edges defaults to dark red (`#8b0000`).
 An explicit atom font color or drawing standard color takes precedence.
 Hydroxyl and glycosidic bridge oxygens keep their ordinary label colors.
@@ -727,12 +732,13 @@ the same y coordinate. Place oxygen to the right of carbon for CH2OH or to the
 left for HOH2C. The renderer measures the font outlines to set the final spacing.
 The external bond attaches to carbon. A glycosidic C-O-C bridge stays explicit.
 
-A ring with two or more inward terminal OH or condensed CH2OH groups uses
-90% of the default size for those groups. The attachment point of O or C
-must lie inside the marked polygon. Both halves of a condensed label scale
-together. Explicit atom fonts take precedence. External hydroxyls prefer
-their hydrogen on the outside. The placement solver can reverse the label
-to maintain clearance.
+An inward CHOH-CH2OH branch uses 75% of the default size for the terminal
+labels inside that ring, including its own OH and CH2OH. Other rings with
+two or more interior groups use 90% for those groups. The attachment point
+of O or C determines whether a group is inside the marked polygon. Both
+halves of a condensed label scale together. The ring oxygen and exterior
+groups stay full size. Explicit atom fonts take precedence. The label solver
+can switch between OH and HO for clearance.
 
 In an extended side chain, a skeletal CHOH carbon connects to its hydroxyl
 by a directed `w1` or `h1` without `haworth_position`. Place the narrow end
@@ -881,6 +887,12 @@ orbital indicators, text labels).
 | `pz_orbital` | p-orbital lobes | -- |
 
 #### Authored atom-mark operation profile (26.07)
+
+Imported radicals carry the unpaired electron count as `multiplicity`
+minus one. Ferrum writes a `biradical` mark per pair and a `radical` mark
+for a remaining electron. A radical mark with `auto="1"` and no coordinates
+uses a free direction among the current bonds. Moving the atom or changing
+the layout recalculates that direction. Explicit coordinates take precedence.
 
 The revision-bound `atom.mark.apply` backend operation authors only `plus`,
 `minus`, `radical`, `biradical`, `electronpair`, `dotted_electronpair`, and

@@ -1,6 +1,6 @@
 //! Normalized display facts for direct atom-owned marks.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::{
     AtomMarkKindV1, AtomMarkProjectionV1, Point3V1, PositiveFiniteV1, ProjectionIssueCodeV1,
@@ -10,10 +10,12 @@ use crate::{
 const POINTS_PER_CENTIMETRE: f64 = 72.0 / 2.54;
 
 pub(crate) fn atom_marks(
+    molecule: &TypedRecord,
     atom: &TypedRecord,
     atom_position: Point3V1,
     issues: &mut Vec<ProjectionIssueV1>,
 ) -> Vec<AtomMarkProjectionV1> {
+    let mut bearings = None;
     let mut ordinals = HashMap::<AtomMarkKindV1, u32>::new();
     atom.typed_children()
         .iter()
@@ -34,7 +36,25 @@ pub(crate) fn atom_marks(
             };
             let ordinal = *ordinals.entry(kind).or_default();
             *ordinals.entry(kind).or_default() = ordinal.saturating_add(1);
-            let (angle_degrees, radial_offset) = geometry(atom_position, record, issues);
+            let (angle_degrees, radial_offset) =
+                if matches!(kind, AtomMarkKindV1::Radical | AtomMarkKindV1::Biradical)
+                    && record.attribute("auto").and_then(VisibilityV1::parse)
+                        == Some(VisibilityV1::Enabled)
+                    && record.attribute("x").is_none()
+                    && record.attribute("y").is_none()
+                {
+                    let occupied =
+                        bearings.get_or_insert_with(|| bond_angles(molecule, atom, atom_position));
+                    let angle = if occupied.is_empty() {
+                        std::f64::consts::FRAC_PI_2
+                    } else {
+                        crate::hydrogen_materialization_v1::free_angle(occupied)
+                    };
+                    occupied.push(angle);
+                    (angle.to_degrees(), 12.0)
+                } else {
+                    geometry(atom_position, record, issues)
+                };
             Some(
                 AtomMarkProjectionV1::new(
                     kind,
@@ -48,6 +68,39 @@ pub(crate) fn atom_marks(
                 )
                 .expect("document adapter supplies finite nonnegative atom-mark geometry"),
             )
+        })
+        .collect()
+}
+
+/// Read the current directions only when an atom has an automatic mark.
+fn bond_angles(molecule: &TypedRecord, atom: &TypedRecord, origin: Point3V1) -> Vec<f64> {
+    let Some(id) = atom.attribute("id") else {
+        return Vec::new();
+    };
+    let adjacent: HashSet<_> = molecule
+        .children_of(TypedClass::Bond)
+        .filter_map(|bond| {
+            let a = bond.attribute("start")?;
+            let b = bond.attribute("end")?;
+            if a == id {
+                Some(b)
+            } else if b == id {
+                Some(a)
+            } else {
+                None
+            }
+        })
+        .collect();
+    molecule
+        .children_of(TypedClass::Atom)
+        .filter_map(|other| {
+            if !adjacent.contains(other.attribute("id")?) {
+                return None;
+            }
+            let point =
+                crate::projection_adapter::point(other.children_of(TypedClass::Point).next()?)
+                    .ok()?;
+            Some((point.y() - origin.y()).atan2(point.x() - origin.x()))
         })
         .collect()
 }

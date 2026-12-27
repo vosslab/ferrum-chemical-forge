@@ -346,15 +346,20 @@ fn free_bearing(
             .iter()
             .map(|point| (point.y() - parent.y()).atan2(point.x() - parent.x())),
     );
-    let sectors = 24_usize;
-    let step = select_free_bearing_step(&occupied, sectors);
-    let angle = std::f64::consts::TAU * step as f64 / sectors as f64;
+    let angle = free_angle(&occupied);
     Position::new(
         parent.x() + HYDROGEN_BOND_LENGTH * angle.cos(),
         parent.y() + HYDROGEN_BOND_LENGTH * angle.sin(),
         parent.z(),
     )
     .expect("finite parent and bounded trigonometry produce finite coordinates")
+}
+
+/// Choose a free direction in radians for a hydrogen or an automatic mark.
+pub(crate) fn free_angle(occupied: &[f64]) -> f64 {
+    const SECTORS: usize = 24;
+    let step = select_free_bearing_step(occupied, SECTORS);
+    std::f64::consts::TAU * step as f64 / SECTORS as f64
 }
 
 fn select_free_bearing_step(occupied: &[f64], sectors: usize) -> usize {

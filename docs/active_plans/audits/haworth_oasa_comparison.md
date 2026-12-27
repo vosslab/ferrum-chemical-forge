@@ -25,11 +25,22 @@ clearance improved in all 32 when the groups used 90% size.
 | Interior groups at 90% | 3.72 | 3.89 |
 | 90% with side-aware hydrogen placement | 4.25 | 5.59 |
 
-A single inward label stays full size. The attachment point must be inside
-the marked ring. A condensed CH2OH counts once and both atoms scale together.
-Of 336 drawings, 100 have compact groups, including 24 with a compact CH2OH.
-In alpha-L-allopyranose, the nearest unrelated ink to C5's CH2OH moved from
-2.48 to 4.25 points away. The connector still targets the carbon.
+In that trial, the nearest unrelated ink to C5's CH2OH in alpha-L-allopyranose
+moved from 2.48 to 4.25 points away. A condensed CH2OH counts once and both
+atoms scale together. The connector targets the carbon.
+
+The December 27 gallery has 92 drawings with 90% interior labels and 32
+with 75% interior labels. The latter all have a CHOH-CH2OH arm inside a
+pyranose. The original placement only examined immediate ring neighbors,
+missing the labels beyond the CHOH junction. The renderer now follows that
+branch. The ring grows uniformly and the OH and CH2OH separate vertically.
+In both anomers of L-glycero-L-allo and D-glycero-L-manno, the interior
+letters measured 25 or 26 samples high against 34 for the ring oxygen.
+
+Across all 32 inward arms, the center of the hydroxyl O sat 7.38 drawing
+points below the C of CH2OH. The closest unrelated ink was 5.30 points
+from the hydroxyl and 12.25 points from CH2OH, using the same four samples
+per point. One shared placement worked for both wedge directions.
 
 Exterior hydroxyls prefer the hydrogen farther from the ring center. Interior
 hydroxyls prefer it away from the shoulder. The joint label solver can reverse
@@ -91,12 +102,14 @@ derive the 3-ketose prefixes from the aldose series to catch transpositions.
 
 ## Comparison by code and ring
 
-Each row covers both anomers. Numbers are **carbon positions** and a dash
-means none. The face column lists sites where OASA and Ferrum depict opposite
-directions. The two lettering columns list changes in reading order alone
+Each row records both anomers from the December 26 comparison. Numbers
+are **carbon positions** and a dash means none. The face column lists
+sites where OASA and Ferrum depict opposite directions. The two lettering
+columns list changes in reading order alone
 (OH versus HO or CH2OH versus HOH2C), indexed by the labeled carbon or the
 carbon carrying the hydroxyl. There were 416 such differences among 1,816
-groups. Compact lists the ring positions whose attached groups use 90% size.
+groups. Compact lists the ring positions that used 90% labels in that trial.
+See [space inside the ring](#space-inside-the-ring) for the current sizes.
 
 | Code | Ring | Different face | Alpha lettering | Beta lettering | Compact |
 | --- | --- | --- | --- | --- | --- |

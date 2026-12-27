@@ -130,27 +130,12 @@ fn smarts_adapter_error(error: AdapterError) -> ChemistryError {
     };
     ChemistryError::SmartsMatchUnavailable { reason }
 }
+
 fn encode_kekulize_request(
     molecule: &MolGraph,
     options: KekulizeOptions,
 ) -> Result<Vec<u8>, ChemistryError> {
-    encode_graph_request(molecule, options_bits(options), options.max_backtracks())
-}
-
-fn encode_depiction_request(molecule: &MolGraph) -> Result<Vec<u8>, ChemistryError> {
-    let policy = DepictionRequestOptions;
-    encode_graph_request(
-        molecule,
-        policy.option_bits(),
-        policy.parser_backtrack_sentinel(),
-    )
-}
-
-fn encode_graph_request(
-    molecule: &MolGraph,
-    option_bits: u32,
-    max_backtracks: u32,
-) -> Result<Vec<u8>, ChemistryError> {
+    let max_backtracks = options.max_backtracks();
     let atom_count = checked_count(
         molecule.atoms().len(),
         FERRUM_CHEM_KEKULIZE_MAX_ATOMS,
@@ -181,7 +166,7 @@ fn encode_graph_request(
     let mut output = Vec::with_capacity(capacity);
     output.extend_from_slice(&REQUEST_MAGIC);
     put_u32(&mut output, FERRUM_CHEM_KEKULIZE_WIRE_VERSION);
-    put_u32(&mut output, option_bits);
+    put_u32(&mut output, options_bits(options));
     put_u32(&mut output, max_backtracks);
     put_u32(&mut output, atom_count);
     put_u32(&mut output, bond_count);

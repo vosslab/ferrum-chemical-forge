@@ -16,10 +16,10 @@ from e2e import stereo_geometry
 
 @dataclasses.dataclass(frozen=True)
 class Molecule:
-	"""Expected topology and configuration in the input SMILES traversal order."""
+	"""Expected topology and configuration in the source atom order."""
 
 	name: str
-	smiles: str
+	source: str
 	atoms: int
 	bonds: int
 	centers: set[int]
@@ -100,13 +100,16 @@ def _check_scene(
 #============================================
 def checked_drawings(
 		ferrum: pathlib.Path, case: Molecule, matched: pathlib.Path | None = None,
-		) -> tuple[lxml.etree._Element, lxml.etree._Element]:
-	"""Check editable geometry, exported identity and final ink for direct and fitted CDML."""
+		) -> tuple[lxml.etree._Element, lxml.etree._Element, str]:
+	"""Return the checked direct and fitted drawings and their source InChI."""
 	with tempfile.TemporaryDirectory(prefix=f"ferrum-{case.name}-", dir="/private/tmp") as temporary:
 		directory = pathlib.Path(temporary)
-		source = directory / f"{case.name}.smi"
-		source.write_text(case.smiles + "\n", encoding="utf-8")
-		expected = run(ferrum, "convert", str(source), "--to", "inchi_standard", "-o", "-").strip()
+		suffix = ".inchi" if case.source.startswith("InChI=") else ".smi"
+		source = directory / f"{case.name}{suffix}"
+		source.write_text(case.source, encoding="utf-8")
+		expected = case.source
+		if suffix == ".smi":
+			expected = run(ferrum, "convert", str(source), "--to", "inchi_standard", "-o", "-").strip()
 		if not expected.startswith("InChI=1S/"):
 			raise ValueError(f"{case.name} did not yield a standard InChI")
 		direct = directory / f"{case.name}.cdml"
@@ -119,4 +122,4 @@ def checked_drawings(
 			_check_scene(ferrum, case, matched, expected, mapped=True)
 		routes = "direct, fitted and mapped" if matched is not None else "direct and fitted"
 		print(f"{case.name} passed {routes} CDML, SVG, SMILES and V2000")
-	return direct_root, fitted_root
+	return direct_root, fitted_root, expected

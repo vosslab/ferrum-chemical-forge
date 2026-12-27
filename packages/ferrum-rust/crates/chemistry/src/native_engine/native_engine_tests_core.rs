@@ -74,6 +74,7 @@ fn stereo_aromatic_graph() -> MolGraph {
                 BondDirection::None,
                 Some((2, 5)),
             ),
+            MolBond::new(4, 5, BondOrder::Single, false),
             MolBond::new(2, 6, BondOrder::Single, false),
             MolBond::new(2, 7, BondOrder::Single, false),
         ],
@@ -91,13 +92,6 @@ fn request_codec_has_a_stable_golden_layout() {
         0, 0, 1, 0, 0, 0, 4, 1, 0, 0,
     ];
     assert_eq!(bytes, expected);
-}
-
-#[test]
-fn depiction_request_has_no_kekulization_controls() {
-    let request = encode_depiction_request(&graph()).expect("depiction request encodes");
-    assert_eq!(&request[8..12], &[0, 0, 0, 0]);
-    assert_eq!(&request[12..16], &[1, 0, 0, 0]);
 }
 
 #[test]

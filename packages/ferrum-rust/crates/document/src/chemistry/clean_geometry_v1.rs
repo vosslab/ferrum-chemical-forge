@@ -11,7 +11,9 @@ use ferrum_chemistry::ChemEngine;
 use ferrum_geometry::{GeometryError, MoleculePlacementV1, Point2, place_molecule_depiction_v1};
 use thiserror::Error;
 
-use super::molecule_coordinate_generation_v1::{MoleculeCoordinateBuildError, coordinate_graph};
+use super::molecule_coordinate_generation_v1::{
+    MoleculeCoordinateBuildError, regeneration_coordinate_graph,
+};
 
 /// Prepare one atomic selected-molecule clean-geometry update.
 pub fn build_clean_geometry_update_v1<E: ChemEngine>(
@@ -39,10 +41,13 @@ pub fn build_clean_geometry_update_v1<E: ChemEngine>(
                     object_id: molecule_id.as_str().to_owned(),
                 }
             })?;
+            let semantics = document.molecule_stereo_semantics_v1(molecule_id)?;
             let (graph, current_points, edges, _z_values) =
-                coordinate_graph(&molecule).map_err(|source| CleanGeometryBuildError::Target {
-                    object_id: molecule_id.as_str().to_owned(),
-                    source,
+                regeneration_coordinate_graph(&molecule, semantics.as_ref()).map_err(|source| {
+                    CleanGeometryBuildError::Target {
+                        object_id: molecule_id.as_str().to_owned(),
+                        source,
+                    }
                 })?;
             if edges.is_empty() {
                 return Err(CleanGeometryBuildError::UnbondedMolecule {
@@ -67,6 +72,12 @@ pub fn build_clean_geometry_update_v1<E: ChemEngine>(
                 actual: generated.points().len(),
             });
         }
+        let generated =
+            super::native_depiction_cleanup_v1::repair_generated_coordinates(&graph, generated)
+                .map_err(|source| CleanGeometryBuildError::Target {
+                    object_id: molecule_id.as_str().to_owned(),
+                    source: MoleculeCoordinateBuildError::Chemistry(source),
+                })?;
         let generated_points = generated
             .points()
             .iter()

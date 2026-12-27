@@ -120,16 +120,19 @@ fn decoded_native_records_lower_through_the_prepared_document_transaction() {
         .map(ferrum_chemistry::interchange_record_from_sdf_v1)
         .collect::<Vec<_>>();
 
-    let (cdml, record_count) = convert_interchange_records_to_cdml_v1(&engine, &records)
-        .expect("native records should become an admitted document");
+    let cdml = ferrum_document::encode_interchange_v1(
+        &engine,
+        ferrum_document::InterchangeFormatV1::Cdml,
+        &records,
+    )
+    .expect("native records should become an admitted document");
 
     ferrum_document::TypedDocument::parse(&cdml).expect("converted CDML must be typed-valid");
-    assert_eq!(record_count, 1);
     assert!(cdml.contains("<molecule"));
 }
 
 #[test]
-fn direct_native_conversion_scales_only_a_molecule_that_exceeds_the_page() {
+fn direct_native_conversion_keeps_native_bonds_and_grows_the_page_for_final_bounds() {
     let atoms = (0..20)
         .map(|_| {
             MolAtom::new(
@@ -151,21 +154,41 @@ fn direct_native_conversion_scales_only_a_molecule_that_exceeds_the_page() {
     let graph =
         MolGraph::new(atoms, bonds, Some(Coordinates::new(points))).expect("long graph is valid");
     let records = vec![InterchangeRecordV1::new(graph, None, Vec::new())];
-    let session = DocumentSession::create_empty_document_v1().expect("empty document");
-    let page = session
-        .observe(0)
-        .expect("initial observation")
-        .projection()
-        .paper_layout()
-        .page();
-    let anchor = Point2::new(
-        (page.scene_left() + page.scene_right()) / 2.0,
-        (page.scene_top() + page.scene_bottom()) / 2.0,
+    let cdml = ferrum_document::encode_interchange_v1(
+        &InjectedSdfEngine,
+        ferrum_document::InterchangeFormatV1::Cdml,
+        &records,
     )
-    .expect("finite page center");
-    let placement = direct_conversion_placement(&records, page, anchor)
-        .expect("long direct graph has a finite placement");
-    assert!(placement.bond_length() < IMPORT_BOND_LENGTH_PT_V1);
+    .expect("long direct graph converts at native scale");
+
+    let session = DocumentSession::load(&cdml).expect("converted document loads");
+    let observation = session.observe(0).expect("converted observation");
+    let page = observation.projection().paper_layout().page();
+    assert_eq!(
+        observation
+            .projection()
+            .paper_layout()
+            .paper_attributes()
+            .type_name(),
+        Some("custom")
+    );
+    let atoms = observation.projection().molecules()[0].atoms();
+    let first_bond = (atoms[1].position().x() - atoms[0].position().x())
+        .hypot(atoms[1].position().y() - atoms[0].position().y());
+    assert!((first_bond - 40.0).abs() < 1.0e-9);
+    // Rotate a long chain onto the tall axis before growing the page.
+    assert!(page.scene_bottom() > page.scene_right());
+    let first = atoms[0].position();
+    let last = atoms[19].position();
+    assert!((first.y() - last.y()).abs() > (first.x() - last.x()).abs());
+    for (a, b, span) in [
+        (first.x(), last.x(), page.scene_right()),
+        (first.y(), last.y(), page.scene_bottom()),
+    ] {
+        assert!(a.min(b) >= 80.0 - 1.0e-9);
+        assert!(a.max(b) <= span - 80.0 + 1.0e-9);
+        assert!((a + b - span).abs() < 1.0e-9);
+    }
 }
 
 fn temporary_path(name: &str) -> std::path::PathBuf {

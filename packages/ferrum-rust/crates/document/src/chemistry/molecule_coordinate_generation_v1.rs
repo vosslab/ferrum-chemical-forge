@@ -12,8 +12,7 @@ use ferrum_geometry::{GeometryError, MoleculePlacementV1, Point2, place_molecule
 use thiserror::Error;
 
 use super::document_molecule_graph_v1::{
-    DocumentMoleculeGraphError, document_molecule_graph_v1,
-    document_molecule_regeneration_stereo_graph_v1,
+    DocumentMoleculeGraphError, document_molecule_regeneration_stereo_graph_v1,
 };
 use super::stereo_placement::{StereoPlacementError, orientation, validate_alkenes};
 
@@ -129,7 +128,7 @@ fn prepare_coordinate_update(
 
 /// Resolve every configured alkene independently of optional drawing marks,
 /// then place the directed bonds and update retained slash carriers.
-pub(super) fn regenerated_stereo_depictions(
+pub(crate) fn regenerated_stereo_depictions(
     semantics: Option<&DocumentStereoSemanticReportV1>,
     depictions: Option<&DocumentStereoDepictionReportV1>,
     edges: &[(usize, usize)],
@@ -212,16 +211,7 @@ fn flip_mark(mark: DocumentDoubleBondCarrierMarkV1) -> DocumentDoubleBondCarrier
 
 pub(crate) type CoordinateGraphFacts = (MolGraph, Vec<Point2>, Vec<(usize, usize)>, Vec<f64>);
 
-pub(crate) fn coordinate_graph(
-    molecule: &Molecule,
-) -> Result<CoordinateGraphFacts, MoleculeCoordinateBuildError> {
-    let (graph, edges) = document_molecule_graph_v1(molecule)
-        .map_err(MoleculeCoordinateBuildError::from)?
-        .into_parts();
-    coordinate_graph_facts(molecule, graph, edges)
-}
-
-fn regeneration_coordinate_graph(
+pub(super) fn regeneration_coordinate_graph(
     molecule: &Molecule,
     semantics: Option<&crate::DocumentStereoSemanticReportV1>,
 ) -> Result<CoordinateGraphFacts, MoleculeCoordinateBuildError> {
@@ -229,6 +219,34 @@ fn regeneration_coordinate_graph(
         .map_err(MoleculeCoordinateBuildError::from)?
         .into_parts();
     coordinate_graph_facts(molecule, graph, edges)
+}
+
+/// Rebuild drawing-only stereo facts for final direct-atom positions.
+///
+/// This remains separate from coordinate generation so every operation that
+/// replaces generated XY, including a directly constructed clean-geometry
+/// update, validates the admitted semantic graph before it changes depiction.
+pub(crate) fn refresh_molecule_stereo_depictions(
+    document: &TypedDocument,
+    molecule_id: &DocumentObjectIdV1,
+    source: &[Point2],
+    placed: &[Point2],
+) -> Result<Option<DocumentStereoDepictionReportV1>, MoleculeCoordinateBuildError> {
+    let molecule = document.core_molecule(molecule_id)?.ok_or_else(|| {
+        MoleculeCoordinateBuildError::UnknownMolecule {
+            object_id: molecule_id.as_str().to_owned(),
+        }
+    })?;
+    let semantics = document.molecule_stereo_semantics_v1(molecule_id)?;
+    let depictions = document.molecule_stereo_depictions_v1(molecule_id)?;
+    let (_, _, edges, _) = regeneration_coordinate_graph(&molecule, semantics.as_ref())?;
+    regenerated_stereo_depictions(
+        semantics.as_ref(),
+        depictions.as_ref(),
+        &edges,
+        source,
+        placed,
+    )
 }
 
 fn coordinate_graph_facts(
@@ -260,8 +278,8 @@ fn retained_placement(
         points.iter().map(|point| point.y()).sum::<f64>() / count,
     )?;
     let retained_bond_length = if edges.is_empty() {
-        // The placement algorithm deliberately ignores scale for a bondless graph.
-        1.0
+        // Separate ions need the same room for labels as bonded atoms.
+        NATIVE_BOND_LENGTH
     } else {
         let total = edges.iter().try_fold(0.0, |sum, &(start, end)| {
             let first = points

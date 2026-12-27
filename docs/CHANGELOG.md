@@ -5,6 +5,40 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ## 2026-12-27
 
+### Fixes and Maintenance
+
+- Restored aligned rows and columns in the [Haworth pyranoses](HAWORTH_GALLERY.md).
+  Inward two-carbon arms use staggered OH and CH2OH bonds and 75% interior
+  labels. The ring oxygen stays full size. Refreshed all 84 plates and
+  regenerated the fatty acid and beta sheet illustrations.
+- Unified SMILES and InChI layout and sent the complete stereo graph to
+  RDKit for coordinate regeneration. The adapter recovers aromatic rings
+  from alternating bonds on a working copy and returns points in source
+  atom order. V2000 export keeps configured bonds distinct from unspecified
+  bonds. The native ABI is now 7.
+- Unified direct CDML placement, kept bonds at drawing scale and sized the
+  page around the finished molecule. Regeneration fits the existing page.
+  Bond rotations separate crossed branches, and crowded rings retain their
+  bends as atoms move apart.
+- Preserved radical electron counts, explicit zero hydrogens and automatic
+  marks through CDML and coordinate changes. Skeletal methane now has a
+  visible label. Unbonded ions use the requested drawing spacing.
+- Added reordered rifampicin and alpha-amanitin, including a standard InChI
+  round trip for alpha-amanitin, to the
+  [CLI checks](../tests/e2e/e2e_complex_depictions.py). Reusing the source
+  InChIs for traversal comparisons removed four duplicate conversions. The
+  [Rust adapter checks](FERRUM_E2E_TESTS.md#running-ferrum-e2es) now use
+  one staged library path.
+- Corrected the [stroke estimate](GLYPH_BOND_MEASUREMENT.md#regression-checks-for-default-drawings)
+  for short hatches and thin bonds. Underestimating their width inflated
+  the measured gaps in PIP2 and four methanol frames. The gap and
+  alignment limits are unchanged.
+- Kept charge signs close to the atom on angled nitro and phosphate bonds.
+  Placement and final ink checks share the same half-gap clearance for
+  decorations. The element stays centered on the bond axis.
+- Recorded the [December 27 recheck](active_plans/audits/ferrum_26_12_handoff.md#december-27-recheck)
+  of the lecture inputs, reordered structures and PubChem sample.
+
 ### Removals and Deprecations
 
 - Retired two redundant root scripts to clear the root script budget warning.

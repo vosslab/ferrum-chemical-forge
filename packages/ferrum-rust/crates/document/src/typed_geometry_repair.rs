@@ -10,8 +10,8 @@ use ferrum_geometry::Point2;
 use xot::{Node, Xot};
 
 use super::{
-    CDML_NAMESPACE, GeometryRepairKindV1, GeometryRepairV1, PersistentId, TypedDocument,
-    TypedDocumentError, element_name,
+    CDML_NAMESPACE, DocumentStereoDepictionReportV1, GeometryRepairKindV1, GeometryRepairV1,
+    PersistentId, TypedDocument, TypedDocumentError, element_name,
 };
 
 pub(super) struct MoleculeGraph {
@@ -29,6 +29,7 @@ struct PlannedReplacement {
 struct MoleculePlan {
     molecule_id: PersistentId,
     replacements: Vec<PlannedReplacement>,
+    stereo_depictions: Option<DocumentStereoDepictionReportV1>,
 }
 
 impl TypedDocument {
@@ -56,42 +57,55 @@ impl TypedDocument {
         }) {
             return Ok(candidate);
         }
-        let indexed = candidate.detached_indexed_mut();
-        for plan in plans {
-            let molecule =
-                direct_molecule(&indexed.xml.tree, indexed.xml.document, &plan.molecule_id)
-                    .ok_or_else(|| {
-                        TypedDocumentError::UnknownGeometryRepairMolecule(plan.molecule_id.clone())
-                    })?;
-            for replacement in plan.replacements {
-                let point = direct_atom_point(&indexed.xml.tree, molecule, &replacement.atom_id)?;
-                let current = point_coordinate(&indexed.xml.tree, point, &replacement.atom_id)?;
-                if current != replacement.expected {
-                    return Err(TypedDocumentError::GeometryRepairPrecondition(
-                        replacement.atom_id,
-                    ));
+        {
+            let indexed = candidate.detached_indexed_mut();
+            for plan in &plans {
+                let molecule =
+                    direct_molecule(&indexed.xml.tree, indexed.xml.document, &plan.molecule_id)
+                        .ok_or_else(|| {
+                            TypedDocumentError::UnknownGeometryRepairMolecule(
+                                plan.molecule_id.clone(),
+                            )
+                        })?;
+                for replacement in &plan.replacements {
+                    let point =
+                        direct_atom_point(&indexed.xml.tree, molecule, &replacement.atom_id)?;
+                    let current = point_coordinate(&indexed.xml.tree, point, &replacement.atom_id)?;
+                    if current != replacement.expected {
+                        return Err(TypedDocumentError::GeometryRepairPrecondition(
+                            replacement.atom_id.clone(),
+                        ));
+                    }
+                    set_coordinate(
+                        &mut indexed.xml.tree,
+                        point,
+                        "x",
+                        current.x(),
+                        replacement.replacement.x(),
+                    );
+                    set_coordinate(
+                        &mut indexed.xml.tree,
+                        point,
+                        "y",
+                        -current.y(),
+                        -replacement.replacement.y(),
+                    );
                 }
-                set_coordinate(
+                super::typed_linear_form_metadata::remove_invalid_generated_linear_forms(
                     &mut indexed.xml.tree,
-                    point,
-                    "x",
-                    current.x(),
-                    replacement.replacement.x(),
-                );
-                set_coordinate(
-                    &mut indexed.xml.tree,
-                    point,
-                    "y",
-                    -current.y(),
-                    -replacement.replacement.y(),
-                );
+                    molecule,
+                )?;
             }
-            super::typed_linear_form_metadata::remove_invalid_generated_linear_forms(
-                &mut indexed.xml.tree,
-                molecule,
-            )?;
         }
-        Self::parse(&candidate.to_xml()?)
+        let mut repaired = Self::parse(&candidate.to_xml()?)?;
+        for plan in &plans {
+            if let Some(depictions) = &plan.stereo_depictions {
+                repaired = repaired
+                    .with_molecule_stereo_depictions(&plan.molecule_id, depictions)?
+                    .expect("validated direct molecule remains available for stereo depiction");
+            }
+        }
+        Ok(repaired)
     }
 
     /// Apply complete planned y-up coordinates only after every direct target and
@@ -203,7 +217,7 @@ fn plan_molecule(
             detail: error.to_string(),
         }
     })?;
-    let replacements = patch
+    let replacements: Vec<PlannedReplacement> = patch
         .replacements()
         .map(|(record_id, replacement)| {
             let atom_id = source
@@ -218,10 +232,74 @@ fn plan_molecule(
             }
         })
         .collect();
+    let source_points = source
+        .atom_source_order
+        .iter()
+        .map(|atom_id| {
+            let molecule = direct_molecule(
+                &document.indexed().xml.tree,
+                document.indexed().xml.document,
+                molecule_id,
+            )
+            .expect("molecule graph resolved one direct molecule");
+            let point = direct_atom_point(&document.indexed().xml.tree, molecule, atom_id)?;
+            point_coordinate(&document.indexed().xml.tree, point, atom_id)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut placed = source_points.clone();
+    for replacement in &replacements {
+        let index = source
+            .atom_source_order
+            .iter()
+            .position(|atom_id| atom_id == &replacement.atom_id)
+            .expect("repair replacement keeps its source atom identity");
+        placed[index] = replacement.replacement;
+    }
+    let edges = source_stereo_edges(document, molecule_id, &source.atom_source_order)?;
+    let reports = document.molecule_stereo_reports_for_source_id_v1(molecule_id.as_str())?;
+    let stereo_depictions = reports
+        .as_ref()
+        .map(|reports| {
+            super::chemistry::regenerated_stereo_depictions(
+                reports.semantics.as_ref(),
+                reports.depictions.as_ref(),
+                &edges,
+                &source_points,
+                &placed,
+            )
+            .map_err(|error| TypedDocumentError::GeometryRepairPlanning {
+                molecule_id: molecule_id.clone(),
+                detail: error.to_string(),
+            })
+        })
+        .transpose()?
+        .flatten();
     Ok(MoleculePlan {
         molecule_id: molecule_id.clone(),
         replacements,
+        stereo_depictions,
     })
+}
+
+fn source_stereo_edges(
+    document: &TypedDocument,
+    molecule_id: &PersistentId,
+    atom_source_order: &[PersistentId],
+) -> Result<Vec<(usize, usize)>, TypedDocumentError> {
+    let tree = &document.indexed().xml.tree;
+    let molecule = direct_molecule(tree, document.indexed().xml.document, molecule_id)
+        .expect("molecule graph resolved one direct molecule");
+    tree.children(molecule)
+        .filter(|node| is_core_element(tree, *node, "bond"))
+        .map(|bond| {
+            let endpoint = |field| {
+                persistent_attribute(tree, bond, field)
+                    .and_then(|atom_id| atom_source_order.iter().position(|id| id == &atom_id))
+                    .ok_or_else(|| TypedDocumentError::InvalidGeometryRepairBond(field.to_owned()))
+            };
+            Ok((endpoint("start")?, endpoint("end")?))
+        })
+        .collect()
 }
 
 pub(super) fn molecule_graph(

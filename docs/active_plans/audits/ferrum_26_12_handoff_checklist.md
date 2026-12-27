@@ -1,7 +1,7 @@
 # Ferrum 26.12 handoff checklist
 
-The [repaired build](ferrum_26_12_handoff.md#repaired-build) uses CLI payload
-`4829548c4890`. The [handoff](ferrum_26_12_handoff.md#biol-301-acceptance-recheck)
+The [December 27 recheck](ferrum_26_12_handoff.md#december-27-recheck) used
+CLI payload `416fbee48903`. The [handoff](ferrum_26_12_handoff.md#biol-301-acceptance-recheck)
 records the original failures. H01-H15 refer to its [execution ledger](ferrum_26_12_handoff.md#execution-ledger).
 
 ## Configuration and export
@@ -46,6 +46,10 @@ Indices below apply to these fixtures only.
   configuration at center 5 after `coords`.
 - [x] **H04, rifampicin.** In [the complex molecule fixture](../../../tests/e2e/e2e_complex_depictions.py),
   bonds 2, 25 and 49 each show opposite-side ligands in both drawings. Bond 4 stays Z.
+- [x] **H04, equivalent inputs.** A second traversal of both rifampicin
+  and alpha-amanitin keeps the same identity and draws clear chains before
+  and after coordinate regeneration. The same checks cover alpha-amanitin
+  imported from its standard InChI.
 - [x] **H04, terminal chains.** EPA retains five Z bonds and DHA retains six.
   Both layouts keep the full chain on the page without crossing bonds.
 - [x] **H04, glucose.** Regenerating direct and SDF coordinates keeps the labeled

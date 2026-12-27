@@ -292,8 +292,9 @@ pub trait ChemEngine {
 
     /// Generate an owned, atom-index-aligned 2D depiction.
     ///
-    /// The reference request explicitly selects RDKit canonical orientation and
-    /// never imports pre-existing graph coordinates into the depiction engine.
+    /// The native engine uses the complete molecular graph, including configured
+    /// stereochemistry and its ligand references. It generates a fresh, canonically
+    /// oriented layout independent of any existing coordinates.
     fn generate_2d_coordinates(&self, molecule: &MolGraph) -> Result<Coordinates, ChemistryError>;
 
     /// Enumerate bounded SMARTS matches against one caller-owned graph.

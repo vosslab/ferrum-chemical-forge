@@ -202,7 +202,6 @@ pub fn lower_direct_molecule_graph_with_validated_atom<E>(
     for (atom_index, atom) in facts.atoms().iter().enumerate() {
         for (fact, present) in [
             ("authored valence", atom.valence().is_some()),
-            ("authored multiplicity", atom.multiplicity().is_some()),
             ("authored free sites", atom.free_sites().is_some()),
         ] {
             if present {
@@ -225,6 +224,17 @@ pub fn lower_direct_molecule_graph_with_validated_atom<E>(
                 },
             )
         })?;
+        let radical_electrons = atom
+            .multiplicity()
+            .unwrap_or(1)
+            .checked_sub(1)
+            .and_then(|count| u8::try_from(count).ok())
+            .ok_or(MoleculeGraphLoweringWithAtomError::Lowering(
+                MoleculeGraphLoweringError::UnsupportedAtomFact {
+                    atom_index,
+                    fact: "authored multiplicity",
+                },
+            ))?;
         atoms.push(
             MolAtom::new(
                 atomic_number,
@@ -237,7 +247,8 @@ pub fn lower_direct_molecule_graph_with_validated_atom<E>(
                 MoleculeGraphLoweringWithAtomError::Lowering(MoleculeGraphLoweringError::Graph(
                     error,
                 ))
-            })?,
+            })?
+            .with_radical_electrons(radical_electrons),
         );
         on_validated_atom(atom_index).map_err(MoleculeGraphLoweringWithAtomError::AtomCallback)?;
         if facts.include_coordinates() {

@@ -57,6 +57,11 @@ impl BondInkClearance {
     pub const fn gap(self) -> PositiveFinite {
         self.gap
     }
+
+    // Reserve the same space around scripts during placement and final ink checks.
+    fn decoration_gap(self) -> Result<PositiveFinite, RenderError> {
+        PositiveFinite::new(self.gap.get() * 0.5)
+    }
 }
 
 /// Deliberate visibility supplied by the authoritative source projection.

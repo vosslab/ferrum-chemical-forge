@@ -22,11 +22,15 @@ fn placement_scales_centers_and_converts_y_up_to_y_down() {
 }
 
 #[test]
-fn bondless_molecule_is_centered_without_inventing_scale() {
+fn isolated_atoms_are_centered_and_ions_use_the_requested_spacing() {
     let placement = MoleculePlacementV1::new(40.0, point(8.0, 9.0)).expect("positive placement");
     let placed = place_molecule_depiction_v1(&[point(5.0, -4.0)], &[], placement)
         .expect("single atom placement");
     assert_eq!(placed, vec![point(8.0, 9.0)]);
+
+    let ions = place_molecule_depiction_v1(&[point(0.0, 0.0), point(1.0, 0.0)], &[], placement)
+        .expect("ion pair");
+    assert_eq!(ions, vec![point(-12.0, 9.0), point(28.0, 9.0)]);
 }
 
 #[test]

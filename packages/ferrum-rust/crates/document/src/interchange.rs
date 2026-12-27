@@ -4,16 +4,24 @@ use ferrum_chemistry::{
     ChemEngine, ChemistryError, InterchangeCodecErrorV1 as ChemistryInterchangeCodecErrorV1,
     decode_non_cdml_interchange_v1, encode_non_cdml_interchange_v1,
 };
+use ferrum_geometry::{MoleculePlacementV1, Point2};
 use thiserror::Error;
 
 use crate::{
-    CDML_NAMESPACE, CoreProjectionError, DocumentMoleculeGraphError,
-    INTERCHANGE_IMPORT_NAMESPACE_V1, TypedClass, TypedDocument, UnrecognizedNode,
+    CDML_NAMESPACE, CoreProjectionError, DocumentMoleculeGraphError, DocumentSession,
+    INTERCHANGE_IMPORT_NAMESPACE_V1, InterchangeRecordBatchInsertionV1, PaperDimensionsMmV1,
+    PaperPropertiesPatchV1, PaperPropertyChangeV1, SessionOperation, SessionOperationV1,
+    TypedClass, TypedDocument, UnrecognizedNode, build_interchange_record_batch_insertion_v1,
     document_molecule_coordinate_stereo_graph_v1, observe_interchange_record_metadata_v1,
 };
 
 pub use ferrum_chemistry::INTERCHANGE_MAX_TEXT_BYTES_V1;
 pub use ferrum_chemistry::{InterchangeFormatV1, InterchangePropertyV1, InterchangeRecordV1};
+
+const CDML_BOND_LENGTH_PT: f64 = 40.0;
+/// Room for ordinary labels and strokes beyond a generated atom-center envelope.
+const CDML_EDGE_MARGIN_PT: f64 = CDML_BOND_LENGTH_PT * 2.0;
+const SCENE_POINTS_PER_MILLIMETRE: f64 = 72.0 / 25.4;
 
 /// Decode bounded text into complete, owned chemistry records.
 pub fn decode_interchange_v1(
@@ -44,7 +52,7 @@ pub fn encode_interchange_v1(
     if records.is_empty() {
         return Err(InterchangeCodecErrorV1::NoMolecularRecords);
     }
-    let output = encode_cdml(records)?;
+    let output = encode_cdml(engine, records)?;
     if output.len() > INTERCHANGE_MAX_TEXT_BYTES_V1 {
         return Err(InterchangeCodecErrorV1::OutputTooLarge {
             format,
@@ -69,11 +77,12 @@ fn enforce_cdml_input_limit(text: &str) -> Result<(), InterchangeCodecErrorV1> {
 fn decode_cdml(text: &str) -> Result<Vec<InterchangeRecordV1>, InterchangeCodecErrorV1> {
     let document = TypedDocument::parse(text).map_err(InterchangeCodecErrorV1::TypedDocument)?;
     if has_unrepresentable_cdml_content(document.root())
-        || document
-            .root()
-            .typed_children()
-            .iter()
-            .any(|child| child.record().class() != TypedClass::Molecule)
+        || document.root().typed_children().iter().any(|child| {
+            !matches!(
+                child.record().class(),
+                TypedClass::Molecule | TypedClass::Paper
+            )
+        })
     {
         return Err(InterchangeCodecErrorV1::NonMolecularCdml);
     }
@@ -149,95 +158,116 @@ fn is_owned_interchange_child(parent: TypedClass, child: &UnrecognizedNode) -> b
     )
 }
 
-fn encode_cdml(records: &[InterchangeRecordV1]) -> Result<String, InterchangeCodecErrorV1> {
-    let mut output = String::from("<cdml xmlns=\"urn:ferrum:cdml\" version=\"1.0\">");
-    for (record_index, record) in records.iter().enumerate() {
-        if !record.properties().is_empty() {
-            return Err(
-                InterchangeCodecErrorV1::CdmlInterchangePropertiesUnsupported { record_index },
-            );
-        }
-        let graph = record.molecule();
-        let points = graph
-            .coordinates()
-            .ok_or(InterchangeCodecErrorV1::CdmlCoordinatesRequired { record_index })?
-            .points();
-        output.push_str("<molecule id=\"m");
-        output.push_str(&record_index.to_string());
-        output.push('\"');
-        if let Some(title) = record.title() {
-            push_attribute(&mut output, " name", title);
-        }
-        output.push('>');
-        for (atom_index, (atom, point)) in graph.atoms().iter().zip(points).enumerate() {
-            output.push_str("<atom id=\"a");
-            output.push_str(&record_index.to_string());
-            output.push('_');
-            output.push_str(&atom_index.to_string());
-            output.push_str("\" name=\"");
-            output.push_str(atom.atomic_number().symbol());
-            output.push('\"');
-            if let Some(value) = atom.formal_charge().filter(|value| *value != 0) {
-                push_attribute(&mut output, " charge", &value.to_string());
-            }
-            if let Some(value) = atom.isotope() {
-                push_attribute(&mut output, " isotope", &value.to_string());
-            }
-            if let Some(value) = atom.explicit_hydrogens().filter(|value| *value != 0) {
-                push_attribute(&mut output, " explicit_hydrogens", &value.to_string());
-            }
-            output.push_str("><point x=\"");
-            output.push_str(&point.x().to_string());
-            output.push_str("\" y=\"");
-            output.push_str(&(-point.y()).to_string());
-            output.push_str("\"/></atom>");
-        }
-        for (bond_index, bond) in graph.bonds().iter().enumerate() {
-            let order = match bond.order() {
-                ferrum_chemistry::BondOrder::Single => 1,
-                ferrum_chemistry::BondOrder::Double => 2,
-                ferrum_chemistry::BondOrder::Triple => 3,
-                _ => {
-                    return Err(InterchangeCodecErrorV1::CdmlUnsupportedBond {
-                        record_index,
-                        bond_index,
-                    });
-                }
-            };
-            output.push_str("<bond id=\"b");
-            output.push_str(&record_index.to_string());
-            output.push('_');
-            output.push_str(&bond_index.to_string());
-            output.push_str("\" start=\"a");
-            output.push_str(&record_index.to_string());
-            output.push('_');
-            output.push_str(&bond.start().to_string());
-            output.push_str("\" end=\"a");
-            output.push_str(&record_index.to_string());
-            output.push('_');
-            output.push_str(&bond.end().to_string());
-            output.push_str("\" type=\"n");
-            output.push_str(&order.to_string());
-            output.push_str("\"/>");
-        }
-        output.push_str("</molecule>");
+/// Lower chemistry-owned records through the prepared document graph so CDML
+/// retains metadata, radicals, stereochemistry, and document presentation facts.
+fn encode_cdml(
+    engine: &dyn ChemEngine,
+    records: &[InterchangeRecordV1],
+) -> Result<String, InterchangeCodecErrorV1> {
+    let mut session = DocumentSession::create_empty_document_v1()?;
+    let baseline = session.snapshot()?;
+    let page = session
+        .observe(baseline.revision())?
+        .projection()
+        .paper_layout()
+        .page();
+    let placement = MoleculePlacementV1::new(
+        CDML_BOND_LENGTH_PT,
+        Point2::new(0.0, 0.0).expect("the coordinate origin is finite"),
+    )?;
+    let batch = build_interchange_record_batch_insertion_v1(engine, records, placement)?;
+    let (left, right, top, bottom) = record_batch_bounds(&batch)?;
+    // Keep a long molecule on the long axis of the portrait page before
+    // enlarging it. Preserve the horizontal order of multi-record imports.
+    let quarter_turn = records.len() == 1
+        && right - left + 2.0 * CDML_EDGE_MARGIN_PT > page.scene_right()
+        && right - left > bottom - top;
+    let (left, right, top, bottom) = if quarter_turn {
+        (-bottom, -top, left, right)
+    } else {
+        (left, right, top, bottom)
+    };
+    let page_width = page
+        .scene_right()
+        .max(right - left + 2.0 * CDML_EDGE_MARGIN_PT);
+    let page_height = page
+        .scene_bottom()
+        .max(bottom - top + 2.0 * CDML_EDGE_MARGIN_PT);
+    let revision = if page_width > page.scene_right() || page_height > page.scene_bottom() {
+        let dimensions = PaperDimensionsMmV1::try_new(
+            page_width / SCENE_POINTS_PER_MILLIMETRE,
+            page_height / SCENE_POINTS_PER_MILLIMETRE,
+        )?;
+        session
+            .apply_document_operation_v1(
+                baseline.revision(),
+                SessionOperation::V1(SessionOperationV1::SetPaperProperties {
+                    patch: PaperPropertiesPatchV1::new(vec![
+                        PaperPropertyChangeV1::Type("custom".to_owned()),
+                        PaperPropertyChangeV1::Dimensions(dimensions),
+                    ])?,
+                }),
+            )?
+            .observation()
+            .snapshot()
+            .revision()
+    } else {
+        baseline.revision()
+    };
+    let batch = crate::chemistry::place_record_batch(
+        batch,
+        quarter_turn,
+        (page_width - left - right) / 2.0,
+        (page_height - top - bottom) / 2.0,
+    )?;
+    session.apply_document_operation_v1(
+        revision,
+        SessionOperation::V1(SessionOperationV1::InsertInterchangeRecordBatchV1(batch)),
+    )?;
+    let snapshot = session.snapshot()?;
+    let observation = session.observe_render_v2(snapshot.revision())?;
+    if observation.resolved().suppression().is_some()
+        || observation
+            .resolved()
+            .molecule_plans()
+            .iter()
+            .any(|plan| !plan.issues().is_empty() || !plan.member_issues().is_empty())
+    {
+        return Err(InterchangeCodecErrorV1::CdmlRenderRefused);
     }
-    output.push_str("</cdml>");
-    Ok(output)
+    Ok(snapshot.cdml().to_owned())
 }
 
-fn push_attribute(output: &mut String, name: &str, value: &str) {
-    output.push_str(name);
-    output.push_str("=\"");
-    for character in value.chars() {
-        match character {
-            '&' => output.push_str("&amp;"),
-            '<' => output.push_str("&lt;"),
-            '\"' => output.push_str("&quot;"),
-            _ => output.push(character),
-        }
+fn record_batch_bounds(
+    batch: &InterchangeRecordBatchInsertionV1,
+) -> Result<(f64, f64, f64, f64), InterchangeCodecErrorV1> {
+    let mut positions = batch
+        .records()
+        .iter()
+        .flat_map(|record| record.request().molecule().atoms())
+        .map(|atom| atom.position());
+    let first = positions
+        .next()
+        .ok_or(InterchangeCodecErrorV1::CdmlEmptyPreparedBatch)?;
+    let (minimum_x, maximum_x, minimum_y, maximum_y) = positions.fold(
+        (first.x(), first.x(), first.y(), first.y()),
+        |(minimum_x, maximum_x, minimum_y, maximum_y), position| {
+            (
+                minimum_x.min(position.x()),
+                maximum_x.max(position.x()),
+                minimum_y.min(position.y()),
+                maximum_y.max(position.y()),
+            )
+        },
+    );
+    if [minimum_x, maximum_x, minimum_y, maximum_y]
+        .into_iter()
+        .all(f64::is_finite)
+    {
+        Ok((minimum_x, maximum_x, minimum_y, maximum_y))
+    } else {
+        Err(InterchangeCodecErrorV1::CdmlUnrepresentableGeometry)
     }
-    output.push('\"');
 }
 
 /// A refused source, unsupported target projection, or chemistry codec failure.
@@ -281,7 +311,7 @@ pub enum InterchangeCodecErrorV1 {
     #[error("interchange source is available only for opening a new document")]
     DocumentImportOnly,
     #[error(
-        "CDML interchange accepts only direct molecular roots with no opaque or presentation content"
+        "CDML interchange accepts direct molecules with optional paper settings and no opaque content"
     )]
     /// CDML contains a direct root outside the admitted molecule-only subset.
     NonMolecularCdml,
@@ -307,6 +337,15 @@ pub enum InterchangeCodecErrorV1 {
         /// Zero-based index of the record with unrepresentable properties.
         record_index: usize,
     },
+    /// The prepared document batch unexpectedly had no atom positions.
+    #[error("prepared CDML batch has no atom positions")]
+    CdmlEmptyPreparedBatch,
+    /// Prepared document coordinates or page bounds cannot be represented.
+    #[error("prepared CDML document geometry is not representable")]
+    CdmlUnrepresentableGeometry,
+    /// The prepared document cannot produce a clean render plan.
+    #[error("prepared CDML document cannot produce a clean render plan")]
+    CdmlRenderRefused,
     /// The graph could not be written as the supported CML format.
     #[error(transparent)]
     CmlEncoding(#[from] ferrum_chemistry::CmlEncoderErrorV1),
@@ -328,6 +367,24 @@ pub enum InterchangeCodecErrorV1 {
     /// A projected molecule could not be lowered into a complete interchange graph.
     #[error(transparent)]
     DocumentGraph(#[from] DocumentMoleculeGraphError),
+    /// Prepared document construction or mutation failed.
+    #[error(transparent)]
+    DocumentSession(#[from] crate::DocumentSessionError),
+    /// Prepared interchange record construction failed.
+    #[error(transparent)]
+    RecordBuild(#[from] crate::InterchangeRecordBuildErrorV1),
+    /// Document paper dimensions could not represent the prepared batch.
+    #[error(transparent)]
+    PaperDimensions(#[from] crate::PaperDimensionsMmV1Error),
+    /// Prepared paper properties were invalid.
+    #[error(transparent)]
+    PaperProperties(#[from] crate::PaperPropertiesPatchV1Error),
+    /// Prepared document render observation failed.
+    #[error(transparent)]
+    RenderObservation(#[from] crate::DocumentRenderObservationErrorV1),
+    /// Prepared placement geometry was invalid.
+    #[error(transparent)]
+    Geometry(#[from] ferrum_geometry::GeometryError),
 }
 
 impl From<ChemistryInterchangeCodecErrorV1> for InterchangeCodecErrorV1 {
@@ -438,7 +495,7 @@ mod tests {
     }
 
     #[test]
-    fn cdml_refuses_ordered_sdf_metadata_instead_of_discarding_it() {
+    fn cdml_retains_ordered_sdf_metadata_in_the_prepared_document() {
         let properties = vec![
             InterchangePropertyV1::new("SOURCE", "first").expect("property"),
             InterchangePropertyV1::new("SOURCE", "second").expect("property"),
@@ -449,13 +506,12 @@ mod tests {
             properties,
         )];
 
-        let error =
+        let cdml =
             encode_interchange_v1(&UnavailableChemEngine, InterchangeFormatV1::Cdml, &records)
-                .expect_err("ordered SDF metadata has no CDML interchange representation");
-        assert!(matches!(
-            error,
-            InterchangeCodecErrorV1::CdmlInterchangePropertiesUnsupported { record_index: 0 }
-        ));
+                .expect("ordered SDF metadata must survive CDML conversion");
+        assert!(cdml.contains("<ferrum-interchange:interchange-record"));
+        assert!(cdml.contains("name=\"534f55524345\" value=\"6669727374\""));
+        assert!(cdml.contains("name=\"534f55524345\" value=\"7365636f6e64\""));
     }
 
     #[test]

@@ -7,13 +7,13 @@ use std::collections::BTreeMap;
 use super::atom::{BuiltAtomBatch, build_atom_batch};
 use super::final_ink_collision::{EndpointLabelInkExclusions, LabelInkEnvelope};
 use super::{
-    AtomBondRenderRequest, AtomRenderTarget, BondRenderTarget, EndpointClipGeometry,
-    PreparedMolecule, RenderEndpointGeometry, anneal, render_point_to_geometry,
-    visible_atom_attachment_corridors,
+    AtomBondRenderRequest, AtomRenderTarget, BondInkClearance, BondRenderTarget,
+    EndpointClipGeometry, PreparedMolecule, RenderEndpointGeometry, anneal,
+    render_point_to_geometry, visible_atom_attachment_corridors,
 };
 use crate::glyph_metrics::{GlyphBounds, GlyphMetrics, HydrogenLabelSide as Side};
 use crate::{
-    PositiveFinite, RenderBatchContentV4, RenderBatchV4, RenderError, RenderIssueKind,
+    RenderBatchContentV4, RenderBatchV4, RenderError, RenderIssueKind,
     VerifiedMoleculeLabelGlyphMetrics,
 };
 
@@ -44,7 +44,7 @@ impl<'a> AtomChoices<'a> {
         metrics: &VerifiedMoleculeLabelGlyphMetrics,
     ) -> Result<Result<(Self, RenderEndpointGeometry), RenderIssueKind>, RenderError> {
         let corridors = visible_atom_attachment_corridors(atom, request)?;
-        let gap = request.normal_single_clip_policy.clearance().gap();
+        let clearance = request.normal_single_clip_policy.clearance();
         let font = atom.font.as_ref().unwrap_or(&request.font);
         let movable = atom.label.explicit_hydrogens() > 0 && atom.hydrogen_side.is_none();
         let layout = match metrics.layout_atom_label(&atom.label, font) {
@@ -67,8 +67,15 @@ impl<'a> AtomChoices<'a> {
             } else {
                 atom.hydrogen_side
             };
-            let built = match build_atom_batch(atom, font, gap, &corridors, side, metrics, &layout)?
-            {
+            let built = match build_atom_batch(
+                atom,
+                font,
+                clearance.gap(),
+                &corridors,
+                side,
+                metrics,
+                &layout,
+            )? {
                 Ok(built) => built,
                 Err(issue) => {
                     failure = Some(issue);
@@ -117,7 +124,7 @@ impl<'a> AtomChoices<'a> {
                     cost += excess;
                 }
             }
-            *slot = Some(Label::new(atom, built, gap, font.size().get(), cost)?);
+            *slot = Some(Label::new(atom, built, clearance, font.size().get(), cost)?);
         }
         let Some(endpoint) = endpoint else {
             return Ok(Err(failure.expect("at least one layout was attempted")));
@@ -153,18 +160,19 @@ impl<'a> Label<'a> {
     fn new(
         atom: &'a AtomRenderTarget,
         built: BuiltAtomBatch,
-        gap: PositiveFinite,
+        clearance: BondInkClearance,
         em: f64,
         cost: f64,
     ) -> Result<Self, RenderError> {
         let endpoint = EndpointLabelInkExclusions::from_local_bounds(
             &built.non_core,
             atom.position,
-            PositiveFinite::new(gap.get() * 0.25)?,
+            clearance.decoration_gap()?,
         )
         .map_err(RenderError::InvalidRequest)?;
-        let envelope = LabelInkEnvelope::from_local_bounds(built.bounds, atom.position, gap)
-            .map_err(RenderError::InvalidRequest)?;
+        let envelope =
+            LabelInkEnvelope::from_local_bounds(built.bounds, atom.position, clearance.gap())
+                .map_err(RenderError::InvalidRequest)?;
         let mut runs = built.non_core;
         runs.push(built.attachment.core_element_ink_bounds());
 

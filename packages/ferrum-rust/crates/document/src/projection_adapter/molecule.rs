@@ -34,7 +34,7 @@ pub(super) fn molecule(
     for nested in record.typed_children() {
         match nested.record().class() {
             TypedClass::Atom => {
-                let atom = atom(nested, issues)?;
+                let atom = atom(nested, record, issues)?;
                 atoms.push(atom);
             }
             TypedClass::CompactGroup => {
@@ -135,6 +135,7 @@ fn endpoint_index(
 
 fn atom(
     child: &TypedChild,
+    molecule: &TypedRecord,
     issues: &mut Vec<ProjectionIssueV1>,
 ) -> Result<AtomProjectionV1, ProjectionError> {
     let record = child.record();
@@ -154,7 +155,7 @@ fn atom(
         .children_of(TypedClass::FormattedText)
         .next()
         .map(|text| RichTextV1::new(text.text_content()));
-    let marks = atom_marks(record, position, issues);
+    let marks = atom_marks(molecule, record, position, issues);
     Ok(AtomProjectionV1::new(
         crate::projection_identity_v1::projection_document_object_id_from_record_v1(record)?,
         crate::projection_local_object_key_from_record_v1(record)?,

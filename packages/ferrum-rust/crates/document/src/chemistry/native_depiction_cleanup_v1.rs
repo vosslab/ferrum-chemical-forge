@@ -18,11 +18,11 @@ const NONENDPOINT_BOND_CLEARANCE_RATIO: f64 = 0.55;
 const RELAXATION_ITERATIONS: usize = 96;
 const REPULSION_RATIO: f64 = 0.85;
 const MAXIMUM_STEP_RATIO: f64 = 0.12;
+const BOND_STIFFNESS: f64 = 0.14;
 
-/// A trial scans atom/bond and bond/bond pairs. Spend at most the pair work
-/// of one full-size V2000 drawing (three decimal digits per count), capped
-/// at the normal relaxation budget. Larger inputs keep their native conformer
-/// and still receive stereo and placement validation.
+/// Each hinge or chain trial scans pairs of atoms or bonds. Scale the number
+/// of trials by the cost of a pair scan on a full V2000 record. Larger inputs
+/// still receive stereo and placement validation.
 fn conformation_budget(atoms: usize, bonds: usize) -> usize {
     const V2000_COUNT_LIMIT: usize = 999;
     let size = atoms.max(bonds).max(1);
@@ -32,7 +32,7 @@ fn conformation_budget(atoms: usize, bonds: usize) -> usize {
 
 /// Keep authored positions when the drawing is legible and agrees with its graph.
 /// For crowded native input, prefer fresh coordinates only if they cannot discard
-/// stereo. The shared repair also handles crossed side chains and inverted E/Z ink.
+/// stereo. Final placement checks the ligand sides against the source graph.
 pub(crate) fn repair_crowded_native_depiction_v1<E: ChemEngine + ?Sized>(
     engine: &E,
     graph: MolGraph,
@@ -75,86 +75,18 @@ fn repair_coordinates(
         });
     }
     let pairs = bonded_pairs(graph);
-    let points = if requires_repair(generated.points(), graph, &pairs) {
-        relax_crowded_points(generated.points(), graph, &pairs)
-    } else {
-        generated
-    };
-    let points = repair_double_bond_stereo_coordinates(graph, points);
-    let points = uncross_through_rotatable_bridges(graph, points);
-    // Recheck clearance after a reflection or branch motion has brought
-    // previously distant parts of the molecule into contact.
-    if !requires_repair(points.points(), graph, &pairs) {
-        return Ok(points);
-    }
-    let relaxed = relax_crowded_points(points.points(), graph, &pairs);
-    let points = repair_double_bond_stereo_coordinates(graph, relaxed);
-    Ok(uncross_through_rotatable_bridges(graph, points))
-}
-
-/// Correct a native drawing whenever its ligand sides contradict a retained E/Z fact.
-///
-/// A coordinate generator owns visual arrangement, but configuration is a graph fact.
-/// When the double bond is a bridge, reflecting the complete far-side component keeps
-/// its internal geometry intact. Rings have no separable far side, so the annotated
-/// ligand alone is reflected as the smallest correction that restores the drawing.
-fn repair_double_bond_stereo_coordinates(
-    graph: &MolGraph,
-    coordinates: Coordinates,
-) -> Coordinates {
-    let mut points = coordinates.points().to_vec();
-    let mut neighbors = None;
-    for (bond_index, bond) in graph.bonds().iter().enumerate() {
-        let wants_same_side = match bond.stereo() {
-            BondStereo::Z | BondStereo::Cis => true,
-            BondStereo::E | BondStereo::Trans => false,
-            BondStereo::None | BondStereo::Any | BondStereo::Other => continue,
-        };
-        if bond.order() != ferrum_chemistry::BondOrder::Double {
-            continue;
+    // Untangle rigid branches before repulsion can push a ligand across its axis.
+    let mut coordinates = uncross_through_rotatable_bridges(graph, generated);
+    // A rigid motion can bring previously distant branches together. Give
+    // those new contacts one more pass under the same clearance constraints.
+    for _ in 0..2 {
+        if !requires_repair(coordinates.points(), graph, &pairs) {
+            break;
         }
-        let Some((start_ligand, end_ligand)) = bond.stereo_atoms() else {
-            continue;
-        };
-        let Some(same_side) =
-            ligand_sides_match(&points, bond.start(), bond.end(), start_ligand, end_ligand)
-        else {
-            continue;
-        };
-        if same_side == wants_same_side {
-            continue;
-        }
-        let reflected = smallest_reflected_component(
-            neighbors.get_or_insert_with(|| neighbor_index(graph)),
-            bond_index,
-            bond.start(),
-            bond.end(),
-            start_ligand,
-            end_ligand,
-        );
-        reflect_across_axis(&mut points, &reflected, bond.start(), bond.end());
+        let relaxed = relax_crowded_points(coordinates.points(), graph, &pairs);
+        coordinates = uncross_through_rotatable_bridges(graph, relaxed);
     }
-    Coordinates::new(points)
-}
-
-fn smallest_reflected_component(
-    neighbors: &[Vec<(usize, usize)>],
-    excluded_bond: usize,
-    start: usize,
-    end: usize,
-    start_ligand: usize,
-    end_ligand: usize,
-) -> Vec<usize> {
-    let start_side = component_without_bond(neighbors, excluded_bond, start_ligand);
-    let end_side = component_without_bond(neighbors, excluded_bond, end_ligand);
-    if start_side.contains(&end) || end_side.contains(&start) {
-        return vec![end_ligand];
-    }
-    if start_side.len() < end_side.len() {
-        start_side
-    } else {
-        end_side
-    }
+    Ok(coordinates)
 }
 
 /// Keep atom and bond indices together so each cut explores each edge at most twice.
@@ -193,6 +125,7 @@ fn component_without_bond(
         .collect()
 }
 
+#[cfg(test)]
 fn ligand_sides_match(
     points: &[Point2],
     start: usize,
@@ -213,6 +146,7 @@ fn ligand_sides_match(
     Some(start_side? == end_side?)
 }
 
+#[cfg(test)]
 fn axis_side(start: Point2, end: Point2, point: Point2) -> Option<bool> {
     let cross = (end.x() - start.x()) * (point.y() - start.y())
         - (end.y() - start.y()) * (point.x() - start.x());
@@ -269,6 +203,14 @@ fn has_severe_nonbonded_crowding(
     })
 }
 
+fn neighbor_center(points: &[Point2], adjacent: &[(usize, usize)]) -> (f64, f64) {
+    let (x, y) = adjacent.iter().fold((0.0, 0.0), |(x, y), &(i, _)| {
+        (x + points[i].x(), y + points[i].y())
+    });
+    let count = adjacent.len().max(1) as f64;
+    (x / count, y / count)
+}
+
 fn relax_crowded_points(
     points: &[Point2],
     graph: &MolGraph,
@@ -277,13 +219,14 @@ fn relax_crowded_points(
     let Some(mean_bond_length) = mean_bond_length(points, graph) else {
         return Coordinates::new(points.to_vec());
     };
+    let neighbors = neighbor_index(graph);
+    let coincident = mean_bond_length * f64::EPSILON.sqrt();
     let repulsion_range = mean_bond_length * REPULSION_RATIO;
     let maximum_step = mean_bond_length * MAXIMUM_STEP_RATIO;
+    // Clear of a collision, a ring can still have badly stretched bonds.
+    // Let the springs settle for the full relaxation pass.
     let mut relaxed = points.to_vec();
     for _ in 0..RELAXATION_ITERATIONS {
-        if !requires_repair(&relaxed, graph, bonded_pairs) {
-            break;
-        }
         let mut shifts = vec![(0.0, 0.0); relaxed.len()];
         for first_index in 0..relaxed.len() {
             for second_index in first_index + 1..relaxed.len() {
@@ -295,10 +238,18 @@ fn relax_crowded_points(
                 if separation >= repulsion_range {
                     continue;
                 }
-                let (unit_x, unit_y) = if separation > f64::EPSILON {
+                let (unit_x, unit_y) = if separation > coincident {
                     (dx / separation, dy / separation)
                 } else {
-                    deterministic_axis(first_index, second_index)
+                    // Coincident atoms in bridged rings have no reliable axis.
+                    // Pull each toward its own neighbors, independent of atom order.
+                    let (ax, ay) = neighbor_center(&relaxed, &neighbors[first_index]);
+                    let (bx, by) = neighbor_center(&relaxed, &neighbors[second_index]);
+                    let length = (ax - bx).hypot(ay - by);
+                    if length <= coincident {
+                        continue;
+                    }
+                    ((ax - bx) / length, (ay - by) / length)
                 };
                 let push = (repulsion_range - separation) * 0.18;
                 shifts[first_index].0 += unit_x * push;
@@ -315,7 +266,7 @@ fn relax_crowded_points(
             if separation <= f64::EPSILON {
                 continue;
             }
-            let correction = (separation - mean_bond_length) * 0.14;
+            let correction = (separation - mean_bond_length) * BOND_STIFFNESS;
             let unit_x = dx / separation;
             let unit_y = dy / separation;
             shifts[first_index].0 -= unit_x * correction;
@@ -330,21 +281,26 @@ fn relax_crowded_points(
                 if atom_index == first_index || atom_index == second_index {
                     continue;
                 }
-                let (closest, fraction) = closest_point_on_segment(
+                // An E/Z ligand usually projects beyond the end of its
+                // double bond. Repel it from the entire axis so it cannot
+                // slide across the extension while moving away from a clash.
+                let stereo_ligand = bond
+                    .stereo_atoms()
+                    .is_some_and(|(a, b)| a == atom_index || b == atom_index);
+                let (closest, fraction) = nearest_on_bond(
                     relaxed[atom_index],
                     relaxed[first_index],
                     relaxed[second_index],
+                    stereo_ligand,
                 );
                 let (dx, dy) = displacement(relaxed[atom_index], closest);
                 let separation = (dx * dx + dy * dy).sqrt();
-                if separation >= repulsion_range {
+                // Let the atom pair separate first when the closest bond
+                // endpoint coincides with this atom.
+                if separation >= repulsion_range || separation <= coincident {
                     continue;
                 }
-                let (unit_x, unit_y) = if separation > f64::EPSILON {
-                    (dx / separation, dy / separation)
-                } else {
-                    deterministic_axis(atom_index, first_index + second_index)
-                };
+                let (unit_x, unit_y) = (dx / separation, dy / separation);
                 let push = (repulsion_range - separation) * 0.12;
                 shifts[atom_index].0 += unit_x * push;
                 shifts[atom_index].1 += unit_y * push;
@@ -353,6 +309,17 @@ fn relax_crowded_points(
                 shifts[first_index].1 -= unit_y * push * first_share;
                 shifts[second_index].0 -= unit_x * push * fraction;
                 shifts[second_index].1 -= unit_y * push * fraction;
+            }
+        }
+        // Bond lengths alone let rings fold during repulsion. A two-bond
+        // vertex should follow its neighbors without losing its original bend.
+        for (i, adjacent) in neighbors.iter().enumerate() {
+            if adjacent.len() == 2 {
+                let (x, y) = neighbor_center(&relaxed, adjacent);
+                let (x0, y0) = neighbor_center(points, adjacent);
+                let (dx, dy) = displacement(relaxed[i], points[i]);
+                shifts[i].0 += (x - x0 - dx) * BOND_STIFFNESS / 2.0;
+                shifts[i].1 += (y - y0 - dy) * BOND_STIFFNESS / 2.0;
             }
         }
         for (index, point) in relaxed.iter_mut().enumerate() {
@@ -375,20 +342,34 @@ fn has_nonendpoint_bond_crowding(points: &[Point2], graph: &MolGraph) -> bool {
                 && atom_index != bond.end()
                 && distance(
                     *point,
-                    closest_point_on_segment(*point, points[bond.start()], points[bond.end()]).0,
+                    closest_point_on_segment(*point, points[bond.start()], points[bond.end()]),
                 ) < minimum
         })
     })
 }
 
-fn closest_point_on_segment(point: Point2, first: Point2, second: Point2) -> (Point2, f64) {
+fn closest_point_on_segment(point: Point2, first: Point2, second: Point2) -> Point2 {
+    nearest_on_bond(point, first, second, false).0
+}
+
+fn nearest_on_bond(
+    point: Point2,
+    first: Point2,
+    second: Point2,
+    extend_axis: bool,
+) -> (Point2, f64) {
     let (segment_x, segment_y) = displacement(second, first);
     let length_squared = segment_x * segment_x + segment_y * segment_y;
     if length_squared <= f64::EPSILON {
         return (first, 0.0);
     }
     let (point_x, point_y) = displacement(point, first);
-    let fraction = ((point_x * segment_x + point_y * segment_y) / length_squared).clamp(0.0, 1.0);
+    let fraction = (point_x * segment_x + point_y * segment_y) / length_squared;
+    let fraction = if extend_axis {
+        fraction
+    } else {
+        fraction.clamp(0.0, 1.0)
+    };
     (
         Point2::new(
             first.x() + segment_x * fraction,
@@ -437,14 +418,6 @@ fn distance(first: Point2, second: Point2) -> f64 {
 
 fn displacement(first: Point2, second: Point2) -> (f64, f64) {
     (first.x() - second.x(), first.y() - second.y())
-}
-
-fn deterministic_axis(first: usize, second: usize) -> (f64, f64) {
-    if (first + second).is_multiple_of(2) {
-        (1.0, 0.0)
-    } else {
-        (0.0, 1.0)
-    }
 }
 
 fn limited_shift(shift: (f64, f64), limit: f64) -> (f64, f64) {
@@ -522,57 +495,6 @@ mod tests {
         .expect("collision graph is valid")
     }
 
-    fn incorrectly_drawn_e_alkene() -> MolGraph {
-        MolGraph::new(
-            vec![carbon(0), carbon(0), carbon(0), carbon(0)],
-            vec![
-                MolBond::new(0, 1, BondOrder::Double, false).with_stereo_facts(
-                    BondStereo::E,
-                    BondDirection::None,
-                    Some((2, 3)),
-                ),
-                MolBond::new(0, 2, BondOrder::Single, false),
-                MolBond::new(1, 3, BondOrder::Single, false),
-            ],
-            Some(Coordinates::new(vec![
-                Point2::new(0.0, 0.0).expect("finite point"),
-                Point2::new(1.0, 0.0).expect("finite point"),
-                Point2::new(0.0, 1.0).expect("finite point"),
-                Point2::new(1.0, 1.0).expect("finite point"),
-            ])),
-        )
-        .expect("E alkene graph is valid")
-    }
-
-    #[test]
-    fn stereo_repair_reflects_the_smaller_acyclic_component() {
-        let graph = MolGraph::new(
-            vec![carbon(0), carbon(0), carbon(0), carbon(0), carbon(0)],
-            vec![
-                MolBond::new(0, 1, BondOrder::Double, false).with_stereo_facts(
-                    BondStereo::E,
-                    BondDirection::None,
-                    Some((2, 3)),
-                ),
-                MolBond::new(0, 2, BondOrder::Single, false),
-                MolBond::new(1, 3, BondOrder::Single, false),
-                MolBond::new(3, 4, BondOrder::Single, false),
-            ],
-            Some(Coordinates::new(vec![
-                Point2::new(0.0, 0.0).expect("finite point"),
-                Point2::new(1.0, 0.0).expect("finite point"),
-                Point2::new(0.0, 1.0).expect("finite point"),
-                Point2::new(1.0, 1.0).expect("finite point"),
-                Point2::new(2.0, 1.0).expect("finite point"),
-            ])),
-        )
-        .expect("acyclic stereo graph is valid");
-        assert_eq!(
-            smallest_reflected_component(&neighbor_index(&graph), 0, 0, 1, 2, 3),
-            vec![0, 2]
-        );
-    }
-
     #[test]
     fn repairs_a_nonendpoint_bond_collision_without_losing_stereo_facts() {
         let graph = collision_graph();
@@ -626,22 +548,6 @@ mod tests {
             depiction.presentation(),
             crate::DocumentBondPresentationV1::HashedWedge
         );
-    }
-
-    #[test]
-    fn corrects_native_e_alkene_ligands_on_the_same_side_of_the_axis() {
-        let graph = incorrectly_drawn_e_alkene();
-        let repaired =
-            repair_generated_coordinates(&graph, graph.coordinates().expect("coordinates").clone())
-                .expect("configured alkene coordinates repair");
-        let points = repaired.points();
-        assert_eq!(
-            ligand_sides_match(points, 0, 1, 2, 3),
-            Some(false),
-            "E ligands must occupy opposite sides of their double-bond axis"
-        );
-        assert_eq!(points[3].x(), 1.0);
-        assert_eq!(points[3].y(), -1.0);
     }
 
     #[test]

@@ -17,17 +17,18 @@ pub const HAWORTH_ARM: f64 = 2.0 * HAWORTH_BOND / 3.0;
 /// Return the approved Haworth silhouette in conventional oxygen-first order.
 ///
 /// The order is closure oxygen, C1, C2, C3, C4, then C5 for pyranose.
+/// Opposite side vertices share a row and the front and back corners share columns.
 /// Values are unit coordinates and callers provide the drawing scale.
 #[must_use]
 pub const fn ring_template(ring_form: RingForm) -> &'static [[f64; 2]] {
     match ring_form {
         RingForm::Pyranose => &[
-            [0.45, -0.75],
+            [0.55, -0.75],
             [1.25, 0.0],
-            [0.55, 0.70],
-            [-0.55, 0.70],
+            [0.55, 0.75],
+            [-0.55, 0.75],
             [-1.25, 0.0],
-            [-0.45, -0.75],
+            [-0.55, -0.75],
         ],
         RingForm::Furanose => &[
             [0.0, -0.65],

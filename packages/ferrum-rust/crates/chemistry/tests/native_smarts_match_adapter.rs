@@ -28,10 +28,10 @@ fn ethane() -> MolGraph {
 }
 
 #[test]
-#[ignore = "requires FERRUM_CHEM_SMARTS_MATCH_ADAPTER naming a sealed ABI-5 closure"]
+#[ignore = "requires FERRUM_CHEM_TEST_ADAPTER naming a sealed native adapter"]
 fn sealed_adapter_matches_bounds_and_rejects_invalid_smarts() {
-    let adapter = std::env::var("FERRUM_CHEM_SMARTS_MATCH_ADAPTER")
-        .expect("set FERRUM_CHEM_SMARTS_MATCH_ADAPTER to the sealed adapter path");
+    let adapter = std::env::var("FERRUM_CHEM_TEST_ADAPTER")
+        .expect("set FERRUM_CHEM_TEST_ADAPTER to the sealed adapter path");
     let engine = NativeChemEngine::load(Path::new(&adapter)).expect("load sealed adapter");
     let target = ethane();
 

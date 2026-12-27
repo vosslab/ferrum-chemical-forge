@@ -105,6 +105,16 @@ pub enum BondDirection {
     Other,
 }
 
+impl BondDirection {
+    fn allows_bond(self, order: BondOrder, aromatic: bool) -> bool {
+        match self {
+            Self::BeginWedge | Self::BeginDash => order == BondOrder::Single && !aromatic,
+            Self::EndUpRight | Self::EndDownRight => order == BondOrder::Single || aromatic,
+            Self::None | Self::Other => true,
+        }
+    }
+}
+
 impl TryFrom<u8> for BondOrder {
     type Error = MolGraphError;
 
@@ -215,6 +225,17 @@ impl MolAtom {
         self.radical_electrons
     }
 
+    /// Return this atom with an exact unpaired-electron count.
+    ///
+    /// The graph retains this source fact independently of its formal charge
+    /// and explicit-hydrogen count. Boundaries with a narrower radical model
+    /// decide which counts they can serialize.
+    #[must_use]
+    pub const fn with_radical_electrons(mut self, radical_electrons: u8) -> Self {
+        self.radical_electrons = radical_electrons;
+        self
+    }
+
     /// Report whether RDKit disabled implicit hydrogens for this atom.
     #[must_use]
     pub const fn no_implicit(&self) -> bool {
@@ -291,11 +312,11 @@ pub enum MolBondDirectionError {
         /// Rejected direction.
         direction: BondDirection,
     },
-    /// A modeled direction can only annotate a non-aromatic single bond.
+    /// A modeled direction cannot annotate this bond kind.
     #[error(
-        "bond direction {direction:?} requires a non-aromatic single bond, received {order:?} aromatic={aromatic}"
+        "bond direction {direction:?} requires a supported carrier, received {order:?} aromatic={aromatic}"
     )]
-    DirectionRequiresNonAromaticSingleBond {
+    InvalidCarrier {
         /// Requested direction.
         direction: BondDirection,
         /// Rejected bond order.
@@ -320,12 +341,13 @@ impl MolBond {
         }
     }
 
-    /// Create a public directional non-aromatic single bond.
+    /// Create a public directional bond.
     ///
     /// # Errors
     ///
-    /// Returns [`MolBondDirectionError`] for an absent or unsupported direction,
-    /// aromaticity, or an order other than single.
+    /// Returns [`MolBondDirectionError`] for an absent or unsupported direction
+    /// or an incompatible bond. Wedges and hashes require non-aromatic single
+    /// bonds. E/Z carriers can also be aromatic.
     pub fn directed(
         start: usize,
         end: usize,
@@ -343,14 +365,12 @@ impl MolBond {
             | BondDirection::EndUpRight
             | BondDirection::EndDownRight => {}
         }
-        if order != BondOrder::Single || aromatic {
-            return Err(
-                MolBondDirectionError::DirectionRequiresNonAromaticSingleBond {
-                    direction,
-                    order,
-                    aromatic,
-                },
-            );
+        if !direction.allows_bond(order, aromatic) {
+            return Err(MolBondDirectionError::InvalidCarrier {
+                direction,
+                order,
+                aromatic,
+            });
         }
         Ok(Self {
             start,
@@ -612,33 +632,29 @@ impl MolGraph {
             if bond.aromatic && matches!(bond.order, BondOrder::Triple | BondOrder::Quadruple) {
                 return Err(MolGraphError::InvalidAromaticBondOrder { order: bond.order });
             }
-            if matches!(
-                bond.direction,
-                BondDirection::BeginWedge
-                    | BondDirection::BeginDash
-                    | BondDirection::EndUpRight
-                    | BondDirection::EndDownRight
-            ) && (bond.order != BondOrder::Single || bond.aromatic)
-            {
-                return Err(MolGraphError::DirectedBondRequiresNonAromaticSingleBond {
+            if !bond.direction.allows_bond(bond.order, bond.aromatic) {
+                return Err(MolGraphError::InvalidDirectionCarrier {
                     bond_index,
                     direction: bond.direction,
                     order: bond.order,
                     aromatic: bond.aromatic,
                 });
             }
+        }
+
+        // Ligand bonds may follow the double bond in source order.
+        let adjacent = |a: usize, b: usize| seen_edges.contains(&(a.min(b), a.max(b)));
+        for bond in &bonds {
             if let Some((first, second)) = bond.stereo_atoms {
-                if first >= atoms.len()
-                    || second >= atoms.len()
-                    || first == second
-                    || first == bond.start
+                if first == second
                     || first == bond.end
                     || second == bond.start
-                    || second == bond.end
+                    || !adjacent(bond.start, first)
+                    || !adjacent(bond.end, second)
                 {
                     return Err(MolGraphError::InvalidStereoReferences);
                 }
-            } else if bond.stereo != BondStereo::None {
+            } else if !matches!(bond.stereo, BondStereo::None | BondStereo::Any) {
                 return Err(MolGraphError::MissingStereoReferences);
             }
         }
@@ -820,11 +836,11 @@ pub enum MolGraphError {
         /// Rejected Kekule order.
         order: BondOrder,
     },
-    /// A modeled direction can only annotate a non-aromatic single bond.
+    /// The direction is incompatible with the carrier bond.
     #[error(
-        "bond {bond_index} direction {direction:?} requires a non-aromatic single bond, received {order:?} aromatic={aromatic}"
+        "bond {bond_index} direction {direction:?} requires a supported carrier, received {order:?} aromatic={aromatic}"
     )]
-    DirectedBondRequiresNonAromaticSingleBond {
+    InvalidDirectionCarrier {
         /// Source-order bond position.
         bond_index: usize,
         /// Rejected native direction.
@@ -834,8 +850,8 @@ pub enum MolGraphError {
         /// Rejected aromaticity flag.
         aromatic: bool,
     },
-    /// A stereo-coded bond must name two distinct non-endpoint reference atoms.
-    #[error("bond stereo references are invalid")]
+    /// Stereo references must be distinct ligands of the respective bond endpoints.
+    #[error("stereo references must name distinct ligands bonded to their respective endpoints")]
     InvalidStereoReferences,
     /// Stereo values other than `None` need a pair of reference atoms.
     #[error("bond stereo requires source atom references")]

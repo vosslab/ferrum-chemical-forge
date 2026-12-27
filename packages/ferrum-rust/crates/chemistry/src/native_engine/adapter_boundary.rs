@@ -64,7 +64,7 @@ pub(super) enum AdapterError {
 /// A loaded adapter whose native result buffers are released by this crate.
 ///
 /// The adapter owns foreign allocations until this safe wrapper copies and
-/// releases them. It is intentionally neither `Send` nor `Sync`: ABI-6 makes
+/// releases them. It is intentionally neither `Send` nor `Sync`: the adapter makes
 /// no thread-safety promise, and the retained `Library` keeps every resolved
 /// function pointer valid through the last native call.
 pub(super) struct ChemistryAdapter {
@@ -116,7 +116,7 @@ impl ChemistryAdapter {
         let capabilities: CapabilitiesFn = load_symbol(&library, b"ferrum_chem_capabilities_v1\0")?;
         let buffer_free: BufferFreeFn =
             load_symbol(&library, b"ferrum_chem_owned_buffer_free_v1\0")?;
-        // SAFETY: the version probe matched ABI-6, this no-argument function
+        // SAFETY: the version probe matched the adapter ABI, this no-argument function
         // uses the C header's return type, and the library remains loaded.
         let capability_bits = unsafe { capabilities() };
         let unknown = capability_bits & !FERRUM_CHEM_ALL_KNOWN_CAPABILITIES;
@@ -133,7 +133,7 @@ impl ChemistryAdapter {
             &library,
             capability_bits,
             FERRUM_CHEM_CAPABILITY_GENERATE_2D,
-            b"ferrum_chem_generate_2d_v1\0",
+            b"ferrum_chem_generate_2d_v2\0",
         )?;
         let smiles_to_molecule = load_operation(
             &library,
@@ -255,7 +255,7 @@ impl ChemistryAdapter {
         unsafe { (self.abi_version)() }
     }
 
-    /// Returns the immutable ABI-6 operation bitset declared by this adapter.
+    /// Returns the immutable operation bitset declared by this adapter.
     #[must_use]
     #[cfg_attr(not(test), allow(dead_code))]
     pub(super) fn capabilities(&self) -> u64 {
@@ -396,7 +396,7 @@ impl ChemistryAdapter {
         self.call_required(self.molecule_composition, "molecule_composition", input)
     }
 
-    /// Runs the private ABI-6 SMARTS transport and returns copied response bytes.
+    /// Runs the private SMARTS transport and returns copied response bytes.
     pub(super) fn smarts_match(&self, input: &[u8]) -> Result<Vec<u8>, AdapterError> {
         self.call_required(self.smarts_match, "smarts_match", input)
     }
@@ -434,7 +434,7 @@ impl ChemistryAdapter {
             len: 0,
         };
 
-        // SAFETY: `operation` is the ABI-6 entry point from the retained library.
+        // SAFETY: `operation` is the entry point from the retained library.
         // The request slice supplies its readable bytes for this call. The
         // adapter borrows that memory only for the call, writes to an exclusive
         // `repr(C)` slot, and transfers any response to the matching free routine.
@@ -455,7 +455,7 @@ impl ChemistryAdapter {
             data: std::ptr::null_mut(),
             len: 0,
         };
-        // SAFETY: the retained adapter supplies this ABI-6 text entry point.
+        // SAFETY: the retained adapter supplies this text entry point.
         // As in `call`, the request borrow and exclusive `repr(C)` output slot
         // live through the call. The byte budget is passed by value and the
         // adapter validates it before running the text writer.
@@ -472,8 +472,8 @@ impl ChemistryAdapter {
 }
 
 fn load_symbol<T: Copy>(library: &Library, name: &'static [u8]) -> Result<T, AdapterError> {
-    // SAFETY: each `name` is a NUL-terminated required ABI-6 symbol. `T` is
-    // inferred only from a concrete ABI-6 function field, and copying the
+    // SAFETY: each `name` is a NUL-terminated required symbol. `T` is
+    // inferred only from a concrete function field, and copying the
     // pointer is safe while `ChemistryAdapter` retains `library`.
     Ok(unsafe { *library.get::<T>(name)? })
 }

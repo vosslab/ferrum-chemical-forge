@@ -34,6 +34,13 @@ const TETRAHEDRAL_SOURCE: &str = concat!(
     "end=\"1\" presentation=\"w1\"/></stereoDepictions></molecule></cdml>",
 );
 
+const RADICAL_SOURCE: &str = concat!(
+    "<cdml xmlns=\"urn:ferrum:cdml\" version=\"1.0\"><molecule id=\"root\">",
+    "<atom id=\"a0\" name=\"C\" multiplicity=\"2\" explicit_hydrogens=\"0\">",
+    "<point x=\"0\" y=\"0\"/><mark type=\"radical\" x=\"0\" y=\"12\" ",
+    "auto=\"0\" size=\"4\"/></atom></molecule></cdml>",
+);
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ExportCall {
     Molfile(MolblockVersion, u64),
@@ -183,6 +190,11 @@ fn tetrahedral_observation() -> SessionDocumentObservationV1 {
     session.observe(0).expect("stereo fixture projects")
 }
 
+fn radical_observation() -> SessionDocumentObservationV1 {
+    let session = DocumentSession::load(RADICAL_SOURCE).expect("radical fixture loads");
+    session.observe(0).expect("radical fixture projects")
+}
+
 fn request(
     observation: &SessionDocumentObservationV1,
     format: DocumentMoleculeExportFormat,
@@ -259,6 +271,23 @@ fn every_selected_export_format_uses_its_exact_native_writer_and_preserves_prove
         assert_eq!(receipt.text(), expected_text);
         assert_eq!(observation, before);
     }
+}
+
+#[test]
+fn selected_export_restores_cdml_radical_and_explicit_zero_hydrogens() {
+    let observation = radical_observation();
+    let engine = RecordingEngine::new();
+    let prepared = prepare_document_molecule_export(
+        &observation,
+        &request(&observation, DocumentMoleculeExportFormat::CanonicalSmiles),
+    )
+    .expect("radical observation prepares");
+
+    export_prepared_document_molecule(&engine, prepared).expect("writer receives radical graph");
+    let received = engine.received.borrow();
+    let atom = &received[0].atoms()[0];
+    assert_eq!(atom.radical_electrons(), 1);
+    assert_eq!(atom.explicit_hydrogens(), Some(0));
 }
 
 #[test]

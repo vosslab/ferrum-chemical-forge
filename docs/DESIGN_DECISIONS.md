@@ -54,9 +54,10 @@ isotope, explicit hydrogen/count, or charge before layout. The structural
 element's exact ink center is the atom origin. Each resolved bond style owns an
 `AtomLabelAttachmentCorridor` derived from its complete final terminal
 footprint: approach direction, occupied transverse interval, optical gap, and
-decoration clearance. The label solver chooses the minimum valid translation
-within conventional semantic registers, then final-operation admission checks
-the emitted painted geometry against every endpoint decoration.
+decoration clearance. The label solver tries conventional positions first.
+When those are crowded it tries the calculated displacements in order of
+increasing movement. Final admission checks the painted bond against every
+endpoint decoration.
 
 **Why.** Atom labels are structured chemical notation rather than one text box.
 The [IUPAC graphical-representation recommendations](https://iupac.qmul.ac.uk/drawing/drawing.html)
@@ -67,14 +68,18 @@ axis also omits the real width of parallel lanes, waves, wedges, caps, and miter
 joins. Rust already owns label meaning, verified font metrics, and final style
 lowering, so one constraint boundary can serve Qt, SVG, PDF, and PNG.
 
-**Consequence.** Isotope candidates remain in the upper-left sector;
-hydrogen/count candidates use left or right baseline registers; charge
-candidates use upper-right, above, below, or upper-left registers. Candidate
-translations are solved analytically from exact glyph ink and all incident
-bond corridors, then ordered by minimum movement. Core outline support owns
-axial endpoint clipping, while decoration ink constrains placement instead of
-detaching every parallel lane. Ordinary strokes reserve 0.10 em at the label,
-or 1.2 default stroke widths. An oblique single bond can approach a recessed
+**Consequence.** Isotope mass stays at the upper left. A hydrogen and its
+count move together along the baseline. Charges prefer upper right, above,
+upper left, then below. This keeps a charge beside its atom when an angled
+bond occupies the usual superscript position. The solver uses glyph ink
+and all incident bond widths to calculate displacements.
+
+The core outline sets the clipping distance along the bond. Ordinary
+strokes reserve 0.10 em at the label, or 1.2 default stroke widths.
+Placement and final admission reserve half that gap around endpoint
+decorations. A quarter gap crowded the minus against the bond on a phosphate.
+The full gap left no valid position for a decorated phosphorus next to a
+diagonal double bond. An oblique single bond can approach a recessed
 face more closely when the outline segment boxes prove that the full terminal
 has room. The correction cannot exceed the smaller projected half-extent
 of the core and leaves at least 1/16 em beyond the outline projection.
@@ -371,21 +376,20 @@ or disposal. Python must not reconstruct target kind or identity from IDs.
 
 ### Prepared graph lowering owns stereo
 
-**Decision.** Molecular-interchange input lowers into CDML through the prepared
-complete graph path. That one path issues atom tetrahedral semantics, directed
-wedge or hash depictions, double-bond configuration, and ordinary graph bonds.
+**Decision.** Use the same complete molecular graph for direct conversion,
+document insertion, coordinate generation and export. RDKit lays out a private
+copy in a reproducible order. Ferrum maps the points back to the original
+atom indices before placing the molecule or assigning its marks.
 
-**Why.** Separate conversion, SDF import, coordinate, and insertion paths had
-different access to stereochemical facts. A valid source could therefore lose
-configuration before rendering even though the native chemistry engine retained
-it. Graph preparation is the shared point that has both verified chemistry and
-the document's rendering requirements.
+**Why.** A reduced layout request made cis and trans inputs indistinguishable.
+Input atom order could also change which branch RDKit drew across a ring.
+The complete request carries the configured ligands, chirality and bond
+directions. Unassigned stereochemistry stays unassigned.
 
-**Consequence.** A route preserves each representable stereochemical fact from
-the native graph through CDML and rendering. Coordinate generation may remove
-directed bond instructions only from its private layout input. It retains the
-document's directed-bond presentation. An unrepresentable required fact is a
-typed refusal rather than an achiral output.
+**Consequence.** Ferrum checks the final ligand sides and recalculates
+wedge and hash marks after placement. A failed stereo check leaves the
+document unchanged. Direct conversion sizes a fresh page around the repaired
+points. Regeneration respects the page the author supplied.
 
 **Owner.** `ferrum-document` complete-graph preparation and `ferrum-api`
 interchange import and conversion operations.

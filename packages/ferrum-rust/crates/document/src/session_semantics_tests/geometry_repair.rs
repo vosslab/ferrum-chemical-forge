@@ -552,6 +552,46 @@ fn normalize_ring_preserves_centroid_side_length_and_substituent_geometry() {
 }
 
 #[test]
+fn normalize_ring_rejects_an_exocyclic_alkene_side_reversal_without_mutation() {
+    let source = concat!(
+        "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\">",
+        "<atom id=\"a\" name=\"C\"><point x=\"0\" y=\"0\"/></atom>",
+        "<atom id=\"b\" name=\"C\"><point x=\"60\" y=\"0\"/></atom>",
+        "<atom id=\"c\" name=\"C\"><point x=\"45\" y=\"30\"/></atom>",
+        "<atom id=\"d\" name=\"C\"><point x=\"0\" y=\"30\"/></atom>",
+        "<atom id=\"e\" name=\"C\"><point x=\"20\" y=\"100\"/></atom>",
+        "<atom id=\"f\" name=\"F\"><point x=\"0\" y=\"130\"/></atom>",
+        "<bond id=\"ab\" start=\"a\" end=\"b\" type=\"n1\"/>",
+        "<bond id=\"bc\" start=\"b\" end=\"c\" type=\"n1\"/>",
+        "<bond id=\"cd\" start=\"c\" end=\"d\" type=\"n1\"/>",
+        "<bond id=\"da\" start=\"d\" end=\"a\" type=\"n1\"/>",
+        "<bond id=\"ae\" start=\"a\" end=\"e\" type=\"n2\"/>",
+        "<bond id=\"ef\" start=\"e\" end=\"f\" type=\"n1\"/>",
+        "<stereoSemantics><doubleBond bondIndex=\"4\" startLigand=\"3\" endLigand=\"5\" configuration=\"Z\"/></stereoSemantics>",
+        "<stereoDepictions><doubleBondCarrierMark doubleBondIndex=\"4\" carrierBondIndex=\"3\" mark=\"up\"/></stereoDepictions>",
+        "</molecule></cdml>",
+    );
+    let mut session = DocumentSession::load(source).expect("fixture loads");
+    let before = session.snapshot().expect("snapshot");
+    let repair = GeometryRepairV1::new(
+        vec!["m".to_owned()],
+        GeometryRepairKindV1::NormalizeRings,
+        60.0,
+    )
+    .expect("ring repair request validates");
+    let error = session
+        .apply_document_operation_v1(0, operation(repair))
+        .expect_err("regularization reverses the configured alkene side");
+    assert!(matches!(
+        &error,
+        DocumentSessionError::Operation(SessionOperationError::Candidate(
+            TypedDocumentError::GeometryRepairPlanning { detail, .. }
+        )) if detail.contains("contradicts configured double-bond geometry")
+    ));
+    assert_eq!(session.snapshot().expect("snapshot"), before);
+}
+
+#[test]
 fn normalize_angles_uses_authored_order_and_preserves_non_coordinate_content() {
     let source = concat!(
         "<cdml xmlns=\"urn:ferrum:cdml\" xmlns:v=\"urn:vendor\"><molecule id=\"m\" retained=\"yes\">",

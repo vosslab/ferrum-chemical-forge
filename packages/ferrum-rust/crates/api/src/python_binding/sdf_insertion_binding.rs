@@ -92,9 +92,6 @@ fn map_build_error(
         InterchangeRecordBuildErrorV1::Position(error) => {
             super::binding::projection_error(py, error)
         }
-        InterchangeRecordBuildErrorV1::Insertion(error) => {
-            structured_insertion_error(py, MoleculeInsertionError::new_err, error)
-        }
         InterchangeRecordBuildErrorV1::Metadata(error) => {
             structured_insertion_error(py, MoleculeInsertionError::new_err, error)
         }

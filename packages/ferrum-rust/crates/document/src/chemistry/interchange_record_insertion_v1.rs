@@ -2,9 +2,8 @@
 
 use crate::{
     InterchangePropertyInsertionV1, InterchangeRecordBatchInsertionV1,
-    InterchangeRecordInsertionV1, InterchangeRecordInsertionV1Error, MoleculeInsertionAtomV1,
-    MoleculeInsertionV1, MoleculeInsertionV1Error, Point3V1, PreparedDocumentMoleculeV2,
-    ProjectionError,
+    InterchangeRecordInsertionV1, InterchangeRecordInsertionV1Error, MoleculeInsertionRequestV1,
+    MoleculeInsertionV1, PreparedDocumentMoleculeV2, ProjectionError,
 };
 use ferrum_chemistry::{ChemEngine, ChemistryError, InterchangeRecordV1};
 use ferrum_geometry::{GeometryError, MoleculePlacementV1, Point2};
@@ -69,6 +68,32 @@ pub fn build_interchange_record_batch_insertion_v1<E: ChemEngine + ?Sized>(
     InterchangeRecordBatchInsertionV1::new(records).map_err(Into::into)
 }
 
+/// Position the final repaired molecules together without preparing a second graph.
+pub(crate) fn place_record_batch(
+    batch: InterchangeRecordBatchInsertionV1,
+    quarter_turn: bool,
+    delta_x: f64,
+    delta_y: f64,
+) -> Result<InterchangeRecordBatchInsertionV1, InterchangeRecordBuildErrorV1> {
+    let records = batch
+        .records()
+        .iter()
+        .map(|record| {
+            let request = record.request();
+            let molecule = request.molecule().placed(quarter_turn, delta_x, delta_y)?;
+            let request = MoleculeInsertionRequestV1::with_stereo_reports(
+                molecule,
+                request.stereo_semantics().cloned(),
+                request.stereo_depictions().cloned(),
+            )
+            .map_err(|_| InterchangeRecordBuildErrorV1::InvalidPreparedSemantics)?;
+            InterchangeRecordInsertionV1::new(request, record.title(), record.properties().to_vec())
+                .map_err(Into::into)
+        })
+        .collect::<Result<Vec<_>, InterchangeRecordBuildErrorV1>>()?;
+    InterchangeRecordBatchInsertionV1::new(records).map_err(Into::into)
+}
+
 fn arrange_record_row(
     molecules: Vec<PreparedDocumentMoleculeV2>,
     placement: MoleculePlacementV1,
@@ -128,25 +153,9 @@ fn translate_prepared_molecule(
     delta_x: f64,
     delta_y: f64,
 ) -> Result<PreparedDocumentMoleculeV2, InterchangeRecordBuildErrorV1> {
-    let molecule_insertion = molecule.molecule_insertion();
-    let atoms = molecule_insertion
-        .atoms()
-        .iter()
-        .map(|atom| {
-            let position = atom.position();
-            let position =
-                Point3V1::new(position.x() + delta_x, position.y() + delta_y, position.z())?;
-            MoleculeInsertionAtomV1::new(
-                atom.element(),
-                position,
-                atom.formal_charge(),
-                atom.isotope(),
-                atom.explicit_hydrogens(),
-            )
-            .map_err(Into::into)
-        })
-        .collect::<Result<Vec<_>, InterchangeRecordBuildErrorV1>>()?;
-    let translated = MoleculeInsertionV1::new(atoms, molecule_insertion.bonds().to_vec())?;
+    let translated = molecule
+        .molecule_insertion()
+        .placed(false, delta_x, delta_y)?;
     PreparedDocumentMoleculeV2::with_stereo_reports(
         translated,
         molecule.stereo_semantics().cloned(),
@@ -170,9 +179,6 @@ pub enum InterchangeRecordBuildErrorV1 {
     /// A translated document point unexpectedly failed finite validation.
     #[error(transparent)]
     Position(#[from] ProjectionError),
-    /// Rebuilding translated insertion facts failed.
-    #[error(transparent)]
-    Insertion(#[from] MoleculeInsertionV1Error),
     /// Interchange title, property, or nonempty-batch validation failed.
     #[error(transparent)]
     Metadata(#[from] InterchangeRecordInsertionV1Error),
@@ -184,6 +190,7 @@ pub enum InterchangeRecordBuildErrorV1 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{MoleculeInsertionAtomV1, Point3V1};
 
     fn molecule(element: &str, xs: &[f64]) -> PreparedDocumentMoleculeV2 {
         let atoms = xs

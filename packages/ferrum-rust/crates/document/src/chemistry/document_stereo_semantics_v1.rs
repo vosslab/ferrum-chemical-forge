@@ -428,7 +428,7 @@ impl DocumentStereoSemanticReportV1 {
             });
             if center.element() != "S"
                 || center.formal_charge().is_some()
-                || center.explicit_hydrogens().is_some()
+                || center.explicit_hydrogens().unwrap_or(0) != 0
                 || atom_ligands != 3
                 || !has_sulfoxide_oxygen
             {
@@ -487,7 +487,7 @@ impl DocumentStereoSemanticReportV1 {
                 || (lone_pair_count == 1 && previous_atom.is_none())
                 || match center_hydrogens {
                     Some(1) => explicit_hydrogen_count != 1,
-                    None => explicit_hydrogen_count != 0,
+                    None | Some(0) => explicit_hydrogen_count != 0,
                     Some(_) => true,
                 }
             {

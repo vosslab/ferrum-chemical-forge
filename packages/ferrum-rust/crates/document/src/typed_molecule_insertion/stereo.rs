@@ -247,8 +247,8 @@ fn molecule_stereo_graph_facts(
         }
         let hydrogens = match attribute(tree, *atom, "explicit_hydrogens") {
             Some(value) => match value.parse::<u16>() {
-                Ok(value) if value > 0 => Some(value),
-                _ => return Err(TypedDocumentError::InvalidStereoSemantics),
+                Ok(value) => Some(value),
+                Err(_) => return Err(TypedDocumentError::InvalidStereoSemantics),
             },
             None => None,
         };

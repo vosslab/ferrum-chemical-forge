@@ -115,20 +115,25 @@ See [FILE_FORMATS.md](FILE_FORMATS.md) for the authoritative file contract.
 
 ## Stereochemical drawings
 
-Start from isomeric SMILES when the configuration matters. `convert` creates
-CDML with semantic stereochemistry and directed wedge or hash depictions.
-`coords` computes a new layout with the same configuration. The wedge and
-hash can switch when that layout reverses the order of the ligands on the
-page. Ferrum checks each configured double bond against its named ligands
-and fits the new layout to the page. When a long chain would be compressed,
-it can turn the drawing a quarter turn to keep more space for labels.
+Start from isomeric SMILES when the configuration matters. `convert` records
+the configured centers, named alkene ligands and wedge or hash marks in CDML.
+It centers the finished drawing at a mean bond length of 40 points. A long
+molecule can turn a quarter turn to fit the portrait page. Ferrum enlarges
+the page if needed to leave room for labels. For separate ions with no bonds,
+the closest pair sets the drawing scale.
+
+`coords` regenerates the molecule within the existing page. It checks the
+relative sides of the named ligands on every configured double bond. A wedge
+and a hash can switch when the new layout reverses the order of ligands on
+the page. The chemical configuration stays the same.
 
 Ferrum tries rigid moves around single bonds to separate crossing branches.
 On regeneration it also tries to unfold terminal chains with multiple cis
 bends. A move can lengthen the end-to-end span without stretching the bonds.
 The search spends fewer trials on larger graphs and skips these optional
-moves above 999 atoms or bonds. Stereo validation still applies. For a
-specific arrangement, supply [mapped coordinates](#matched-and-slide-scale-structures).
+moves above 999 atoms or bonds. Stereo validation still applies. A branch
+attached to a bridged ring can still cross a ring bond in the projection.
+For a specific arrangement, supply [mapped coordinates](#matched-and-slide-scale-structures).
 
 ```bash
 printf '%s\n' 'OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O' > beta_d_glucose.smi
@@ -145,11 +150,11 @@ refuses a conversion when it cannot represent required chemistry facts.
 
 Use `--skeletal` to suppress labels only for eligible neutral carbon atoms.
 Their vertices and all connected bonds, including stereobonds, remain visible.
-Eligibility requires a carbon with no formal charge, isotope, atom number,
-marks, or custom label text. `explicit_hydrogens` does not change that
-eligibility. A separate hydrogen atom remains an independently labeled atom
-with its own bond, which is useful when the hydrogen participates in a
-reaction or must be addressed by ID.
+Only a bonded carbon with no formal charge, isotope, atom number, marks or
+custom label text can become a bare vertex. A hydrogen count alone keeps
+that vertex skeletal. Isolated atoms keep their labels, including CH4, NH3
+and H2O for the ordinary neutral forms. Explicit hydrogen counts take
+precedence. A separate hydrogen atom keeps its own label, bond and ID.
 
 In skeletal mode, a neutral terminal oxygen or nitrogen with one single bond
 can show OH or NH2 without caller-side hydrogen counting. This includes
@@ -234,6 +239,11 @@ pyranose order. The closing carbon needs a hydroxyl. Extra carbons after
 closure form a configured side chain ending in CH2OH. The CLI accepts up
 to seven carbons and supports deoxy positions inside the ring. SVG output
 passes through the same Rust graph and CDML projection as `--cdml`.
+
+When a two-carbon arm points into a pyranose, the projection places OH and
+CH2OH at different heights and keeps opposite corners aligned. Interior
+labels use 75% of the normal size. The label solver can flip OH to HO while
+keeping the oxygen and its bond fixed.
 
 To compare both ring sizes of D-glycero-D-gluco-heptose, run
 

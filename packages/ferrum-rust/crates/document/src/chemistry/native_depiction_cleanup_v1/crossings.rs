@@ -13,8 +13,8 @@ pub(super) fn uncross_through_rotatable_bridges(
     graph: &MolGraph,
     mut current: Coordinates,
 ) -> Coordinates {
-    // Bound complete crossing and distance scans to the same effort as the
-    // relaxation pass. A dense drawing must not allocate all O(bonds^2) pairs.
+    // Spend the size-dependent budget on complete hinge searches. A partial
+    // turn at the first hinge can leave every other crossing untouched.
     let mut remaining = super::conformation_budget(graph.atoms().len(), graph.bonds().len());
     while remaining > 0 {
         let Some(next) = improve_crossing(graph, current.points(), &mut remaining) else {
@@ -38,15 +38,20 @@ fn improve_crossing(
         return None;
     }
     let neighbors = neighbor_index(graph);
-    let mut best = None;
-    let mut fewest = limit;
-    let mut clearance = 0.0;
-    for (bond_index, bond) in graph.bonds().iter().enumerate() {
+    // Sweep the drawing from right to left so equivalent atom orders try
+    // the same hinges first. The sum orders bond midpoints.
+    let mut hinges: Vec<_> = graph
+        .bonds()
+        .iter()
+        .enumerate()
+        .filter(|(_, bond)| bond.order() == BondOrder::Single)
+        .collect();
+    let midpoint_x =
+        |bond: &ferrum_chemistry::MolBond| points[bond.start()].x() + points[bond.end()].x();
+    hinges.sort_by(|(_, a), (_, b)| midpoint_x(b).total_cmp(&midpoint_x(a)));
+    for (bond_index, bond) in hinges {
         if *remaining == 0 {
             break;
-        }
-        if bond.order() != BondOrder::Single {
-            continue;
         }
         let far = component_without_bond(&neighbors, bond_index, bond.end());
         if far.contains(&bond.start()) {
@@ -68,6 +73,10 @@ fn improve_crossing(
         {
             continue;
         }
+        *remaining -= 1;
+        let mut best = None;
+        let mut fewest = limit;
+        let mut clearance = 0.0;
         let mut consider = |candidate: Coordinates| {
             let count = crossing_pairs(candidate.points(), graph)
                 .take(limit)
@@ -85,7 +94,6 @@ fn improve_crossing(
         if moving.len() > 1 {
             let mut reflected = points.to_vec();
             reflect_across_axis(&mut reflected, &moving, bond.start(), bond.end());
-            *remaining -= 1;
             consider(Coordinates::new(reflected));
         }
         for pivot in [free_end, fixed_end] {
@@ -100,10 +108,6 @@ fn improve_crossing(
             }
             // Subdivide a 60-degree zigzag turn to try nearby orientations.
             for step in 1..24 {
-                if *remaining == 0 {
-                    break;
-                }
-                *remaining -= 1;
                 consider(rotate_component(
                     points,
                     &moving,
@@ -112,8 +116,11 @@ fn improve_crossing(
                 ));
             }
         }
+        if best.is_some() {
+            return best;
+        }
     }
-    best
+    None
 }
 
 fn minimum_clearance(points: &[Point2], graph: &MolGraph) -> f64 {
@@ -123,8 +130,7 @@ fn minimum_clearance(points: &[Point2], graph: &MolGraph) -> f64 {
             if index == bond.start() || index == bond.end() {
                 continue;
             }
-            let nearest =
-                closest_point_on_segment(point, points[bond.start()], points[bond.end()]).0;
+            let nearest = closest_point_on_segment(point, points[bond.start()], points[bond.end()]);
             gap = gap.min(distance(point, nearest));
         }
     }

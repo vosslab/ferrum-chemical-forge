@@ -38,8 +38,8 @@ impl MoleculePlacementV1 {
 ///
 /// Chemistry engines use a conventional y-up Cartesian frame, while CDML and Qt
 /// scene coordinates are y-down. Every bonded pair contributes equally to the
-/// source mean bond length. A one-atom or otherwise bondless graph is translated
-/// without an invented scale.
+/// source mean bond length. For separate ions, the closest pair sets the
+/// spacing instead. A single atom only needs translation.
 pub fn place_molecule_depiction_v1(
     points: &[Point2],
     bonds: &[(usize, usize)],
@@ -72,7 +72,20 @@ fn depiction_scale(
     target_length: f64,
 ) -> Result<f64, GeometryError> {
     if bonds.is_empty() {
-        return Ok(1.0);
+        if points.len() == 1 {
+            return Ok(1.0);
+        }
+        // Native fragment spacing is in chemistry units. Treating it as
+        // scene points would put adjacent ion labels on top of each other.
+        let closest = points
+            .iter()
+            .enumerate()
+            .flat_map(|(i, a)| points[..i].iter().map(move |b| a.distance_to(*b)))
+            .fold(f64::INFINITY, f64::min);
+        if closest == 0.0 {
+            return Err(GeometryError::ZeroLengthVector);
+        }
+        return Ok(target_length / closest);
     }
     let mut total = 0.0;
     for &(start, end) in bonds {

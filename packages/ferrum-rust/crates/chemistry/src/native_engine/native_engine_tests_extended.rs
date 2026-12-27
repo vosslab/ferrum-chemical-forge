@@ -42,7 +42,9 @@ impl HostileSmilesAdapter {
         fs::create_dir_all(&directory).expect("create hostile adapter directory");
         let source = directory.join("hostile_adapter.c");
         let library = directory.join(hostile_library_name());
-        fs::write(&source, HOSTILE_FCM1_ADAPTER).expect("write hostile adapter source");
+        let body =
+            HOSTILE_FCM1_ADAPTER.replace("FERRUM_ABI_VERSION", &crate::ADAPTER_ABI_VERSION.to_string());
+        fs::write(&source, body).expect("write hostile adapter source");
         let mut compiler = Command::new("cc");
         hostile_shared_library_flags(&mut compiler);
         let output = compiler
@@ -102,10 +104,10 @@ static void fcm1(uint32_t status, uint32_t detail, uint32_t smiles, uint32_t ato
   output[0]='F'; output[1]='C'; output[2]='M'; output[3]='1'; u32le(4,1); u32le(8,status);
   u32le(12,detail); u32le(16,smiles); u32le(20,atoms); u32le(24,bonds); u32le(28,0); *len=32;
 }
-uint32_t ferrum_chem_abi_version(void) { return 6; }
+uint32_t ferrum_chem_abi_version(void) { return FERRUM_ABI_VERSION; }
 uint64_t ferrum_chem_capabilities_v1(void) { return 7; }
 uint32_t ferrum_chem_kekulize_v1(const uint8_t *r,uint64_t n,owner *o) { (void)r;(void)n;o->data=0;o->len=0;return 0; }
-uint32_t ferrum_chem_generate_2d_v1(const uint8_t *r,uint64_t n,owner *o) { (void)r;(void)n;o->data=0;o->len=0;return 0; }
+uint32_t ferrum_chem_generate_2d_v2(const uint8_t *r,uint64_t n,owner *o) { (void)r;(void)n;o->data=0;o->len=0;return 0; }
 uint32_t ferrum_chem_smiles_to_molecule_v1(const uint8_t *r,uint64_t n,owner *o) {
   uint64_t len; uint8_t kind = n ? r[0] : 0; fcm1(0,0,0,0,0,&len);
   if (kind=='A') fcm1(99,0,0,0,0,&len);

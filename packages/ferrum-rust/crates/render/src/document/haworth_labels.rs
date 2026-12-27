@@ -3,11 +3,14 @@
 use super::condensed_hydroxymethyl::{CondensedHydroxymethylV1, atom_endpoints};
 use crate::glyph_metrics::HydrogenLabelSide;
 use ferrum_document_projection::{DocumentObjectIdV1 as Id, MoleculeProjectionV1};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+
+const CROWDED_LABEL_SCALE: f64 = 0.90;
+const INWARD_TWO_CARBON_LABEL_SCALE: f64 = 0.75;
 
 #[derive(Default)]
 pub(super) struct HaworthLabels {
-    pub(super) compact: HashSet<Id>,
+    pub(super) scales: HashMap<Id, f64>,
     pub(super) preferred: HashMap<Id, HydrogenLabelSide>,
 }
 
@@ -93,9 +96,37 @@ pub(super) fn haworth_labels(
             .collect();
         let mid_x = polygon.iter().map(|p| p[0]).sum::<f64>() / polygon.len() as f64;
         let mut groups = Vec::new();
+        let mut roots = Vec::new();
+        let mut two_carbon_arm = false;
+        // An inward CHOH-CH2OH arm has a bare junction at the ring.
+        // Its visible OH and CH2OH groups are one bond farther out.
         for &id in ring[1..].iter().flat_map(|root| &neighbors[root]) {
+            if ring.contains(&id) {
+                continue;
+            }
             let Some(atom) = atoms.get(id) else { continue };
-            if ring.contains(&id) || atom.label_font().is_some() {
+            let position = atom.position();
+            if atom.element() == Some("C")
+                && !pairs.contains_key(id)
+                && inside([position.x(), position.y()], &polygon)
+                && neighbors[id]
+                    .iter()
+                    .any(|carbon| pairs.contains_key(carbon))
+            {
+                two_carbon_arm = true;
+                roots.extend(
+                    neighbors[id]
+                        .iter()
+                        .copied()
+                        .filter(|id| !ring.contains(id)),
+                );
+            } else {
+                roots.push(id);
+            }
+        }
+        for id in roots {
+            let Some(atom) = atoms.get(id) else { continue };
+            if atom.label_font().is_some() {
                 continue;
             }
             let point = atom.position();
@@ -121,8 +152,15 @@ pub(super) fn haworth_labels(
                 }
             }
         }
-        if groups.len() >= 2 {
-            labels.compact.extend(groups.into_iter().flatten());
+        if two_carbon_arm || groups.len() >= 2 {
+            let scale = if two_carbon_arm {
+                INWARD_TWO_CARBON_LABEL_SCALE
+            } else {
+                CROWDED_LABEL_SCALE
+            };
+            labels
+                .scales
+                .extend(groups.into_iter().flatten().map(|id| (id, scale)));
         }
     }
     labels

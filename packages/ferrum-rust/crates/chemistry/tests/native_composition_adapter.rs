@@ -21,10 +21,10 @@ fn atom(
 }
 
 #[test]
-#[ignore = "requires FERRUM_CHEM_COMPOSITION_ADAPTER naming a sealed ABI-4 closure"]
+#[ignore = "requires FERRUM_CHEM_TEST_ADAPTER naming a sealed native adapter"]
 fn sealed_adapter_reports_implicit_isotope_and_charge_composition() {
-    let adapter = std::env::var("FERRUM_CHEM_COMPOSITION_ADAPTER")
-        .expect("set FERRUM_CHEM_COMPOSITION_ADAPTER to the sealed adapter path");
+    let adapter = std::env::var("FERRUM_CHEM_TEST_ADAPTER")
+        .expect("set FERRUM_CHEM_TEST_ADAPTER to the sealed adapter path");
     let engine = NativeChemEngine::load(Path::new(&adapter)).expect("load sealed adapter");
     let methane =
         MolGraph::new(vec![atom("C", None, None, None)], vec![], None).expect("methane graph");

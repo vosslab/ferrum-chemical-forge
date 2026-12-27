@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 /* The public header is the sole source of truth for the adapter ABI version. */
-#define FERRUM_CHEM_ADAPTER_ABI_VERSION 6U
+#define FERRUM_CHEM_ADAPTER_ABI_VERSION 7U
 
 #ifdef __cplusplus
 #define FERRUM_CHEM_NOEXCEPT noexcept
@@ -27,7 +27,7 @@ extern "C" {
 #define FERRUM_CHEM_RESULT_UNSUPPORTED_MOLECULE 5U
 #define FERRUM_CHEM_RESULT_INTERNAL_FAILURE 6U
 
-/* ABI-6 capability bits. Each adapter exports its supported subset. */
+/* Capability bits. Each adapter exports its supported subset. */
 #define FERRUM_CHEM_CAPABILITY_KEKULIZE 0x0000000000000001ULL
 #define FERRUM_CHEM_CAPABILITY_SMILES_MOLECULE 0x0000000000000002ULL
 #define FERRUM_CHEM_CAPABILITY_GENERATE_2D 0x0000000000000004ULL
@@ -43,7 +43,7 @@ extern "C" {
 #define FERRUM_CHEM_CAPABILITY_SMARTS_MATCH 0x0000000000001000ULL
 #define FERRUM_CHEM_CAPABILITY_SMILES_MOLECULE_RETAIN_HYDROGENS 0x0000000000002000ULL
 
-/* ABI-6 bounded SMARTS matching FCQ1/FQM1 constants. */
+/* Bounded SMARTS matching FCQ1/FQM1 constants. */
 #define FERRUM_CHEM_SMARTS_MATCH_WIRE_VERSION 1U
 #define FERRUM_CHEM_SMARTS_MATCH_REQUEST_HEADER_BYTES 24U
 #define FERRUM_CHEM_SMARTS_MATCH_RESPONSE_HEADER_BYTES 28U
@@ -90,7 +90,20 @@ extern "C" {
 #define FERRUM_CHEM_MOLECULE_BOND_BYTES 24U
 #define FERRUM_CHEM_COORDINATE_BYTES 16U
 
-/* Complete graph input and bounded text output shared by ABI-6 codecs.
+/*
+ * FCG1 carries a complete graph for layout, matching and export. All
+ * integer fields are little-endian. Coordinates are intentionally absent.
+ *
+ * FCG1 header (20 bytes): magic, wire_version, atom_count, bond_count, flags.
+ * flags must be FERRUM_CHEM_GRAPH_FLAGS_NONE. Atom records contain atomic
+ * number:u8, aromatic:u8, chirality:u8, reserved:u8, presence_flags:u32,
+ * formal_charge:i32, isotope:u16, explicit_hydrogens:u16,
+ * radical_electrons:u8, no_implicit:u8, reserved:u16, atom_map_number:u32.
+ * Presence flags use the FERRUM_CHEM_KEKULIZE_FACT_* bits. Bond records use
+ * the FCM1 24-byte bond vocabulary and stereo-reference sentinel.
+ *
+ * Stereo ligands must be bonded to the respective start and end atoms.
+ *
  * Every text writer requires a nonzero maximum_text_bytes no greater than
  * FERRUM_CHEM_MAX_RESPONSE_BYTES - FERRUM_CHEM_TEXT_RESPONSE_HEADER_BYTES.
  * The FCT1 envelope reserves its header from the adapter-wide response limit;
@@ -142,7 +155,7 @@ extern "C" {
 #define FERRUM_CHEM_SDF_MAX_RECORDS 100000U
 #define FERRUM_CHEM_SDF_MAX_PROPERTIES 1000000U
 
-/* Stable ABI-6 vocabulary; these are wire values, never RDKit enum casts. */
+/* Stable vocabulary; these are wire values, never RDKit enum casts. */
 #define FERRUM_CHEM_CHIRAL_UNSPECIFIED 0U
 #define FERRUM_CHEM_CHIRAL_TETRAHEDRAL_CW 1U
 #define FERRUM_CHEM_CHIRAL_TETRAHEDRAL_CCW 2U
@@ -222,11 +235,11 @@ typedef struct ferrum_chem_owned_buffer {
 
 uint32_t ferrum_chem_abi_version(void) FERRUM_CHEM_NOEXCEPT;
 
-/* Returns the explicitly compiled ABI-6 operation set. */
+/* Returns the explicitly compiled operation set. */
 uint64_t ferrum_chem_capabilities_v1(void) FERRUM_CHEM_NOEXCEPT;
 
 /*
- * ABI-6 FCQ1/FQM1 SMARTS matching. FCQ1 is exactly consumed: "FCQ1",
+ * FCQ1/FQM1 SMARTS matching. FCQ1 is exactly consumed: "FCQ1",
  * wire_version:u32, smarts_length:u32, fcg1_length:u32, max_matches:u32,
  * flags:u32 (zero), then non-empty UTF-8 SMARTS and one complete FCG1 graph.
  * FQM1 is "FQM1", wire_version:u32, result_status:u32, detail_length:u32,
@@ -244,25 +257,22 @@ uint32_t ferrum_chem_kekulize_v1(
 	FERRUM_CHEM_NOEXCEPT;
 
 /*
- * ABI-6 generates a deterministic 2D depiction from the strict graph request.
- *
- * Generate-2D v1 receives the same strict graph record vocabulary as
- * Kekulize v1. Its request always has option bits zero and max_backtracks one:
- * those fields are a graph-envelope parser sentinel, not Kekulize controls.
- * It calls RDKit's built-in depicter with canonOrient=true,
- * forceRDKit=true, clearConfs=true, no random samples, and no templates.
+ * Generate-2D v2 accepts one complete FCG1 graph. Atom chirality, bond
+ * configuration and the two ligand indices travel together. The input
+ * carries no old coordinates or layout options. RDKit generates canonical
+ * coordinates in input atom order with no random samples or templates.
  *
  * Response: "FCL1", wire_version:u32 (1), result_status:u32,
  * detail_length:u32, atom_count:u32, UTF-8 detail, then atom_count records of
  * x:f64,y:f64 little-endian. Success has an empty detail and preserves input
  * atom order. Failure has atom_count zero and no coordinate records.
  */
-uint32_t ferrum_chem_generate_2d_v1(
+uint32_t ferrum_chem_generate_2d_v2(
 	const uint8_t *request, uint64_t request_len, ferrum_chem_owned_buffer *response)
 	FERRUM_CHEM_NOEXCEPT;
 
 /*
- * ABI-6 complete SMILES molecule slice. Request is non-empty UTF-8 SMILES with
+ * Complete SMILES molecule slice. Request is non-empty UTF-8 SMILES with
  * no NUL bytes and at most FERRUM_CHEM_SMILES_MAX_BYTES. A zero call status
  * returns FCM1: a 32-byte little-endian header followed by UTF-8 detail,
  * canonical SMILES, atom records, bond records, and atom-aligned finite x/y
@@ -275,7 +285,7 @@ uint32_t ferrum_chem_smiles_to_molecule_v1(
 	FERRUM_CHEM_NOEXCEPT;
 
 /*
- * ABI-6 complete SMILES molecule slice that retains every explicitly written
+ * Complete SMILES molecule slice that retains every explicitly written
  * hydrogen atom. It has the same bounded FCM1 response as
  * ferrum_chem_smiles_to_molecule_v1, including atom-map numbers and aligned
  * coordinates. This operation exists for reaction animation, where an
@@ -286,16 +296,7 @@ uint32_t ferrum_chem_smiles_to_molecule_retain_hydrogens_v1(
 	FERRUM_CHEM_NOEXCEPT;
 
 /*
- * ABI-6 SMARTS export receives FCG1, Ferrum's complete graph envelope. All
- * integer fields are little-endian. Coordinates are intentionally absent.
- *
- * FCG1 header (20 bytes): magic, wire_version, atom_count, bond_count, flags.
- * flags must be FERRUM_CHEM_GRAPH_FLAGS_NONE. Atom records contain atomic
- * number:u8, aromatic:u8, chirality:u8, reserved:u8, presence_flags:u32,
- * formal_charge:i32, isotope:u16, explicit_hydrogens:u16,
- * radical_electrons:u8, no_implicit:u8, reserved:u16, atom_map_number:u32.
- * Presence flags use the FERRUM_CHEM_KEKULIZE_FACT_* bits. Bond records use
- * the FCM1 24-byte bond vocabulary and stereo-reference sentinel.
+ * SMARTS export receives one complete FCG1 graph.
  *
  * FCT1 response (24 bytes): magic, wire_version, result_status,
  * detail_length, text_length, flags, followed by UTF-8 detail and text. A
@@ -307,7 +308,7 @@ uint32_t ferrum_chem_molecule_to_smarts_v1(
 	FERRUM_CHEM_NOEXCEPT;
 
 /*
- * ABI-6 canonical-isomeric SMILES export receives one complete FCG1 graph.
+ * Canonical-isomeric SMILES export receives one complete FCG1 graph.
  * The adapter sanitizes its private molecule and invokes the pinned writer with
  * isomeric=true, Kekule=false, canonical=true, cleanStereo=true, ordinary
  * implicit bond/hydrogen spelling, random=false, rootedAtAtom=-1, dative bonds
@@ -320,7 +321,7 @@ uint32_t ferrum_chem_molecule_to_smiles_v1(
 	FERRUM_CHEM_NOEXCEPT;
 
 /*
- * ABI-6 molecule composition receives one complete FCG1 graph and sanitizes a
+ * Molecule composition receives one complete FCG1 graph and sanitizes a
  * private RDKit molecule. FCS1 has a 56-byte little-endian header: magic,
  * wire_version, result_status, detail_length, formula_length, entry_count,
  * flags, reserved, net_charge:i64, average_mass:f64, exact_mass:f64. It is
@@ -334,7 +335,7 @@ uint32_t ferrum_chem_molecule_composition_v1(
 	FERRUM_CHEM_NOEXCEPT;
 
 /*
- * ABI-6 molblock export receives FCB1, a coordinate-bearing complete graph.
+ * Molblock export receives FCB1, a coordinate-bearing complete graph.
  * Its 24-byte little-endian header contains magic, wire_version, format,
  * atom_count, bond_count, and zero flags. Atom and bond records use FCG1's
  * exact vocabulary, followed by one finite x:f64,y:f64 record per atom.
@@ -347,7 +348,7 @@ uint32_t ferrum_chem_molecule_to_molblock_v1(
 	FERRUM_CHEM_NOEXCEPT;
 
 /*
- * Optional ABI-6 titled molblock export receives FBT1. Its 16-byte header
+ * Optional titled molblock export receives FBT1. Its 16-byte header
  * contains magic, wire_version, embedded_FCB1_length, and UTF-8 title length,
  * followed by exactly those two byte sequences. The title may be empty but
  * must contain no NUL or line-break bytes. FCT1 returns the molblock with that
@@ -359,7 +360,7 @@ uint32_t ferrum_chem_molecule_to_molblock_with_title_v1(
 	FERRUM_CHEM_NOEXCEPT;
 
 /*
- * ABI-6 SDF export receives FSD1. Its 16-byte header contains magic,
+ * SDF export receives FSD1. Its 16-byte header contains magic,
  * wire_version, record_count, and zero flags. Each record has FCB1 length,
  * title length, property count (at most FERRUM_CHEM_SDF_MAX_PROPERTIES), and zero flags, followed by one complete FCB1
  * request, UTF-8 title bytes, then ordered property pairs. Each pair has
@@ -372,7 +373,7 @@ uint32_t ferrum_chem_records_to_sdf_v1(
 	FERRUM_CHEM_NOEXCEPT;
 
 /*
- * ABI-6 SDF import accepts bounded UTF-8 SDF text and returns FSI1. Its
+ * SDF import accepts bounded UTF-8 SDF text and returns FSI1. Its
  * 24-byte little-endian header contains magic, wire_version, result_status,
  * detail_length, record_count, and zero flags. Each successful record has a
  * 16-byte header containing an embedded FCM1 length, title length, property
@@ -386,7 +387,7 @@ uint32_t ferrum_chem_sdf_to_records_v1(
 	FERRUM_CHEM_NOEXCEPT;
 
 /*
- * ABI-6 molblock import accepts one bounded UTF-8 V2000 or V3000 molblock and
+ * Molblock import accepts one bounded UTF-8 V2000 or V3000 molblock and
  * returns the same complete FCM1 owned-molecule envelope used by SMILES.
  * Strict parsing and sanitization are enabled, authored hydrogen atoms remain
  * explicit, and text after the sole M  END terminator is rejected. A
@@ -398,7 +399,7 @@ uint32_t ferrum_chem_molblock_to_molecule_v1(
 	FERRUM_CHEM_NOEXCEPT;
 
 /*
- * ABI-6 InChI import accepts one bounded ASCII InChI=1S/ or InChI=1/ line,
+ * InChI import accepts one bounded ASCII InChI=1S/ or InChI=1/ line,
  * sanitizes it through RDKit's bundled InChI implementation, generates
  * deterministic two-dimensional coordinates, and returns FCM1. The adapter
  * rejects NUL, control bytes, line breaks, empty molecules, and oversized
@@ -409,7 +410,7 @@ uint32_t ferrum_chem_inchi_to_molecule_v1(
 	FERRUM_CHEM_NOEXCEPT;
 
 /*
- * ABI-6 InChI export accepts FCI1: magic, wire_version, closed output mode,
+ * InChI export accepts FCI1: magic, wire_version, closed output mode,
  * embedded FCG1 byte length, and zero flags, followed by exactly one complete
  * FCG1 graph. STANDARD requires an InChI=1S/ result. FIXED_HYDROGEN passes only
  * the fixed-hydrogen InChI option and requires the non-standard InChI=1/
@@ -422,7 +423,7 @@ uint32_t ferrum_chem_molecule_to_inchi_v1(
 	FERRUM_CHEM_NOEXCEPT;
 
 /*
- * ABI-6 InChIKey generation accepts the same validated bounded InChI line as
+ * InChIKey generation accepts the same validated bounded InChI line as
  * import. FCT1 returns the official 27-byte uppercase InChIKey layout. A key
  * derived from InChI=1S/ carries the standard marker; InChI=1/ carries the
  * non-standard marker. The adapter exposes no toolkit option string.

@@ -1,4 +1,4 @@
-//! Complete ABI-4 molecular graph request encoding for chemistry codecs.
+//! Coordinate-free molecular graphs shared by layout, matching and export.
 
 use super::*;
 use crate::adapter_contract::{
@@ -147,6 +147,6 @@ fn wire_u8(value: u32) -> u8 {
 
 fn unsupported<T>(fact: &str) -> Result<T, ChemistryError> {
     Err(ChemistryError::UnsupportedNativeRequest {
-        reason: format!("{fact} cannot be reconstructed exactly for codec export"),
+        reason: format!("{fact} cannot be represented in the native molecular graph"),
     })
 }

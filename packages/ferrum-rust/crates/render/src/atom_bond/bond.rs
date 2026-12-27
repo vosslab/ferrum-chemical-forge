@@ -243,13 +243,12 @@ impl BondRenderTarget {
         if !endpoint_is_first {
             (transverse_minimum, transverse_maximum) = (-transverse_maximum, -transverse_minimum);
         }
-        let separation = normal_single_policy.clearance().gap().get() * 0.25;
         AtomLabelAttachmentCorridor::new(
             direction,
             transverse_minimum,
             transverse_maximum,
             clearance.gap(),
-            PositiveFinite::new(separation)?,
+            normal_single_policy.clearance().decoration_gap()?,
         )
     }
 

@@ -35,10 +35,10 @@ $$$$
 "#;
 
 #[test]
-#[ignore = "requires FERRUM_CHEM_SDF_READ_ADAPTER naming a sealed native adapter"]
+#[ignore = "requires FERRUM_CHEM_TEST_ADAPTER naming a sealed native adapter"]
 fn sealed_adapter_retains_v2000_wedge_and_hash_directions() {
-    let adapter = std::env::var("FERRUM_CHEM_SDF_READ_ADAPTER")
-        .expect("set FERRUM_CHEM_SDF_READ_ADAPTER to the sealed adapter path");
+    let adapter = std::env::var("FERRUM_CHEM_TEST_ADAPTER")
+        .expect("set FERRUM_CHEM_TEST_ADAPTER to the sealed adapter path");
     let engine = NativeChemEngine::load(Path::new(&adapter)).expect("load sealed adapter");
 
     assert_imported_direction(&engine, FORWARD_WEDGE, BondDirection::BeginWedge);

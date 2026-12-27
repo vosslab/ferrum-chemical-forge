@@ -24,6 +24,7 @@ pub(crate) struct InsertionNames {
     pub(crate) id: xot::NameId,
     pub(crate) name: xot::NameId,
     pub(crate) charge: xot::NameId,
+    pub(crate) multiplicity: xot::NameId,
     pub(crate) isotope: xot::NameId,
     pub(crate) explicit_hydrogens: xot::NameId,
     pub(crate) x: xot::NameId,
@@ -50,6 +51,9 @@ pub(crate) struct InsertionNames {
     pub(crate) carrier_bond_index: xot::NameId,
     pub(crate) presentation: xot::NameId,
     pub(crate) mark: xot::NameId,
+    pub(crate) atom_mark: xot::NameId,
+    pub(crate) mark_type: xot::NameId,
+    pub(crate) auto: xot::NameId,
 }
 
 impl InsertionNames {
@@ -62,6 +66,7 @@ impl InsertionNames {
             id: tree.add_name("id"),
             name: tree.add_name("name"),
             charge: tree.add_name("charge"),
+            multiplicity: tree.add_name("multiplicity"),
             isotope: tree.add_name("isotope"),
             explicit_hydrogens: tree.add_name("explicit_hydrogens"),
             x: tree.add_name("x"),
@@ -88,6 +93,9 @@ impl InsertionNames {
             carrier_bond_index: tree.add_name("carrierBondIndex"),
             presentation: tree.add_name("presentation"),
             mark: tree.add_name("mark"),
+            atom_mark: element_name_id(tree, "mark", &namespace),
+            mark_type: tree.add_name("type"),
+            auto: tree.add_name("auto"),
         }
     }
 }
@@ -132,6 +140,14 @@ pub(crate) fn append_atom(
     tree.set_attribute(atom_node, names.id, atom_id.as_str());
     tree.set_attribute(atom_node, names.name, atom.element());
     set_optional_attribute(tree, atom_node, names.charge, atom.formal_charge());
+    let radical_electrons = atom.radical_electrons();
+    if radical_electrons != 0 {
+        tree.set_attribute(
+            atom_node,
+            names.multiplicity,
+            (u16::from(radical_electrons) + 1).to_string(),
+        );
+    }
     set_optional_attribute(tree, atom_node, names.isotope, atom.isotope());
     set_optional_attribute(
         tree,
@@ -148,6 +164,19 @@ pub(crate) fn append_atom(
     }
     tree.append(atom_node, point_node)
         .map_err(TypedDocumentError::Mutation)?;
+    // Automatic marks follow the atom when a fresh layout moves its bonds.
+    for pair in (0..radical_electrons).step_by(2) {
+        let mark = tree.new_element(names.atom_mark);
+        let kind = if pair + 1 < radical_electrons {
+            "biradical"
+        } else {
+            "radical"
+        };
+        tree.set_attribute(mark, names.mark_type, kind);
+        tree.set_attribute(mark, names.auto, "1");
+        tree.append(atom_node, mark)
+            .map_err(TypedDocumentError::Mutation)?;
+    }
     tree.append(molecule_node, atom_node)
         .map_err(TypedDocumentError::Mutation)?;
     Ok(atom_node)

@@ -53,7 +53,7 @@ def reject_reflected_carrier(document: lxml.etree._Element, scene: lxml.etree._E
 def check_popc(ferrum: pathlib.Path) -> None:
 	"""Check the two ordinary layouts first, then the slide-weight rendering of the fitted lipid."""
 	case = stereo_cli.Molecule("popc", POPC, 52, 51, {19}, {42: "Z"})
-	direct, fitted = stereo_cli.checked_drawings(ferrum, case)
+	direct, fitted, _ = stereo_cli.checked_drawings(ferrum, case)
 	for root in (direct, fitted):
 		alkene, = root.findall(".//{*}doubleBond")
 		carriers = root.findall(".//{*}doubleBondCarrierMark")

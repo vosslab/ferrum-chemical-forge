@@ -5,9 +5,9 @@ This handoff holds the reproduction steps, evidence and execution ledger.
 
 ## BIOL 301 acceptance recheck
 
-The [repaired build](#repaired-build) uses CLI payload `4829548c4890`. The
-earlier report used `71be019b4529`. Both print `26.12.0`. Use the
-[build fingerprints](#december-26-recheck) to identify the executable.
+The [December 27 recheck](#december-27-recheck) used CLI payload `416fbee48903`.
+The [first repair](#repaired-build) used `4829548c4890` and the original
+report used `71be019b4529`. All three print `26.12.0`.
 
 To recheck the local installation, run these from the Ferrum root. The
 commands verify the selected binary and use the same public workflows
@@ -16,7 +16,7 @@ as the aggregate test runner.
 ```bash
 source source_me.sh
 python3 packages/ferrum-rust/local_runtime_receipt.py validate --runtime-root build/runtime/python
-shasum -a 256 build/bin/ferrum.program
+shasum -a 256 build/bin/ferrum.program build/runtime/python/.dylibs/libferrum_chem.dylib
 python3 tests/e2e/e2e_lipid_strokes.py --ferrum build/bin/ferrum
 python3 tests/e2e/e2e_complex_depictions.py --ferrum build/bin/ferrum
 python3 tests/e2e/e2e_phosphoinositide.py --ferrum build/bin/ferrum
@@ -115,9 +115,93 @@ The baseline also found an incorrect beta-D-fructofuranose record and two
 swapped L-ketohexose names. Those data corrections are independent of layout
 or rendering work.
 
+## December 27 recheck
+
+Ferrum now gives RDKit the complete stereo graph for 2D layout. It orders a
+working copy, then returns positions in the caller's atom order. The
+[complex molecule checks](../../../tests/e2e/e2e_complex_depictions.py)
+include reordered rifampicin and alpha-amanitin. A standard InChI of
+alpha-amanitin exposed a separate layout call on import and different
+aromatic ranks on regeneration. The original drawings had ten and five
+crossings respectively. Both now draw without crossings.
+
+The CLI payload was `416fbee48903384c69b79e1ac0b900d83a1cdbddc4030995f7937a03cfecb054`.
+The final local ABI 7 adapter was `6e91c66cdf8738eb7b8867eb026c50b4e4cf3135797fe2856cc69be5d896ea9d`.
+Both values are SHA-256 digests.
+
+- All 24 lecture molecules passed direct conversion and coordinate regeneration.
+  Independent RDKit reads recovered the same isomeric graph from each of
+  the 96 SMILES and 96 V2000 exports across both CLI export routes. The
+  [drawing checks](../../../tests/e2e/stereo_geometry.py) rejected all 20
+  deliberately altered SVGs with their CDML unchanged.
+- The 48 drawings and three newly mapped PIP2, DAG and IP3 views passed all
+  550 labeled bond ends at eight samples per point. The median gap was 13.85%
+  of core height. The largest perpendicular error was 2.69%. The
+  [measurement guide](../../GLYPH_BOND_MEASUREMENT.md#regression-checks-for-default-drawings)
+  explains how Ferrum measures short hatch marks and thin bonds.
+- The [Haworth gallery](../../HAWORTH_GALLERY.md) passed all 336 drawings,
+  3,912 visible bonds and 2,488 labeled ends. The 20 additional graph and
+  catalog projections passed 391 visible bonds and 249 labeled ends.
+  The largest perpendicular error was 3.03% of core height overall and
+  1.85% in the four [L-glycero-L-allo](../../HAWORTH_GALLERY.md#d-glycero-d-allo-heptopyranose)
+  and [D-glycero-L-manno](../../HAWORTH_GALLERY.md#d-glycero-l-manno-heptopyranose)
+  pyranoses. Both anomers kept aligned corners. Interior capitals measured
+  25 or 26 pixels against the 34-pixel ring oxygen.
+- The Rust API produced 1,774 direct and regenerated drawings from up to
+  128 distinct SMILES for each of seven molecules. All 256 rifampicin drawings kept
+  the source configuration and had no crossings. Their bond lengths ranged
+  from 0.957 to 1.159 times the drawing median. All 256 alpha-amanitin
+  drawings were also free of crossings. All 27,534 labeled ends passed
+  without ink overlap. Eighteen morphine drawings had a bridge crossing.
+
+The broader Rust API trial combined 401 distinct catalog CIDs with 640 random
+[PubChem](https://pubchem.ncbi.nlm.nih.gov/) CIDs. Python's random seed
+2612 selected 160 from 1 through 100,000 and 480 from 100,001 through
+100,000,000. For each source, the trial also reversed atom order and used
+noncanonical SMILES, skipping duplicate strings. All 4,148 direct and
+regenerated drawings passed independent SMILES and V2000 readback, stereo
+geometry, page fit and skeletal SVG checks. At eight samples per point,
+all 46,896 labeled bond ends passed the gap and centering checks without
+ink overlap. The largest perpendicular error was 2.88% of core height.
+Another 118 drawings of small molecules, radicals and salts passed all
+172 labeled ends.
+
+The local CLI independently rendered 2,082 direct and regenerated drawings.
+All passed the label and viewport checks. The 1,041 distinct sources included
+399 Ferrum catalog entries, CIDs 180 and 5282847 from the biology catalog
+and the same 640 random inputs. These were one-time trials. The permanent
+tests run offline.
+
+In CID 44536 a plus could drift away from the nitrogen. In CID 11827789
+a phosphate minus sat close to a bond. Trying the usual superscript
+positions first kept each charge with its atom. The
+[angled bond test](../../../packages/ferrum-rust/crates/render/src/tests/atom_label_attachment_corridors.rs)
+covers both approaches to oxygen. All 476 drawings from 120 charged inputs
+and 1,440 rotations of 20 small charged structures rendered successfully.
+
+Crossings were counted separately. In 42 drawings of 11 CIDs the projection
+retained crossings at ring systems. CID 75104672 showed a crossing only
+with the reversed traversal. In CID 85154828 the butyl bond from a bridging
+nitrogen crosses the ring. Rotating the tail alone did not clear it. The
+other affected CIDs were 30551, 36016, 52511, 64365, 4900903, 6706960,
+7288944, 85236912 and 87771229.
+
+The [frame audit](../../../measure_stack/README.md) passed 1,075 samples
+across 13 reactions. Four moving methanol frames exposed a measurement
+error. A two-pixel bond was counted as 1.5 pixels, making a three-pixel
+gap appear too large. The corrected measurement passed the original
+limits, including the negative control with a one-pixel bond. All 1,512
+playback samples matched their display intervals across 1,038 decoded
+frames in 12 WebP animations.
+
+The rebuild passed 1,473 Rust tests and all ten opt-in tests, 10,408
+repository checks, 293 binding tests, 442 Qt tests and the CLI and Qt
+workflows. The measurement suite passed 64 tests, seven instrument
+controls and all 14 fixtures in both the Rust and Qt captures.
+
 ## Repaired build
 
-The installed 26.12.0 payload `4829548c4890` passed direct and regenerated
+The December 26 payload `4829548c4890` passed direct and regenerated
 drawings of 24 BIOL 301 molecules. The comparison covered every entry with
 a directional SMILES bond plus the configured complex molecules and cleavage
 participants. All ten Ferrum reference inputs matched the lecture SMILES.

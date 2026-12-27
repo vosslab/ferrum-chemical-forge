@@ -1,6 +1,7 @@
 #include "ferrum_chem_adapter.h"
 #include "ferrum_chem_complete_graph.h"
 #include "ferrum_chem_molblock_request.h"
+#include "ferrum_chem_molblock_stereo.h"
 #include "ferrum_chem_text_response.h"
 #include "ferrum_chem_text_output_limit.h"
 #include "ferrum_chem_utf8.h"
@@ -80,6 +81,8 @@ uint32_t write_molblock(RDKit::RWMol &molecule, uint32_t format,
 	RDKit::MolWriterParams parameters;
 	parameters.includeStereo = true;
 	parameters.kekulize = true;
+	molecule.updatePropertyCache(false);
+	ferrum_chem::mark_unassigned_potential_double_bonds_as_unknown(molecule);
 	ferrum_chem::record_native_text_writer_invocation(writer);
 	const std::string output = format == FERRUM_CHEM_MOLBLOCK_FORMAT_V2000 ?
 		RDKit::MolToV2KMolBlock(molecule, parameters) :

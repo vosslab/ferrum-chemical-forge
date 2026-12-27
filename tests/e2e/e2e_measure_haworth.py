@@ -591,13 +591,21 @@ def label_size_receipt(scene: contracts.SceneLayers, facts: dict) -> tuple[list[
 	for ring in sorted(ring_cycles(facts["atoms"], facts["bonds"]), key=sorted):
 		ring_oxygen, = (key for key in ring if atoms[key].attrib["name"] == "O")
 		polygon = cv2.convexHull(numpy.float32([points[key] for key in ring]))
-		roots = {
-			end for key in ring for end in neighbours[key] - ring
-			if end in condensed or (end in heights and len(neighbours[end]) == 1)
+		arms = set().union(*(neighbours[key] - ring for key in ring))
+		# Include the two visible terminal groups beyond a CHOH junction. The
+		# junction itself is a bare carbon and has no glyph to measure.
+		junctions = {
+			key for key in arms if atoms[key].attrib["name"] == "C"
+			and neighbours[key].intersection(condensed)
 		}
-		inside = {key for key in roots if cv2.pointPolygonTest(polygon, tuple(points[key]), False) > 0}
+		candidates = arms.union(*(neighbours[key] - ring for key in junctions))
+		roots = {key for key in candidates if key in condensed or (key in heights and len(neighbours[key]) == 1)}
+		inside = {
+			key for key in roots | junctions if cv2.pointPolygonTest(polygon, tuple(points[key]), False) > 0
+		}
+		interior_scale = 0.75 if junctions & inside else (0.9 if len(inside) >= 2 else 1.0)
 		for key in sorted(roots):
-			scale = 0.9 if key in inside and len(inside) >= 2 else 1.0
+			scale = interior_scale if key in inside else 1.0
 			for glyph in ([key, condensed[key]] if key in condensed else [key]):
 				receipts.append({
 					"glyph": glyph, "inside": key in inside, "expected_scale": scale,
@@ -613,7 +621,13 @@ def label_size_receipt(scene: contracts.SceneLayers, facts: dict) -> tuple[list[
 def ordinary_stroke_receipt(scene: contracts.SceneLayers, facts: dict) -> tuple[list[str], list[dict]]:
 	"""Integrate the actual alpha across the middle of each ordinary stroke."""
 	atom_by_id = {atom.attrib["id"]: atom for atom in facts["atoms"]}
-	heights = [numpy.ptp(numpy.where(atom.core_mask)[0]) + 1 for atom in scene.atoms.values()]
+	# Stroke weight follows the full-size ring oxygen. A majority of compact
+	# interior labels can change the median glyph height without changing a bond.
+	ring_atoms = set().union(*ring_cycles(facts["atoms"], facts["bonds"]))
+	heights = [
+		numpy.ptp(numpy.where(scene.atoms[key].core_mask)[0]) + 1
+		for key in ring_atoms if atom_by_id[key].attrib["name"] == "O"
+	]
 	cap_height = float(numpy.median(heights))
 	low, high = measure._REGULAR_HORIZONTAL_WIDTH_GLYPH_HEIGHT
 	failures = []

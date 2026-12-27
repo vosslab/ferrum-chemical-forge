@@ -28,8 +28,6 @@ use crate::protocol::{
 };
 
 const IMPORT_BOND_LENGTH_PT_V1: f64 = 40.0;
-/// Room for ordinary labels and strokes beyond a generated atom-center envelope.
-const IMPORT_EDGE_MARGIN_PT_V1: f64 = IMPORT_BOND_LENGTH_PT_V1 * 2.0;
 
 /// Private capability resolver for descriptor-selected installed-wheel work.
 ///
@@ -287,105 +285,6 @@ pub(crate) fn convert_cml_simple_molecule_to_cdml_v1(
         snapshot.cdml().to_owned(),
         summary.imported_record_count as usize,
     ))
-}
-
-/// Convert already-decoded native chemistry records through the same typed
-/// document transaction used by interchange imports.
-///
-/// Native SMILES and SDF codecs retain stereo in their chemistry graphs. This
-/// path lowers those graphs through `PreparedDocumentMoleculeV2`, so the CDML
-/// carries both semantic configuration and directed wedge or hash depiction.
-pub(crate) fn convert_interchange_records_to_cdml_v1(
-    engine: &dyn ChemEngine,
-    records: &[InterchangeRecordV1],
-) -> Result<(String, usize), String> {
-    let mut session =
-        DocumentSession::create_empty_document_v1().map_err(|error| error.to_string())?;
-    let baseline = session.snapshot().map_err(|error| error.to_string())?;
-    let page = session
-        .observe(baseline.revision())
-        .map_err(|error| error.to_string())?
-        .projection()
-        .paper_layout()
-        .page();
-    let anchor = Point2::new(
-        (page.scene_left() + page.scene_right()) / 2.0,
-        (page.scene_top() + page.scene_bottom()) / 2.0,
-    )
-    .map_err(|error| error.to_string())?;
-    let placement = direct_conversion_placement(records, page, anchor)?;
-    let batch = build_interchange_record_batch_insertion_v1(engine, records, placement)
-        .map_err(|error| error.to_string())?;
-    session
-        .apply_document_operation_v1(
-            baseline.revision(),
-            SessionOperation::V1(SessionOperationV1::InsertInterchangeRecordBatchV1(batch)),
-        )
-        .map_err(|error| error.to_string())?;
-    let snapshot = session.snapshot().map_err(|error| error.to_string())?;
-    require_clean_document_render(&session, snapshot.revision())
-        .map_err(|_| "document rendering refused the converted molecule".to_owned())?;
-    Ok((snapshot.cdml().to_owned(), records.len()))
-}
-
-fn direct_conversion_placement(
-    records: &[InterchangeRecordV1],
-    page: ferrum_document_projection::PaperPageV1,
-    anchor: Point2,
-) -> Result<MoleculePlacementV1, String> {
-    let base = MoleculePlacementV1::new(IMPORT_BOND_LENGTH_PT_V1, anchor)
-        .map_err(|error| error.to_string())?;
-    let Some(record) = (records.len() == 1).then(|| &records[0]) else {
-        return Ok(base);
-    };
-    let graph = record.molecule();
-    let Some(coordinates) = graph.coordinates() else {
-        return Ok(base);
-    };
-    let points = coordinates.points();
-    let Some(first) = points.first() else {
-        return Ok(base);
-    };
-    let (minimum_x, maximum_x, minimum_y, maximum_y) = points.iter().skip(1).fold(
-        (first.x(), first.x(), first.y(), first.y()),
-        |(minimum_x, maximum_x, minimum_y, maximum_y), point| {
-            (
-                minimum_x.min(point.x()),
-                maximum_x.max(point.x()),
-                minimum_y.min(point.y()),
-                maximum_y.max(point.y()),
-            )
-        },
-    );
-    let mut total_bond_length: f64 = 0.0;
-    for bond in graph.bonds() {
-        let Some(start) = points.get(bond.start()) else {
-            return Ok(base);
-        };
-        let Some(end) = points.get(bond.end()) else {
-            return Ok(base);
-        };
-        total_bond_length += (start.x() - end.x()).hypot(start.y() - end.y());
-    }
-    if graph.bonds().is_empty() || !total_bond_length.is_finite() || total_bond_length <= 0.0 {
-        return Ok(base);
-    }
-    let mean_bond_length = total_bond_length / graph.bonds().len() as f64;
-    let source_width = maximum_x - minimum_x;
-    let source_height = maximum_y - minimum_y;
-    let required_width = source_width / mean_bond_length * IMPORT_BOND_LENGTH_PT_V1;
-    let required_height = source_height / mean_bond_length * IMPORT_BOND_LENGTH_PT_V1;
-    let available_width = page.scene_right() - page.scene_left() - 2.0 * IMPORT_EDGE_MARGIN_PT_V1;
-    let available_height = page.scene_bottom() - page.scene_top() - 2.0 * IMPORT_EDGE_MARGIN_PT_V1;
-    let horizontal = (required_width > 0.0).then_some(available_width / required_width);
-    let vertical = (required_height > 0.0).then_some(available_height / required_height);
-    let scale = horizontal
-        .into_iter()
-        .chain(vertical)
-        .fold(1.0_f64, f64::min)
-        .min(1.0);
-    MoleculePlacementV1::new(IMPORT_BOND_LENGTH_PT_V1 * scale, anchor)
-        .map_err(|error| error.to_string())
 }
 
 /// Admit and prepare one regular local interchange file through a

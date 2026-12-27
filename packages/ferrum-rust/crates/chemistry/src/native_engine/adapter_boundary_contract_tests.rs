@@ -1,4 +1,4 @@
-//! ABI-6 adapters must expose their capability contract and required symbols.
+//! Native adapters must expose their capability contract and required symbols.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -21,17 +21,17 @@ const ADAPTER_RESPONSE_LIMIT: u64 = FERRUM_CHEM_MAX_RESPONSE_BYTES as u64;
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi6_adapter_loads_required_symbols_and_honors_capability_bits() {
+fn adapter_loads_required_symbols_and_honors_capability_bits() {
     let fixture = SyntheticAdapter::build();
     let adapter = ChemistryAdapter::load(fixture.library_path(), ADAPTER_ABI_VERSION)
-        .expect("an ABI-6 adapter with its required symbols loads");
+        .expect("an adapter with its required symbols loads");
 
     assert_eq!(adapter.abi_version(), ADAPTER_ABI_VERSION);
     assert_eq!(adapter.capabilities(), FERRUM_CHEM_CAPABILITY_KEKULIZE);
     assert!(!adapter.supports_generate_2d());
     assert!(adapter
         .kekulize(&[])
-        .expect("required ABI-6 kekulize remains callable")
+        .expect("required kekulize remains callable")
         .is_empty());
     assert!(matches!(
         adapter.generate_2d(&[]),
@@ -103,7 +103,7 @@ fn abi6_adapter_loads_required_symbols_and_honors_capability_bits() {
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi5_smarts_capability_requires_its_exact_symbol_for_load_admission() {
+fn smarts_capability_requires_its_exact_symbol_for_load_admission() {
     let missing_symbol = SyntheticAdapter::build_with_capabilities(
         FERRUM_CHEM_CAPABILITY_KEKULIZE | FERRUM_CHEM_CAPABILITY_SMARTS_MATCH,
     );
@@ -114,29 +114,30 @@ fn abi5_smarts_capability_requires_its_exact_symbol_for_load_admission() {
 
     let fixture = SyntheticAdapter::build_with_smarts_match_symbol();
     let adapter = ChemistryAdapter::load(fixture.library_path(), ADAPTER_ABI_VERSION)
-        .expect("ABI-6 SMARTS capability and symbol agree");
+        .expect("SMARTS capability and symbol agree");
     assert_eq!(adapter.abi_version(), ADAPTER_ABI_VERSION);
 }
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi5_adapter_refuses_before_abi6_capability_loading() {
-    let fixture = SyntheticAdapter::build_with_abi_version(4);
+fn incompatible_adapter_is_refused_before_loading_its_operations() {
+    let previous = ADAPTER_ABI_VERSION - 1;
+    let fixture = SyntheticAdapter::build_with_abi_version(u64::from(previous));
     assert!(matches!(
         ChemistryAdapter::load(fixture.library_path(), ADAPTER_ABI_VERSION,),
         Err(AdapterError::AbiMismatch {
             expected: ADAPTER_ABI_VERSION,
-            actual: 4,
-        })
+            actual,
+        }) if actual == previous
     ));
 }
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi4_adapter_releases_an_oversized_foreign_result_without_reading_it() {
+fn adapter_releases_an_oversized_foreign_result_without_reading_it() {
     let fixture = SyntheticAdapter::build();
     let adapter = ChemistryAdapter::load(fixture.library_path(), ADAPTER_ABI_VERSION)
-        .expect("the synthetic ABI-6 adapter loads");
+        .expect("the synthetic adapter loads");
 
     let error = adapter
         .kekulize(&[1])
@@ -153,7 +154,7 @@ fn abi4_adapter_releases_an_oversized_foreign_result_without_reading_it() {
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi4_loader_rejects_unknown_advertised_capability_bits() {
+fn loader_rejects_unknown_advertised_capability_bits() {
     let fixture = SyntheticAdapter::build_with_capabilities(
         FERRUM_CHEM_CAPABILITY_KEKULIZE | !FERRUM_CHEM_ALL_KNOWN_CAPABILITIES,
     );
@@ -167,7 +168,7 @@ fn abi4_loader_rejects_unknown_advertised_capability_bits() {
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi4_loader_requires_each_advertised_operation_symbol() {
+fn loader_requires_each_advertised_operation_symbol() {
     let fixture = SyntheticAdapter::build_with_capabilities(
         FERRUM_CHEM_CAPABILITY_KEKULIZE | FERRUM_CHEM_CAPABILITY_SMARTS,
     );
@@ -178,7 +179,7 @@ fn abi4_loader_requires_each_advertised_operation_symbol() {
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi4_loader_requires_the_advertised_smiles_writer_symbol() {
+fn loader_requires_the_advertised_smiles_writer_symbol() {
     let fixture = SyntheticAdapter::build_with_capabilities(
         FERRUM_CHEM_CAPABILITY_KEKULIZE | FERRUM_CHEM_CAPABILITY_SMILES_WRITE,
     );
@@ -189,7 +190,7 @@ fn abi4_loader_requires_the_advertised_smiles_writer_symbol() {
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi6_loader_requires_the_advertised_hydrogen_retaining_smiles_symbol() {
+fn loader_requires_the_advertised_hydrogen_retaining_smiles_symbol() {
     let fixture = SyntheticAdapter::build_with_capabilities(
         FERRUM_CHEM_CAPABILITY_KEKULIZE
             | FERRUM_CHEM_CAPABILITY_SMILES_MOLECULE_RETAIN_HYDROGENS,
@@ -201,7 +202,7 @@ fn abi6_loader_requires_the_advertised_hydrogen_retaining_smiles_symbol() {
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi4_loader_requires_the_advertised_molfile_symbol() {
+fn loader_requires_the_advertised_molfile_symbol() {
     let fixture = SyntheticAdapter::build_with_capabilities(
         FERRUM_CHEM_CAPABILITY_KEKULIZE | FERRUM_CHEM_CAPABILITY_MOLFILE,
     );
@@ -212,7 +213,7 @@ fn abi4_loader_requires_the_advertised_molfile_symbol() {
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi4_loader_requires_the_advertised_titled_molfile_symbol() {
+fn loader_requires_the_advertised_titled_molfile_symbol() {
     let fixture = SyntheticAdapter::build_with_capabilities(
         FERRUM_CHEM_CAPABILITY_KEKULIZE | FERRUM_CHEM_CAPABILITY_MOLFILE_TITLE,
     );
@@ -223,7 +224,7 @@ fn abi4_loader_requires_the_advertised_titled_molfile_symbol() {
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi4_loader_requires_the_advertised_sdf_writer_symbol() {
+fn loader_requires_the_advertised_sdf_writer_symbol() {
     let fixture = SyntheticAdapter::build_with_capabilities(
         FERRUM_CHEM_CAPABILITY_KEKULIZE | FERRUM_CHEM_CAPABILITY_SDF_WRITE,
     );
@@ -234,7 +235,7 @@ fn abi4_loader_requires_the_advertised_sdf_writer_symbol() {
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi4_loader_requires_the_advertised_sdf_reader_symbol() {
+fn loader_requires_the_advertised_sdf_reader_symbol() {
     let fixture = SyntheticAdapter::build_with_capabilities(
         FERRUM_CHEM_CAPABILITY_KEKULIZE | FERRUM_CHEM_CAPABILITY_SDF_READ,
     );
@@ -245,7 +246,7 @@ fn abi4_loader_requires_the_advertised_sdf_reader_symbol() {
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi4_loader_requires_the_advertised_molfile_reader_symbol() {
+fn loader_requires_the_advertised_molfile_reader_symbol() {
     let fixture = SyntheticAdapter::build_with_capabilities(
         FERRUM_CHEM_CAPABILITY_KEKULIZE | FERRUM_CHEM_CAPABILITY_MOLFILE_READ,
     );
@@ -256,7 +257,7 @@ fn abi4_loader_requires_the_advertised_molfile_reader_symbol() {
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi4_loader_requires_the_advertised_inchi_symbol_set() {
+fn loader_requires_the_advertised_inchi_symbol_set() {
     let fixture = SyntheticAdapter::build_with_capabilities(
         FERRUM_CHEM_CAPABILITY_KEKULIZE | FERRUM_CHEM_CAPABILITY_INCHI,
     );
@@ -267,7 +268,7 @@ fn abi4_loader_requires_the_advertised_inchi_symbol_set() {
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn abi4_loader_requires_the_advertised_composition_symbol() {
+fn loader_requires_the_advertised_composition_symbol() {
     let fixture = SyntheticAdapter::build_with_capabilities(
         FERRUM_CHEM_CAPABILITY_KEKULIZE | FERRUM_CHEM_CAPABILITY_COMPOSITION,
     );
@@ -322,7 +323,7 @@ impl SyntheticAdapter {
     ) -> Self {
         let sequence = FIXTURE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let directory = std::env::temp_dir().join(format!(
-            "ferrum-chemistry-adapter-abi6-{}-{sequence}",
+            "ferrum-chemistry-adapter-{}-{sequence}",
             std::process::id()
         ));
         fs::create_dir_all(&directory).expect("create synthetic adapter directory");
@@ -381,7 +382,7 @@ fn add_shared_library_flags(compiler: &mut Command) {
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn add_shared_library_flags(_: &mut Command) {
-    panic!("the ABI-6 fixture needs a supported C shared-library compiler");
+    panic!("the fixture needs a supported C shared-library compiler");
 }
 
 impl Drop for SyntheticAdapter {
@@ -393,15 +394,15 @@ impl Drop for SyntheticAdapter {
 fn library_name() -> &'static str {
     #[cfg(target_os = "macos")]
     {
-        "libgraphmol_abi6.dylib"
+        "libgraphmol_fixture.dylib"
     }
     #[cfg(target_os = "linux")]
     {
-        "libgraphmol_abi6.so"
+        "libgraphmol_fixture.so"
     }
     #[cfg(target_os = "windows")]
     {
-        "graphmol_abi6.dll"
+        "graphmol_fixture.dll"
     }
 }
 
@@ -429,7 +430,7 @@ uint32_t ferrum_chem_kekulize_v1(
     return 0U;
 }
 
-uint32_t ferrum_chem_generate_2d_v1(
+uint32_t ferrum_chem_generate_2d_v2(
     const uint8_t *request, uint64_t request_len, ferrum_chem_owned_buffer *response) {
     (void)request;
     (void)request_len;

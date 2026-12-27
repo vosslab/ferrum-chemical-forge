@@ -587,6 +587,46 @@ mod tests {
     }
 
     #[test]
+    fn cdml_to_cdml_conversion_retains_the_admitted_document() {
+        let source = concat!(
+            "<cdml xmlns=\"urn:ferrum:cdml\" version=\"1.0\">",
+            "<paper id=\"page\" type=\"A4\"/>",
+            "<molecule id=\"m\" name=\"preserved\">",
+            "<atom id=\"a0\" name=\"C\"><point x=\"11\" y=\"12\"/></atom>",
+            "<atom id=\"a1\" name=\"C\" explicit_hydrogens=\"1\"><point x=\"51\" y=\"12\"/>",
+            "<mark type=\"radical\" x=\"51\" y=\"12\" size=\"4\"/></atom>",
+            "<atom id=\"a2\" name=\"O\"><point x=\"91\" y=\"12\"/></atom>",
+            "<atom id=\"a3\" name=\"F\"><point x=\"51\" y=\"52\"/></atom>",
+            "<bond id=\"b0\" type=\"w1\" start=\"a1\" end=\"a2\"/>",
+            "<bond id=\"b1\" type=\"n1\" start=\"a1\" end=\"a0\"/>",
+            "<bond id=\"b2\" type=\"n1\" start=\"a1\" end=\"a3\"/>",
+            "<bond id=\"b3\" type=\"n1\" start=\"a0\" end=\"a2\"/>",
+            "<stereoSemantics><tetrahedral center=\"1\" ligands=\"0,2,3,H\" parity=\"clockwise\"/></stereoSemantics>",
+            "<stereoDepictions><tetrahedralDirectedBond bondIndex=\"0\" start=\"1\" end=\"2\" presentation=\"w1\"/></stereoDepictions>",
+            "<f:interchange-record xmlns:f=\"urn:ferrum-chemical-forge:interchange-import:v1\" encoding=\"utf8-hex-v1\" title=\"707265736572766564\">",
+            "<f:property name=\"4e4f5445\" value=\"6b656570\"/></f:interchange-record>",
+            "</molecule></cdml>"
+        );
+        let request = serde_json::json!({
+            "schema": OPERATION_PROTOCOL_REQUEST_SCHEMA_V1,
+            "request_id": "cdml-preserve-document",
+            "operation": {
+                "kind": "chemistry.convert",
+                "input": {"format": "cdml", "text": source},
+                "output_format": "cdml",
+            },
+        });
+        let response = execute_operation_v1(&request.to_string()).expect("JSON input");
+        let OperationProtocolEnvelopeV1::Success(response) = response else {
+            panic!("admitted CDML must not be rebuilt: {response:?}");
+        };
+        let OperationProtocolOutcomeV1::ChemistryConvert { text, .. } = response.outcome else {
+            panic!("CDML conversion outcome expected");
+        };
+        assert_eq!(text, source);
+    }
+
+    #[test]
     fn cml_to_cdml_conversion_admits_a_native_document_without_a_runtime() {
         let source = r#"<cml xmlns="http://www.xml-cml.org/schema/cml2/core"><molecule id="first"><atomArray><atom id="carbon" elementType="C" x2="0" y2="0"/></atomArray></molecule><molecule id="second"><atomArray><atom id="oxygen" elementType="O" x2="1" y2="2"/></atomArray></molecule></cml>"#;
         let request = serde_json::json!({

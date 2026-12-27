@@ -44,6 +44,69 @@ fn atom(
     .expect("test atom")
 }
 
+fn terminal_request(
+    label: AtomLabelFacts,
+    neighbor: AtomLabelFacts,
+    direction: (f64, f64),
+    style: BondStyle,
+) -> AtomBondRenderRequest {
+    let first = atom(0x11, "decorated", 1, (0.0, 0.0), label);
+    let second = atom(0x12, "plain", 3, direction, neighbor);
+    let bond = BondRenderTarget::new(
+        context(0x13, RecordKind::Bond, "bond", 2),
+        record_id(RecordKind::Atom, "decorated"),
+        record_id(RecordKind::Atom, "plain"),
+        style,
+        TargetVisibility::Visible,
+    )
+    .expect("test bond");
+    AtomBondRenderRequest::new(
+        RenderProvenance::new(RenderRevision::new(1).expect("revision"), [7; 32]),
+        vec![first, second],
+        vec![bond],
+        AtomLabelFontProfile::new(FontFace::molecule_label(), size(10.0), paint()),
+        size(1.0),
+        size(6.0),
+        BondInkClearance::new(size(1.25)),
+        paint(),
+    )
+    .expect("test request")
+}
+
+#[test]
+fn angled_nitro_and_phosphate_bonds_leave_the_minus_on_the_open_side() {
+    let environment = FerrumFontEnvironment::load().expect("Next Regular is verified");
+    let metrics = VerifiedMoleculeLabelGlyphMetrics::new(&environment).expect("verified metrics");
+    for (neighbor, direction) in [("N", (20.0, -20.0 * 3.0_f64.sqrt())), ("P", (36.0, -18.0))] {
+        let request = terminal_request(
+            AtomLabelFacts::new("O", None, -1, 0).expect("negative oxygen"),
+            AtomLabelFacts::new(neighbor, None, 0, 0).expect("neighbor"),
+            direction,
+            BondStyle::NormalSingle,
+        );
+        let plan = build_atom_bond_plan(&request, &metrics).expect("test plan");
+        assert!(plan.issues().is_empty(), "{:?}", plan.issues());
+        let RenderBatchContentV4::Atom(oxygen) = plan.batches()[0].content() else {
+            panic!("expected an oxygen label");
+        };
+        let label = oxygen.label();
+        let text = label.text();
+        let [_, sign] = text.runs() else {
+            panic!("expected an oxygen and a charge");
+        };
+        let ink = metrics
+            .run_ink_bounds_at(text.origin(), text.size(), sign)
+            .expect("charge ink");
+        assert_eq!(sign.text(), "-");
+        // The bond leaves to the upper right. A minus above O or on its
+        // upper left stays with the atom instead of following that bond.
+        assert!(
+            ink.max_y() < 0.0 && ink.min_x() <= 0.0,
+            "{neighbor}: {ink:?}"
+        );
+    }
+}
+
 #[test]
 fn decorated_endpoint_admits_every_supported_style_under_eight_rotations() {
     let environment =
@@ -74,39 +137,12 @@ fn decorated_endpoint_admits_every_supported_style_under_eight_rotations() {
     ];
     for style in styles {
         for direction in directions {
-            let first = atom(
-                0x11,
-                "decorated",
-                1,
-                (0.0, 0.0),
+            let request = terminal_request(
                 AtomLabelFacts::new("P", Some(31), 1, 4).expect("decorated label"),
-            );
-            let second = atom(
-                0x12,
-                "plain",
-                3,
-                direction,
                 AtomLabelFacts::new("I", None, 0, 0).expect("plain label"),
-            );
-            let bond = BondRenderTarget::new(
-                context(0x13, RecordKind::Bond, "bond", 2),
-                record_id(RecordKind::Atom, "decorated"),
-                record_id(RecordKind::Atom, "plain"),
+                direction,
                 style.clone(),
-                TargetVisibility::Visible,
-            )
-            .expect("test bond");
-            let request = AtomBondRenderRequest::new(
-                RenderProvenance::new(RenderRevision::new(1).expect("revision"), [7; 32]),
-                vec![first, second],
-                vec![bond],
-                AtomLabelFontProfile::new(FontFace::molecule_label(), size(10.0), paint()),
-                size(1.0),
-                size(6.0),
-                BondInkClearance::new(size(1.25)),
-                paint(),
-            )
-            .expect("test request");
+            );
             let plan = build_atom_bond_plan(&request, &metrics).expect("test plan");
             assert!(
                 plan.issues().is_empty(),

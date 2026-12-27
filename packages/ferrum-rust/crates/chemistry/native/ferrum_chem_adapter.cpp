@@ -1,25 +1,23 @@
 #include "ferrum_chem_adapter.h"
+#include "ferrum_chem_complete_graph.h"
 #include "ferrum_chem_smarts_match.h"
 #include "ferrum_chem_molecule_response.h"
 #include "ferrum_chem_utf8.h"
 
 #include <GraphMol/Atom.h>
 #include <GraphMol/Bond.h>
-#ifdef FERRUM_CHEM_ENABLE_DEPICTOR
 #include <GraphMol/Chirality.h>
 #include <GraphMol/Conformer.h>
 #include <GraphMol/Depictor/RDDepictor.h>
-#endif
 #include <GraphMol/MolOps.h>
+#include <GraphMol/new_canon.h>
 #include <GraphMol/RWMol.h>
 #include <GraphMol/SanitException.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 
 #include <algorithm>
-#ifdef FERRUM_CHEM_ENABLE_DEPICTOR
 #include <bit>
 #include <cmath>
-#endif
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -161,7 +159,7 @@ uint8_t encode_bond_type(RDKit::Bond::BondType bond_type) {
 	}
 }
 
-bool parse_request(const uint8_t *request, uint64_t request_len, bool kekulization,
+bool parse_kekulize_request(const uint8_t *request, uint64_t request_len,
 		WireMolecule *molecule, std::string *error) {
 	if (request == nullptr || request_len < kRequestHeaderBytes) {
 		*error = "request is missing or shorter than its header";
@@ -179,13 +177,9 @@ bool parse_request(const uint8_t *request, uint64_t request_len, bool kekulizati
 	const uint32_t max_backtracks = read_u32(request + 12);
 	const uint32_t atom_count = read_u32(request + 16);
 	const uint32_t bond_count = read_u32(request + 20);
-	if (kekulization && ((option_bits & ~kKnownOptionBits) != 0 || max_backtracks == 0 ||
-		max_backtracks > kMaximumBacktracks)) {
+	if ((option_bits & ~kKnownOptionBits) != 0 || max_backtracks == 0 ||
+		max_backtracks > kMaximumBacktracks) {
 		*error = "Kekulize request has reserved options or exceeds the backtrack limit";
-		return false;
-	}
-	if (!kekulization && (option_bits != 0 || max_backtracks != 1)) {
-		*error = "depiction request has non-deterministic or Kekulize-only controls";
 		return false;
 	}
 	if (atom_count > kMaximumAtoms || bond_count > kMaximumBonds) {
@@ -375,13 +369,12 @@ bool encode_response(uint32_t status, std::string_view detail, const WireMolecul
 	}
 }
 
-#ifdef FERRUM_CHEM_ENABLE_DEPICTOR
 bool encode_coordinate_response(uint32_t status, std::string_view detail,
-		const WireMolecule *molecule, const RDKit::Conformer *conformer,
+		const RDKit::Conformer *conformer,
 		ferrum_chem_owned_buffer *response) {
 	try {
 		const uint64_t detail_len = std::min(detail.size(), static_cast<size_t>(kMaximumDetailBytes));
-		const uint64_t atom_count = conformer == nullptr ? 0 : molecule->atoms.size();
+		const uint64_t atom_count = conformer == nullptr ? 0 : conformer->getNumAtoms();
 		if (atom_count > kMaximumAtoms ||
 			detail_len > std::numeric_limits<uint64_t>::max() - 20U ||
 			atom_count > (std::numeric_limits<uint64_t>::max() - 20U - detail_len) / 16U) {
@@ -424,26 +417,22 @@ bool encode_coordinate_response(uint32_t status, std::string_view detail,
 	}
 }
 
-bool generate_2d(const WireMolecule &input, ferrum_chem_owned_buffer *response) {
-	RDKit::RWMol molecule;
-	for (const WireAtom &atom : input.atoms) {
-		auto *rdkit_atom = new RDKit::Atom(atom.atomic_number);
-		rdkit_atom->setIsAromatic(atom.aromatic);
-		if ((atom.presence_flags & kFormalChargePresent) != 0) {
-			rdkit_atom->setFormalCharge(atom.formal_charge);
-		}
-		if ((atom.presence_flags & kIsotopePresent) != 0) {
-			rdkit_atom->setIsotope(atom.isotope);
-		}
-		if ((atom.presence_flags & kExplicitHydrogensPresent) != 0) {
-			rdkit_atom->setNumExplicitHs(atom.explicit_hydrogens);
-		}
-		molecule.addAtom(rdkit_atom, true, true);
+const RDKit::Conformer &compute_2d(RDKit::ROMol &molecule) {
+	// RDDepictor breaks ties by atom index. Start at junctions, using
+	// canonical ranks within each degree so SMILES order cannot bury a
+	// fused ring under its branches. Only the layout copy changes order.
+	std::vector<unsigned int> ranks;
+	RDKit::Canon::rankMolAtoms(molecule, ranks, true, false, true, false);
+	std::vector<unsigned int> order(ranks.size());
+	for (unsigned int i = 0; i < ranks.size(); ++i) {
+		order[ranks[i]] = i;
 	}
-	for (const WireBond &bond : input.bonds) {
-		molecule.addBond(bond.begin_atom, bond.end_atom, bond.type);
-		molecule.getBondBetweenAtoms(bond.begin_atom, bond.end_atom)->setIsAromatic(bond.aromatic);
-	}
+	std::stable_sort(order.begin(), order.end(), [&](unsigned int a, unsigned int b) {
+		return molecule.getAtomWithIdx(a)->getDegree() > molecule.getAtomWithIdx(b)->getDegree();
+	});
+	std::unique_ptr<RDKit::ROMol> copy(RDKit::MolOps::renumberAtoms(molecule, order));
+	copy->getRingInfo()->reset();
+
 	RDDepict::Compute2DCoordParameters parameters;
 	parameters.canonOrient = true;
 	parameters.clearConfs = true;
@@ -451,17 +440,20 @@ bool generate_2d(const WireMolecule &input, ferrum_chem_owned_buffer *response) 
 	parameters.nFlipsPerSample = 0;
 	parameters.nSamples = 0;
 	parameters.useRingTemplates = false;
-	const unsigned int conformer_id = RDDepict::compute2DCoords(molecule, parameters);
-	const RDKit::Conformer &conformer = molecule.getConformer(conformer_id);
-	for (uint32_t index = 0; index < molecule.getNumAtoms(); ++index) {
-		const RDGeom::Point3D &point = conformer.getAtomPos(index);
+	const auto &layout = copy->getConformer(RDDepict::compute2DCoords(*copy, parameters));
+	auto output = std::make_unique<RDKit::Conformer>(molecule.getNumAtoms());
+	output->set3D(false);
+	for (unsigned int i = 0; i < order.size(); ++i) {
+		const auto &point = layout.getAtomPos(i);
 		if (!std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z)) {
 			throw std::runtime_error("RDKit generated a non-finite coordinate");
 		}
+		output->setAtomPos(order[i], point);
 	}
-	return encode_coordinate_response(FERRUM_CHEM_RESULT_OK, "", &input, &conformer, response);
+	molecule.clearConformers();
+	molecule.addConformer(output.release(), true);
+	return molecule.getConformer();
 }
-#endif
 
 bool smiles_to_molecule(const uint8_t *request, uint64_t request_len, bool retain_hydrogens,
 		ferrum_chem_owned_buffer *response) {
@@ -474,10 +466,7 @@ bool smiles_to_molecule(const uint8_t *request, uint64_t request_len, bool retai
 	parameters.removeHs = !retain_hydrogens;
 	std::unique_ptr<RDKit::ROMol> molecule(RDKit::SmilesToMol(smiles, parameters));
 	if (!molecule) return ferrum_chem::emit_molecule_response(FERRUM_CHEM_RESULT_INVALID_MOLECULE, "RDKit could not parse SMILES", nullptr, nullptr, response);
-	RDDepict::Compute2DCoordParameters depiction_parameters; depiction_parameters.canonOrient = true; depiction_parameters.clearConfs = true; depiction_parameters.forceRDKit = true; depiction_parameters.nFlipsPerSample = 0; depiction_parameters.nSamples = 0; depiction_parameters.useRingTemplates = false;
-	const unsigned int id = RDDepict::compute2DCoords(*molecule, depiction_parameters);
-	RDKit::Chirality::wedgeMolBonds(*molecule, &molecule->getConformer(id));
-	return ferrum_chem::emit_molecule_response(FERRUM_CHEM_RESULT_OK, "", molecule.get(), &molecule->getConformer(id), response);
+	return ferrum_chem::emit_generated_molecule(*molecule, response);
 }
 
 uint32_t emit_error(uint32_t result_status, std::string_view detail,
@@ -487,6 +476,12 @@ uint32_t emit_error(uint32_t result_status, std::string_view detail,
 }
 
 }  // namespace
+
+bool ferrum_chem::emit_generated_molecule(RDKit::ROMol &molecule, ferrum_chem_owned_buffer *response) {
+	const auto &conformer = compute_2d(molecule);
+	RDKit::Chirality::wedgeMolBonds(molecule, &conformer);
+	return emit_molecule_response(FERRUM_CHEM_RESULT_OK, "", &molecule, &conformer, response);
+}
 
 extern "C" uint32_t ferrum_chem_abi_version(void) noexcept {
 	return FERRUM_CHEM_ADAPTER_ABI_VERSION;
@@ -518,7 +513,7 @@ extern "C" uint32_t ferrum_chem_kekulize_v1(
 	try {
 		WireMolecule input;
 		std::string error;
-		if (!parse_request(request, request_len, true, &input, &error)) {
+		if (!parse_kekulize_request(request, request_len, &input, &error)) {
 			return emit_error(FERRUM_CHEM_RESULT_MALFORMED_REQUEST, error, response);
 		}
 		try {
@@ -539,8 +534,7 @@ extern "C" uint32_t ferrum_chem_kekulize_v1(
 	}
 }
 
-#ifdef FERRUM_CHEM_ENABLE_DEPICTOR
-extern "C" uint32_t ferrum_chem_generate_2d_v1(
+extern "C" uint32_t ferrum_chem_generate_2d_v2(
 	const uint8_t *request, uint64_t request_len, ferrum_chem_owned_buffer *response) noexcept {
 	if (response == nullptr) {
 		return FERRUM_CHEM_CALL_INVALID_ARGUMENT;
@@ -548,30 +542,40 @@ extern "C" uint32_t ferrum_chem_generate_2d_v1(
 	response->data = nullptr;
 	response->len = 0;
 	try {
-		WireMolecule input;
+		RDKit::RWMol molecule;
 		std::string error;
-		if (!parse_request(request, request_len, false, &input, &error)) {
+		if (!ferrum_chem::parse_complete_graph(request, request_len, &molecule, &error)) {
 			return encode_coordinate_response(
-				FERRUM_CHEM_RESULT_MALFORMED_REQUEST, error, nullptr, nullptr, response) ?
+				FERRUM_CHEM_RESULT_MALFORMED_REQUEST, error, nullptr, response) ?
 				FERRUM_CHEM_CALL_OK : FERRUM_CHEM_CALL_ALLOCATION_FAILURE;
 		}
-		return generate_2d(input, response) ? FERRUM_CHEM_CALL_OK :
-			FERRUM_CHEM_CALL_ALLOCATION_FAILURE;
+		// CDML carries alternating bond orders. Recover aromatic ranks on
+		// this temporary graph so ring layout agrees with direct import.
+		molecule.updatePropertyCache(false);
+		auto atoms = molecule.atoms();
+		if (std::none_of(atoms.begin(), atoms.end(),
+				[](const RDKit::Atom *atom) { return atom->getIsAromatic(); })) {
+			RDKit::MolOps::setAromaticity(molecule);
+		}
+		const auto &conformer = compute_2d(molecule);
+		return encode_coordinate_response(FERRUM_CHEM_RESULT_OK, "", &conformer, response) ?
+			FERRUM_CHEM_CALL_OK : FERRUM_CHEM_CALL_ALLOCATION_FAILURE;
+	} catch (const std::bad_alloc &) {
+		return FERRUM_CHEM_CALL_ALLOCATION_FAILURE;
 	} catch (const RDDepict::DepictException &error) {
 		return encode_coordinate_response(
-			FERRUM_CHEM_RESULT_INVALID_MOLECULE, error.what(), nullptr, nullptr, response) ?
+			FERRUM_CHEM_RESULT_INVALID_MOLECULE, error.what(), nullptr, response) ?
 			FERRUM_CHEM_CALL_OK : FERRUM_CHEM_CALL_ALLOCATION_FAILURE;
 	} catch (const std::exception &error) {
 		return encode_coordinate_response(
-			FERRUM_CHEM_RESULT_INTERNAL_FAILURE, error.what(), nullptr, nullptr, response) ?
+			FERRUM_CHEM_RESULT_INTERNAL_FAILURE, error.what(), nullptr, response) ?
 			FERRUM_CHEM_CALL_OK : FERRUM_CHEM_CALL_ALLOCATION_FAILURE;
 	} catch (...) {
 		return encode_coordinate_response(
-			FERRUM_CHEM_RESULT_INTERNAL_FAILURE, "unknown native failure", nullptr, nullptr, response) ?
+			FERRUM_CHEM_RESULT_INTERNAL_FAILURE, "unknown native failure", nullptr, response) ?
 			FERRUM_CHEM_CALL_OK : FERRUM_CHEM_CALL_ALLOCATION_FAILURE;
 	}
 }
-#endif
 
 extern "C" uint32_t ferrum_chem_smiles_to_molecule_v1(
 	const uint8_t *request, uint64_t request_len, ferrum_chem_owned_buffer *response) noexcept {
