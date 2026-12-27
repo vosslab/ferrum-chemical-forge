@@ -2,7 +2,9 @@
 
 This ledger records delivery evidence for
 [ferrum_rust_reaction_animation.md](ferrum_rust_reaction_animation.md). `Verified` means the
-listed check passed.
+listed check passed. The counts below describe the original eight-study release.
+For the current twelve CDML studies and separate SMILES run, see the
+[choreography ledger](ferrum_reaction_choreography_progress.md).
 
 ## Milestone ledger
 
@@ -83,5 +85,7 @@ source source_me.sh && PYTHONPATH="$PWD/tests:$PYTHONPATH" python3 tests/e2e/e2e
 
 ## Final integration disposition
 
-The manager accepted final integration. Headless Node DOM checks covered gallery controls, file
-links, and reduced motion. Live-browser coverage was not run.
+The original integration used headless DOM checks. The current example publishes
+`summary.json` after checking the SVGs, decoding the WebPs and verifying the proof
+frames. The [measurement tools](../../../measure_stack/README.md) check the
+rendered output directly. No browser or manual inspection is required.

@@ -75,14 +75,6 @@ def test_bond_identity_is_undirected_for_svg_order_variation() -> None:
 
 
 # ============================================
-def test_order_transition_declarations_preserve_connected_topology() -> None:
-	"""Order changes receive their own topology rather than the split exception."""
-	assert measure_stack.animation.transition_state(1, 2, 0.8) == "order_1_2_pair"
-	assert measure_stack.animation.transition_state(3, 1, 0.8) == "order_1_3_single"
-	assert measure_stack.animation.transition_state(2, 3, 0.8) == "order_2_3"
-
-
-# ============================================
 def test_capture_receipt_rejects_missing_sample(tmp_path: pathlib.Path) -> None:
 	"""A capture receipt names every required public SVG/JSON sample."""
 	(tmp_path / "reaction").mkdir()

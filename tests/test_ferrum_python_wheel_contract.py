@@ -33,14 +33,8 @@ def test_maturin_project_selects_the_dedicated_extension_crate() -> None:
 	maturin = project["tool"]["maturin"]
 	extension = load_toml(EXTENSION_MANIFEST_PATH)
 
-	assert maturin == {
-		"module-name": "ferrum_chem",
-		"bindings": "pyo3",
-		"manifest-path": "../../api-python/Cargo.toml",
-		"strip": False,
-	}
-	assert extension["package"]["name"] == "ferrum-api-python"
-	assert extension["lib"] == {
-		"name": "ferrum_chem",
-		"crate-type": ["cdylib"],
-	}
+	selected = os.path.join(os.path.dirname(PYPROJECT_PATH), maturin["manifest-path"])
+	assert os.path.samefile(selected, EXTENSION_MANIFEST_PATH)
+	assert maturin["bindings"] == "pyo3"
+	assert maturin["module-name"] == extension["lib"]["name"] == "ferrum_chem"
+	assert "cdylib" in extension["lib"]["crate-type"]

@@ -17,6 +17,7 @@ use super::{VerbCliError, publish_or_write, sugar};
 const BOND_LENGTH: f64 = 40.0;
 
 pub(crate) fn run(
+    cdml: bool,
     input: &str,
     output: Option<&Path>,
     stdin: &mut dyn Read,
@@ -24,6 +25,18 @@ pub(crate) fn run(
     stderr: &mut dyn Write,
 ) -> Result<(), VerbCliError> {
     let smiles = sugar::read_smiles(input, stdin)?;
+    if cdml {
+        let engine = crate::cli::engine_bundle::active_native_engine()
+            .map_err(|_| VerbCliError::ChemistryUnavailable)?;
+        let molecule = ferrum_chemistry::ChemEngine::smiles_to_molecule(&engine, &smiles)
+            .map_err(|error| VerbCliError::SugarProjection(error.to_string()))?;
+        let source = crate::sugar_projection::sugar_projection_graph_cdml_v1(
+            molecule.molecule(),
+            SugarProjectionStyleV1::Haworth,
+        )
+        .map_err(|error| VerbCliError::SugarProjection(error.to_string()))?;
+        return publish_or_write(output, source.into_bytes(), None, stdout, stderr);
+    }
     let placement = MoleculePlacementV1::new(
         BOND_LENGTH,
         Point2::new(0.0, 0.0).expect("fixed Haworth anchor is finite"),
@@ -72,6 +85,7 @@ mod tests {
         let mut first = Vec::new();
         let mut stderr = Vec::new();
         run(
+            false,
             DIRECT_GLYCOSIDE,
             None,
             &mut std::io::empty(),
@@ -81,6 +95,7 @@ mod tests {
         .expect("render succeeds");
         let mut second = Vec::new();
         run(
+            false,
             DIRECT_GLYCOSIDE,
             None,
             &mut std::io::empty(),
@@ -98,7 +113,7 @@ mod tests {
         let mut stdin = DIRECT_GLYCOSIDE.as_bytes();
         let mut stdout = Vec::new();
         let mut stderr = Vec::new();
-        run("-", None, &mut stdin, &mut stdout, &mut stderr).expect("stdin render succeeds");
+        run(false, "-", None, &mut stdin, &mut stdout, &mut stderr).expect("stdin render succeeds");
         assert!(stdout.starts_with(b"<svg"));
         assert!(stderr.is_empty());
     }
@@ -106,6 +121,7 @@ mod tests {
     #[test]
     fn nonlegacy_input_requires_the_native_graph_engine() {
         let error = run(
+            false,
             "C=O",
             None,
             &mut std::io::empty(),

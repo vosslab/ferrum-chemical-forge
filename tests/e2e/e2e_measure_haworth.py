@@ -1,0 +1,534 @@
+"""Rerender Ferrum's Haworth corpus and measure the actual vector ink."""
+
+# Standard Library
+import collections
+import copy
+import json
+import math
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+# Third-party modules
+import cv2
+import lxml.etree
+import numpy
+import resvg_py
+
+# Local modules
+import e2e_stereo_depiction as stereo
+import e2e_sugar_projections as sugar
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+import measure_stack.contracts as contracts
+import measure_stack.measure as measure
+
+
+#============================================
+def alpha_layer(group: lxml.etree._Element, profile: contracts.CaptureProfile) -> numpy.ndarray:
+	"""Capture a single SVG layer with the same framing and scale as its composite."""
+	view_box = " ".join(str(value) for value in profile.source_rect)
+	svg = (
+		f'<svg xmlns="http://www.w3.org/2000/svg" width="{profile.pixel_width}" '
+		f'height="{profile.pixel_height}" viewBox="{view_box}">'
+		f'{lxml.etree.tostring(group, encoding="unicode")}</svg>'
+	)
+	png = resvg_py.svg_to_bytes(svg_string=svg, skip_system_fonts=True)
+	image = cv2.imdecode(numpy.frombuffer(png, numpy.uint8), cv2.IMREAD_UNCHANGED)
+	return image[:, :, 3].copy()
+
+
+#============================================
+def ring_cycles(atoms: list[lxml.etree._Element], bonds: list[lxml.etree._Element]) -> set[frozenset[str]]:
+	"""Find the chemically meaningful C/O cycles without drawing coordinates."""
+	atom_by_id = {atom.attrib["id"]: atom for atom in atoms}
+	neighbors = {atom_id: set() for atom_id in atom_by_id}
+	for bond in bonds:
+		start = bond.attrib["start"]
+		end = bond.attrib["end"]
+		neighbors[start].add(end)
+		neighbors[end].add(start)
+	cycles: set[frozenset[str]] = set()
+	for start in atom_by_id:
+		def visit(current: str, path: tuple[str, ...]) -> None:
+			for next_atom in neighbors[current]:
+				if next_atom == start and len(path) in {5, 6}:
+					cycles.add(frozenset(path))
+				elif next_atom not in path and len(path) < 6:
+					visit(next_atom, (*path, next_atom))
+		visit(start, (start,))
+	return {
+		cycle for cycle in cycles
+		if [atom_by_id[atom_id].attrib["name"] for atom_id in cycle].count("O") == 1
+		and {atom_by_id[atom_id].attrib["name"] for atom_id in cycle} <= {"C", "O"}
+	}
+
+
+#============================================
+def ring_carbons(atoms: list[lxml.etree._Element], bonds: list[lxml.etree._Element]) -> set[str]:
+	"""Return carbon vertices in five- or six-membered C/O ring cycles."""
+	atom_by_id = {atom.attrib["id"]: atom for atom in atoms}
+	carbons = set()
+	for cycle in ring_cycles(atoms, bonds):
+		carbons.update(
+			atom_id for atom_id in cycle if atom_by_id[atom_id].attrib["name"] == "C"
+		)
+	return carbons
+
+
+#============================================
+def implicit_haworth_carbons(
+	atoms: list[lxml.etree._Element], bonds: list[lxml.etree._Element],
+) -> set[str]:
+	"""Return skeletal ring carbons and the furanose C5 hash-bond junction."""
+	atom_by_id = {atom.attrib["id"]: atom for atom in atoms}
+	implicit = ring_carbons(atoms, bonds)
+	for bond in bonds:
+		if bond.attrib["type"] == "h1" and atom_by_id[bond.attrib["start"]].attrib["name"] == "C":
+			implicit.add(bond.attrib["start"])
+	return implicit
+
+
+#============================================
+def condensed_ch2oh_bonds(
+	atoms: list[lxml.etree._Element], bonds: list[lxml.etree._Element], ring_carbon_ids: set[str],
+) -> set[int]:
+	"""Identify the deliberate label-to-label C--O omission in condensed CH2OH."""
+	atom_by_id = {atom.attrib["id"]: atom for atom in atoms}
+	degrees = collections.Counter(bond.attrib[end] for bond in bonds for end in ("start", "end"))
+	result = set()
+	for index, bond in enumerate(bonds):
+		if bond.attrib.get("condensed") != "hydroxymethyl":
+			continue
+		first = atom_by_id[bond.attrib["start"]]
+		second = atom_by_id[bond.attrib["end"]]
+		carbon, oxygen = (first, second) if first.attrib["name"] == "C" else (second, first)
+		if {
+			first.attrib["name"], second.attrib["name"],
+		} == {"C", "O"} and oxygen.attrib["id"] not in ring_carbon_ids:
+			if degrees[oxygen.attrib["id"]] == 1 and degrees[carbon.attrib["id"]] == 2:
+				result.add(index)
+	return result
+
+
+#============================================
+def ink_gap(first: numpy.ndarray, second: numpy.ndarray) -> float:
+	"""Measure horizontal blank columns between two label ink runs."""
+	first_columns = numpy.where(first)[1]
+	second_columns = numpy.where(second)[1]
+	if first_columns.max() < second_columns.min():
+		return float(second_columns.min() - first_columns.max() - 1)
+	if second_columns.max() < first_columns.min():
+		return float(first_columns.min() - second_columns.max() - 1)
+	return 0.0
+
+
+#============================================
+def intra_label_gap(pieces: list[numpy.ndarray]) -> float:
+	"""Return the largest left-to-right adjacent glyph interval in one abbreviation."""
+	ordered = sorted(pieces, key=lambda mask: int(numpy.where(mask)[1].min()))
+	gaps = [ink_gap(first, second) for first, second in zip(ordered, ordered[1:])]
+	return max(gaps) if gaps else 0.0
+
+
+#============================================
+def haworth_cdml(ferrum: pathlib.Path, smiles: str, destination: pathlib.Path) -> pathlib.Path:
+	"""Publish the Haworth-owned CDML so the audit reads its actual ring geometry."""
+	result = subprocess.run(
+		[str(ferrum), "haworth", "--cdml", smiles, "-o", str(destination)],
+		text=True,
+		stdout=subprocess.PIPE,
+		stderr=subprocess.PIPE,
+		check=False,
+	)
+	if result.returncode != 0 or result.stdout or result.stderr or not destination.is_file():
+		raise ValueError(f"haworth --cdml did not publish {destination.name}: {result.stderr.strip()}")
+	return destination
+
+
+#============================================
+def capture(svg: pathlib.Path, document: pathlib.Path) -> tuple[contracts.SceneLayers, dict]:
+	"""Obtain identities from CDML and isolate the published SVG drawing operations."""
+	graph = stereo.xml(document.read_text(encoding="utf-8"), document.name)
+	atoms = graph.findall(".//{*}atom")
+	bonds = graph.findall(".//{*}bond")
+	root = stereo.xml(svg.read_text(encoding="utf-8"), svg.name)
+	if root.findall(".//{*}image") or root.findall(".//{*}text") or len(root) != 1:
+		raise ValueError(f"{svg.name} requires one vector molecule")
+	# Per-drawing bounds keep large oligosaccharides precise without giant rasters.
+	points = [
+		(
+			stereo.coordinate_points(atom.find("{*}point").attrib["x"]),
+			stereo.coordinate_points(atom.find("{*}point").attrib["y"]),
+		)
+		for atom in atoms
+	]
+	padding = 42.0
+	minimum_x = min(point[0] for point in points) - padding
+	minimum_y = min(point[1] for point in points) - padding
+	maximum_x = max(point[0] for point in points) + padding
+	maximum_y = max(point[1] for point in points) + padding
+	rect = (
+		math.floor(minimum_x), math.floor(minimum_y),
+		math.ceil(maximum_x - minimum_x), math.ceil(maximum_y - minimum_y),
+	)
+	profile = contracts.CaptureProfile("haworth", rect, rect[2] * 4, rect[3] * 4, 4, "diagnostic")
+	groups = {int(group.attrib["data-ferrum-source-order"]): group for group in root[0]}
+	ring_carbon_ids = implicit_haworth_carbons(atoms, bonds)
+	visible_atom_orders = {
+		index for index, atom in enumerate(atoms) if atom.attrib["id"] not in ring_carbon_ids
+	}
+	condensed_bonds = condensed_ch2oh_bonds(atoms, bonds, ring_carbon_ids)
+	bond_orders = {
+		len(atoms) + index for index in range(len(bonds)) if index not in condensed_bonds
+	}
+	if set(groups) != visible_atom_orders | bond_orders:
+		raise ValueError(
+			f"{svg.name} must omit only ring-carbon labels and condensed CH2OH C--O ink"
+		)
+	degrees = collections.Counter(bond.attrib[end] for bond in bonds for end in ("start", "end"))
+	labels = {}
+	label_pieces = {}
+	capture_violations = []
+	for index, atom in enumerate(atoms):
+		if index not in visible_atom_orders:
+			continue
+		group = groups[index]
+		atom_id = atom.attrib["id"]
+		# Terminal oxygens need O and H outlines. Bridging oxygens need only O.
+		if atom.attrib["name"] == "O" and len(group[0]) != {1: 2, 2: 1}[degrees[atom_id]]:
+			raise ValueError(f"{svg.name} has incorrect hydroxyl ink at {atom_id}")
+		# The first outline is the elemental core, even for a left-facing HO.
+		core = copy.deepcopy(group)
+		del core[0][1:]
+		labels[atom_id] = contracts.AtomLayer(
+			atom_id, atom.attrib["name"], alpha_layer(core, profile) != 0, alpha_layer(group, profile) != 0,
+		)
+		pieces = []
+		for path_index in range(len(group[0])):
+			piece = copy.deepcopy(group)
+			for child_index, child in enumerate(list(piece[0])):
+				if child_index != path_index:
+					piece[0].remove(child)
+			mask = alpha_layer(piece, profile) != 0
+			if mask.any():
+				pieces.append(mask)
+		label_pieces[atom_id] = pieces
+	for index in condensed_bonds:
+		bond = bonds[index]
+		first = labels[bond.attrib["start"]]
+		second = labels[bond.attrib["end"]]
+		gap = ink_gap(first.full_label_mask, second.full_label_mask)
+		oxygen_id = next(
+			atom_id for atom_id in (bond.attrib["start"], bond.attrib["end"])
+			if next(atom for atom in atoms if atom.attrib["id"] == atom_id).attrib["name"] == "O"
+		)
+		intra_gap = intra_label_gap(label_pieces[oxygen_id])
+		if abs(gap - intra_gap) > 1.0:
+			capture_violations.append(
+				f"{svg.name} condensed CH2OH gap {gap:.0f}px differs from O--H {intra_gap:.0f}px"
+			)
+	strokes = []
+	all_strokes = []
+	for index, bond in enumerate(bonds, start=len(atoms)):
+		if index - len(atoms) in condensed_bonds:
+			continue
+		group = groups[index]
+		if len(group) != 1 and bond.attrib["type"] != "h1":
+			raise ValueError(f"{svg.name} requires one stroke per single bond")
+		style = "normal"
+		if bond.attrib["type"] == "w1" and bond.attrib.get("haworth_position") == "front":
+			style = "haworth-front-wedge"
+		elif bond.attrib["type"] == "q1" and bond.attrib.get("haworth_position") == "front":
+			style = "haworth-front-stroke"
+		elif bond.attrib["type"] == "h1":
+			style = "hashed-wedge"
+		alpha = alpha_layer(group, profile)
+		stroke = contracts.BondLayer(
+			bond.attrib["id"], bond.attrib["start"], bond.attrib["end"], style, alpha != 0, alpha,
+		)
+		all_strokes.append(stroke)
+		if bond.attrib["start"] in labels and bond.attrib["end"] in labels:
+			strokes.append(stroke)
+	composite = alpha_layer(root[0], profile) != 0
+	if composite[[0, -1], :].any() or composite[:, [0, -1]].any():
+		raise ValueError(f"{svg.name} crosses the capture window")
+	audit_composite = numpy.zeros_like(composite)
+	for atom in labels.values():
+		audit_composite |= atom.full_label_mask
+	for stroke in all_strokes:
+		audit_composite |= stroke.footprint_mask
+	if numpy.any(composite & ~audit_composite) or numpy.any(audit_composite & ~composite):
+		raise ValueError(f"{svg.name} composite ink differs from its declared vector layers")
+	scene_composite = numpy.zeros_like(composite)
+	for atom in labels.values():
+		scene_composite |= atom.full_label_mask
+	for stroke in strokes:
+		scene_composite |= stroke.footprint_mask
+	scene = contracts.SceneLayers(
+		"ferrum-haworth-ink-v2", scene_composite, labels, tuple(strokes), 4,
+		profile.pixel_width, profile.pixel_height, capture_profile=profile,
+	)
+	return scene, {
+		"all_strokes": all_strokes,
+		"atoms": atoms,
+		"bonds": bonds,
+		"composite": composite,
+		"profile": profile,
+		"ring_carbons": ring_carbon_ids,
+		"label_pieces": label_pieces,
+		"capture_violations": capture_violations,
+	}
+
+
+#============================================
+def raster_point(atom: lxml.etree._Element, profile: contracts.CaptureProfile) -> numpy.ndarray:
+	"""Map a CDML coordinate into the fixed audit raster."""
+	point = atom.find("{*}point")
+	return numpy.array((
+		(stereo.coordinate_points(point.attrib["y"]) - profile.source_rect[1]) * profile.device_pixel_ratio,
+		(stereo.coordinate_points(point.attrib["x"]) - profile.source_rect[0]) * profile.device_pixel_ratio,
+	))
+
+
+#============================================
+def haworth_front_receipt(facts: dict) -> tuple[list[str], list[dict]]:
+	"""Verify the q/w front silhouette without inventing glyphs for bare carbon."""
+	atoms = facts["atoms"]
+	bonds = facts["bonds"]
+	atom_by_id = {atom.attrib["id"]: atom for atom in atoms}
+	stroke_by_id = {stroke.bond_id: stroke for stroke in facts["all_strokes"]}
+	failures = []
+	receipts = []
+	for cycle in ring_cycles(atoms, bonds):
+		ring_bonds = [
+			bond for bond in bonds
+			if {bond.attrib["start"], bond.attrib["end"]} <= cycle
+		]
+		front_stroke = [
+			bond for bond in ring_bonds
+			if bond.attrib["type"] == "q1" and bond.attrib.get("haworth_position") == "front"
+		]
+		shoulders = [
+			bond for bond in ring_bonds
+			if bond.attrib["type"] == "w1" and bond.attrib.get("haworth_position") == "front"
+		]
+		back = [bond for bond in ring_bonds if bond not in [*front_stroke, *shoulders]]
+		if len(front_stroke) != 1 or len(shoulders) != 2:
+			failures.append("each Haworth ring needs one q1 front and two w1 shoulders")
+			continue
+		q = front_stroke[0]
+		q_endpoints = {q.attrib["start"], q.attrib["end"]}
+		if any(atom_by_id[atom_id].attrib["name"] != "C" for atom_id in q_endpoints):
+			failures.append(f"{q.attrib['id']} front face must join two skeletal carbons")
+		if any(
+			shoulder.attrib["end"] not in q_endpoints or shoulder.attrib["start"] in q_endpoints
+			for shoulder in shoulders
+		):
+			failures.append(f"{q.attrib['id']} shoulders must taper inward toward its endpoints")
+		if {shoulder.attrib["end"] for shoulder in shoulders} != q_endpoints:
+			failures.append(f"{q.attrib['id']} needs one shoulder at each front endpoint")
+		if any(
+			bond.attrib["type"] != "n1" or bond.attrib.get("haworth_position") != "back"
+			for bond in back
+		):
+			failures.append(f"{q.attrib['id']} nonfront ring edges must remain n1/back")
+		q_stroke = stroke_by_id.get(q.attrib["id"])
+		shoulder_strokes = [stroke_by_id.get(bond.attrib["id"]) for bond in shoulders]
+		if q_stroke is None or any(stroke is None for stroke in shoulder_strokes):
+			failures.append(f"{q.attrib['id']} front ink is missing")
+			continue
+		q_start = raster_point(atom_by_id[q.attrib["start"]], facts["profile"])
+		q_end = raster_point(atom_by_id[q.attrib["end"]], facts["profile"])
+		if abs(q_start[0] - q_end[0]) > 1.0:
+			failures.append(f"{q.attrib['id']} front stroke is not horizontal")
+		front_mask = q_stroke.footprint_mask.copy()
+		style_rows = [measure._style_topology(q_stroke, q_start, q_end)]
+		for shoulder, stroke in zip(shoulders, shoulder_strokes, strict=True):
+			start = raster_point(atom_by_id[shoulder.attrib["start"]], facts["profile"])
+			end = raster_point(atom_by_id[shoulder.attrib["end"]], facts["profile"])
+			front_mask |= stroke.footprint_mask
+			style_rows.append(measure._style_topology(stroke, start, end))
+		if cv2.connectedComponents(front_mask.astype(numpy.uint8), connectivity=8)[0] != 2:
+			failures.append(f"{q.attrib['id']} front face has a seam")
+		if not all(row["style_topology_pass"] for row in style_rows):
+			failures.append(f"{q.attrib['id']} front stroke or wedge lost its intended taper")
+		receipts.append({
+			"ring_atoms": sorted(cycle),
+			"front_bond": q.attrib["id"],
+			"shoulder_bonds": [bond.attrib["id"] for bond in shoulders],
+			"style_topology": style_rows,
+		})
+	return failures, receipts
+
+
+#============================================
+def glyph_endpoint_receipt(scene: contracts.SceneLayers, facts: dict) -> tuple[list[str], list[dict]]:
+	"""Keep a strict final-ink gap for each actual glyph, even beside bare carbon."""
+	failures = []
+	receipts = []
+	atom_by_id = {atom.attrib["id"]: atom for atom in facts["atoms"]}
+	for bond in facts["all_strokes"]:
+		for atom_id in (bond.start_atom, bond.end_atom):
+			atom = scene.atoms.get(atom_id)
+			if atom is None:
+				continue
+			other_id = bond.end_atom if atom_id == bond.start_atom else bond.start_atom
+			if other_id in scene.atoms:
+				continue
+			target = measure._center(atom.core_mask, atom_id)
+			other = raster_point(atom_by_id[other_id], facts["profile"])
+			gap, perpendicular, core_overlap, full_overlap = measure._endpoint_metrics(
+				bond.footprint_mask, atom.core_mask, atom.full_label_mask, target, other, False,
+			)
+			height = float(numpy.ptp(numpy.where(atom.core_mask)[0]) + 1)
+			ratio = gap / height
+			center_error = perpendicular / height
+			receipts.append({
+				"bond": bond.bond_id,
+				"glyph": atom_id,
+				"gap_cap_heights": ratio,
+				"center_error_cap_heights": center_error,
+				"core_overlap_pixels": core_overlap,
+				"full_overlap_pixels": full_overlap,
+			})
+			if not 0.10 <= ratio <= 0.26 or center_error > 0.12 or full_overlap:
+				failures.append(f"bond {bond.bond_id} loses strict glyph alignment at {atom_id}")
+	return failures, receipts
+
+
+#============================================
+def bare_junction_receipt(facts: dict) -> tuple[list[str], list[dict]]:
+	"""Require continuous final ink at each skeletal ring-carbon junction."""
+	failures = []
+	receipts = []
+	strokes = facts["all_strokes"]
+	for atom_id in facts["ring_carbons"]:
+		incident = [
+			stroke for stroke in strokes
+			if atom_id in {stroke.start_atom, stroke.end_atom} and stroke.style != "hashed-wedge"
+		]
+		if len(incident) < 2:
+			continue
+		mask = numpy.zeros_like(incident[0].footprint_mask)
+		for stroke in incident:
+			mask |= stroke.footprint_mask
+		components = cv2.connectedComponents(mask.astype(numpy.uint8), connectivity=8)[0] - 1
+		receipts.append({"bare_carbon": atom_id, "components": components})
+		if components != 1:
+			failures.append(f"skeletal carbon {atom_id} has a broken bond junction")
+	return failures, receipts
+
+
+#============================================
+def ordinary_stroke_receipt(facts: dict) -> tuple[list[str], list[dict]]:
+	"""Keep ordinary Haworth strokes uniform from their actual alpha coverage."""
+	strokes = [stroke for stroke in facts["all_strokes"] if stroke.style == "normal"]
+	widths = [measure._stroke_width(stroke.footprint_mask) for stroke in strokes]
+	baseline = float(numpy.median(widths)) if widths else 0.0
+	failures = []
+	receipts = []
+	for stroke, width in zip(strokes, widths, strict=True):
+		ratio = width / baseline if baseline else 0.0
+		receipts.append({"bond": stroke.bond_id, "stroke_width_px": width, "relative_width": ratio})
+		if not 0.80 <= ratio <= 1.20:
+			failures.append(f"ordinary bond {stroke.bond_id} has inconsistent alpha stroke weight")
+	return failures, receipts
+
+
+#============================================
+def inspect_ink(svg: pathlib.Path, document: pathlib.Path) -> dict:
+	"""Check final labels, bond topology, attachment, and noncrossing strokes."""
+	scene, facts = capture(svg, document)
+	report = measure.measure_scene(scene)
+	failures = list(facts["capture_violations"])
+	failures.extend(measure.violations(report, measure.MeasurementPolicy()))
+	failures.extend(measure.static_bond_proportion_violations(scene, report))
+	front_failures, front_receipts = haworth_front_receipt(facts)
+	failures.extend(front_failures)
+	endpoint_failures, endpoint_receipts = glyph_endpoint_receipt(scene, facts)
+	failures.extend(endpoint_failures)
+	junction_failures, junction_receipts = bare_junction_receipt(facts)
+	failures.extend(junction_failures)
+	weight_failures, weight_receipts = ordinary_stroke_receipt(facts)
+	failures.extend(weight_failures)
+	for index, bond in enumerate(facts["all_strokes"]):
+		for other in facts["all_strokes"][index + 1:]:
+			if {bond.start_atom, bond.end_atom} & {other.start_atom, other.end_atom}:
+				continue
+			if numpy.any(bond.footprint_mask & other.footprint_mask):
+				failures.append(f"crossing strokes {bond.bond_id} and {other.bond_id}")
+	for bond in facts["all_strokes"]:
+		for atom_id, atom in scene.atoms.items():
+			if atom_id not in {bond.start_atom, bond.end_atom} and numpy.any(
+				bond.footprint_mask & atom.full_label_mask
+			):
+				failures.append(f"bond {bond.bond_id} collides with glyph {atom_id}")
+	print(svg.name, len(facts["all_strokes"]), "drawn bonds", failures or "passed", flush=True)
+	return {
+		"schema": "ferrum-haworth-ink-receipt-v2",
+		"image": str(svg.relative_to(ROOT)),
+		"counts": {
+			"source_atoms": len(facts["atoms"]),
+			"visible_glyphs": len(scene.atoms),
+			"skeletal_ring_carbons": len(facts["ring_carbons"]),
+			"source_bonds": len(facts["bonds"]),
+			"drawn_bonds": len(facts["all_strokes"]),
+		},
+		"front_faces": front_receipts,
+		"glyph_endpoints": endpoint_receipts,
+		"bare_junctions": junction_receipts,
+		"ordinary_stroke_weights": weight_receipts,
+		"violations": sorted(set(failures)),
+		"report": report,
+	}
+
+
+#============================================
+def main() -> int:
+	"""Run public CLI workflows and keep SVGs and measurement receipts in output."""
+	ferrum = sugar.parse_args().ferrum.resolve()
+	output = ROOT / "output/haworth"
+	receipt = output / "measurements.json"
+	graph = output / "graph"
+	catalog = output / "catalog"
+	for directory in (graph, catalog):
+		directory.mkdir(parents=True, exist_ok=True)
+	# A failed conversion must never leave a previous passing report beside new SVGs.
+	receipt.unlink(missing_ok=True)
+	# The CLI publishes to new paths only. Keep the previous SVGs intact
+	# until every new projection has passed the public structure checks.
+	with tempfile.TemporaryDirectory(dir=graph) as staging:
+		sugar.check_haworth(ferrum, pathlib.Path(staging))
+		for svg in pathlib.Path(staging).glob("*.svg"):
+			svg.replace(graph / svg.name)
+	stereo.check_glucose_catalog(ferrum, catalog)
+	results = []
+	for ring in ("glucopyranose", "glucofuranose"):
+		for anomer in ("alpha", "beta"):
+			svg = catalog / f"{anomer}_d_{ring}.svg"
+			results.append(inspect_ink(svg, svg.with_suffix(".cdml")))
+	with tempfile.TemporaryDirectory() as temporary:
+		for name, smiles, _, _ in sugar.haworth_cases():
+			document = haworth_cdml(
+				ferrum, smiles, pathlib.Path(temporary).resolve() / f"{name}.cdml",
+			)
+			results.append(inspect_ink(graph / f"{name}.svg", document))
+		receipt.write_text(json.dumps({
+			"schema": "ferrum-haworth-ink-measurements-v2",
+			"description": {
+				"counts": "source, visible glyph, skeletal carbon, and drawn-bond totals",
+				"front_faces": "q1 front strokes and their paired inward w1 shoulders",
+				"glyph_endpoints": "final-ink gaps for real atom glyph endpoints only",
+				"report": "measure-stack label and bond measurements",
+			},
+			"drawings": results,
+		}, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+	return int(any(row["violations"] for row in results))
+
+
+if __name__ == "__main__":
+	raise SystemExit(main())

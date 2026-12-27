@@ -124,6 +124,35 @@ fn malformed_haworth_depth_is_omitted_with_invalid_presentation_issue() {
 }
 
 #[test]
+fn condensed_hydroxymethyl_projects_only_from_an_ordinary_single_bond() {
+    let source = concat!(
+        "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\"><atom id=\"a\" name=\"C\"><point x=\"0\" y=\"0\"/></atom>",
+        "<atom id=\"b\" name=\"O\"><point x=\"1\" y=\"0\"/></atom>",
+        "<bond id=\"valid\" type=\"n1\" condensed=\"hydroxymethyl\" start=\"a\" end=\"b\"/>",
+        "<bond id=\"invalid_type\" type=\"n2\" condensed=\"hydroxymethyl\" start=\"a\" end=\"b\"/>",
+        "<bond id=\"invalid_value\" type=\"n1\" condensed=\"ethyl\" start=\"a\" end=\"b\"/>",
+        "</molecule></cdml>",
+    );
+    let original = projected(source);
+    let retained = TypedDocument::parse(source).expect("marker is retained in typed CDML");
+    let serialized = retained.to_xml().expect("typed CDML serializes marker");
+    let reparsed = projected(&serialized);
+
+    for projection in [&original, &reparsed] {
+        let bonds = projection.molecules()[0].bonds();
+        assert!(bonds[0].is_condensed_hydroxymethyl());
+        assert!(!bonds[1].is_condensed_hydroxymethyl());
+        assert!(!bonds[2].is_condensed_hydroxymethyl());
+        let invalid_marker_issues = projection
+            .issues()
+            .iter()
+            .filter(|issue| issue.code() == ProjectionIssueCodeV1::InvalidPresentationFact)
+            .count();
+        assert_eq!(invalid_marker_issues, 2);
+    }
+}
+
+#[test]
 fn typed_compact_group_endpoint_projects_as_group() {
     let source = concat!(
         "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"molecule\">",

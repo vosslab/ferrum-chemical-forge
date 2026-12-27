@@ -11,8 +11,9 @@ use ferrum_chemistry::{AtomChirality, BondOrder, MolGraph};
 pub struct Layout {
     /// One y-down point for each source graph atom, in graph order.
     pub points: Vec<[f64; 2]>,
-    /// Source atom pairs whose bond is visually on the near side.
-    pub front: Vec<(usize, usize)>,
+    /// Haworth cycles in oxygen-first order, followed by the anomeric carbon.
+    /// Other projection styles have no ring-depth presentation.
+    pub rings: Vec<Vec<usize>>,
     /// Implicit-hydrogen endpoints keyed by their source atom index.
     pub hydrogens: Vec<(usize, [f64; 2])>,
 }
@@ -138,7 +139,7 @@ fn inversion_parity(order: &[usize; 4]) -> bool {
 mod tests {
     use ferrum_chemistry::{AtomChirality, AtomicNumber, BondOrder, MolAtom, MolBond, MolGraph};
 
-    use super::{Layout, bond_order, element, neighbors};
+    use super::{bond_order, element, neighbors};
 
     fn graph() -> MolGraph {
         let carbon = || {
@@ -171,18 +172,6 @@ mod tests {
         assert_eq!(element(&graph, 0).unwrap(), 6);
         assert!(neighbors(&graph, 4).is_err());
         assert!(element(&graph, 4).is_err());
-    }
-
-    #[test]
-    fn layout_retains_source_indexed_projection_facts() {
-        let layout = Layout {
-            points: vec![[0.0, 0.0], [40.0, 0.0]],
-            front: vec![(0, 1)],
-            hydrogens: vec![(0, [-20.0, 0.0])],
-        };
-        assert_eq!(layout.points.len(), 2);
-        assert_eq!(layout.front, [(0, 1)]);
-        assert_eq!(layout.hydrogens, [(0, [-20.0, 0.0])]);
     }
 
     #[test]

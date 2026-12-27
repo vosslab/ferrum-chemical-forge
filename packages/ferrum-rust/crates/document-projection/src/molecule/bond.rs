@@ -112,6 +112,7 @@ pub struct BondProjectionV1 {
     order: Option<BondOrder>,
     style: Option<BondStyle>,
     haworth_position: Option<DocumentHaworthPositionV1>,
+    condensed_hydroxymethyl: bool,
     line_width: Option<PositiveFiniteV1>,
     bond_width: Option<NonZeroFiniteV1>,
     wedge_width: Option<PositiveFiniteV1>,
@@ -137,6 +138,7 @@ impl BondProjectionV1 {
         order: Option<BondOrder>,
         style: Option<BondStyle>,
         haworth_position: Option<DocumentHaworthPositionV1>,
+        condensed_hydroxymethyl: bool,
         line_width: Option<PositiveFiniteV1>,
         bond_width: Option<NonZeroFiniteV1>,
         wedge_width: Option<PositiveFiniteV1>,
@@ -154,6 +156,7 @@ impl BondProjectionV1 {
             order,
             style,
             haworth_position,
+            condensed_hydroxymethyl,
             line_width,
             bond_width,
             wedge_width,
@@ -210,6 +213,15 @@ impl BondProjectionV1 {
     #[must_use]
     pub fn haworth_position(&self) -> Option<DocumentHaworthPositionV1> {
         self.haworth_position
+    }
+    /// Return whether this ordinary bond carries the graph-preserving `CH2OH` compact marker.
+    ///
+    /// Projection sets this fact only for an authored `type="n1"`
+    /// `condensed="hydroxymethyl"` bond. Consumers still validate the surrounding
+    /// atom and bond topology before changing its depiction.
+    #[must_use]
+    pub const fn is_condensed_hydroxymethyl(&self) -> bool {
+        self.condensed_hydroxymethyl
     }
     /// Return authored positive line width.
     #[must_use]

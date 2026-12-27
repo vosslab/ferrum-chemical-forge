@@ -1,7 +1,7 @@
 # Reaction animation examples
 
 These scripts start with a single atom highlight and build toward mapped reactions. The twelve
-CDML-backed gallery scripts use a 1280 x 640 canvas at 25 frames per second. `smiles_pose.json`
+CDML-backed example scripts use a 1280 x 640 canvas at 25 frames per second. `smiles_pose.json`
 is a separate generated-pose smoke with a 640 x 360 canvas at 30 frames per second.
 
 Run these commands from the repository root with the Ferrum CLI on your path.
@@ -48,13 +48,13 @@ at least 2.5 stroke widths per half, and a center gap of at least one stroke wid
 native bond must be at least six stroke widths long. Ferrum refuses a bond that cannot satisfy
 those conditions, preventing a short fragment from reading as a detached dot.
 
-The gallery produces SVG, looping WebP, and PNG proof frames for the 12 CDML-backed scripts.
+The example runner produces SVG, looping WebP, PNG proof frames, and a machine-readable
+`summary.json` for the 12 CDML-backed scripts.
 `smiles_pose.json` is a separate staged-CLI smoke because it requires the trusted native chemistry
 bundle.
 
-The gallery command also writes `index.html` into its output directory. Open that generated file
-beside the SVG and WebP artifacts for a local preview. Its source template is
-[gallery.html](gallery.html), so a clean gallery build does not depend on a hand-edited output
-directory.
+The machine-readable summary lists every verified animation, its sampled SVG time, decoded frame
+count, proof timestamps, and artifact paths. It supports unattended inspection by tests and other
+tools without generating an HTML gallery.
 
 See [REACTION_API.md](../../docs/REACTION_API.md) for the script fields and Rust API.

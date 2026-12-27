@@ -17,6 +17,7 @@ use ferrum_api::reaction::{
 };
 use resvg::tiny_skia::{IntSize, Pixmap, Transform};
 use resvg::usvg::{Options, Resolvers, Tree};
+use serde::Serialize;
 use webp_animation::Decoder;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -24,7 +25,24 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const DIMENSIONS: (u32, u32) = (1280, 640);
 const CARBONYL_C: &str = "acetaldehyde/carbonyl_carbon";
 const CARBONYL_O: &str = "acetaldehyde/carbonyl_oxygen";
-const GALLERY_HTML: &str = include_str!("../../../../../examples/reactions/gallery.html");
+
+#[derive(Serialize)]
+struct GallerySummary {
+    schema: &'static str,
+    examples: Vec<ExampleSummary>,
+}
+
+#[derive(Serialize)]
+struct ExampleSummary {
+    name: &'static str,
+    duration_ms: u32,
+    sampled_svg_ms: u32,
+    decoded_frame_count: usize,
+    proof_times_ms: &'static [u32],
+    svg: String,
+    webp: String,
+    proof_directory: String,
+}
 
 struct Example {
     name: &'static str,
@@ -130,15 +148,24 @@ fn main() -> Result<()> {
     };
     let output = Path::new(output);
     fs::create_dir_all(output)?;
-    fs::write(output.join("index.html"), GALLERY_HTML)?;
+    let summary_path = output.join("summary.json");
+    if summary_path.exists() {
+        fs::remove_file(&summary_path)?;
+    }
+    let mut examples = Vec::with_capacity(EXAMPLES.len());
     for example in EXAMPLES {
         eprintln!("Checking {}", example.name);
-        write_example(example, Path::new(input), output)?;
+        examples.push(write_example(example, Path::new(input), output)?);
     }
+    let summary = GallerySummary {
+        schema: "ferrum-reaction-gallery-summary-v1",
+        examples,
+    };
+    fs::write(summary_path, serde_json::to_vec_pretty(&summary)?)?;
     Ok(())
 }
 
-fn write_example(example: &Example, input: &Path, output: &Path) -> Result<()> {
+fn write_example(example: &Example, input: &Path, output: &Path) -> Result<ExampleSummary> {
     let start = Instant::now();
     let json = fs::read(input.join(format!("{}.json", example.name)))?;
     let document: ReactionDocument = serde_json::from_slice(&json)?;
@@ -171,7 +198,16 @@ fn write_example(example: &Example, input: &Path, output: &Path) -> Result<()> {
         example.proof_ms.len(),
         start.elapsed().as_secs_f64(),
     );
-    Ok(())
+    Ok(ExampleSummary {
+        name: example.name,
+        duration_ms: example.duration_ms,
+        sampled_svg_ms: example.svg_ms,
+        decoded_frame_count: frames,
+        proof_times_ms: example.proof_ms,
+        svg: format!("{}.svg", example.name),
+        webp: format!("{}.webp", example.name),
+        proof_directory: format!("proof/{}", example.name),
+    })
 }
 
 fn read_sources(input: &Path) -> Result<BTreeMap<String, String>> {

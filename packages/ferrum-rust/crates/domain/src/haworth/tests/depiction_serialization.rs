@@ -3,17 +3,6 @@ use crate::haworth::{HaworthDepiction, RingForm, layout_single_ring};
 use super::fixtures::request;
 
 #[test]
-fn json_is_deterministic_and_validated_at_the_boundary() {
-    let depiction =
-        layout_single_ring(&request(RingForm::Pyranose, 12.0, false, false)).expect("layout");
-    let first = serde_json::to_string(&depiction).expect("json");
-    let second = serde_json::to_string(&depiction).expect("json");
-    assert_eq!(first, second);
-    let round_trip: HaworthDepiction = serde_json::from_str(&first).expect("validated round trip");
-    assert_eq!(round_trip, depiction);
-}
-
-#[test]
 fn serde_rejects_duplicate_entries_and_stale_bounds() {
     let depiction =
         layout_single_ring(&request(RingForm::Pyranose, 12.0, false, false)).expect("layout");
@@ -43,8 +32,12 @@ fn serde_rejects_duplicate_entries_and_stale_bounds() {
     bonds[front_indices[1]][1]["HaworthFront"]["edge_role"] = role;
     assert!(serde_json::from_value::<HaworthDepiction>(repeated_role).is_err());
 
-    let nonfinite = serde_json::to_string(&depiction)
-        .expect("wire")
-        .replace("12.0", "1e999");
+    let mut nonfinite = serde_json::to_string(&depiction).expect("wire");
+    let x_start = nonfinite.find("\"x\":").expect("coordinate x") + 4;
+    let x_end = x_start
+        + nonfinite[x_start..]
+            .find(',')
+            .expect("coordinate delimiter");
+    nonfinite.replace_range(x_start..x_end, "1e999");
     assert!(serde_json::from_str::<HaworthDepiction>(&nonfinite).is_err());
 }

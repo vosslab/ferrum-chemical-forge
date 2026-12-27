@@ -17,4 +17,4 @@ lxml  # package-test XML assertions
 maturin  # build the Ferrum-Chem PyO3 native wheel
 numpy  # bounded pixel-array measurement for developer visual evidence
 opencv-python  # bounded raster ingestion and diagnostics for developer visual evidence
-resvg_py  # independent in-process SVG rasterization for reaction playback evidence
+resvg_py  # independent SVG rasterization for Haworth measurements and reaction playback

@@ -348,6 +348,16 @@ impl AtomRenderTarget {
         self.hydrogen_side = side;
         self
     }
+
+    pub(crate) fn with_position(mut self, position: RenderPoint) -> Self {
+        self.position = position;
+        self
+    }
+
+    pub(crate) fn with_visibility(mut self, visibility: TargetVisibility) -> Self {
+        self.visibility = visibility;
+        self
+    }
 }
 
 pub(super) fn build_atom_batch(

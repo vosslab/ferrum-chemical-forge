@@ -81,6 +81,7 @@ mod standalone_text;
 mod svg_backend;
 mod verified_molecule_label_glyph_metrics;
 mod document {
+    pub(crate) mod condensed_hydroxymethyl;
     pub(crate) mod depiction_profile;
     pub(crate) mod depiction_profile_resolution;
     pub(crate) mod observation;

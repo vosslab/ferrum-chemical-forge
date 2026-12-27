@@ -14,7 +14,12 @@ retain their bonds. Atom and bond highlighting works on ordinary CDML.
 
 ## Reproduction baseline
 
-On 2026-12-26, the installed `build/bin/ferrum` reproduced these findings.
+The December 26 slide-builder update describes the earlier installation.
+The table records those historical failures. For a new run, retain the
+`cargo_source_sha256`, CLI and CLI payload hashes from
+`build/current/runtime/python/ferrum-local-runtime-receipt.json`.
+The [projection commands](../../USAGE.md#carbohydrate-projections) reproduce the
+current `haworth`, `haworth --cdml`, `fischer` and `chair` workflows.
 
 | Case | Observed result | Required result |
 | --- | --- | --- |
@@ -31,6 +36,11 @@ swapped L-ketohexose names. Those data corrections are independent of layout
 or rendering work.
 
 ## Decisions
+
+- Follow the [CDML ring design](../../CDML_FORMAT_SPEC.md#haworth-sugar-drawings)
+  and the [August catalog contract](../reports/current_migration_handoff_20260814.md).
+  A continuous heavy front has one center and two tapered shoulders. The
+  requested glucose corrections concern substituent direction and crossings.
 
 - Preserve complete `MolGraph` stereo facts across every normalization step.
   A conversion that cannot preserve a fact returns a typed refusal. It never
@@ -56,22 +66,23 @@ or rendering work.
 | H02 | `convert` | Preserve direct SMILES to CDML and CDML to SMILES stereo facts. | H01 | Public CLI checks retain glucose and R/S configuration through CDML, SMILES, and InChI. Selected-root document export now uses admitted stereo reports for every chemistry format. | Complete |
 | H03 | `sdf` | Regenerate SDF wedge and hash directions from retained tetrahedral parity. | Native SDF adapter | The Rust `native_sdf_stereo_adapter` test and public CLI V2000 round trips reopen alpha/beta and R/S with distinct parity and wedge/hash ink. Native import calls one RDKit `wedgeMolBonds` pass before wire export. | Complete |
 | H04 | `coords` | Scale and fit generated coordinates in CDML drawing space. | H02 | CLI coordinate checks require normal bond scale, page fit, retained stereo, and readable labels for glucose. | Complete |
-| H05 | `glucose` | Correct catalog D-glucopyranose geometry and bond presentation. | None | Public catalog checks verify alpha/beta sides, C1 inversion, and no crossed ring edges. | Complete |
+| H05 | `glucose` | Correct catalog glucose geometry and hydrogen labels. | None | The four D-glucopyranose and D-glucofuranose recipes preserve their ring faces and C1 inversion. CLI checks count five hydroxyls, one methylene, 12 chemical edges and 11 drawn bonds per drawing. | Complete |
 | H06 | `reference` | Correct fructofuranose and L-ketohexose data. | None | Configured InChI and sugar-code tests. | Complete |
 | H07 | `skeletal` | Keep eligible hidden-carbon bond vertices in the render plan. | H01-H03 for stereo cases | Ethanol and stereo fixtures retain every expected source bond. Neutral terminal hydroxyls show one hydrogen when skeletal facts permit it. | Complete |
 | H08 | `static` | Add typed static atom and bond highlights plus the `--skeletal` CLI path. | H07 | Rust and public CLI checks retain ordinary ink and stereo while placing three ATP atom colors and bond highlights below molecule ink in SVG, PDF, and PNG. | Complete |
 | H09 | `sugar_core` | Provide graph stereo and layout facts shared by projections. | H01 | Domain and native-adapter tests establish ring detection, neighbor order, parity, and explicit typed rejection. | Complete |
-| H10 | `cyclic` | Generate graph-driven Haworth layouts for configured mono- and disaccharides. | H09 | CLI and native-adapter tests cover glucose, ribose, deoxyribose, sucrose, lactose, maltose, and alpha(1-6) isomaltose. Every source bond receives ink. The sucrose fructofuranose rotates as a complete unit, retaining the same molecular front face even though its bold edges appear above the rotated ring on the page. | Complete |
-| H11 | `fischer` | Generate open-chain Fischer projections from configured graphs. | H09 | CLI checks require CHO-to-CH2OH placement and D-glucose OH sides right, left, right, right. | Complete |
+| H10 | `cyclic` | Generate graph-driven Haworth layouts for configured sugars and linked rings. | H09 | CLI and native-adapter tests cover glucose, ribose, deoxyribose, sucrose, lactose, maltose, and alpha(1-6) isomaltose. Tests also cover maltotriose, a branched trisaccharide and beta-cellotetraose. Only a marked terminal CH2OH can imply its C-O stroke. The sucrose fructofuranose rotates as a complete unit, retaining the same molecular front face even though its bold edges appear above the rotated ring on the page. | Complete |
+| H11 | `fischer` | Generate open-chain Fischer projections from configured graphs. | H09 | CLI checks require CHO-to-CH2OH placement and D-glucose OH sides right, left, right, right. They check C2 ketones, including fructose and dihydroxyacetone. | Complete |
 | H12 | `chair` | Generate the beta-D-glucopyranose 4C1 chair. | H09, H10 | Domain and CLI checks render both anomers with a nonplanar contour, distinct output, and all 12 source bonds. | Complete |
 | H13 | `sugar_api` | Publish Haworth, Fischer, and chair CLI and Rust routes. | H09-H12 | Public CLI and Rust API routes accept configured SMILES, refuse unsupported topology, and publish complete SVGs. | Complete |
 | H14 | `mixed` | Admit mixed alkene and tetrahedral stereo for the verified eicosanoids. | H01 | Python binding tests compare source-derived configured tetrahedral centers and E/Z maps for prostaglandin E1, thromboxane A2, and prostacyclin. | Complete |
-| H15 | `handoff_e2e` | Add permanent public CLI regression coverage for this handoff. | H01-H08 | Registered CLI checks cover stereo, selected-root and batch V2000 export, skeletal bonds, static ATP highlights, projections, slide-scale POPC strokes, and two complex structures. | Complete |
+| H15 | `handoff_e2e` | Add permanent public CLI regression coverage for this handoff. | H01-H14 | Registered CLI checks cover stereo, selected-root and batch V2000 export, skeletal bonds, ATP highlights, Haworth measurements, Fischer and chair projections, POPC strokes, morphine, alpha-amanitin and rifampicin. | Complete |
 
 ## Broader chemistry cases
 
 The cases below extend the completed Ferrum work. Ferrum-owned examples and tests cover the
-first three. Watson-Crick and RNA/DNA comparisons remain slide-level authoring artifacts and
+first three. Run the PIP2 generator separately for its mapping and clearance checks.
+Watson-Crick and RNA/DNA comparisons remain slide-level authoring artifacts and
 are outside this repository's completed scope.
 
 | Case | Acceptance criteria |
@@ -82,38 +93,28 @@ are outside this repository's completed scope.
 | Slide-level Watson-Crick contacts | Retained as external slide authoring work. |
 | Slide-level RNA and DNA comparisons | Retained as external slide authoring work. |
 
-## BIOL 301 manager checklist
+## Autonomous acceptance checks
 
-The H01-H15 ledger records implementation. Mark each box `[x]` after reviewing
-the corresponding teaching case. Use the native drawing at the size students
-see. Keep molecular highlights, bond weights, and label spacing in Ferrum.
-The slide author supplies the surrounding panels, captions, and legends.
+The manager runs the public workflows and assigns independent review to a
+fresh agent. Each check below has its own executable evidence. On a failure,
+the manager assigns a correction to the owning module, reruns the failing
+case, and repeats the affected integration checks. A reviewer can reproduce
+each result from Ferrum alone. No milestone waits for a person to inspect
+output or approve a drawing.
 
-- [ ] **Charged ATP, 03C29 and 10B16.** Review the ATP(4-) example below.
-  Follow the phosphates from ribose outward. Confirm the three colors remain
-  behind the correct P labels and the terminal P-O and P=O strokes leave
-  visible space around the letters and charges. Check all four ribose
-  stereocenters. The neutral acid fixture exercises a different protonation state.
-- [ ] **Adenine amino group.** Confirm how a caller can request visible
-  heteroatom hydrogens from the input graph. On the tested build, the skeletal
-  ATP drawing shows both ribose OH groups but labels adenine's terminal amino
-  group as N. Ending the SMILES with `[NH2]` retains `explicit_hydrogens="2"`
-  in CDML. It still takes `hydrogens="on"` on that atom to display H2N.
-  Document a native route so callers can omit their own hydrogen-count logic.
-- [ ] **Sugar input, 03C45 and 04C11.** Confirm the intended route from
-  `ARLRDM` (D-glucose), pyranose, and alpha or beta to a Haworth drawing.
-  The CLI accepts configured SMILES and rejects a bare code as invalid SMILES.
-  Identify the supported code lookup or record it as a feature request.
-  In the standard view, only the C1 OH changes side between these anomers.
-- [ ] **Projection comparison, 04D20-21 and 05D18/20.** Review the same
-  glucose configuration across Haworth and chair views. Check that students
-  can distinguish the open-chain Fischer terminal groups and trace the
-  C2-C5 OH sequence right, left, right, right.
-- [ ] **Skeletal bonds, 02B30/70 and 04D13.** Check morphine's ring closures
-  and hashed bonds. For phosphatidylcholine, use the POPC settings in
-  [USAGE.md](../../USAGE.md#matched-and-slide-scale-structures). Check both
-  tails, the two cis double-bond strokes, and the glycerol stereobond without
-  editing the exported SVG.
+| Case | Executable evidence | Acceptance |
+| --- | --- | --- |
+| Charged ATP | `e2e_stereo_depiction.py` | Native ATP retains all four ribose centers. Charged and neutral drawings retain their molecular strokes under three phosphorus highlights and a bond highlight. |
+| Adenine amino group | `e2e_stereo_depiction.py` and skeletal depiction unit tests | Both terminal N and bracketed NH2 produce the three amino glyphs. Explicit hydrogen suppression, charge and double-bond attachment prevent inference. |
+| Sugar identity | `e2e_sugar_projections.py` and `e2e_measure_haworth.py` | The D-glucose reference code `ARLRDM` names the sugar. Configured SMILES or one of four catalog keys supplies ring form and anomer. Only C1 changes side between alpha and beta. |
+| Projection comparison | `e2e_sugar_projections.py` and native sugar tests | C1 switches sides in both chair and Haworth forms. Fischer shows CHO and CH2OH termini and the right, left, right, right OH sequence. |
+| Haworth ink | `e2e_measure_haworth.py` | All four catalog and 14 graph projections retain their source edges, front profiles and continuous ring junctions, with no crossings or glyph violations. The manager reruns this after changes to geometry, labels or clipping. |
+| Skeletal connectivity | `e2e_complex_depictions.py` and `e2e_lipid_strokes.py` | Morphine retains 23 bonds and five directed stereobonds through conversion and coordinate regeneration. POPC retains both tails, separated cis double-bond strokes and the glycerol stereobond. |
+
+Run all CLI checks through `./all_test.sh`. The [Haworth check](../../GLYPH_BOND_MEASUREMENT.md#haworth-projections)
+writes plain SVGs and machine-readable measurements to `output/haworth/`.
+The 18 drawings cover single, linked and branched rings. A nonzero exit or a missing
+report fails the check. The example below provides a reproduction input for diagnostics.
 
 ### Charged ATP reproduction
 

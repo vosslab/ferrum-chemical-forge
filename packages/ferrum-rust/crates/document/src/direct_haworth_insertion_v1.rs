@@ -152,7 +152,14 @@ impl TypedDocument {
             .tree
             .set_attribute(molecule, names.id, molecule_id.as_str());
         for (id, atom) in atom_ids.iter().zip(&insertion.atoms) {
-            append_atom(&mut indexed.xml.tree, molecule, &names, id, &atom.atom)?;
+            append_atom(
+                &mut indexed.xml.tree,
+                molecule,
+                &names,
+                id,
+                &atom.atom,
+                super::typed_molecule_insertion::InsertionCoordinates::Scene,
+            )?;
         }
         for (id, bond) in bond_ids.iter().zip(&insertion.bonds) {
             let node = indexed.xml.tree.new_element(names.bond);

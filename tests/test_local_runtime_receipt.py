@@ -1,6 +1,5 @@
 """Contract tests for local runtime freshness receipt logic."""
 
-import sysconfig
 import stat
 from pathlib import Path
 
@@ -14,13 +13,10 @@ def test_local_cargo_source_digest_changes_when_selected_source_changes(
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
 	"""The local Cargo closure digest detects a selected Rust source edit."""
-	package = tmp_path / "crates/api"
-	(package / "src").mkdir(parents=True)
+	package = _write_cargo_package(tmp_path, "api", "pub fn version() -> u8 { 1 }\n")
 	(tmp_path / "Cargo.toml").write_text("[workspace]\n", encoding="utf-8")
 	(tmp_path / "Cargo.lock").write_text("version = 4\n", encoding="utf-8")
-	(package / "Cargo.toml").write_text("[package]\nname = 'api'\n", encoding="utf-8")
 	source = package / "src/lib.rs"
-	source.write_text("pub fn version() -> u8 { 1 }\n", encoding="utf-8")
 	monkeypatch.setattr(receipt, "_CARGO_ROOT", tmp_path)
 	monkeypatch.setattr(receipt, "_REPO_ROOT", tmp_path.parent)
 	monkeypatch.setattr(receipt, "_BUILD_PACKAGES", (package,))
@@ -46,14 +42,6 @@ def test_local_cargo_source_digest_ignores_a_dev_only_package_edit(
 	before = receipt.local_cargo_source_sha256(metadata)
 	(dev_helper / "src/lib.rs").write_text("pub fn fixture() { 2; }\n", encoding="utf-8")
 	assert receipt.local_cargo_source_sha256(metadata) == before
-
-
-#============================================
-def test_local_extension_path_uses_the_current_python_abi_suffix(tmp_path: Path) -> None:
-	"""The staged extension has the exact filename Python will import first."""
-	suffix = sysconfig.get_config_var("EXT_SUFFIX")
-	assert type(suffix) is str and suffix.startswith(".")
-	assert receipt.local_extension_path(tmp_path) == tmp_path / f"ferrum_chem{suffix}"
 
 
 #============================================

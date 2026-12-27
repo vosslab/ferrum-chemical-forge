@@ -1,6 +1,7 @@
 # label	script	mode
 Ferrum CLI verb E2E	e2e_ferrum_verb_cli.py	cli
-Ferrum CLI carbohydrate projections E2E	e2e_sugar_projections.py	cli
+Ferrum CLI Fischer and chair projections E2E	e2e_sugar_projections.py	cli
+Ferrum CLI Haworth bond and label measurements	e2e_measure_haworth.py	cli
 Ferrum CLI operation protocol E2E	e2e_ferrum_protocol_v1.py	cli
 Ferrum CLI molecule report E2E	e2e_document_molecule_report_cli.py	cli
 Ferrum CLI compact-group materialization E2E	e2e_compact_group_materialization_cli.py	cli
@@ -19,10 +20,8 @@ Ferrum Qt render interaction E2E	e2e_render_interaction_selection.py	qt
 Ferrum installed Rust-to-Qt atom-label alignment corpus E2E	e2e_atom_label_bond_alignment.py	qt
 Ferrum Qt attached-cyclohexane renderer admission E2E	e2e_attached_cyclohexane_renderer_admission.py	qt
 Ferrum Qt atom oxidation observation E2E	e2e_atom_oxidation_observation.py	qt
-Ferrum Qt attached-Me authoring and materialization E2E	e2e_compact_group_author_to_materialize.py	qt
+Ferrum Qt attached Me, NO2 and OMe materialization E2E	e2e_compact_group_author_to_materialize.py	qt
 Ferrum Qt attached-Me unavailable-anchor recovery E2E	e2e_compact_group_unavailable_anchor_recovery.py	qt
-Ferrum Qt attached-NO2 authoring and materialization E2E	e2e_attached_no2_materialization.py	qt
-Ferrum Qt attached-OMe authoring and materialization E2E	e2e_attached_methoxy_materialization.py	qt
 Ferrum Qt attached-Me compact-group deletion and Undo E2E	e2e_compact_group_delete.py	qt
 Ferrum Qt free-Me compact-group placement and materialization E2E	e2e_free_compact_group_placement.py	qt
 Ferrum Qt Check Structure diagnostics and compact-group recovery E2E	e2e_molecule_diagnostics.py	qt

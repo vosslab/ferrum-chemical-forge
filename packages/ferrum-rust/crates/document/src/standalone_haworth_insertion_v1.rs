@@ -7,7 +7,9 @@ use ferrum_domain::haworth::{
 use super::{
     DocumentHaworthPositionV1, MoleculeInsertionAtomV1, PersistentId, Point3V1,
     SessionOperationError, TypedDocument, TypedDocumentError,
-    typed_molecule_insertion::{InsertionNames, append_atom, valid_cdml_namespace},
+    typed_molecule_insertion::{
+        InsertionCoordinates, InsertionNames, append_atom, valid_cdml_namespace,
+    },
 };
 
 /// Persisted closed token for the standalone recipe family.
@@ -16,6 +18,7 @@ pub enum DocumentStandaloneHaworthBondTokenV1 {
     N1,
     Q1,
     W1,
+    H1,
 }
 
 #[derive(Clone, Debug)]
@@ -43,11 +46,24 @@ impl StandaloneHaworthInsertionV1 {
         let atoms = receipt
             .atoms()
             .iter()
-            .map(|fact| {
+            .enumerate()
+            .map(|(index, fact)| {
                 let local = fact.local();
                 let point = Point3V1::new(local.x + anchor.x(), local.y + anchor.y(), anchor.z())
                     .map_err(|_| invalid("translated coordinate is not finite"))?;
-                MoleculeInsertionAtomV1::new(fact.element(), point, None, None, None)
+                // The closed D-glucose recipes contain only neutral, single-bonded
+                // atoms. Label hydroxyl and methylene groups as in graph projections.
+                let degree = receipt
+                    .bonds()
+                    .iter()
+                    .filter(|bond| bond.start() == index || bond.end() == index)
+                    .count();
+                let hydrogens = match (fact.element(), degree) {
+                    ("O", 1) => Some(1),
+                    ("C", 2) => Some(2),
+                    _ => None,
+                };
+                MoleculeInsertionAtomV1::new(fact.element(), point, None, None, hydrogens)
                     .map_err(|_| invalid("recipe atom is invalid"))
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -104,9 +120,25 @@ impl TypedDocument {
             .xml
             .tree
             .set_attribute(molecule, names.id, molecule_id.as_str());
+        let hydrogens = indexed.xml.tree.add_name("hydrogens");
+        let show = indexed.xml.tree.add_name("show");
         for (id, atom) in atom_ids.iter().zip(&insertion.atoms) {
-            append_atom(&mut indexed.xml.tree, molecule, &names, id, atom)?;
+            let node = append_atom(
+                &mut indexed.xml.tree,
+                molecule,
+                &names,
+                id,
+                atom,
+                InsertionCoordinates::Portable,
+            )?;
+            if atom.element() == "C" && atom.explicit_hydrogens().is_none() {
+                indexed.xml.tree.set_attribute(node, show, "no");
+            }
+            if atom.explicit_hydrogens().is_some() {
+                indexed.xml.tree.set_attribute(node, hydrogens, "on");
+            }
         }
+        let condensed = indexed.xml.tree.add_name("condensed");
         for (id, bond) in bond_ids.iter().zip(&insertion.bonds) {
             let node = indexed.xml.tree.new_element(names.bond);
             indexed.xml.tree.set_attribute(node, names.id, id.as_str());
@@ -122,6 +154,14 @@ impl TypedDocument {
                 .xml
                 .tree
                 .set_attribute(node, names.end, atom_ids[bond.endpoints[1]].as_str());
+            // The internal hydroxymethyl bond remains a full chemical edge.
+            let [first, second] = bond.endpoints.map(|index| &insertion.atoms[index]);
+            if first.explicit_hydrogens() == Some(2) && second.explicit_hydrogens() == Some(1) {
+                indexed
+                    .xml
+                    .tree
+                    .set_attribute(node, condensed, "hydroxymethyl");
+            }
             if let Some(value) = bond.position {
                 indexed
                     .xml
@@ -148,6 +188,7 @@ fn token(value: StandaloneHaworthBondTokenV1) -> DocumentStandaloneHaworthBondTo
         StandaloneHaworthBondTokenV1::N1 => DocumentStandaloneHaworthBondTokenV1::N1,
         StandaloneHaworthBondTokenV1::Q1 => DocumentStandaloneHaworthBondTokenV1::Q1,
         StandaloneHaworthBondTokenV1::W1 => DocumentStandaloneHaworthBondTokenV1::W1,
+        StandaloneHaworthBondTokenV1::H1 => DocumentStandaloneHaworthBondTokenV1::H1,
     }
 }
 fn position(value: Option<StandaloneHaworthPositionV1>) -> Option<DocumentHaworthPositionV1> {
@@ -161,6 +202,7 @@ fn token_text(value: DocumentStandaloneHaworthBondTokenV1) -> &'static str {
         DocumentStandaloneHaworthBondTokenV1::N1 => "n1",
         DocumentStandaloneHaworthBondTokenV1::Q1 => "q1",
         DocumentStandaloneHaworthBondTokenV1::W1 => "w1",
+        DocumentStandaloneHaworthBondTokenV1::H1 => "h1",
     }
 }
 fn position_text(value: DocumentHaworthPositionV1) -> &'static str {

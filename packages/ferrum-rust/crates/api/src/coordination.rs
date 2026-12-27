@@ -24,7 +24,6 @@ pub struct CoordinationSpecV1 {
     /// Explicit `N` donor source atoms.
     pub donors: Vec<CoordinationAtomIndexV1>,
 }
-
 impl CoordinationSpecV1 {
     /// Construct explicit source-order membership.
     #[must_use]
@@ -326,7 +325,3 @@ fn element(
         })
     }
 }
-
-#[cfg(test)]
-#[path = "coordination_tests.rs"]
-mod tests;

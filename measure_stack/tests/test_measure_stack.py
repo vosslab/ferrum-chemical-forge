@@ -145,6 +145,56 @@ def _regular_horizontal_scene(gap: int = 7, width: int = 6) -> SceneLayers:
 
 
 # ============================================
+def _open_c_endpoint_scene(disconnected: bool) -> SceneLayers:
+    """Build a bond that approaches the open side of a synthetic C glyph."""
+    shape = (100, 160)
+    core_a = numpy.zeros(shape, dtype=bool)
+    # The core is a C whose open right side contains no target-core pixels.
+    core_a[30:70, 20:28] = True
+    core_a[30:38, 20:48] = True
+    core_a[62:70, 20:48] = True
+    core_b = numpy.zeros(shape, dtype=bool)
+    core_b[40:60, 120:132] = True
+    footprint = numpy.zeros(shape, dtype=bool)
+    left = 71 if disconnected else 53
+    footprint[48:52, left:118] = True
+    atoms = {
+        "a": AtomLayer("a", "C", core_a, core_a.copy()),
+        "b": AtomLayer("b", "O", core_b, core_b.copy()),
+    }
+    return SceneLayers(
+        RASTER_LAYER_MANIFEST_V2_SCHEMA,
+        core_a | core_b | footprint,
+        atoms,
+        (BondLayer("bond", "a", "b", "normal", footprint),),
+        1.0,
+        shape[1],
+        shape[0],
+    )
+
+
+# ============================================
+def test_endpoint_connection_uses_the_measured_core_hull_for_open_glyphs() -> None:
+    """A bond can meet the open side of C without hiding a real detached endpoint."""
+    connected = measure_scene(_open_c_endpoint_scene(disconnected=False))
+    assert not violations(connected, MeasurementPolicy())
+    connection = connected["composition"]["expected_endpoint_connections"][0]
+    assert connection["target_atom"] == "a"
+    assert connection["connected"]
+    assert connection["nearest_core_hull_distance_px"] <= connection[
+        "maximum_core_hull_distance_px"
+    ]
+
+    disconnected = measure_scene(_open_c_endpoint_scene(disconnected=True))
+    connection = disconnected["composition"]["expected_endpoint_connections"][0]
+    assert connection["target_atom"] == "a"
+    assert not connection["connected"]
+    assert connection["nearest_core_hull_distance_px"] > connection[
+        "maximum_core_hull_distance_px"
+    ]
+
+
+# ============================================
 def _static_violations(scene: SceneLayers) -> list[str]:
     """Evaluate the same measured endpoints as the two static capture lanes."""
     return static_bond_proportion_violations(scene, measure_scene(scene))

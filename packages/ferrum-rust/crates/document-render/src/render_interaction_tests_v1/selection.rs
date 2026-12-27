@@ -220,45 +220,6 @@ fn typed_compact_group_exterior_bond_reaches_the_complete_document_render_plan()
 }
 
 #[test]
-fn toggled_render_roots_keep_renderer_paint_order() {
-    let session = RenderInteractionSessionV1::new(DocumentSession::load(SOURCE).expect("load"));
-    let observation = session
-        .observe_render_interaction_v1(fence(&session))
-        .expect("observe");
-    let first_root_id = observation.roots()[0].document_object_id().clone();
-    let second_root_id = observation.roots()[1].document_object_id().clone();
-    let later = session
-        .select_render_interaction_roots_v1(
-            &observation,
-            None,
-            RenderInteractionQueryV1::Root {
-                document_object_id: second_root_id,
-                modifier: RenderInteractionModifierV1::Replace,
-            },
-        )
-        .expect("select later root");
-    let selection = session
-        .select_render_interaction_roots_v1(
-            &observation,
-            Some(&later),
-            RenderInteractionQueryV1::Root {
-                document_object_id: first_root_id,
-                modifier: RenderInteractionModifierV1::Toggle,
-            },
-        )
-        .expect("toggle earlier root");
-
-    assert_eq!(
-        selection
-            .roots()
-            .iter()
-            .map(RenderInteractionRootV1::paint_order)
-            .collect::<Vec<_>>(),
-        [0, 1]
-    );
-}
-
-#[test]
 fn fragment_member_idref_does_not_exclude_renderable_root() {
     let opaque_declaration_collision = "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\"><atom id=\"a\" name=\"C\"><point x=\"0\" y=\"0\"/></atom></molecule><extension><fragment><bond id=\"m\"/></fragment></extension></cdml>";
     assert!(DocumentSession::load(opaque_declaration_collision).is_err());

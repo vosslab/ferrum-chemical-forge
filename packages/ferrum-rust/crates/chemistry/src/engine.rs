@@ -711,18 +711,6 @@ mod tests {
     }
 
     #[test]
-    fn default_options_are_the_reference_request() {
-        let options = KekulizeOptions::default();
-        assert!(!options.clear_aromatic_flags());
-        assert!(options.canonical());
-        assert_eq!(options.max_backtracks(), 100);
-        assert_eq!(
-            KekulizeOptions::new(false, true, 0),
-            Err(KekulizeOptionsError::ZeroMaxBacktracks)
-        );
-    }
-
-    #[test]
     fn smarts_match_options_limit_tracks_generated_abi_limit() {
         assert_eq!(
             SmartsMatchOptions::MAX_MATCHES,

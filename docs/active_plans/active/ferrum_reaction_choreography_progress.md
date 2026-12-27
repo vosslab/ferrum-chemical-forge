@@ -84,9 +84,12 @@ source source_me.sh && python3 -m measure_stack.batch \
   --manifest-root output_glyph_alignment/v2 --fail-on-violation
 ```
 
-Build a clean Rust capture and gallery as described in
+Build a clean Rust capture and verified animation set as described in
 [measure_stack/README.md](../../../measure_stack/README.md), then run both
-animation evidence routes with empty caller-selected directories.
+animation evidence routes with empty caller-selected directories. The Rust
+example publishes `output_reactions/summary.json` only after the 12 studies
+pass. The report lists 1,038 decoded frames and 61 proof times across this
+set. The separate SMILES case runs through the staged CLI.
 
 ```bash
 source source_me.sh && python3 -m measure_stack.reaction_animation_audit \

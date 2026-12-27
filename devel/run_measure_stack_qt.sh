@@ -50,7 +50,7 @@ if [[ "$#" -gt 1 ]]; then
 	exit 2
 fi
 
-readonly REPO_ROOT="$(git rev-parse --show-toplevel)"
+readonly REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly OUTPUT_ROOT="${REPO_ROOT}/output_measure_stack_qt"
 readonly RUNTIME_RECEIPT="${REPO_ROOT}/packages/ferrum-rust/local_runtime_receipt.py"
 readonly RUNTIME_ROOT="${REPO_ROOT}/build/runtime/python"

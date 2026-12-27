@@ -5,8 +5,8 @@ use crate::{
     SessionOperationV1,
 };
 use ferrum_chemistry::{
-    ChemEngine, ChemistryError, Coordinates, KekulizeOptions, MolGraph, Point2 as ChemistryPoint2,
-    SmilesMolecule,
+    AtomChirality, BondDirection, BondStereo, ChemEngine, ChemistryError, Coordinates,
+    KekulizeOptions, MolGraph, Point2 as ChemistryPoint2, SmilesMolecule,
 };
 
 use super::{build_molecule_coordinate_update_v1, fit_factor};
@@ -89,6 +89,15 @@ fn tetrahedral_source() -> &'static str {
         "<tetrahedralDirectedBond bondIndex=\"0\" start=\"0\" end=\"1\" ",
         "presentation=\"w1\"/></stereoDepictions></molecule></cdml>"
     )
+}
+
+#[test]
+fn incomplete_engine_coordinates_are_rejected_before_clearance_checks() {
+    let session = DocumentSession::load(&source("N", "n1")).expect("source must load");
+    let observation = session.observe(0).expect("source must project");
+    let id = observation.projection().molecules()[0].document_object_id();
+    let engine = engine(&[(0.0, 0.0)]);
+    assert!(build_molecule_coordinate_update_v1(&engine, &observation, id).is_err());
 }
 
 #[test]
@@ -215,6 +224,50 @@ fn coordinate_regeneration_retains_authored_wedge_depiction() {
 }
 
 #[test]
+fn double_bond_geometry_uses_semantics_and_preserves_authored_carrier_marks() {
+    let source = concat!(
+        "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\">",
+        "<atom id=\"a0\" name=\"C\"><point x=\"0\" y=\"0\"/></atom>",
+        "<atom id=\"a1\" name=\"C\"><point x=\"1\" y=\"0\"/></atom>",
+        "<atom id=\"a2\" name=\"F\"><point x=\"0\" y=\"1\"/></atom>",
+        "<atom id=\"a3\" name=\"Cl\"><point x=\"1\" y=\"-1\"/></atom>",
+        "<bond id=\"b0\" type=\"n2\" start=\"a0\" end=\"a1\"/>",
+        "<bond id=\"b1\" type=\"n1\" start=\"a0\" end=\"a2\"/>",
+        "<bond id=\"b2\" type=\"n1\" start=\"a1\" end=\"a3\"/>",
+        "<stereoSemantics><doubleBond bondIndex=\"0\" startLigand=\"2\" endLigand=\"3\" ",
+        "configuration=\"E\"/></stereoSemantics><stereoDepictions>",
+        "<doubleBondCarrierMark doubleBondIndex=\"0\" carrierBondIndex=\"1\" mark=\"up\"/>",
+        "<doubleBondCarrierMark doubleBondIndex=\"0\" carrierBondIndex=\"2\" mark=\"down\"/>",
+        "</stereoDepictions></molecule></cdml>"
+    );
+    let engine = engine(&[(0.0, 0.0), (2.0, 0.0), (-1.0, 1.5), (3.0, -1.5)]);
+    let mut session = DocumentSession::load(source).expect("configured alkene");
+    let observation = session.observe(0).expect("source must project");
+    let id = observation.projection().molecules()[0].document_object_id();
+    let update =
+        build_molecule_coordinate_update_v1(&engine, &observation, id).expect("alkene layout");
+    let received = engine.received.borrow();
+    let bonds = received.as_ref().expect("native graph").bonds();
+    assert_eq!(bonds[0].stereo(), BondStereo::E);
+    assert_eq!(bonds[0].stereo_atoms(), Some((2, 3)));
+    assert!(
+        bonds
+            .iter()
+            .all(|bond| bond.direction() == BondDirection::None)
+    );
+    let result = session
+        .apply_document_operation_v1(
+            0,
+            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
+        )
+        .expect("apply alkene layout");
+    let cdml = result.observation().snapshot().cdml();
+    assert!(cdml.contains("configuration=\"E\""));
+    assert!(cdml.contains("carrierBondIndex=\"1\" mark=\"up\""));
+    assert!(cdml.contains("carrierBondIndex=\"2\" mark=\"down\""));
+}
+
+#[test]
 fn coordinate_regeneration_retains_tetrahedral_semantics_and_directed_depiction() {
     let engine = engine(&[(0.0, 0.0), (2.0, 0.0), (1.0, 2.0), (-1.0, 2.0)]);
     let mut session = DocumentSession::load(tetrahedral_source())
@@ -225,6 +278,18 @@ fn coordinate_regeneration_retains_tetrahedral_semantics_and_directed_depiction(
         .clone();
     let update = build_molecule_coordinate_update_v1(&engine, &observation, &molecule_id)
         .expect("coordinate regeneration must retain configured stereo");
+    let received = engine.received.borrow();
+    let received = received.as_ref().expect("engine must receive one graph");
+    assert_eq!(
+        received.atoms()[0].chirality(),
+        AtomChirality::TetrahedralCw,
+        "coordinate generation must receive semantic tetrahedral chirality"
+    );
+    assert_eq!(
+        received.bonds()[0].direction(),
+        BondDirection::None,
+        "coordinate generation must retain CDML wedge ink rather than treating it as native input"
+    );
     let result = session
         .apply_document_operation_v1(
             0,

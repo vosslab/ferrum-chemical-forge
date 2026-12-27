@@ -94,7 +94,7 @@ Name a module after its primary responsibility, such as
 `attached_compact_group_binding.rs` or `compact_group_authoring.py`. Split a
 module when it owns more than one responsibility instead of adding chronology
 suffixes. Name a permanent test after the public behavior or durable contract:
-`e2e_attached_methoxy_materialization.py` describes a visible workflow;
+`e2e_compact_group_author_to_materialize.py` describes a visible workflow;
 `attached_methoxy_materialization_survives_history_and_reopen` mirrors a
 durable session contract.
 

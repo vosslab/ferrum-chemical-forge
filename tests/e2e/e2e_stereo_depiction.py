@@ -24,7 +24,7 @@ ATP = (
 	"([O-])OP(=O)([O-])OP(=O)([O-])[O-])O)O)N"
 )
 ATP_FIXTURE = Path(__file__).resolve().parents[2] / "examples/structures/atp_neutral_acid.cdml"
-EMPTY_CDML = '<cdml xmlns="urn:ferrum:cdml"/>'
+EMPTY_CDML = '<cdml xmlns="urn:ferrum:cdml" version="26.07"/>'
 XML_PARSER = lxml.etree.XMLParser(
 	load_dtd=False,
 	resolve_entities=False,
@@ -285,13 +285,21 @@ def check_stereo_roundtrip(ferrum: Path, directory: Path) -> None:
 
 
 #============================================
+def coordinate_points(raw: str) -> float:
+	"""Read portable CDML centimeters or a native editor point value."""
+	if raw.endswith("cm"):
+		return float(raw[:-2]) * (72.0 / 2.54)
+	return float(raw)
+
+
+#============================================
 def atoms_and_bonds(document: str) -> tuple[dict[str, tuple[float, float]], list[tuple[str, str]]]:
 	"""Read atom centers and graph edges from one public CDML artifact."""
 	root = xml(document, "CDML")
 	atoms = {}
 	for atom in root.xpath("//*[local-name()='atom']"):
 		point = atom.xpath("./*[local-name()='point']")[0]
-		atoms[atom.attrib["id"]] = (float(point.attrib["x"]), float(point.attrib["y"]))
+		atoms[atom.attrib["id"]] = (coordinate_points(point.attrib["x"]), coordinate_points(point.attrib["y"]))
 	bonds = []
 	for bond in root.xpath("//*[local-name()='bond']"):
 		bonds.append((bond.attrib["start"], bond.attrib["end"]))
@@ -352,56 +360,60 @@ def protocol(ferrum: Path, request_id: str, operation: dict[str, object]) -> dic
 
 
 #============================================
-def segments_cross(
-		first: tuple[float, float], second: tuple[float, float],
-		third: tuple[float, float], fourth: tuple[float, float],
-		) -> bool:
-	"""Return whether two nonadjacent open segments cross in the drawing plane."""
-	def orientation(
-			start: tuple[float, float], end: tuple[float, float], point: tuple[float, float],
-			) -> float:
-		return (end[0] - start[0]) * (point[1] - start[1]) - (end[1] - start[1]) * (point[0] - start[0])
-	return (
-		orientation(first, second, third) * orientation(first, second, fourth) < 0.0
-		and orientation(third, fourth, first) * orientation(third, fourth, second) < 0.0
-	)
+def check_glucose_catalog(ferrum: Path, directory: Path) -> None:
+	"""Require both catalog ring forms to retain complete, distinct anomers."""
+	for ring in ("glucopyranose", "glucofuranose"):
+		check_catalog_ring(ferrum, directory, ring)
 
 
 #============================================
-def check_glucose_catalog(ferrum: Path, directory: Path) -> None:
-	"""Require distinct glucose catalog anomers without crossing bonds."""
-	graphics = {}
+def check_catalog_ring(ferrum: Path, directory: Path, ring: str) -> None:
+	"""Exercise catalog placement, hydroxyl and methylene labels, and bond ink."""
 	for name in ("alpha", "beta"):
 		fence = protocol(ferrum, f"glucose-{name}-inspect", {
 			"kind": "document.inspect", "document": EMPTY_CDML,
 		})["document_fence"]
 		if not isinstance(fence, dict):
 			raise StereoDepictionE2eError("catalog inspection omitted its mutation fence")
-		catalog_id = f"biomolecules/carbohydrates/d-glucose/{name}-d-glucopyranose"
+		catalog_id = f"biomolecules/carbohydrates/d-glucose/{name}-d-{ring}"
 		outcome = protocol(ferrum, f"glucose-{name}-insert", {
 			"kind": "catalog.insert.v1",
 			"document": EMPTY_CDML,
 			"expected_revision": fence["expected_revision"],
 			"expected_digest_hex": fence["expected_digest_hex"],
 			"catalog_id": catalog_id,
-			"anchor_x": 200.0,
-			"anchor_y": 250.0,
+			"anchor_x": 300.0,
+			"anchor_y": 420.0,
 		})
 		document = outcome.get("document")
 		if not isinstance(document, str):
 			raise StereoDepictionE2eError(f"catalog {name} omitted CDML")
-		atoms, bonds = atoms_and_bonds(document)
-		for index, (first, second) in enumerate(bonds):
-			for third, fourth in bonds[index + 1:]:
-				if {first, second}.isdisjoint({third, fourth}) and segments_cross(
-						atoms[first], atoms[second], atoms[third], atoms[fourth],
-					):
-					raise StereoDepictionE2eError(f"catalog {name} has crossing bonds")
-		destination = directory / f"{name}.catalog.cdml"
+		destination = directory / f"{name}_d_{ring}.cdml"
 		destination.write_text(document, encoding="utf-8")
-		graphics[name] = render_svg(ferrum, destination)
-	if graphics["alpha"] == graphics["beta"]:
-		raise StereoDepictionE2eError("catalog glucose anomers rendered identically")
+		svg = render_svg(ferrum, destination)
+		destination.with_suffix(".svg").write_text(svg, encoding="utf-8")
+		root = xml(svg, catalog_id)
+		labels = root.xpath("//*[local-name()='g'][@data-ferrum-operation='text']")
+		counts = sorted(len(label.xpath("./*[local-name()='path']")) for label in labels)
+		if counts != [1] + [2] * 5 + [3]:
+			raise StereoDepictionE2eError(f"{catalog_id} lost one of five OH labels or its CH2")
+		catalog = xml(document, catalog_id)
+		edges = catalog.findall(".//{*}bond")
+		if len(edges) != 12 or sum(edge.attrib.get("condensed") == "hydroxymethyl" for edge in edges) != 1:
+			raise StereoDepictionE2eError(f"{catalog_id} lost a bond or the CH2OH group")
+		# The catalog publishes O-ring, C1-C6, then the five oxygen substituents.
+		# Check the actual authored faces. A mere difference between SVGs misses
+		# a common C3 inversion or swapped alpha/beta keys.
+		points = catalog.findall(".//{*}atom/{*}point")
+		ys = [coordinate_points(point.attrib["y"]) for point in points]
+		expected = [(1, 7, name == "alpha"), (2, 8, True), (3, 9, False)]
+		if ring == "glucopyranose":
+			expected.extend([(4, 10, True), (5, 6, False)])
+		else:
+			expected.extend([(4, 5, False), (5, 6, False), (5, 10, False)])
+		for carbon, ligand, below in expected:
+			if ys[ligand] == ys[carbon] or (ys[ligand] > ys[carbon]) != below:
+				raise StereoDepictionE2eError(f"{catalog_id} has an incorrect C{carbon} substituent face")
 
 
 #============================================
@@ -421,9 +433,40 @@ def check_skeletal(ferrum: Path, directory: Path) -> None:
 
 
 #============================================
-def check_static_highlights(ferrum: Path) -> None:
+def check_native_atp_amino_hydrogens(ferrum: Path, document: Path) -> None:
+	"""Require a skeletal ATP drawing to show its terminal amino hydrogens."""
+	root = xml(document.read_text(encoding="utf-8"), "native ATP")
+	atoms = root.xpath("//*[local-name()='atom']")
+	bonds = root.xpath("//*[local-name()='bond']")
+	degrees = {atom.attrib["id"]: 0 for atom in atoms}
+	for bond in bonds:
+		degrees[bond.attrib["start"]] += 1
+		degrees[bond.attrib["end"]] += 1
+	amino = [
+		atom for atom in atoms
+		if atom.attrib["name"] == "N" and degrees[atom.attrib["id"]] == 1
+	]
+	if len(amino) != 1:
+		raise StereoDepictionE2eError("native ATP did not expose one terminal amino nitrogen")
+	amino_atom = amino[0]
+	amino_order = atoms.index(amino_atom)
+	svg = xml(render_svg(ferrum, document, "--skeletal"), "skeletal native ATP")
+	labels = svg.xpath(
+		"//*[local-name()='g'][@data-ferrum-space='atom-local']"
+		f"[@data-ferrum-source-order='{amino_order}']"
+	)
+	if len(labels) != 1:
+		raise StereoDepictionE2eError("skeletal native ATP omitted its amino label")
+	paths = labels[0].xpath(
+		"./*[local-name()='g'][@data-ferrum-operation='text']/*[local-name()='path']"
+	)
+	if len(paths) != 3:
+		raise StereoDepictionE2eError("skeletal native ATP did not render the H2N glyph")
+
+
+#============================================
+def check_static_highlights(ferrum: Path, document: Path) -> None:
 	"""Render dynamic ATP targets with typed atom and bond CLI highlight flags."""
-	document = ATP_FIXTURE
 	if not document.is_file():
 		raise StereoDepictionE2eError("configured ATP highlight fixture is missing")
 	root = xml(document.read_text(encoding="utf-8"), "highlighted ATP")
@@ -466,9 +509,13 @@ def main() -> int:
 		directory = Path(temporary).resolve()
 		check_stereo_roundtrip(ferrum, directory)
 		check_coordinate_stereo(ferrum, directory)
-		check_glucose_catalog(ferrum, directory)
 		check_skeletal(ferrum, directory)
-		check_static_highlights(ferrum)
+		charged = convert_cdml(ferrum, directory, "charged_atp", ATP)
+		authored = convert_cdml(ferrum, directory, "explicit_atp", ATP.removesuffix("N") + "[NH2]")
+		for document in (charged, authored):
+			check_native_atp_amino_hydrogens(ferrum, document)
+		for document in (ATP_FIXTURE, charged):
+			check_static_highlights(ferrum, document)
 	print('{"schema":"ferrum-stereo-depiction-e2e-v1","status":"ok"}')
 	return 0
 

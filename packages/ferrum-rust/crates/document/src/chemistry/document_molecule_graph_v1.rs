@@ -72,6 +72,69 @@ pub(crate) fn document_molecule_coordinate_stereo_graph_v1(
     // graph-lowering style before that restoration occurs.
     let lowered = lower(molecule, true, true)?;
     let (graph, edges, records) = lowered.into_parts_with_atom_records();
+    let graph = graph_with_stereo_semantics(graph, semantics)?;
+    let atoms = graph.atoms().to_vec();
+    let mut bonds = graph.bonds().to_vec();
+    if let Some(depictions) = depictions {
+        for depiction in depictions.directed_bonds() {
+            let Some(bond) = bonds.get_mut(depiction.bond_index()) else {
+                return Err(DocumentMoleculeGraphError::InvalidStereoFacts);
+            };
+            let direction = match depiction.presentation() {
+                crate::DocumentBondPresentationV1::SolidWedge => BondDirection::BeginWedge,
+                crate::DocumentBondPresentationV1::HashedWedge => BondDirection::BeginDash,
+                _ => return Err(DocumentMoleculeGraphError::InvalidStereoFacts),
+            };
+            *bond = bond
+                .clone()
+                .with_stereo_facts(bond.stereo(), direction, bond.stereo_atoms());
+        }
+        for mark in depictions.double_bond_carrier_marks() {
+            let Some(bond) = bonds.get_mut(mark.carrier_bond_index()) else {
+                return Err(DocumentMoleculeGraphError::InvalidStereoFacts);
+            };
+            let direction = match mark.mark() {
+                DocumentDoubleBondCarrierMarkV1::Up => BondDirection::EndUpRight,
+                DocumentDoubleBondCarrierMarkV1::Down => BondDirection::EndDownRight,
+            };
+            *bond = bond
+                .clone()
+                .with_stereo_facts(bond.stereo(), direction, bond.stereo_atoms());
+        }
+    }
+    let graph = MolGraph::new(atoms, bonds, graph.coordinates().cloned())
+        .map_err(DocumentMoleculeGraphError::Graph)?;
+    Ok(DocumentMoleculeGraphV1 {
+        graph,
+        edges,
+        graph_position_to_record_id: records,
+    })
+}
+
+/// Lower connectivity for fresh coordinates while preserving chemical stereo.
+///
+/// Directional wedges and hashes are drawing facts retained on the CDML source,
+/// not native layout constraints. Semantic tetrahedral and double-bond facts do
+/// constrain the native layout, so coordinate regeneration must pass them across
+/// the chemistry boundary.
+pub(crate) fn document_molecule_regeneration_stereo_graph_v1(
+    molecule: &Molecule,
+    semantics: Option<&DocumentStereoSemanticReportV1>,
+) -> Result<DocumentMoleculeGraphV1, DocumentMoleculeGraphError> {
+    let lowered = lower(molecule, false, true)?;
+    let (graph, edges, records) = lowered.into_parts_with_atom_records();
+    let graph = graph_with_stereo_semantics(graph, semantics)?;
+    Ok(DocumentMoleculeGraphV1 {
+        graph,
+        edges,
+        graph_position_to_record_id: records,
+    })
+}
+
+fn graph_with_stereo_semantics(
+    graph: MolGraph,
+    semantics: Option<&DocumentStereoSemanticReportV1>,
+) -> Result<MolGraph, DocumentMoleculeGraphError> {
     let mut atoms = graph.atoms().to_vec();
     let mut bonds = graph.bonds().to_vec();
     if let Some(semantics) = semantics {
@@ -125,52 +188,8 @@ pub(crate) fn document_molecule_coordinate_stereo_graph_v1(
             );
         }
     }
-    if let Some(depictions) = depictions {
-        for depiction in depictions.directed_bonds() {
-            let Some(bond) = bonds.get_mut(depiction.bond_index()) else {
-                return Err(DocumentMoleculeGraphError::InvalidStereoFacts);
-            };
-            let direction = match depiction.presentation() {
-                crate::DocumentBondPresentationV1::SolidWedge => BondDirection::BeginWedge,
-                crate::DocumentBondPresentationV1::HashedWedge => BondDirection::BeginDash,
-                _ => return Err(DocumentMoleculeGraphError::InvalidStereoFacts),
-            };
-            *bond = bond
-                .clone()
-                .with_stereo_facts(bond.stereo(), direction, bond.stereo_atoms());
-        }
-        for mark in depictions.double_bond_carrier_marks() {
-            let Some(bond) = bonds.get_mut(mark.carrier_bond_index()) else {
-                return Err(DocumentMoleculeGraphError::InvalidStereoFacts);
-            };
-            let direction = match mark.mark() {
-                DocumentDoubleBondCarrierMarkV1::Up => BondDirection::EndUpRight,
-                DocumentDoubleBondCarrierMarkV1::Down => BondDirection::EndDownRight,
-            };
-            *bond = bond
-                .clone()
-                .with_stereo_facts(bond.stereo(), direction, bond.stereo_atoms());
-        }
-    }
-    let graph = MolGraph::new(atoms, bonds, graph.coordinates().cloned())
-        .map_err(DocumentMoleculeGraphError::Graph)?;
-    Ok(DocumentMoleculeGraphV1 {
-        graph,
-        edges,
-        graph_position_to_record_id: records,
-    })
-}
-
-/// Lower connectivity for a position-only coordinate regeneration.
-///
-/// The regenerated graph intentionally omits existing coordinates and drawing
-/// styles. Ferrum retains both facts on the source molecule while applying the
-/// resulting atom positions, so the chemistry engine cannot reinterpret a
-/// wedge or hashed-wedge as chemical graph data.
-pub(crate) fn document_molecule_regeneration_graph_v1(
-    molecule: &Molecule,
-) -> Result<DocumentMoleculeGraphV1, DocumentMoleculeGraphError> {
-    lower(molecule, false, true)
+    MolGraph::new(atoms, bonds, graph.coordinates().cloned())
+        .map_err(DocumentMoleculeGraphError::Graph)
 }
 
 fn lower(

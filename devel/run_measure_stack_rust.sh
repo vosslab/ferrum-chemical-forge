@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-REPO_ROOT="$(git rev-parse --show-toplevel)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 OUTPUT_ROOT="${REPO_ROOT}/output_glyph_alignment/v2"
 RUST_ROOT="${REPO_ROOT}/packages/ferrum-rust"
 

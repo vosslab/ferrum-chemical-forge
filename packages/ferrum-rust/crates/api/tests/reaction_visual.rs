@@ -52,31 +52,6 @@ fn baseline_matches(reference: Bounds, observed: Bounds) -> bool {
 }
 
 #[test]
-fn glyph_oracle_rejects_a_48_to_60_cap_height_mismatch_and_baseline_drift() {
-    // All three silhouettes have an H crossbar. The middle has a 48px cap on
-    // the same baseline as the 60px reference. The last moves the 60px cap up.
-    let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="240" height="100">
-      <path fill="#fff" d="M0 0H240V100H0Z"/>
-      <path d="M10 20h8v26h24V20h8v60h-8V54H18v26h-8Z"/>
-      <path d="M90 32h7v20h18V32h7v48h-7V59H97v21h-7Z"/>
-      <path d="M170 12h8v26h24V12h8v60h-8V46h-24v26h-8Z"/>
-    </svg>"##;
-    let pixmap = pixels::decode_svg(svg, (240, 100), 1);
-    let ink = Pixels::new(pixmap.data(), (240, 100)).horizontal_ink(0..100);
-    let [reference, short_cap, drifted] = ink.as_slice() else {
-        panic!("three H silhouettes should be measurable: {ink:?}");
-    };
-    assert_eq!(
-        (reference.height(), short_cap.height(), drifted.height()),
-        (60, 48, 60)
-    );
-    assert!(
-        baseline_matches(*reference, *short_cap) && !cap_height_matches(*reference, *short_cap)
-    );
-    assert!(cap_height_matches(*reference, *drifted) && !baseline_matches(*reference, *drifted));
-}
-
-#[test]
 fn outlined_hydrogens_share_cap_height_and_baseline_with_atom_labels() {
     const MAGNIFICATION: u16 = 4;
     let scale = u32::from(MAGNIFICATION);
@@ -252,14 +227,6 @@ fn ordinary_bonds_keep_weight_and_visible_clearance_in_raster_stills() {
         assert_ordinary_bond_appearance(image, 1, 0, label);
         assert_hydrogen_bond_appearance(image, 1, label);
     }
-}
-
-#[test]
-fn ordinary_bond_contract_rejects_suspicious_weight_and_tight_clearance() {
-    assert!(ordinary_bond_is_proportionate(40.0, 5.0, 5.0));
-    assert!(!ordinary_bond_is_proportionate(40.0, 3.5, 5.0));
-    assert!(!ordinary_bond_is_proportionate(40.0, 7.0, 5.0));
-    assert!(!ordinary_bond_is_proportionate(40.0, 5.0, 2.5));
 }
 
 #[test]

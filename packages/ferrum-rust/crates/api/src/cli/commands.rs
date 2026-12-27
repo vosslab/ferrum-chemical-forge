@@ -155,13 +155,16 @@ pub(crate) enum Command {
     Haworth {
         /// Structural SMILES text, or `-` for standard input.
         smiles: String,
-        /// SVG destination, or omit for standard output.
+        /// Write the editable projected CDML for a configured carbohydrate.
+        #[arg(long)]
+        cdml: bool,
+        /// SVG or CDML destination, or omit for standard output.
         #[arg(short, long)]
         output: Option<PathBuf>,
     },
-    /// Render an open-chain isomeric carbohydrate SMILES as a Fischer SVG.
+    /// Render an open-chain aldose or 2-ketose as a Fischer SVG.
     #[command(
-        after_help = "Example:\n  ferrum fischer 'O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO' -o fischer.svg"
+        after_help = "Examples:\n  ferrum fischer 'O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO' -o fischer.svg\n  ferrum fischer 'O=C(CO)[C@@H](O)[C@H](O)[C@H](O)CO' -o fructose.svg"
     )]
     Fischer {
         /// Isomeric SMILES text, or `-` for standard input.

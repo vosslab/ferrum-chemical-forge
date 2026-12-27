@@ -525,7 +525,6 @@ fn build_haworth_front_bond_batch(
         style: bond.style.clone(),
         tip: center.start(),
         base: center.end(),
-        perpendicular: context.perpendicular,
         stroke_width,
         wedge_width,
         paint,

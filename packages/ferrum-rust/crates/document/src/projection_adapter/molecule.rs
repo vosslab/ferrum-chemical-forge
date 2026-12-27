@@ -206,6 +206,7 @@ fn bond(
     let center = optional_bool(record, "center", issues);
     let color = optional_color(record, "color", issues)?;
     let haworth_position = optional_haworth_position(record, issues);
+    let condensed_hydroxymethyl = condensed_hydroxymethyl(record, source_type.as_deref(), issues);
     Ok(BondProjectionV1::new(
         crate::projection_identity_v1::projection_document_object_id_from_record_v1(record)?,
         crate::projection_local_object_key_from_record_v1(record)?,
@@ -217,12 +218,40 @@ fn bond(
         order,
         style,
         haworth_position,
+        condensed_hydroxymethyl,
         line_width,
         bond_width,
         wedge_width,
         center,
         color,
     ))
+}
+
+fn condensed_hydroxymethyl(
+    record: &TypedRecord,
+    source_type: Option<&str>,
+    issues: &mut Vec<ProjectionIssueV1>,
+) -> bool {
+    match record.attribute("condensed") {
+        None => false,
+        Some("hydroxymethyl") if source_type == Some("n1") => true,
+        Some("hydroxymethyl") => {
+            issues.push(projection_issue_from_record_v1(
+                ProjectionIssueCodeV1::InvalidPresentationFact,
+                record,
+                "condensed=\"hydroxymethyl\" requires bond type n1",
+            ));
+            false
+        }
+        Some(_) => {
+            issues.push(projection_issue_from_record_v1(
+                ProjectionIssueCodeV1::InvalidPresentationFact,
+                record,
+                "condensed must be hydroxymethyl",
+            ));
+            false
+        }
+    }
 }
 
 fn resolve_endpoint(

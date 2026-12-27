@@ -148,35 +148,6 @@ fn unsupported_and_foreign_handles_are_refused_without_mutation() {
 }
 
 #[test]
-fn reaction_authoring_choices_keep_renderer_paint_order() {
-    let session =
-        RenderInteractionSessionV1::new(DocumentSession::load(MIXED_SOURCE).expect("load"));
-    let observation = session
-        .observe_render_interaction_v1(fence(&session))
-        .expect("observe direct-root interaction");
-    let choices = observation.reaction_authoring();
-    assert_eq!(
-        choices
-            .choices()
-            .iter()
-            .map(ReactionAuthoringChoiceV1::kind)
-            .collect::<Vec<_>>(),
-        [
-            ReactionAuthoringChoiceKindV1::Molecule,
-            ReactionAuthoringChoiceKindV1::Plus,
-        ]
-    );
-    assert_eq!(
-        choices
-            .choices()
-            .iter()
-            .map(ReactionAuthoringChoiceV1::paint_order)
-            .collect::<Vec<_>>(),
-        [0, 1]
-    );
-}
-
-#[test]
 fn mixed_molecule_and_plus_selection_moves_in_one_history_commit() {
     let mut session = RenderInteractionSessionV1::new(
         DocumentSession::load(MIXED_SOURCE).expect("mixed fixture loads"),

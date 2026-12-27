@@ -1,6 +1,6 @@
 use ferrum_chemistry::{AtomChirality, AtomicNumber, BondOrder, MolAtom, MolBond, MolGraph};
 
-use super::{chair, chair_points, external_neighbors, orient_pyranose_cycle};
+use super::{chair, chair_points, external_neighbors};
 
 fn atom(number: u8, chirality: AtomChirality) -> MolAtom {
     MolAtom::new(
@@ -54,15 +54,6 @@ fn glucose(c1: AtomChirality) -> MolGraph {
 }
 
 #[test]
-fn ring_orientation_starts_at_oxygen_then_anomeric_carbon() {
-    let graph = glucose(AtomChirality::TetrahedralCw);
-    assert_eq!(
-        orient_pyranose_cycle(&graph, &[0, 5, 4, 3, 2, 1]).unwrap(),
-        [0, 1, 2, 3, 4, 5]
-    );
-}
-
-#[test]
 fn beta_glucose_places_every_nonhydrogen_ring_substituent_equatorial() {
     let layout = chair(&glucose(AtomChirality::TetrahedralCcw)).unwrap();
     let vertices = chair_points();
@@ -85,7 +76,7 @@ fn beta_glucose_places_every_nonhydrogen_ring_substituent_equatorial() {
     assert!(layout.points[10][0] > vertices[5][0]);
     assert!(layout.points[10][1] < vertices[5][1]);
     assert!(layout.hydrogens.is_empty());
-    assert!(layout.front.is_empty());
+    assert!(layout.rings.is_empty());
 }
 
 #[test]
@@ -94,21 +85,6 @@ fn alpha_glucose_places_the_anomeric_substituent_axially() {
     let c1 = chair_points()[1];
     assert_eq!(layout.points[6][0], c1[0]);
     assert!(layout.points[6][1] > c1[1]);
-}
-
-#[test]
-fn ring_contour_places_the_foreground_and_rear_edges_in_a_4c1_chair() {
-    let points = chair_points();
-    assert!(points[1][1] > points[2][1]);
-    assert!(points[4][1] < points[5][1]);
-    assert!(points[4][1] < points[0][1]);
-    assert!(points[2][0] > points[3][0]);
-    for index in 0..6 {
-        let first = points[index];
-        let second = points[(index + 1) % 6];
-        let length = (second[0] - first[0]).hypot(second[1] - first[1]);
-        assert!((35.0..=60.0).contains(&length));
-    }
 }
 
 #[test]

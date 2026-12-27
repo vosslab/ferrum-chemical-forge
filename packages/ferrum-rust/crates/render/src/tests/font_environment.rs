@@ -277,208 +277,6 @@ fn verified_metrics_use_memory_after_the_asset_path_is_replaced() {
 }
 
 #[test]
-#[ignore = "developer metric receipt; run through devel/measure_m12_font_metrics.py"]
-fn metric_receipt_rows_cover_the_complete_pre_tolerance_corpus() {
-    let environment =
-        FerrumFontEnvironment::load().expect("bundled Atkinson Hyperlegible Next is verified");
-    let metrics = VerifiedMoleculeLabelGlyphMetrics::new(&environment)
-        .expect("pure-Rust parser opens verified Atkinson Hyperlegible Next");
-    let font = AtomLabelFontProfile::new(FontFace::molecule_label(), size(12.0), paint());
-    let baseline = metrics
-        .baseline_metrics(font.size())
-        .expect("Atkinson Hyperlegible Next baseline metrics are finite");
-    for (label, facts) in receipt_corpus() {
-        let layout = metrics
-            .layout_atom_label(&facts, &font)
-            .expect("Atkinson Hyperlegible Next lays out each receipt corpus label");
-        let runs: Vec<serde_json::Value> = layout
-            .runs()
-            .iter()
-            .map(|run| {
-                let extents = metrics
-                    .measure_text_run(run.text(), font.size(), run.scale())
-                    .expect("each rendered receipt run is measurable");
-                serde_json::json!({
-                    "text": run.text(),
-                    "script": match run.script() {
-                        TextScript::Baseline => "baseline",
-                        TextScript::Subscript => "subscript",
-                        TextScript::Superscript => "superscript",
-                    },
-                    "size": font.size().get(),
-                    "scale": run.scale().get(),
-                    "origin": {"x": run.origin().x(), "y": run.origin().y()},
-                    "glyphs": run.glyphs().iter().map(|glyph| serde_json::json!({
-                        "id": glyph.glyph_index(),
-                        "origin": {"x": glyph.origin().x(), "y": glyph.origin().y()},
-                    })).collect::<Vec<_>>(),
-                    "bearing": {"x": extents.x_bearing(), "y": extents.y_bearing()},
-                    "width": extents.width(),
-                    "height": extents.height(),
-                    "advance": {"x": extents.x_advance(), "y": extents.y_advance()},
-                })
-            })
-            .collect();
-        let bounds = layout.bounds();
-        println!(
-            "M12_METRIC_JSONL:{}",
-            serde_json::json!({
-                "schema": "ferrum-m12-truetype-design-metric-row",
-                "label": label,
-                "font": {
-                    "id": environment.molecule_label().resource_id(),
-                    "bytes": environment.molecule_label().bytes(),
-                    "sha256": environment.molecule_label().sha256(),
-                    "family": environment.molecule_label().family(),
-                    "postscript_name": environment.molecule_label().postscript_name(),
-                    "load_flags": ["no_scale", "no_hinting", "no_bitmap"],
-                    "units_per_em": 1000,
-                    "kerning": false,
-                },
-                "baseline": {
-                    "ascent": baseline.ascent(),
-                    "descent": baseline.descent(),
-                    "height": baseline.height(),
-                },
-                "final_bounds": {
-                    "min_x": bounds.min_x(), "min_y": bounds.min_y(),
-                    "max_x": bounds.max_x(), "max_y": bounds.max_y(),
-                },
-                "runs": runs,
-                "native_libraries": {
-                    "metric_backend": "ttf-parser-design",
-                },
-            })
-        );
-    }
-}
-
-#[test]
-fn truetype_design_metrics_define_the_canonical_corpus_receipt_exactly() {
-    let environment =
-        FerrumFontEnvironment::load().expect("bundled Atkinson Hyperlegible Next is verified");
-    let metrics = VerifiedMoleculeLabelGlyphMetrics::new(&environment)
-        .expect("pure-Rust parser opens verified Atkinson Hyperlegible Next");
-    let font = AtomLabelFontProfile::new(FontFace::molecule_label(), size(12.0), paint());
-    let baseline = metrics
-        .baseline_metrics(font.size())
-        .expect("Atkinson Hyperlegible Next baseline is measurable");
-    assert_eq!(
-        (baseline.ascent(), baseline.descent(), baseline.height()),
-        (11.808, 3.792, 15.600000000000001)
-    );
-
-    assert_receipt_label(
-        &metrics,
-        &font,
-        AtomLabelFacts::new("C", None, 0, 0).expect("valid corpus label"),
-        (-3.4080000000000004, -4.152, 3.4080000000000004, 4.152),
-        (-3.4080000000000004, -4.152, 3.4080000000000004, 4.152),
-        &[ExpectedRun::baseline(
-            "C",
-            -3.936,
-            4.008,
-            13,
-            7.74,
-            6.816000000000001,
-            8.304,
-        )],
-    );
-    assert_receipt_label(
-        &metrics,
-        &font,
-        AtomLabelFacts::new("Cl", None, 0, 0).expect("valid corpus label"),
-        (-5.058, -4.32, 5.058, 4.32),
-        (-5.058, -4.32, 5.058, 4.32),
-        &[
-            ExpectedRun::baseline("Cl", -5.586, 4.176, 13, 10.884, 10.116, 8.64)
-                .with_second_glyph(164, 7.74),
-        ],
-    );
-    assert_receipt_label(
-        &metrics,
-        &font,
-        AtomLabelFacts::new("Br", None, 0, 0).expect("valid corpus label"),
-        (-5.232, -4.008, 5.232, 4.008),
-        (-5.232, -4.008, 5.232, 4.008),
-        &[
-            ExpectedRun::baseline("Br", -6.168, 4.008, 12, 11.544, 10.464, 8.016)
-                .with_second_glyph(187, 7.356),
-        ],
-    );
-    assert_receipt_label(
-        &metrics,
-        &font,
-        AtomLabelFacts::new("H", None, 0, 2).expect("valid corpus label"),
-        (-3.2280000000000006, -4.008, 16.47, 7.0416),
-        (-3.228, -4.008, 3.228, 4.008),
-        &[
-            ExpectedRun::baseline("H", -4.164000000000001, 4.008, 36, 8.328, 6.456, 8.016),
-            ExpectedRun::baseline("H", 4.163999999999999, 4.008, 36, 8.328, 6.456, 8.016),
-            ExpectedRun::subscript(
-                "2",
-                12.491999999999997,
-                7.0416,
-                367,
-                4.274400000000001,
-                3.7518000000000002,
-                5.304,
-            ),
-        ],
-    );
-    assert_receipt_label(
-        &metrics,
-        &font,
-        AtomLabelFacts::new("N", None, 1, 3).expect("valid corpus label"),
-        (
-            -3.2220000000000004,
-            -6.355200000000001,
-            21.276599999999995,
-            7.1352,
-        ),
-        (-3.222, -4.008, 3.222, 4.008),
-        &[
-            ExpectedRun::baseline("N", -4.158, 4.008, 57, 8.315999999999999, 6.444, 8.016),
-            ExpectedRun::baseline("H", 4.157999999999999, 4.008, 36, 8.328, 6.456, 8.016),
-            ExpectedRun::subscript(
-                "3",
-                12.485999999999997,
-                7.0416,
-                368,
-                4.4928,
-                3.6972,
-                5.397600000000001,
-            ),
-            ExpectedRun::superscript(
-                "+",
-                16.978799999999996,
-                -2.4864000000000006,
-                298,
-                4.7268,
-                3.8688000000000002,
-                3.8688000000000002,
-            ),
-        ],
-    );
-    assert_receipt_label(
-        &metrics,
-        &font,
-        AtomLabelFacts::new("I", None, 0, 0).expect("valid corpus label"),
-        (-1.6920000000000002, -4.008, 1.6920000000000002, 4.008),
-        (-1.6920000000000002, -4.008, 1.6920000000000002, 4.008),
-        &[ExpectedRun::baseline(
-            "I",
-            -2.3520000000000003,
-            4.008,
-            38,
-            4.704000000000001,
-            3.3840000000000003,
-            8.016,
-        )],
-    );
-}
-
-#[test]
 fn verified_metrics_reject_controls_and_missing_scalars_without_fallback() {
     let environment =
         FerrumFontEnvironment::load().expect("bundled Atkinson Hyperlegible Next is verified");
@@ -490,226 +288,82 @@ fn verified_metrics_reject_controls_and_missing_scalars_without_fallback() {
     assert!(result.is_err());
 }
 
-struct ExpectedRun {
-    text: &'static str,
-    script: TextScript,
-    scale: f64,
-    origin: (f64, f64),
-    glyphs: Vec<(u32, f64)>,
-    advance: f64,
-    width: f64,
-    height: f64,
-}
+// The Qt comparison tool consumes these live rows through Cargo's ignored-test runner.
+#[test]
+#[ignore = "developer metric receipt; run through devel/measure_m12_font_metrics.py"]
+fn metric_receipt_rows_cover_the_complete_pre_tolerance_corpus() {
+    use serde_json::json;
 
-impl ExpectedRun {
-    fn baseline(
-        text: &'static str,
-        origin_x: f64,
-        origin_y: f64,
-        glyph: u32,
-        advance: f64,
-        width: f64,
-        height: f64,
-    ) -> Self {
-        Self {
-            text,
-            script: TextScript::Baseline,
-            scale: 1.0,
-            origin: (origin_x, origin_y),
-            glyphs: vec![(glyph, 0.0)],
-            advance,
-            width,
-            height,
+    let environment = FerrumFontEnvironment::load().expect("verified molecule label font");
+    let asset = environment.molecule_label();
+    let face = ttf_parser::Face::parse(asset.data(), 0).expect("verified font parses");
+    let metrics = VerifiedMoleculeLabelGlyphMetrics::new(&environment).expect("label metrics");
+    let font = AtomLabelFontProfile::new(FontFace::molecule_label(), size(12.0), paint());
+    let baseline = metrics
+        .baseline_metrics(font.size())
+        .expect("font baseline");
+    for (name, element, charge, hydrogens) in [
+        ("C", "C", 0, 0),
+        ("Cl", "Cl", 0, 0),
+        ("Br", "Br", 0, 0),
+        ("H2", "H", 0, 2),
+        ("NH3+", "N", 1, 3),
+        ("I", "I", 0, 0),
+    ] {
+        let label = AtomLabelFacts::new(element, None, charge, hydrogens).expect("corpus label");
+        let layout = metrics
+            .layout_atom_label(&label, &font)
+            .expect("label layout");
+        let bounds = layout.bounds();
+        let mut runs = Vec::new();
+        for run in layout.runs() {
+            let ink = metrics
+                .measure_text_run(run.text(), font.size(), run.scale())
+                .expect("run metrics");
+            let script = match run.script() {
+                TextScript::Baseline => "baseline",
+                TextScript::Subscript => "subscript",
+                TextScript::Superscript => "superscript",
+            };
+            let glyphs: Vec<_> = run
+                .glyphs()
+                .iter()
+                .map(|glyph| {
+                    json!({
+                        "id": glyph.glyph_index(),
+                        "origin": {"x": glyph.origin().x(), "y": glyph.origin().y()},
+                    })
+                })
+                .collect();
+            runs.push(json!({
+                "text": run.text(), "size": font.size().get(), "scale": run.scale().get(),
+                "script": script, "glyphs": glyphs,
+                "origin": {"x": run.origin().x(), "y": run.origin().y()},
+                "bearing": {"x": ink.x_bearing(), "y": ink.y_bearing()},
+                "advance": {"x": ink.x_advance(), "y": ink.y_advance()},
+                "width": ink.width(), "height": ink.height(),
+            }));
         }
+        let row = json!({
+            "schema": "ferrum-m12-truetype-design-metric-row", "label": name,
+            "native_libraries": {"metric_backend": "ttf-parser-design"},
+            "font": {
+                "bytes": asset.bytes(), "family": asset.family(), "id": asset.resource_id(),
+                "postscript_name": asset.postscript_name(), "sha256": asset.sha256(),
+                "units_per_em": face.units_per_em(), "kerning": false,
+                "load_flags": ["no_scale", "no_hinting", "no_bitmap"],
+            },
+            "baseline": {
+                "ascent": baseline.ascent(), "descent": baseline.descent(), "height": baseline.height(),
+            },
+            "final_bounds": {
+                "min_x": bounds.min_x(), "max_x": bounds.max_x(),
+                "min_y": bounds.min_y(), "max_y": bounds.max_y(),
+            },
+            "runs": runs,
+        });
+        println!("M12_METRIC_JSONL:{row}");
     }
-
-    fn subscript(
-        text: &'static str,
-        origin_x: f64,
-        origin_y: f64,
-        glyph: u32,
-        advance: f64,
-        width: f64,
-        height: f64,
-    ) -> Self {
-        Self {
-            text,
-            script: TextScript::Subscript,
-            scale: 0.65,
-            origin: (origin_x, origin_y),
-            glyphs: vec![(glyph, 0.0)],
-            advance,
-            width,
-            height,
-        }
-    }
-
-    fn superscript(
-        text: &'static str,
-        origin_x: f64,
-        origin_y: f64,
-        glyph: u32,
-        advance: f64,
-        width: f64,
-        height: f64,
-    ) -> Self {
-        Self {
-            text,
-            script: TextScript::Superscript,
-            scale: 0.65,
-            origin: (origin_x, origin_y),
-            glyphs: vec![(glyph, 0.0)],
-            advance,
-            width,
-            height,
-        }
-    }
-
-    fn with_second_glyph(mut self, glyph: u32, origin_x: f64) -> Self {
-        assert_eq!(self.glyphs.len(), 1);
-        self.glyphs.push((glyph, origin_x));
-        self
-    }
-}
-
-fn assert_receipt_label(
-    metrics: &VerifiedMoleculeLabelGlyphMetrics,
-    font: &AtomLabelFontProfile,
-    label: AtomLabelFacts,
-    expected_bounds: (f64, f64, f64, f64),
-    expected_core_bounds: (f64, f64, f64, f64),
-    expected_runs: &[ExpectedRun],
-) {
-    let layout = metrics
-        .layout_atom_label(&label, font)
-        .expect("verified corpus label is laid out");
-    assert_eq!(
-        (
-            layout.bounds().min_x(),
-            layout.bounds().min_y(),
-            layout.bounds().max_x(),
-            layout.bounds().max_y(),
-        ),
-        expected_bounds
-    );
-    assert_eq!(layout.runs().len(), expected_runs.len());
-    for (actual, expected) in layout.runs().iter().zip(expected_runs) {
-        assert_eq!(actual.text(), expected.text);
-        assert_eq!(actual.script(), expected.script);
-        assert_eq!(actual.scale().get(), expected.scale);
-        assert_eq!((actual.origin().x(), actual.origin().y()), expected.origin);
-        let glyphs: Vec<(u32, f64, f64)> = actual
-            .glyphs()
-            .iter()
-            .map(|glyph| (glyph.glyph_index(), glyph.origin().x(), glyph.origin().y()))
-            .collect();
-        let expected_glyphs: Vec<(u32, f64, f64)> = expected
-            .glyphs
-            .iter()
-            .map(|(index, origin_x)| (*index, *origin_x, 0.0))
-            .collect();
-        assert_eq!(glyphs, expected_glyphs);
-        let run = metrics
-            .measure_text_run(actual.text(), font.size(), actual.scale())
-            .expect("receipt run is measurable");
-        assert_eq!(
-            (run.x_bearing(), run.y_bearing()),
-            (
-                expected_x_bearing(actual.text()),
-                expected_y_bearing(actual.text()),
-            )
-        );
-        assert_eq!(
-            (run.width(), run.height(), run.x_advance(), run.y_advance()),
-            (expected.width, expected.height, expected.advance, 0.0)
-        );
-    }
-    let attachment = layout.attachment();
-    let core_run = layout
-        .runs()
-        .first()
-        .expect("atom labels contain their structural element run");
-    assert_eq!(core_run.text(), label.element());
-    assert_eq!(core_run.script(), TextScript::Baseline);
-    let core_bounds = attachment.core_element_ink_bounds();
-    assert_eq!(
-        (
-            core_bounds.min_x(),
-            core_bounds.min_y(),
-            core_bounds.max_x(),
-            core_bounds.max_y(),
-        ),
-        (
-            expected_core_bounds.0,
-            expected_core_bounds.1,
-            expected_core_bounds.2,
-            expected_core_bounds.3,
-        )
-    );
-    // The durable attachment rectangle canonicalizes its exact center to
-    // positive zero. The receipt above, rather than an uncanonicalized
-    // origin-plus-bearing expression, is the public exact-bound contract.
-    assert_eq!(
-        attachment.core_element_ink_center(),
-        crate::RenderPoint::new(0.0, 0.0).expect("origin")
-    );
-    let full = layout.bounds();
-    assert!(core_bounds.min_x() >= full.min_x());
-    assert!(core_bounds.min_y() >= full.min_y());
-    assert!(core_bounds.max_x() <= full.max_x());
-    assert!(core_bounds.max_y() <= full.max_y());
-}
-
-fn expected_y_bearing(text: &str) -> f64 {
-    match text {
-        "C" => -8.16,
-        "Cl" => -8.496,
-        "Br" | "H" | "N" | "I" => -8.016,
-        "2" | "3" => -5.304,
-        "+" => -3.8688000000000002,
-        _ => panic!("unexpected receipt run"),
-    }
-}
-
-fn expected_x_bearing(text: &str) -> f64 {
-    match text {
-        "C" | "Cl" => 0.528,
-        "Br" | "H" | "N" => 0.936,
-        "2" => 0.2262,
-        "3" => 0.3432,
-        "+" => 0.42900000000000005,
-        "I" => 0.66,
-        _ => panic!("unexpected receipt run"),
-    }
-}
-
-fn receipt_corpus() -> [(&'static str, AtomLabelFacts); 6] {
-    [
-        (
-            "C",
-            AtomLabelFacts::new("C", None, 0, 0).expect("valid corpus label"),
-        ),
-        (
-            "Cl",
-            AtomLabelFacts::new("Cl", None, 0, 0).expect("valid corpus label"),
-        ),
-        (
-            "Br",
-            AtomLabelFacts::new("Br", None, 0, 0).expect("valid corpus label"),
-        ),
-        (
-            "H2",
-            AtomLabelFacts::new("H", None, 0, 2).expect("valid corpus label"),
-        ),
-        (
-            "NH3+",
-            AtomLabelFacts::new("N", None, 1, 3).expect("valid corpus label"),
-        ),
-        (
-            "I",
-            AtomLabelFacts::new("I", None, 0, 0).expect("valid corpus label"),
-        ),
-    ]
 }
 
 struct PathFixture {

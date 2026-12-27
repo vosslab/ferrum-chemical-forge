@@ -101,13 +101,33 @@ fn element_name_id(tree: &mut Xot, local_name: &str, namespace: &str) -> xot::Na
     }
 }
 
+/// Distinguish imported scene geometry from authored, portable CDML points.
+#[derive(Clone, Copy)]
+pub(crate) enum InsertionCoordinates {
+    Scene,
+    Portable,
+}
+
+impl InsertionCoordinates {
+    fn encode(self, points: f64) -> String {
+        match self {
+            Self::Scene => points.to_string(),
+            Self::Portable => format!(
+                "{}cm",
+                points / ferrum_geometry::CDML_POINTS_PER_CENTIMETRE_V1
+            ),
+        }
+    }
+}
+
 pub(crate) fn append_atom(
     tree: &mut Xot,
     molecule_node: Node,
     names: &InsertionNames,
     atom_id: &PersistentId,
     atom: &MoleculeInsertionAtomV1,
-) -> Result<(), TypedDocumentError> {
+    coordinates: InsertionCoordinates,
+) -> Result<Node, TypedDocumentError> {
     let atom_node = tree.new_element(names.atom);
     tree.set_attribute(atom_node, names.id, atom_id.as_str());
     tree.set_attribute(atom_node, names.name, atom.element());
@@ -121,13 +141,16 @@ pub(crate) fn append_atom(
     );
     let point_node = tree.new_element(names.point);
     let position = atom.position();
-    tree.set_attribute(point_node, names.x, position.x().to_string());
-    tree.set_attribute(point_node, names.y, position.y().to_string());
-    tree.set_attribute(point_node, names.z, position.z().to_string());
+    tree.set_attribute(point_node, names.x, coordinates.encode(position.x()));
+    tree.set_attribute(point_node, names.y, coordinates.encode(position.y()));
+    if position.z() != 0.0 || matches!(coordinates, InsertionCoordinates::Scene) {
+        tree.set_attribute(point_node, names.z, coordinates.encode(position.z()));
+    }
     tree.append(atom_node, point_node)
         .map_err(TypedDocumentError::Mutation)?;
     tree.append(molecule_node, atom_node)
-        .map_err(TypedDocumentError::Mutation)
+        .map_err(TypedDocumentError::Mutation)?;
+    Ok(atom_node)
 }
 
 fn set_optional_attribute<T: ToString>(

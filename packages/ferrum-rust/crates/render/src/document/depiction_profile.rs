@@ -1,21 +1,26 @@
 //! Closed Ferrum-owned depiction policy applied to immutable document projections.
 
+use std::collections::{HashMap, HashSet};
+
 use crate::{
     AtomBondRenderRequest, CompactGroupRenderPrimitiveV1, FerrumFontEnvironment, PositiveFinite,
-    RenderPaintV3, RenderProvenance, RenderRevision, VerifiedMoleculeLabelGlyphMetrics,
+    RenderPaintV3, RenderPoint, RenderProvenance, RenderRevision, TargetVisibility,
+    VerifiedMoleculeLabelGlyphMetrics,
 };
 use ferrum_document_projection::{
-    DocumentObjectIdV1, DocumentProjectionV1, MoleculeProjectionV1, PresentationRootProjectionV1,
-    ProjectionIssueCodeV1,
+    AtomProjectionV1, DocumentObjectIdV1, DocumentProjectionV1, MoleculeProjectionV1,
+    PresentationRootProjectionV1, ProjectionIssueCodeV1,
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use super::condensed_hydroxymethyl::{CondensedHydroxymethylV1, validate_condensed_hydroxymethyl};
 use super::depiction_profile_resolution::{
     apply_double_bond_carrier_marks, positive, resolve_atom, resolve_bond,
-    resolve_normal_single_clip_policy, resolved_default_bond_lane_spacing, resolved_font,
-    resolved_line_paint, resolved_line_width,
+    resolve_normal_single_clip_policy, resolved_atom_label, resolved_default_bond_lane_spacing,
+    resolved_font, resolved_line_paint, resolved_line_width,
 };
+use crate::glyph_metrics::GlyphMetrics;
 use crate::{DocumentMoleculeRenderPlanV4, DocumentPlusRenderV1, DocumentTextRenderV1};
 
 /// Closed schema identifier for the Ferrum V1 depiction profile.
@@ -376,7 +381,42 @@ fn render_with_verified_molecule_label_metrics(
     for molecule in projection.molecules() {
         let owner_molecule_object_id = molecule.document_object_id();
         let mut member_issues = Vec::new();
+        let mut condensed_atom_sides = HashMap::new();
+        let mut condensed_bond_ids = HashSet::new();
+        let mut condensed_pairs = Vec::new();
+        for bond in molecule
+            .bonds()
+            .iter()
+            .filter(|bond| bond.is_condensed_hydroxymethyl())
+        {
+            match validate_condensed_hydroxymethyl(molecule, bond) {
+                Ok(condensed) => {
+                    let carbon = condensed.carbon().clone();
+                    let oxygen = condensed.oxygen().clone();
+                    if condensed_atom_sides.contains_key(&carbon)
+                        || condensed_atom_sides.contains_key(&oxygen)
+                    {
+                        member_issues.push(MoleculeMemberDepictionIssueV1::new(
+                            bond.document_object_id().clone(),
+                            DepictionIssueCodeV1::InvalidPresentationFact,
+                            "condensed hydroxymethyl atoms must belong to one marked bond",
+                        ));
+                    } else {
+                        condensed_atom_sides.insert(carbon, condensed.side());
+                        condensed_atom_sides.insert(oxygen, condensed.side());
+                        condensed_bond_ids.insert(bond.document_object_id().clone());
+                        condensed_pairs.push(condensed);
+                    }
+                }
+                Err(detail) => member_issues.push(MoleculeMemberDepictionIssueV1::new(
+                    bond.document_object_id().clone(),
+                    DepictionIssueCodeV1::InvalidPresentationFact,
+                    detail,
+                )),
+            }
+        }
         let mut atoms = Vec::new();
+        let mut atom_indices = HashMap::new();
         let mut endpoint_targets = std::collections::HashMap::new();
         for atom in molecule.atoms() {
             match resolve_atom(
@@ -388,7 +428,10 @@ fn render_with_verified_molecule_label_metrics(
             ) {
                 Ok((target, record_id)) => {
                     endpoint_targets.insert(atom.document_object_id().clone(), record_id);
-                    atoms.push(target);
+                    atoms.push(target.with_hydrogen_side(
+                        condensed_atom_sides.get(atom.document_object_id()).copied(),
+                    ));
+                    atom_indices.insert(atom.document_object_id().clone(), atoms.len() - 1);
                 }
                 Err(issue) => member_issues.push(member_issue(atom.document_object_id(), issue)),
             }
@@ -401,6 +444,43 @@ fn render_with_verified_molecule_label_metrics(
                 )));
             }
         };
+        for condensed in &condensed_pairs {
+            let Some(carbon) = molecule
+                .atoms()
+                .iter()
+                .find(|atom| atom.document_object_id() == condensed.carbon())
+            else {
+                continue;
+            };
+            let Some(oxygen) = molecule
+                .atoms()
+                .iter()
+                .find(|atom| atom.document_object_id() == condensed.oxygen())
+            else {
+                continue;
+            };
+            let Ok(position) = condensed_hydroxymethyl_oxygen_position(
+                carbon, oxygen, condensed, molecule, projection, profile, metrics,
+            ) else {
+                member_issues.push(MoleculeMemberDepictionIssueV1::new(
+                    carbon.document_object_id().clone(),
+                    DepictionIssueCodeV1::InvalidPresentationFact,
+                    "condensed hydroxymethyl label metrics could not be resolved",
+                ));
+                continue;
+            };
+            if let Some(index) = atom_indices.get(carbon.document_object_id()).copied() {
+                atoms[index] = atoms[index]
+                    .clone()
+                    .with_visibility(TargetVisibility::Visible);
+            }
+            if let Some(index) = atom_indices.get(oxygen.document_object_id()).copied() {
+                atoms[index] = atoms[index]
+                    .clone()
+                    .with_position(position)
+                    .with_visibility(TargetVisibility::Visible);
+            }
+        }
         let line_width = match resolved_line_width(projection, profile) {
             Ok(value) => value,
             Err(issue) => {
@@ -457,6 +537,9 @@ fn render_with_verified_molecule_label_metrics(
         );
         let mut bonds = Vec::new();
         for bond in molecule.bonds() {
+            if condensed_bond_ids.contains(bond.document_object_id()) {
+                continue;
+            }
             match resolve_bond(
                 bond,
                 owner_molecule_object_id,
@@ -569,6 +652,68 @@ fn render_with_verified_molecule_label_metrics(
     resolution.plus_renders = plus_renders;
     resolution.text_renders = text_renders;
     Ok(resolution)
+}
+
+fn condensed_hydroxymethyl_oxygen_position(
+    carbon: &AtomProjectionV1,
+    oxygen: &AtomProjectionV1,
+    condensed: &CondensedHydroxymethylV1,
+    molecule: &MoleculeProjectionV1,
+    projection: &DocumentProjectionV1,
+    profile: &DepictionProfileV1,
+    metrics: &VerifiedMoleculeLabelGlyphMetrics,
+) -> Result<RenderPoint, crate::RenderError> {
+    let font_for = |atom: &AtomProjectionV1| {
+        resolved_font(
+            projection,
+            profile,
+            atom.label_font(),
+            atom.background_color().or_else(|| {
+                projection
+                    .drawing_standard()
+                    .and_then(|standard| standard.area_color())
+            }),
+        )
+        .map_err(|issue| crate::RenderError::InvalidRequest(issue.detail().to_owned()))
+    };
+    let carbon_font = font_for(carbon)?;
+    let oxygen_font = font_for(oxygen)?;
+    let layout_for = |atom: &AtomProjectionV1, font: &crate::AtomLabelFontProfile| {
+        let label = resolved_atom_label(atom, molecule.bonds(), projection, profile)
+            .map_err(|issue| crate::RenderError::InvalidRequest(issue.detail().to_owned()))?;
+        metrics
+            .layout_atom_label(&label, font)?
+            .place_decorations_around_attachment_corridors(
+                &[],
+                PositiveFinite::new(font.size().get() * 0.05)?,
+                font.size(),
+                metrics,
+                Some(condensed.side()),
+            )
+    };
+    let carbon_layout = layout_for(carbon, &carbon_font)?;
+    let oxygen_layout = layout_for(oxygen, &oxygen_font)?;
+    // Match the natural O-H spacing so the two labels read as one abbreviation.
+    let core = oxygen_layout.attachment().core_element_ink_bounds();
+    let [hydrogen] = oxygen_layout.non_core_run_ink_bounds() else {
+        return Err(crate::RenderError::InvalidRequest(
+            "condensed hydroxymethyl requires one hydrogen on oxygen".to_owned(),
+        ));
+    };
+    let gap = PositiveFinite::new(
+        (hydrogen.min_x() - core.max_x()).max(core.min_x() - hydrogen.max_x()),
+    )?
+    .get();
+    let carbon_point = carbon.position();
+    let oxygen_x = match condensed.side() {
+        crate::glyph_metrics::HydrogenLabelSide::Right => {
+            carbon_point.x() + carbon_layout.bounds().max_x() + gap - oxygen_layout.bounds().min_x()
+        }
+        crate::glyph_metrics::HydrogenLabelSide::Left => {
+            carbon_point.x() + carbon_layout.bounds().min_x() - gap - oxygen_layout.bounds().max_x()
+        }
+    };
+    RenderPoint::new(oxygen_x, carbon_point.y())
 }
 
 fn member_issue(

@@ -45,7 +45,7 @@ pub use durable_reobservation::{
     DurableDirectGlycosidicHaworthProfileV1, DurableDirectGlycosidicHaworthRingFactV1,
     authored_direct_glycosidic_haworth_depiction_from_durable_profile_v1,
 };
-pub use layout::layout_single_ring;
+pub use layout::{HAWORTH_ARM, HAWORTH_BOND, layout_single_ring, ring_template};
 pub use smiles::{
     DirectHaworthFromSmilesBuildErrorV1, PreparedDirectHaworthFromSmilesV1,
     build_direct_haworth_from_smiles_v1, build_direct_haworth_from_text_smiles_v1,
@@ -53,7 +53,8 @@ pub use smiles::{
 pub use standalone_glucose_recipe_v1::{
     StandaloneDGlucoseHaworthErrorV1, StandaloneDGlucoseHaworthReceiptV1,
     StandaloneDGlucoseHaworthRecipeV1, StandaloneHaworthAtomV1, StandaloneHaworthBondTokenV1,
-    StandaloneHaworthBondV1, StandaloneHaworthPositionV1, standalone_d_glucose_haworth_recipe_v1,
+    StandaloneHaworthBondV1, StandaloneHaworthPositionV1, ring_bonds,
+    standalone_d_glucose_haworth_recipe_v1,
 };
 pub use tree::{
     GlycosidicLink, HaworthAttachment, HaworthFragment, HaworthLinkGeometry, HaworthLinkTopology,

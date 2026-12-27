@@ -34,18 +34,31 @@ pub(crate) fn repair_crowded_native_depiction_v1<E: ChemEngine + ?Sized>(
     let points = if has_authored_stereo(&graph) {
         relax_crowded_points(source.points(), &graph, &bonded_pairs)
     } else {
-        let generated = engine.generate_2d_coordinates(&graph)?;
-        if requires_repair(generated.points(), &graph, &bonded_pairs) {
-            relax_crowded_points(generated.points(), &graph, &bonded_pairs)
-        } else {
-            generated
-        }
+        repair_generated_coordinates(&graph, engine.generate_2d_coordinates(&graph)?)?
     };
     graph
         .with_coordinates(points)
         .map_err(|_| ChemistryError::OperationUnavailable {
             operation: "repair_crowded_native_depiction_v1",
         })
+}
+
+/// Apply the same clearance policy to regenerated and newly imported depictions.
+pub(super) fn repair_generated_coordinates(
+    graph: &MolGraph,
+    generated: Coordinates,
+) -> Result<Coordinates, ChemistryError> {
+    if generated.points().len() != graph.atoms().len() {
+        return Err(ChemistryError::CoordinateGenerationFailed {
+            reason: "expected one coordinate per atom".to_owned(),
+        });
+    }
+    let pairs = bonded_pairs(graph);
+    if requires_repair(generated.points(), graph, &pairs) {
+        Ok(relax_crowded_points(generated.points(), graph, &pairs))
+    } else {
+        Ok(generated)
+    }
 }
 
 fn requires_repair(

@@ -5,7 +5,7 @@
 
 use thiserror::Error;
 
-use crate::haworth::HaworthPoint;
+use crate::haworth::{HAWORTH_ARM, HAWORTH_BOND, HaworthPoint, RingForm, ring_template};
 
 /// The four supported, named D-glucose Haworth drawings.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -54,6 +54,8 @@ pub enum StandaloneHaworthBondTokenV1 {
     Q1,
     /// Wedge single-bond presentation, persisted as `w1`.
     W1,
+    /// Hashed stereobond directed away from the observer, persisted as `h1`.
+    H1,
 }
 /// Front or back depth of a ring edge in the standalone depiction.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -94,6 +96,44 @@ impl StandaloneHaworthBondV1 {
     }
 }
 
+/// Return the canonical ring edges and front-face roles for a Haworth form.
+///
+/// The center front edge is `q1` from C2 to C3. Its neighboring shoulders
+/// are directed `w1` edges C1 to C2 and C4 to C3. All remaining ring edges
+/// are ordinary back edges.
+#[must_use]
+pub fn ring_bonds(ring_form: RingForm) -> Vec<StandaloneHaworthBondV1> {
+    let count = ring_template(ring_form).len();
+    (0..count)
+        .map(|index| {
+            let (start, end) = match index {
+                3 => (4, 3),
+                _ => (index, (index + 1) % count),
+            };
+            let (token, position) = match (start, end) {
+                (2, 3) => (
+                    StandaloneHaworthBondTokenV1::Q1,
+                    Some(StandaloneHaworthPositionV1::Front),
+                ),
+                (1, 2) | (4, 3) => (
+                    StandaloneHaworthBondTokenV1::W1,
+                    Some(StandaloneHaworthPositionV1::Front),
+                ),
+                _ => (
+                    StandaloneHaworthBondTokenV1::N1,
+                    Some(StandaloneHaworthPositionV1::Back),
+                ),
+            };
+            StandaloneHaworthBondV1 {
+                start,
+                end,
+                token,
+                position,
+            }
+        })
+        .collect()
+}
+
 /// Immutable closed recipe receipt used by the document authoring boundary.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StandaloneDGlucoseHaworthReceiptV1 {
@@ -127,7 +167,7 @@ pub enum StandaloneDGlucoseHaworthErrorV1 {
     Geometry,
 }
 
-/// Build a literal 40-point normal-orientation D-glucose Haworth recipe.
+/// Build a normal-orientation D-glucose Haworth recipe from shared geometry.
 ///
 /// # Errors
 ///
@@ -147,44 +187,91 @@ pub fn standalone_d_glucose_haworth_recipe_v1(
             | StandaloneDGlucoseHaworthRecipeV1::BetaDGlucofuranose
     );
     let point = |x, y| HaworthPoint { x, y };
-    let mut atoms = if pyranose {
+    let ring_form = if pyranose {
+        RingForm::Pyranose
+    } else {
+        RingForm::Furanose
+    };
+    let template = ring_template(ring_form);
+    let ring_point = |index: usize| {
+        let [x, y] = template[index];
+        point(x * HAWORTH_BOND, y * HAWORTH_BOND)
+    };
+    let atoms = if pyranose {
+        let c5 = ring_point(5);
+        let c6 = point(c5.x, c5.y - HAWORTH_ARM);
         vec![
-            atom("O5", "O", point(25.0, -60.0)),
-            atom("C1", "C", point(70.0, -20.0)),
-            atom("C2", "C", point(30.0, 20.0)),
-            atom("C3", "C", point(-20.0, 20.0)),
-            atom("C4", "C", point(-65.0, -20.0)),
-            atom("C5", "C", point(-25.0, -60.0)),
-            atom("C6", "C", point(-55.0, -95.0)),
+            atom("O5", "O", ring_point(0)),
+            atom("C1", "C", ring_point(1)),
+            atom("C2", "C", ring_point(2)),
+            atom("C3", "C", ring_point(3)),
+            atom("C4", "C", ring_point(4)),
+            atom("C5", "C", c5),
+            atom("C6", "C", c6),
             atom(
                 "O1",
                 "O",
                 if beta {
-                    point(105.0, -65.0)
+                    point(ring_point(1).x, ring_point(1).y - HAWORTH_ARM)
                 } else {
-                    // The alpha hydroxyl points down and out from C1.
-                    point(110.0, 25.0)
+                    point(ring_point(1).x, ring_point(1).y + HAWORTH_ARM)
                 },
             ),
-            atom("O2", "O", point(45.0, 70.0)),
-            atom("O3", "O", point(-20.0, -25.0)),
-            atom("O4", "O", point(-105.0, 25.0)),
-            atom("O6", "O", point(-85.0, -130.0)),
+            atom(
+                "O2",
+                "O",
+                point(ring_point(2).x, ring_point(2).y + HAWORTH_ARM),
+            ),
+            atom(
+                "O3",
+                "O",
+                point(ring_point(3).x, ring_point(3).y - HAWORTH_ARM),
+            ),
+            atom(
+                "O4",
+                "O",
+                point(ring_point(4).x, ring_point(4).y + HAWORTH_ARM),
+            ),
+            atom("O6", "O", point(c6.x + 23.0, c6.y)),
         ]
     } else {
+        let c4 = ring_point(4);
+        // The exocyclic C5 stereocenter has OH to the left and its
+        // hydroxymethyl group receding to the right.
+        let c5 = point(c4.x, c4.y - HAWORTH_BOND);
+        let c6 = point(c5.x + HAWORTH_ARM, c5.y - HAWORTH_ARM / 2.0);
         vec![
-            atom("O4", "O", point(-30.0, -35.0)),
-            atom("C1", "C", point(40.0, -25.0)),
-            atom("C2", "C", point(55.0, 20.0)),
-            atom("C3", "C", point(0.0, 40.0)),
-            atom("C4", "C", point(-45.0, 10.0)),
-            atom("C5", "C", point(-85.0, -20.0)),
-            atom("C6", "C", point(-115.0, -55.0)),
-            atom("O1", "O", point(70.0, if beta { -65.0 } else { 15.0 })),
-            atom("O2", "O", point(90.0, 45.0)),
-            atom("O3", "O", point(0.0, 85.0)),
-            atom("O5", "O", point(-90.0, 25.0)),
-            atom("O6", "O", point(-145.0, -80.0)),
+            atom("O4", "O", ring_point(0)),
+            atom("C1", "C", ring_point(1)),
+            atom("C2", "C", ring_point(2)),
+            atom("C3", "C", ring_point(3)),
+            atom("C4", "C", c4),
+            atom("C5", "C", c5),
+            atom("C6", "C", c6),
+            atom(
+                "O1",
+                "O",
+                point(
+                    ring_point(1).x,
+                    ring_point(1).y + if beta { -HAWORTH_ARM } else { HAWORTH_ARM },
+                ),
+            ),
+            atom(
+                "O2",
+                "O",
+                point(ring_point(2).x, ring_point(2).y + HAWORTH_ARM),
+            ),
+            atom(
+                "O3",
+                "O",
+                point(ring_point(3).x, ring_point(3).y - HAWORTH_ARM),
+            ),
+            atom(
+                "O5",
+                "O",
+                point(c5.x - HAWORTH_ARM, c5.y - HAWORTH_ARM / 2.0),
+            ),
+            atom("O6", "O", point(c6.x + 23.0, c6.y)),
         ]
     };
     if atoms
@@ -193,40 +280,7 @@ pub fn standalone_d_glucose_haworth_recipe_v1(
     {
         return Err(StandaloneDGlucoseHaworthErrorV1::Geometry);
     }
-    let ring = if pyranose { 6 } else { 5 };
-    let mut bonds = Vec::new();
-    // Canonical O-C1-C2-C3-C4[-C5]-O cycle. Pyranose's three contiguous
-    // front edges share one heavy stroke, avoiding a mixed front edge.
-    for index in 0..ring {
-        let (start, end) = if index == 3 {
-            (4, 3)
-        } else {
-            (index, (index + 1) % ring)
-        };
-        let (token, position) =
-            if (start, end) == (2, 3) || (pyranose && matches!((start, end), (1, 2) | (4, 3))) {
-                (
-                    StandaloneHaworthBondTokenV1::Q1,
-                    Some(StandaloneHaworthPositionV1::Front),
-                )
-            } else if matches!((start, end), (1, 2) | (4, 3)) {
-                (
-                    StandaloneHaworthBondTokenV1::W1,
-                    Some(StandaloneHaworthPositionV1::Front),
-                )
-            } else {
-                (
-                    StandaloneHaworthBondTokenV1::N1,
-                    Some(StandaloneHaworthPositionV1::Back),
-                )
-            };
-        bonds.push(StandaloneHaworthBondV1 {
-            start,
-            end,
-            token,
-            position,
-        });
-    }
+    let mut bonds = ring_bonds(ring_form);
     if pyranose {
         bonds.extend([
             edge(5, 6),
@@ -239,7 +293,10 @@ pub fn standalone_d_glucose_haworth_recipe_v1(
     } else {
         bonds.extend([
             edge(4, 5),
-            edge(5, 6),
+            StandaloneHaworthBondV1 {
+                token: StandaloneHaworthBondTokenV1::H1,
+                ..edge(5, 6)
+            },
             edge(1, 7),
             edge(2, 8),
             edge(3, 9),
@@ -250,7 +307,7 @@ pub fn standalone_d_glucose_haworth_recipe_v1(
     // Both forms have exactly twelve edges: furanose has five ring + two chain + five OH.
     Ok(StandaloneDGlucoseHaworthReceiptV1 {
         recipe,
-        atoms: std::mem::take(&mut atoms),
+        atoms,
         bonds,
     })
 }

@@ -116,7 +116,12 @@ pub fn run(
             stdout,
             stderr,
         )?),
-        Command::Haworth { smiles, output } => Ok(haworth::run(
+        Command::Haworth {
+            smiles,
+            output,
+            cdml,
+        } => Ok(haworth::run(
+            cdml,
             &smiles,
             output.as_deref(),
             stdin,

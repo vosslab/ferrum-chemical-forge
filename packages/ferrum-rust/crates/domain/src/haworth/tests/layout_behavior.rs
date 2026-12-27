@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::haworth::{
-    BondDepiction, Face, HaworthError, RingForm, WedgeEdgeRole, layout_single_ring,
+    BondDepiction, Face, HaworthError, RingForm, WedgeEdgeRole, layout_single_ring, ring_template,
 };
 
 use super::fixtures::request;
@@ -26,6 +26,31 @@ fn furanose_layout_has_only_finite_scaled_coordinates() {
         assert_eq!(point.x, unit_point.x * 7.5);
         assert_eq!(point.y, unit_point.y * 7.5);
     }
+}
+
+#[test]
+fn approved_templates_have_oxygen_first_haworth_silhouettes() {
+    assert_eq!(
+        ring_template(RingForm::Pyranose),
+        &[
+            [0.45, -0.75],
+            [1.25, 0.0],
+            [0.55, 0.70],
+            [-0.55, 0.70],
+            [-1.25, 0.0],
+            [-0.45, -0.75],
+        ]
+    );
+    assert_eq!(
+        ring_template(RingForm::Furanose),
+        &[
+            [0.0, -0.65],
+            [0.97, -0.26],
+            [0.49, 0.58],
+            [-0.49, 0.58],
+            [-0.97, -0.26],
+        ]
+    );
 }
 
 #[test]

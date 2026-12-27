@@ -9,6 +9,36 @@ use crate::haworth::{
     RingForm, WedgeEdgeRole,
 };
 
+/// Conventional Haworth ring edge length in drawing units.
+pub const HAWORTH_BOND: f64 = 32.0;
+/// Conventional vertical arm length from a ring carbon to a substituent.
+pub const HAWORTH_ARM: f64 = 2.0 * HAWORTH_BOND / 3.0;
+
+/// Return the approved Haworth silhouette in conventional oxygen-first order.
+///
+/// The order is closure oxygen, C1, C2, C3, C4, then C5 for pyranose.
+/// Values are unit coordinates and callers provide the drawing scale.
+#[must_use]
+pub const fn ring_template(ring_form: RingForm) -> &'static [[f64; 2]] {
+    match ring_form {
+        RingForm::Pyranose => &[
+            [0.45, -0.75],
+            [1.25, 0.0],
+            [0.55, 0.70],
+            [-0.55, 0.70],
+            [-1.25, 0.0],
+            [-0.45, -0.75],
+        ],
+        RingForm::Furanose => &[
+            [0.0, -0.65],
+            [0.97, -0.26],
+            [0.49, 0.58],
+            [-0.49, 0.58],
+            [-0.97, -0.26],
+        ],
+    }
+}
+
 /// Create a deterministic planar depiction from a validated, explicit cycle.
 ///
 /// # Errors
@@ -23,7 +53,7 @@ pub fn layout_single_ring(
             "scale must be finite and positive",
         ));
     }
-    let template = template(request.topology.ring_form());
+    let template = ring_template(request.topology.ring_form());
     let mut coordinates = BTreeMap::new();
     for (vertex, [x, y]) in request.topology.vertices().iter().zip(template) {
         let point = Point2::new(x * request.scale, y * request.scale)
@@ -57,28 +87,6 @@ pub fn layout_single_ring(
     }
     let bounds = bounds(&coordinates)?;
     HaworthDepiction::new(request.topology.ring_form(), coordinates, bonds, bounds)
-}
-
-fn template(ring_form: RingForm) -> &'static [[f64; 2]] {
-    // Independent regularized projection templates. The oxygen-first ordering
-    // is a contract; coordinates are geometry, not encoded stereochemistry.
-    match ring_form {
-        RingForm::Pyranose => &[
-            [0.5, 0.866_025_403_784_438_6],
-            [-0.5, 0.866_025_403_784_438_6],
-            [-1.0, 0.0],
-            [-0.5, -0.866_025_403_784_438_6],
-            [0.5, -0.866_025_403_784_438_6],
-            [1.0, 0.0],
-        ],
-        RingForm::Furanose => &[
-            [0.309_016_994_374_947_45, 0.951_056_516_295_153_5],
-            [-0.809_016_994_374_947_5, 0.587_785_252_292_473_1],
-            [-0.809_016_994_374_947_5, -0.587_785_252_292_473_1],
-            [0.309_016_994_374_947_45, -0.951_056_516_295_153_5],
-            [1.0, 0.0],
-        ],
-    }
 }
 
 fn bounds(

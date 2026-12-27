@@ -35,7 +35,7 @@ filenames with their current counts. Test files appear with their owning split.
 | ID | Target count | New files and current counts | Completion fact |
 | --- | --- | --- | --- |
 | Q01 | `capture_gui_screenshots.py` 971 -> 205 | `gui_capture_scenes.py` 598, `gui_capture_support.py` 368 | CLI retains orchestration and uses lazy biomolecule callbacks. Helpers check zoom against the actual rounded transform and fit. 99.726% is valid as 100%. |
-| Q02 | `QT_CONTRACT.md` 924 -> 129 | `QT_DOCUMENT_AND_RENDER_CONTRACT.md` 193, `QT_INTERACTION_CONTRACT.md` 362, `QT_PRODUCT_CONTRACT.md` 117, `QT_RUNTIME_CONTRACT.md` 149, `test_qt_contract_topics.py` 68 | Deterministic topic-map test covers all four local contracts. |
+| Q02 | `QT_CONTRACT.md` 924 -> 129 | `QT_DOCUMENT_AND_RENDER_CONTRACT.md` 193, `QT_INTERACTION_CONTRACT.md` 362, `QT_PRODUCT_CONTRACT.md` 117, `QT_RUNTIME_CONTRACT.md` 149 | The split grouped four local contracts by topic. Markdown checks verify their links. |
 | Q03 | `document_tab.py` 999 -> 726 | `document_tab_hit_testing.py` 166, `document_tab_mutation.py` 268 | Tab retains the controller and render projection. |
 | Q04 | `line_tool_completion.py` 932 -> 206 | `line_tool_completion_presentation.py` 666, `line_tool_completion_text.py` 83 | Completion keeps direct-bond dispatch. |
 | Q05 | `line_tool_pointer.py` 977 -> 603 | `line_tool_pointer_completion.py` 253, `line_tool_pointer_presentation.py` 173 | Event routing passes explicit validated intent and event to child helpers. |

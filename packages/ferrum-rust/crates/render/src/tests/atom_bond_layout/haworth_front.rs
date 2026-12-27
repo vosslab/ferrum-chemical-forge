@@ -30,9 +30,8 @@ fn haworth_front_forms_emit_source_owned_paths_with_cap_layer_and_direction() {
     else {
         panic!("q1/front has its explicit padded axis")
     };
-    // q1's centerline moves 0.35w back after clipping and its round cap adds
-    // another 0.5w. The emitted ink, not merely the pre-lowered axis, ends
-    // exactly outside each label's required clearance.
+    // q1's compensated centerline plus its round cap place final ink at the
+    // resolved label-clearance boundary.
     assert!(q_start.x() - 3.0 >= label.max_x() + gap - 1.0e-12);
     assert!(q_end.x() + 3.0 <= 40.0 + label.min_x() - gap + 1.0e-12);
 
@@ -72,4 +71,60 @@ fn haworth_front_forms_emit_source_owned_paths_with_cap_layer_and_direction() {
     // isotropic reserve keeps its actual painted endpoints outside the gap.
     assert!(tip.x() >= label.max_x() + gap - 1.0e-12);
     assert!(base.x() <= 40.0 + label.min_x() - gap + 1.0e-12);
+}
+
+#[test]
+fn haworth_front_preview_uses_cap_compensation_and_a_finite_shoulder_tip() {
+    let q = build_haworth_front_preview_ops(
+        BondStyle::HaworthFrontStroke,
+        point(0.0, 0.0),
+        point(40.0, 0.0),
+        size(1.0),
+        size(6.0),
+        paint("224466"),
+    )
+    .expect("q1 preview");
+    let RenderOp::Path(q_path) = &q[0] else {
+        panic!("q1 preview lowers to a path");
+    };
+    let [
+        ScenePathCommandV3::MoveTo(start),
+        ScenePathCommandV3::LineTo(end),
+    ] = q_path.commands()
+    else {
+        panic!("q1 preview has its compensated centerline");
+    };
+    // The 0.35w visible q1 extension includes the 0.5w round cap. Its
+    // centerline therefore retreats 0.15w from each authored endpoint.
+    assert!((start.x() - 0.9).abs() < 1.0e-12);
+    assert!((end.x() - 39.1).abs() < 1.0e-12);
+
+    let wedge = build_haworth_front_preview_ops(
+        BondStyle::HaworthFrontWedge,
+        point(0.0, 0.0),
+        point(40.0, 0.0),
+        size(1.0),
+        size(6.0),
+        paint("224466"),
+    )
+    .expect("w1 preview");
+    let RenderOp::Path(wedge_path) = &wedge[0] else {
+        panic!("w1 preview lowers to a path");
+    };
+    let commands = wedge_path.commands();
+    let ScenePathCommandV3::MoveTo(narrow_left) = commands[0] else {
+        panic!("w1 preview starts at its finite narrow edge");
+    };
+    let ScenePathCommandV3::LineTo(narrow_right) = commands[commands.len() - 2] else {
+        panic!("w1 preview ends at its finite narrow edge");
+    };
+    assert!((narrow_left.y() - narrow_right.y() - 1.0).abs() < 1.0e-12);
+    let arc_count = commands
+        .iter()
+        .filter(|command| matches!(command, ScenePathCommandV3::CubicTo { .. }))
+        .count();
+    assert!(
+        arc_count >= 2 && arc_count % 2 == 0,
+        "each shoulder base corner has one or more rounded arc segments"
+    );
 }

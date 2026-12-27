@@ -106,9 +106,10 @@ for reaction_input in examples/reactions/*.json; do
 done
 ```
 
-The gallery program renders the 12 CDML-backed examples, decodes their WebPs, and checks declared
-landmarks. It deliberately leaves `smiles_pose.json` to the staged CLI smoke because the public
-Rust gallery does not select a native chemistry adapter.
+The Rust example renders 12 CDML-backed studies, decodes their WebPs, and checks declared
+landmarks. A successful run writes `output_reactions/summary.json` with artifact paths,
+sample times and decoded frame counts. The staged CLI verifies `smiles_pose.json` with
+the native chemistry adapter.
 
 ```bash
 (cd packages/ferrum-rust && cargo run --release --locked -p ferrum-api \
@@ -116,7 +117,8 @@ Rust gallery does not select a native chemistry adapter.
 source source_me.sh && python3 tests/test_reaction_smiles_v2.py
 ```
 
-Run the opt-in animation audit after the gallery. It measures the drawn pixels at every sample, including partial bonds, and fails on any glyph-terminal alignment violation.
+The animation audit measures ink at every sample, including partial bonds, and fails
+on any glyph-terminal alignment violation.
 
 ```bash
 audit_output=$(mktemp -d /private/tmp/ferrum_reaction_audit.XXXXXX)

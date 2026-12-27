@@ -435,22 +435,46 @@ def static_bond_proportion_violations(scene: SceneLayers, report: Mapping[str, o
 # ============================================
 def _endpoint_neighborhood(
     footprint: numpy.ndarray,
-    target: numpy.ndarray,
+    target_core: numpy.ndarray,
     target_center: numpy.ndarray,
     other_center: numpy.ndarray,
 ) -> dict[str, object]:
-    """Diagnose declared endpoint proximity with full-label pixels."""
+    """Diagnose whether endpoint ink reaches the target core's visual envelope."""
     points, _, _ = _endpoint_pixels(footprint, target_center, other_center)
     if len(points) == 0:
-        return {"connected": False, "nearest_distance_px": None, "maximum_distance_px": 0.0}
+        return {
+            "connected": False,
+            "nearest_core_hull_distance_px": None,
+            "maximum_core_hull_distance_px": 0.0,
+        }
+    # A letter is not a solid object.  For example, a horizontal bond can
+    # correctly approach the open side of C without touching an ink pixel.
+    # Its measured core hull represents that visible character boundary for
+    # this connectivity receipt only.  Collision and gap checks continue to
+    # use the actual core and full-label masks.
+    rows, columns = numpy.where(target_core)
+    hull_points = numpy.column_stack((columns, rows)).astype(numpy.int32)
+    hull = cv2.convexHull(hull_points)
+    # The test and capture callers may provide rotated views, so this mask
+    # must own contiguous storage before OpenCV fills it in place.
+    core_hull = numpy.zeros(target_core.shape, dtype=bool)
+    cv2.fillConvexPoly(core_hull.view(numpy.uint8), hull, 1)
     # This is a connection diagnostic, so its neighborhood must accommodate
     # the declared final footprint. Capping it at 16 pixels made a compliant
     # bold endpoint appear orphaned solely because its 12-pixel stroke has a
     # larger radial distance to the full target label.
-    maximum = max(2.0, 2.0 * _stroke_width(footprint), 0.25 * _glyph_height(target, "target label"))
-    distance = cv2.distanceTransform((~target).astype(numpy.uint8), cv2.DIST_L2, 5)
+    maximum = max(
+        2.0,
+        2.0 * _stroke_width(footprint),
+        0.25 * _glyph_height(target_core, "target core"),
+    )
+    distance = cv2.distanceTransform((~core_hull).astype(numpy.uint8), cv2.DIST_L2, 5)
     nearest = float(min(distance[int(row), int(column)] for row, column in points))
-    return {"connected": nearest <= maximum, "nearest_distance_px": nearest, "maximum_distance_px": maximum}
+    return {
+        "connected": nearest <= maximum,
+        "nearest_core_hull_distance_px": nearest,
+        "maximum_core_hull_distance_px": maximum,
+    }
 
 
 # ============================================
@@ -482,7 +506,7 @@ def _composition(scene: SceneLayers) -> dict[str, object] | None:
             atom = scene.atoms[target_id]
             relation = _endpoint_neighborhood(
                 bond.footprint_mask,
-                _full_label_mask(atom),
+                atom.core_mask,
                 _center(atom.core_mask, target_id),
                 _center(scene.atoms[other_id].core_mask, other_id),
             )

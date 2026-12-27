@@ -1,4 +1,4 @@
-//! Graph-derived Fischer projection planning for open-chain aldoses.
+//! Graph-derived Fischer projection planning for open-chain aldoses and 2-ketoses.
 
 use ferrum_chemistry::{BondOrder, MolGraph};
 
@@ -8,7 +8,7 @@ const CARBON: u8 = 6;
 const OXYGEN: u8 = 8;
 const BOND: f64 = 40.0;
 
-/// Return a conventional Fischer layout for one open-chain aldose.
+/// Return a conventional Fischer layout for one open-chain aldose or 2-ketose.
 ///
 /// The carbonyl carbon is at the top of the vertical chain. Each interior
 /// stereocenter receives an oxygen substituent on a horizontal arm and an
@@ -18,7 +18,8 @@ const BOND: f64 = 40.0;
 /// # Errors
 ///
 /// Returns an error when the graph has no unambiguous open carbon chain with a
-/// terminal carbonyl oxygen, or when an interior carbon lacks an oxygen arm.
+/// terminal or second-carbon carbonyl oxygen, or when an interior carbon lacks
+/// an oxygen arm.
 pub fn fischer(graph: &MolGraph) -> Result<Layout, String> {
     let chain = carbon_chain(graph)?;
     let mut points = vec![[0.0, 0.0]; graph.atoms().len()];
@@ -29,18 +30,44 @@ pub fn fischer(graph: &MolGraph) -> Result<Layout, String> {
         placed[carbon] = true;
     }
 
-    let carbonyl = chain[0];
+    let carbonyl_row = chain
+        .iter()
+        .position(|&carbon| has_carbonyl(graph, carbon))
+        .ok_or_else(|| "Fischer projection requires one carbonyl carbon".to_owned())?;
+    let carbonyl = chain[carbonyl_row];
+    let carbonyl_chain_neighbors = if carbonyl_row == 0 {
+        vec![chain[1]]
+    } else {
+        vec![chain[0], chain[2]]
+    };
     let carbonyl_oxygen = unique_external_oxygen(
         graph,
         carbonyl,
-        &chain[1..2],
+        &carbonyl_chain_neighbors,
         BondOrder::Double,
-        "terminal carbonyl carbon",
+        "carbonyl carbon",
     )?;
-    points[carbonyl_oxygen] = [0.0, -BOND];
+    points[carbonyl_oxygen] = if carbonyl_row == 0 {
+        [0.0, -BOND]
+    } else {
+        [BOND, BOND]
+    };
     placed[carbonyl_oxygen] = true;
 
-    for row in 1..chain.len() - 1 {
+    if carbonyl_row == 1 {
+        let top = chain[0];
+        let oxygen = unique_external_oxygen(
+            graph,
+            top,
+            &chain[1..2],
+            BondOrder::Single,
+            "top primary alcohol carbon",
+        )?;
+        points[oxygen] = [BOND, 0.0];
+        placed[oxygen] = true;
+    }
+
+    for row in carbonyl_row + 1..chain.len() - 1 {
         let carbon = chain[row];
         let oxygen = unique_external_oxygen(
             graph,
@@ -71,7 +98,7 @@ pub fn fischer(graph: &MolGraph) -> Result<Layout, String> {
     }
     Ok(Layout {
         points,
-        front: Vec::new(),
+        rings: Vec::new(),
         hydrogens,
     })
 }
@@ -92,12 +119,30 @@ fn carbon_chain(graph: &MolGraph) -> Result<Vec<usize>, String> {
         return Err("Fischer projection requires one unbranched open carbon chain".to_owned());
     }
     endpoints.sort_unstable();
-    let carbonyl_end = endpoints
-        .iter()
-        .copied()
-        .find(|&atom| has_terminal_carbonyl(graph, atom))
-        .ok_or_else(|| "Fischer projection requires one terminal carbonyl carbon".to_owned())?;
-    let mut result = vec![carbonyl_end];
+    let chains = endpoints
+        .into_iter()
+        .map(|endpoint| carbon_chain_from(graph, endpoint))
+        .collect::<Result<Vec<_>, _>>()?;
+    let candidates = chains
+        .into_iter()
+        .filter(|chain| {
+            let carbonyl_rows = chain
+                .iter()
+                .enumerate()
+                .filter_map(|(row, &carbon)| has_carbonyl(graph, carbon).then_some(row))
+                .collect::<Vec<_>>();
+            carbonyl_rows.len() == 1 && matches!(carbonyl_rows[0], 0 | 1)
+        })
+        .collect::<Vec<_>>();
+    let chain = candidates.first().ok_or_else(|| {
+        "Fischer projection requires one terminal aldose or second-carbon ketose carbonyl"
+            .to_owned()
+    })?;
+    Ok(chain.clone())
+}
+
+fn carbon_chain_from(graph: &MolGraph, endpoint: usize) -> Result<Vec<usize>, String> {
+    let mut result = vec![endpoint];
     let mut previous = None;
     loop {
         let current = *result.last().expect("chain has a first carbon");
@@ -108,12 +153,10 @@ fn carbon_chain(graph: &MolGraph) -> Result<Vec<usize>, String> {
         previous = Some(current);
         result.push(next);
     }
-    (result.len() == carbons.len())
-        .then_some(result)
-        .ok_or_else(|| "Fischer projection requires one unbranched open carbon chain".to_owned())
+    Ok(result)
 }
 
-fn has_terminal_carbonyl(graph: &MolGraph, atom: usize) -> bool {
+fn has_carbonyl(graph: &MolGraph, atom: usize) -> bool {
     neighbors(graph, atom).is_ok_and(|neighbors| {
         neighbors.into_iter().any(|neighbor| {
             element(graph, neighbor) == Ok(OXYGEN)
@@ -250,6 +293,69 @@ mod tests {
         .expect("configured open glucose graph")
     }
 
+    fn configured_ketose(sides: [bool; 3]) -> MolGraph {
+        let chirality = |right| {
+            if right {
+                AtomChirality::TetrahedralCw
+            } else {
+                AtomChirality::TetrahedralCcw
+            }
+        };
+        MolGraph::new(
+            vec![
+                atom(6, AtomChirality::Unspecified),
+                atom(6, AtomChirality::Unspecified),
+                atom(6, chirality(sides[0])),
+                atom(6, chirality(sides[1])),
+                atom(6, chirality(sides[2])),
+                atom(6, AtomChirality::Unspecified),
+                atom(8, AtomChirality::Unspecified),
+                atom(8, AtomChirality::Unspecified),
+                atom(8, AtomChirality::Unspecified),
+                atom(8, AtomChirality::Unspecified),
+                atom(8, AtomChirality::Unspecified),
+                atom(8, AtomChirality::Unspecified),
+            ],
+            vec![
+                MolBond::new(0, 1, BondOrder::Single, false),
+                MolBond::new(1, 2, BondOrder::Single, false),
+                MolBond::new(2, 3, BondOrder::Single, false),
+                MolBond::new(3, 4, BondOrder::Single, false),
+                MolBond::new(4, 5, BondOrder::Single, false),
+                MolBond::new(0, 6, BondOrder::Single, false),
+                MolBond::new(1, 7, BondOrder::Double, false),
+                MolBond::new(2, 8, BondOrder::Single, false),
+                MolBond::new(3, 9, BondOrder::Single, false),
+                MolBond::new(4, 10, BondOrder::Single, false),
+                MolBond::new(5, 11, BondOrder::Single, false),
+            ],
+            None,
+        )
+        .expect("configured open ketose graph")
+    }
+
+    fn dihydroxyacetone() -> MolGraph {
+        MolGraph::new(
+            vec![
+                atom(6, AtomChirality::Unspecified),
+                atom(6, AtomChirality::Unspecified),
+                atom(6, AtomChirality::Unspecified),
+                atom(8, AtomChirality::Unspecified),
+                atom(8, AtomChirality::Unspecified),
+                atom(8, AtomChirality::Unspecified),
+            ],
+            vec![
+                MolBond::new(0, 1, BondOrder::Single, false),
+                MolBond::new(1, 2, BondOrder::Single, false),
+                MolBond::new(0, 3, BondOrder::Single, false),
+                MolBond::new(1, 4, BondOrder::Double, false),
+                MolBond::new(2, 5, BondOrder::Single, false),
+            ],
+            None,
+        )
+        .expect("dihydroxyacetone graph")
+    }
+
     #[test]
     fn carbonyl_orients_the_open_hexose_chain_top_to_bottom() {
         assert_eq!(
@@ -274,6 +380,25 @@ mod tests {
             [7, 8, 9, 10].map(|oxygen| layout.points[oxygen][0] > 0.0),
             [false, true, false, false]
         );
+    }
+
+    #[test]
+    fn configured_d_fructose_uses_left_right_right_hydroxyls() {
+        let layout = fischer(&configured_ketose([false, true, true])).expect("D-fructose layout");
+        assert_eq!(
+            [8, 9, 10].map(|oxygen| layout.points[oxygen][0] > 0.0),
+            [false, true, true]
+        );
+        assert_eq!(layout.points[7], [40.0, 40.0]);
+    }
+
+    #[test]
+    fn dihydroxyacetone_places_both_terminal_alcohols_without_chiral_arms() {
+        let layout = fischer(&dihydroxyacetone()).expect("dihydroxyacetone layout");
+        assert_eq!(layout.hydrogens, []);
+        assert_eq!(layout.points[3], [40.0, 0.0]);
+        assert_eq!(layout.points[4], [40.0, 40.0]);
+        assert_eq!(layout.points[5], [40.0, 80.0]);
     }
 
     #[test]

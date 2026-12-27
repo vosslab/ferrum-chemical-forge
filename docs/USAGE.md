@@ -140,6 +140,13 @@ eligibility. A separate hydrogen atom remains an independently labeled atom
 with its own bond, which is useful when the hydrogen participates in a
 reaction or must be addressed by ID.
 
+In skeletal mode, a neutral terminal oxygen or nitrogen with one single bond
+can show OH or NH2 without caller-side hydrogen counting. This includes
+adenine's terminal amino group in ATP. The renderer honors an explicit
+hydrogen count on nitrogen and suppresses inference for charged or isotopic
+atoms, explicit zero counts, and disabled hydrogen labels. The underlying
+CDML stays unchanged.
+
 ```bash
 build/bin/ferrum render examples/structures/atp_neutral_acid.cdml \
   --skeletal --to svg -o atp_skeletal.svg
@@ -199,7 +206,15 @@ writes SVG and uses the source graph as the authority for atom identity,
 connectivity, and stereochemistry. A positional `-` reads the SMILES from
 standard input.
 
+`data/sugar_codes.yaml` identifies `ARLRDM` as D-glucose. The code alone
+does not select a ring size or anomer. Use the configured SMILES below for
+the two pyranoses. The catalog also offers both D-glucofuranose anomers.
+
 ```bash
+build/bin/ferrum haworth 'OC[C@H]1O[C@H](O)[C@H](O)[C@@H](O)[C@@H]1O' \
+  -o alpha_d_glucose_haworth.svg
+build/bin/ferrum haworth --cdml 'OC[C@H]1O[C@H](O)[C@H](O)[C@@H](O)[C@@H]1O' \
+  -o alpha_d_glucose_haworth.cdml
 build/bin/ferrum haworth 'OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O' \
   -o beta_d_glucose_haworth.svg
 build/bin/ferrum fischer 'O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO' \
@@ -208,7 +223,14 @@ build/bin/ferrum chair 'OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O' \
   -o beta_d_glucose_chair.svg
 ```
 
-`fischer` accepts an unbranched open-chain aldose with a terminal carbonyl.
+Use `haworth --cdml` to inspect or edit the graph projection. Its bond records
+identify the heavy center, directed shoulders and back edges. Terminal CH2OH
+groups retain both atoms and the C-O bond. The SVG uses a fitted viewport and
+draws that group as one abbreviation. Ferrum needs the reducing end configured
+when the projection would otherwise have to choose an anomer.
+
+`fischer` accepts unbranched open-chain aldoses and 2-ketoses, including
+D-fructose and the achiral three-carbon case dihydroxyacetone.
 `chair` accepts one unambiguous pyranose ring. `haworth` accepts configured
 five- or six-membered carbohydrate rings and linked glycosides. Each command
 refuses unsupported topology or stereochemical facts instead of changing a
@@ -216,7 +238,9 @@ structure into a different projection.
 
 Rust callers use `ferrum_api::sugar_projection::render_sugar_projection_svg_v1`
 with `SugarProjectionStyleV1::{Haworth, Fischer, Chair}` and their existing
-`ChemEngine`. The API returns SVG text or a typed `SugarProjectionErrorV1`.
+`ChemEngine`. For a decoded `MolGraph`, pass the graph and style to
+`sugar_projection_graph_cdml_v1` or `render_sugar_projection_graph_svg_v1` in
+the same module. Both return text or a typed `SugarProjectionErrorV1`.
 
 ## Reaction animations
 
@@ -245,7 +269,7 @@ build/bin/ferrum reaction animate examples/reactions/highlight_oxygen.json -o et
   extension. A recognized extension must agree with the explicit format.
 - Choose a new file for named output. The CLI publishes the complete artifact on success.
 - `validate` checks each resolved structure, correspondence, chemistry, movement, and render
-  geometry at every animation sample. The opt-in gallery audit measures strict native glyph
+  geometry at every animation sample. The animation audit measures strict native glyph
   attachment for every visible bond terminal. A positive split fragment keeps both terminals, with
   2.5 stroke widths of length on each side and a center gap of at least one stroke width. Ferrum
   refuses a bond too short to satisfy those measurements.

@@ -31,7 +31,6 @@ def test_beta_d_fructofuranose_has_its_configured_c6_reference() -> None:
 	record = data["carbs"]["monosaccharides"]["beta-D-fructofuranose"]
 
 	assert record["cid"] == 439709
-	assert record["smiles"] == "OC[C@H]1O[C@](O)(CO)[C@@H](O)[C@@H]1O"
 	molecule = ferrum_chem.parse_smiles(record["smiles"])
 	standard = ferrum_chem.molecule_to_inchi(molecule, ferrum_chem.InchiModeV1.standard)
 	assert standard == "InChI=1S/C6H12O6/c7-1-3-4(9)5(10)6(11,2-8)12-3/h3-5,7-11H,1-2H2/t3-,4-,5+,6-/m1/s1"

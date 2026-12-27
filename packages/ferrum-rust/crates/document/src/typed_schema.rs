@@ -141,6 +141,7 @@ pub(crate) fn typed_attribute_names(class: TypedClass) -> &'static [&'static str
             "color",
             "wavy_style",
             "haworth_position",
+            "condensed",
         ],
         C::Template => &["atom", "bond_first", "bond_second"],
         C::Fragment => &["id", "type"],

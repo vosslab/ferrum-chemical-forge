@@ -24,8 +24,8 @@ archive navigation continues chronologically back through 2026-08-11.
   validation, inspection, still rendering, and looping WebP export.
 - Added the active Ferrum reaction choreography blueprint and factual execution ledger for the
   source-referenced v2 animation system.
-- Made the 12-study reaction gallery reproducible: its checked-in HTML template is emitted with
-  the SVG, WebP, and proof artifacts by the Rust gallery example.
+- Replaced the reaction example's HTML gallery with `summary.json`. The report names
+  all 12 validated studies, their SVG and WebP paths, sample times and decoded frame counts.
 - Added the `ferrum_api::coordination` API for temporary, author-declared Mg--N coordination
   depiction. It preserves the supplied graph and renders renderer-clipped dashed links without
   converting coordination into covalent chemistry.
@@ -56,6 +56,13 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
+- Corrected the C3 hydroxyl face in both D-glucofuranose catalog recipes. All four
+  catalog glucose drawings now show five hydroxyl groups and the methylene hydrogens.
+- Restored terminal neutral amino labels in skeletal drawings, including ATP. Coordinate
+  regeneration now uses chemical stereo facts and shares the native clearance repair
+  with import, preserving authored wedge and hash bonds on bridged morphine.
+- Measured endpoint connectivity against the core glyph's convex hull at openings such as C.
+  Gap, centering and collision checks still use ink and retain their existing limits.
 - Removed the collision exemption between isotope numbers and attached hydrogen groups.
   Raised overlapping mass numbers above the left-facing H while keeping the atom fixed.
 - Increased the default bond-to-label gap to 0.10 em. Angled single bonds account for
@@ -107,13 +114,16 @@ archive navigation continues chronologically back through 2026-08-11.
 - Made coordinate regeneration center tiny imported depictions at normal bond scale, fit large
   depictions inside the page margin, preserve visible wedge/hash ink, and repair severely crowded
   native coordinate sets before document admission.
-- Corrected alpha- and beta-D-glucopyranose catalog geometry, beta-D-fructofuranose reference
-  data, and L-ketohexose sugar-code names. Haworth catalog front bonds now use a contiguous,
-  heavy lower face with noncrossing substituents.
+- Corrected the C3 hydroxyl and alpha C1 crossing in the glucopyranose catalog. Restored
+  the [Haworth front](CDML_FORMAT_SPEC.md#haworth-sugar-drawings) with a rounded heavy
+  center and two tapered shoulders. Catalog and graph drawings share the ring template.
+  Terminal CH2OH labels keep both atoms and the bond in CDML and use measured font spacing.
+- Corrected beta-D-fructofuranose reference data and L-ketohexose sugar-code names.
 - Added graph-layout foundations and regression fixtures for configured glucose, ribose,
   deoxyribose, linked sugars, Fischer D-glucose, and glucopyranose chair forms. The furanose
-  foreground edges rotate with a turned sucrose ring, and each accepted projection emits every
-  source bond.
+  foreground edges rotate with the sucrose ring. Added C2 ketose Fischer projections,
+  maltotriose and branched glycosides, fitted SVG output and `haworth --cdml`.
+  Authored sugar positions use portable CDML centimeter coordinates.
 - Added a phosphoinositide source set and matched-layout generator for PIP2, DAG, and IP3. It
   maps all 46 DAG atoms and all 24 IP3 atoms from PIP2, including the charge-changing cleavage
   oxygen, while preserving native graph and stereo records.
@@ -128,8 +138,20 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Developer Tests and Notes
 
-- Added the BIOL 301 manager checklist and charged ATP reproduction to
-  [ferrum_26_12_handoff.md](active_plans/audits/ferrum_26_12_handoff.md#biol-301-manager-checklist).
+- Consolidated Qt group materialization into one workflow for Me, NO2 and OMe.
+  Whole-field comparisons distinguish C3H8 from C3H8O in the molecule report.
+- The Haworth audit rerenders 14 graph projections and four catalog sugars. It checks
+  stereochemistry, front profiles, carbon junctions, stroke widths and glyph clearance.
+  It writes vector SVGs and JSON measurements under `output/haworth/`. Removed redundant
+  line-intersection checks and replaced an SVG inequality check with actual catalog face checks.
+- Pruned duplicate Rust, PyO3, Qt and measurement tests, the old Qt documentation
+  ordering check and hard-coded glyph snapshots. Kept the live Atkinson metric
+  exporter for comparison with Qt and the final SVG and WebP measurements.
+- Made the native Rust and Qt measurement runners locate Ferrum from their script paths
+  so they also run in a standalone source tree.
+- Replaced the BIOL 301 checklist with [autonomous acceptance checks](active_plans/audits/ferrum_26_12_handoff.md#autonomous-acceptance-checks)
+  for sugar projections, ATP, morphine and POPC. Documented the charged ATP reproduction
+  and the preference for direct artifacts without HTML galleries or embedded Base64.
 - Added an external Rust consumer and decoded SVG, PNG, RGBA, and WebP checks for label and bond
   geometry, reaction timing, and looping playback.
 - Added staged consumer, materialized-fixture, strict Qt, font-catalog, and decoded-gallery

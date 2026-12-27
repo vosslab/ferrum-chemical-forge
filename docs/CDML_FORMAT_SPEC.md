@@ -690,6 +690,24 @@ These are only written when their values differ from the document `<standard>`.
 | `color` | hex color | `"#000"` | Bond line color |
 | `wavy_style` | enum | -- | Compatibility depiction field for a wavy source bond |
 | `haworth_position` | enum | -- | `"front"` or `"back"`; Haworth depth metadata used with established Haworth styles |
+| `condensed` | enum | -- | `"hydroxymethyl"` on an ordinary `n1` terminal C-O bond |
+
+### Haworth sugar drawings
+
+Catalog and graph projections share the front-face convention. In a glucose ring,
+C2-C3 is the single heavy `q1` edge. The two `w1` shoulders widen from C1 to C2 and
+from C4 to C3. All three carry `haworth_position="front"`. Other cycle bonds use
+`n1` with `haworth_position="back"`. The roles turn with the ring. A front shoulder
+depicts depth and does not assign a tetrahedral configuration. Ring carbons use
+`show="no"` and their incident strokes join at the carbon position.
+
+A bond marked `condensed="hydroxymethyl"` keeps both atom IDs and the chemical
+edge. It draws adjacent CH2 and OH labels, with their internal C-O bond implied.
+The neutral carbon has two neighbors and `explicit_hydrogens="2"`. The terminal
+neutral oxygen has one neighbor and `explicit_hydrogens="1"`. Give both points
+the same y coordinate. Place oxygen to the right of carbon for CH2OH or to the
+left for HOH2C. The renderer measures the font outlines to set the final spacing.
+The external bond attaches to carbon. A glycosidic C-O-C bridge stays explicit.
 
 ### Direct-glycosidic Haworth profile
 

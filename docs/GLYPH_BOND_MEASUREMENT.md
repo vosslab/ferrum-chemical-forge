@@ -104,6 +104,33 @@ keeps parallel lanes attached as one visual terminal while preserving isotope,
 hydrogen, and charge notation. Wavy amplitude and the actual angle-derived
 miter extent participate in the same final-footprint check.
 
+## Haworth projections
+
+After building the CLI, `./all_test.sh` rerenders and measures all 14 configured
+Haworth examples and four catalog D-glucose drawings. To run that check alone, use
+
+```bash
+source source_me.sh && python3 tests/e2e/e2e_measure_haworth.py --ferrum build/bin/ferrum
+```
+
+The command writes plain SVGs and a `measurements.json` report under
+`output/haworth/`. It returns a nonzero status for missing source bonds,
+crossed strokes, incomplete labels or failed endpoint measurements. CDML supplies
+atom identities, connectivity and ring roles. The published SVG supplies the ink.
+
+For each ring the audit checks one heavy center and two tapered shoulders
+directed toward it. It checks continuity where strokes meet at unlabeled
+carbons and measures clearance and centering only at real glyphs. The single
+internal C-O stroke in a condensed CH2OH group is implied by neighboring
+labels. The audit checks the marked bond, both labels and their spacing.
+Glycosidic bridges still require two drawn bonds.
+
+The connectivity check uses the convex hull of the measured core glyph. A
+horizontal bond approaching the opening of C can be correctly centered while
+the nearest ink lies diagonally above or below the tip. Signed gaps and
+collision checks still use the actual ink. The synthetic suite checks both
+the centered case and a detached stroke.
+
 ## Run the lanes
 
 First run the deterministic contract oracle. It creates controlled good and bad

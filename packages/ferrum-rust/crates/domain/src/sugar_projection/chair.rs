@@ -65,7 +65,7 @@ pub fn chair(graph: &MolGraph) -> Result<Layout, String> {
         // A chair conveys conformation through its contour and axial or
         // equatorial attachments. Haworth front strokes would falsely add a
         // second perspective convention and obscure the central bonds.
-        front: Vec::new(),
+        rings: Vec::new(),
         hydrogens: Vec::new(),
     })
 }

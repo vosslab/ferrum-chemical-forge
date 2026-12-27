@@ -9,7 +9,7 @@ use ferrum_render::{
 use super::{Layout, SugarProjectionErrorV1, projection_cdml_v1, require_complete_projection_plan};
 
 #[test]
-fn bridge_keeps_hydroxyl_and_near_bond() {
+fn ring_presentation_is_independent_of_source_bond_direction() {
     let carbon = MolAtom::new(
         AtomicNumber::try_from(6).expect("carbon is supported"),
         None,
@@ -27,21 +27,39 @@ fn bridge_keeps_hydroxyl_and_near_bond() {
     )
     .expect("oxygen is valid");
     let graph = MolGraph::new(
-        vec![carbon, oxygen],
-        vec![MolBond::new(0, 1, BondOrder::Single, false)],
+        vec![
+            oxygen.clone(),
+            carbon.clone(),
+            carbon.clone(),
+            carbon.clone(),
+            carbon,
+            oxygen,
+        ],
+        [(1, 0), (2, 1), (2, 3), (3, 4), (0, 4), (4, 5)]
+            .into_iter()
+            .map(|(a, b)| MolBond::new(a, b, BondOrder::Single, false))
+            .collect(),
         None,
     )
     .expect("graph is valid");
     let source = projection_cdml_v1(
         &graph,
         &Layout {
-            points: vec![[0.0, 0.0], [40.0, 0.0]],
-            front: vec![(0, 1)],
+            points: vec![[0.0, 0.0]; 6],
+            rings: vec![vec![0, 1, 2, 3, 4]],
             hydrogens: vec![],
         },
     )
     .expect("layout lowers");
     assert!(source.contains("hydrogens=\"on\""));
+    for pair in [(1, 2), (4, 3)] {
+        assert!(source.contains(&format!(
+            "start=\"a{}\" end=\"a{}\" type=\"w1\" haworth_position=\"front\"",
+            pair.0, pair.1
+        )));
+    }
+    assert_eq!(source.matches("show=\"no\"").count(), 4);
+    assert_eq!(source.matches("haworth_position=\"back\"").count(), 2);
     assert!(source.contains("type=\"q1\" haworth_position=\"front\""));
 }
 

@@ -6,7 +6,7 @@ mod stereo;
 mod xml;
 
 pub(crate) use stereo::validate_document_stereo_semantics;
-pub(crate) use xml::{InsertionNames, append_atom, valid_cdml_namespace};
+pub(crate) use xml::{InsertionCoordinates, InsertionNames, append_atom, valid_cdml_namespace};
 
 use stereo::{
     MoleculeStereoReports, append_stereo_depictions, append_stereo_semantics, attribute,
@@ -207,7 +207,14 @@ impl TypedDocument {
         }
 
         for (atom_id, atom) in atom_ids.iter().zip(molecule.atoms()) {
-            append_atom(&mut indexed.xml.tree, molecule_node, &names, atom_id, atom)?;
+            append_atom(
+                &mut indexed.xml.tree,
+                molecule_node,
+                &names,
+                atom_id,
+                atom,
+                InsertionCoordinates::Scene,
+            )?;
         }
         for (bond_id, bond) in bond_ids.iter().zip(molecule.bonds()) {
             let bond_node = indexed.xml.tree.new_element(names.bond);

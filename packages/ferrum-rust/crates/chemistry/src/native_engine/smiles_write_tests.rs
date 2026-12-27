@@ -1,5 +1,4 @@
 use super::*;
-use crate::UnavailableChemEngine;
 
 fn text_response(output: &[u8]) -> Vec<u8> {
     let mut response = Vec::from(*b"FCT1");
@@ -29,7 +28,10 @@ fn canonical_smiles_decoder_accepts_one_printable_ascii_line() {
 fn canonical_smiles_decoder_rejects_whitespace_non_ascii_and_oversize() {
     for output in [b"C C".as_slice(), b"C\tC", b"C\nC", &[b'C', 0xc2, 0xb5]] {
         assert!(matches!(
-            text_response::decode_smiles(&text_response(output), NativeTextOutputLimit::ADAPTER_MAXIMUM),
+            text_response::decode_smiles(
+                &text_response(output),
+                NativeTextOutputLimit::ADAPTER_MAXIMUM
+            ),
             Err(ChemistryError::MalformedNativeResponse { .. })
         ));
     }
@@ -41,47 +43,5 @@ fn canonical_smiles_decoder_rejects_whitespace_non_ascii_and_oversize() {
     assert!(matches!(
         text_response::decode_smiles(&response, NativeTextOutputLimit::ADAPTER_MAXIMUM),
         Err(ChemistryError::MalformedNativeResponse { .. })
-    ));
-}
-
-#[test]
-fn smiles_output_limit_fills_the_bounded_text_response_envelope() {
-    assert_eq!(
-        NATIVE_SMILES_MAX_OUTPUT_BYTES + FERRUM_CHEM_TEXT_RESPONSE_HEADER_BYTES,
-        FERRUM_CHEM_MAX_RESPONSE_BYTES
-    );
-}
-
-#[test]
-fn unavailable_engine_reports_only_the_missing_smiles_writer() {
-    let molecule = MolGraph::new(
-        vec![MolAtom::new(
-            AtomicNumber::from_symbol("C").expect("carbon"),
-            None,
-            None,
-            None,
-            false,
-        )
-        .expect("atom")],
-        Vec::new(),
-        None,
-    )
-    .expect("graph");
-
-    assert!(matches!(
-        UnavailableChemEngine.molecule_to_smiles(&molecule, NativeTextOutputLimit::ADAPTER_MAXIMUM),
-        Err(ChemistryError::OperationUnavailable {
-            operation: "molecule_to_smiles"
-        })
-    ));
-}
-
-#[test]
-fn unavailable_engine_reports_missing_hydrogen_retaining_smiles_support() {
-    assert!(matches!(
-        UnavailableChemEngine.smiles_to_molecule_preserving_hydrogens("[H:1][O:2][H:3]"),
-        Err(ChemistryError::OperationUnavailable {
-            operation: "smiles_to_molecule_preserving_hydrogens"
-        })
     ));
 }

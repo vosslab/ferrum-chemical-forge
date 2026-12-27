@@ -69,6 +69,7 @@ fn bond_to_style(
         Some(order),
         Some(style),
         None,
+        false,
         None,
         None,
         None,
@@ -121,12 +122,12 @@ fn skeletal_profile_shows_one_hydrogen_on_a_terminal_neutral_hydroxyl() {
     let oxygen = atom_with_hydrogens("O", None, None, Some(1), None, None);
     let profile = DepictionProfileV1::ferrum_default().with_skeletal_carbons();
     assert_eq!(
-        skeletal_hydroxyl_hydrogens(&oxygen, &[bond_to(&oxygen, BondOrder::Single)], &profile),
+        skeletal_terminal_hydrogens(&oxygen, &[bond_to(&oxygen, BondOrder::Single)], &profile),
         1
     );
     let implicit_hydroxyl = atom_with_hydrogens("O", None, None, None, None, None);
     assert_eq!(
-        skeletal_hydroxyl_hydrogens(
+        skeletal_terminal_hydrogens(
             &implicit_hydroxyl,
             &[bond_to_style(
                 &implicit_hydroxyl,
@@ -140,7 +141,21 @@ fn skeletal_profile_shows_one_hydrogen_on_a_terminal_neutral_hydroxyl() {
 }
 
 #[test]
-fn skeletal_hydroxyl_label_respects_chemical_and_authored_exceptions() {
+fn skeletal_terminal_amine_shows_authored_or_inferred_hydrogens() {
+    let profile = DepictionProfileV1::ferrum_default().with_skeletal_carbons();
+    let inferred = atom_with_hydrogens("N", None, None, None, None, None);
+    let authored = atom_with_hydrogens("N", None, None, Some(2), None, None);
+    let unusual_authored = atom_with_hydrogens("N", None, None, Some(1), None, None);
+    for (atom, expected) in [(&inferred, 2), (&authored, 2), (&unusual_authored, 1)] {
+        assert_eq!(
+            skeletal_terminal_hydrogens(atom, &[bond_to(atom, BondOrder::Single)], &profile),
+            expected,
+        );
+    }
+}
+
+#[test]
+fn skeletal_terminal_hydrogen_labels_respect_chemical_and_authored_exceptions() {
     let profile = DepictionProfileV1::ferrum_default().with_skeletal_carbons();
     let disabled =
         atom_with_hydrogens("O", None, None, Some(1), None, Some(VisibilityV1::Disabled));
@@ -149,18 +164,44 @@ fn skeletal_hydroxyl_label_respects_chemical_and_authored_exceptions() {
     let explicit_zero = atom_with_hydrogens("O", None, None, Some(0), None, None);
     for atom in [&disabled, &charged, &isotope, &explicit_zero] {
         assert_eq!(
-            skeletal_hydroxyl_hydrogens(atom, &[bond_to(atom, BondOrder::Single)], &profile),
+            skeletal_terminal_hydrogens(atom, &[bond_to(atom, BondOrder::Single)], &profile),
             0
         );
     }
     let hydroxyl = atom_with_hydrogens("O", None, None, Some(1), None, None);
     assert_eq!(
-        skeletal_hydroxyl_hydrogens(
+        skeletal_terminal_hydrogens(
             &hydroxyl,
             &[bond_to(&hydroxyl, BondOrder::Double)],
             &profile
         ),
         0
     );
-    assert_eq!(skeletal_hydroxyl_hydrogens(&hydroxyl, &[], &profile), 0);
+    assert_eq!(skeletal_terminal_hydrogens(&hydroxyl, &[], &profile), 0);
+
+    let charged_amine = atom_with_hydrogens("N", Some(1), None, Some(2), None, None);
+    let hidden_amine =
+        atom_with_hydrogens("N", None, None, Some(2), Some(VisibilityV1::Disabled), None);
+    let unsaturated_amine = atom_with_hydrogens("N", None, None, Some(2), None, None);
+    let no_hydrogen_amine = atom_with_hydrogens("N", None, None, Some(0), None, None);
+    for (atom, bonds) in [
+        (
+            &charged_amine,
+            vec![bond_to(&charged_amine, BondOrder::Single)],
+        ),
+        (
+            &hidden_amine,
+            vec![bond_to(&hidden_amine, BondOrder::Single)],
+        ),
+        (
+            &unsaturated_amine,
+            vec![bond_to(&unsaturated_amine, BondOrder::Double)],
+        ),
+        (
+            &no_hydrogen_amine,
+            vec![bond_to(&no_hydrogen_amine, BondOrder::Single)],
+        ),
+    ] {
+        assert_eq!(skeletal_terminal_hydrogens(atom, &bonds, &profile), 0);
+    }
 }

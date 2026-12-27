@@ -11,7 +11,8 @@ use ferrum_geometry::{GeometryError, MoleculePlacementV1, Point2, place_molecule
 use thiserror::Error;
 
 use super::document_molecule_graph_v1::{
-    DocumentMoleculeGraphError, document_molecule_graph_v1, document_molecule_regeneration_graph_v1,
+    DocumentMoleculeGraphError, document_molecule_graph_v1,
+    document_molecule_regeneration_stereo_graph_v1,
 };
 
 /// Native documents use 40 scene points as the ordinary heavy-atom bond length.
@@ -40,8 +41,13 @@ pub fn build_molecule_coordinate_update_v1<E: ChemEngine + ?Sized>(
             object_id: molecule_id.as_str().to_owned(),
         }
     })?;
-    let (graph, current_points, edges, z_values) = regeneration_coordinate_graph(&molecule)?;
-    let generated = engine.generate_2d_coordinates(&graph)?;
+    let semantics = document.molecule_stereo_semantics_v1(molecule_id)?;
+    let (graph, current_points, edges, z_values) =
+        regeneration_coordinate_graph(&molecule, semantics.as_ref())?;
+    let generated = super::native_depiction_cleanup_v1::repair_generated_coordinates(
+        &graph,
+        engine.generate_2d_coordinates(&graph)?,
+    )?;
     let generated_points = generated
         .points()
         .iter()
@@ -70,27 +76,27 @@ pub(crate) type CoordinateGraphFacts = (MolGraph, Vec<Point2>, Vec<(usize, usize
 pub(crate) fn coordinate_graph(
     molecule: &Molecule,
 ) -> Result<CoordinateGraphFacts, MoleculeCoordinateBuildError> {
-    coordinate_graph_from_lowering(molecule, document_molecule_graph_v1)
+    let (graph, edges) = document_molecule_graph_v1(molecule)
+        .map_err(MoleculeCoordinateBuildError::from)?
+        .into_parts();
+    coordinate_graph_facts(molecule, graph, edges)
 }
 
 fn regeneration_coordinate_graph(
     molecule: &Molecule,
+    semantics: Option<&crate::DocumentStereoSemanticReportV1>,
 ) -> Result<CoordinateGraphFacts, MoleculeCoordinateBuildError> {
-    coordinate_graph_from_lowering(molecule, document_molecule_regeneration_graph_v1)
-}
-
-fn coordinate_graph_from_lowering(
-    molecule: &Molecule,
-    lower: fn(
-        &Molecule,
-    ) -> Result<
-        super::document_molecule_graph_v1::DocumentMoleculeGraphV1,
-        DocumentMoleculeGraphError,
-    >,
-) -> Result<CoordinateGraphFacts, MoleculeCoordinateBuildError> {
-    let (graph, edges) = lower(molecule)
+    let (graph, edges) = document_molecule_regeneration_stereo_graph_v1(molecule, semantics)
         .map_err(MoleculeCoordinateBuildError::from)?
         .into_parts();
+    coordinate_graph_facts(molecule, graph, edges)
+}
+
+fn coordinate_graph_facts(
+    molecule: &Molecule,
+    graph: MolGraph,
+    edges: Vec<(usize, usize)>,
+) -> Result<CoordinateGraphFacts, MoleculeCoordinateBuildError> {
     let current_points = molecule
         .atoms()
         .iter()

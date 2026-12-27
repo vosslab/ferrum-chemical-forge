@@ -255,7 +255,7 @@ pub(super) fn resolve_normal_single_clip_policy(
     })
 }
 
-fn resolved_atom_label(
+pub(super) fn resolved_atom_label(
     atom: &AtomProjectionV1,
     bonds: &[BondProjectionV1],
     projection: &DocumentProjectionV1,
@@ -298,7 +298,15 @@ fn resolved_atom_label(
                 )
             })?
     } else {
-        skeletal_hydroxyl_hydrogens(atom, bonds, profile)
+        skeletal_terminal_hydrogens(atom, bonds, profile)
+            .try_into()
+            .map_err(|_| {
+                issue(
+                    DepictionIssueCodeV1::UnrenderableExplicitHydrogenCount,
+                    atom.projection_key().as_str(),
+                    "explicit hydrogen count is outside V1 label range",
+                )
+            })?
     };
     AtomLabelFacts::new(element, atom.isotope(), charge, hydrogens).map_err(|error| {
         issue(
@@ -309,19 +317,21 @@ fn resolved_atom_label(
     })
 }
 
-/// Return the implicit hydrogen count shown on one ordinary skeletal hydroxyl.
+/// Return the compact hydrogen count shown on an eligible skeletal terminal.
 ///
 /// The molecule graph remains the authority for this compact label.  A terminal,
 /// neutral, unisotopic oxygen with exactly one single-bond attachment is an OH
-/// group unless its source explicitly records zero hydrogens. Every authored
-/// hydrogen-display setting still takes priority.
-fn skeletal_hydroxyl_hydrogens(
+/// group unless its source explicitly records zero hydrogens.  The same graph
+/// facts make a terminal neutral nitrogen H2N when no hydrogen count is authored.
+/// An authored nonzero count remains authoritative. Every authored hydrogen-display
+/// setting still takes priority.
+fn skeletal_terminal_hydrogens(
     atom: &AtomProjectionV1,
     bonds: &[BondProjectionV1],
     profile: &DepictionProfileV1,
-) -> u8 {
+) -> u16 {
     let eligible = profile.atom_label_mode() == AtomLabelModeV1::Skeletal
-        && atom.element() == Some("O")
+        && matches!(atom.element(), Some("O" | "N"))
         && atom.formal_charge().unwrap_or_default() == 0
         && atom.isotope().is_none()
         && atom.explicit_hydrogens() != Some(0)
@@ -339,7 +349,11 @@ fn skeletal_hydroxyl_hydrogens(
         })
         .collect::<Vec<_>>();
     if attachments.len() == 1 && attachments[0].order() == Some(BondOrder::Single) {
-        1
+        match atom.element() {
+            Some("O") => 1,
+            Some("N") => atom.explicit_hydrogens().unwrap_or(2),
+            _ => 0,
+        }
     } else {
         0
     }

@@ -213,9 +213,9 @@ pub(super) fn final_ink_footprint(
         // Each terminal hashed-wedge stroke is perpendicular to the carrier,
         // so its butt-capped stroke extends half a line width along the axis.
         BondStyle::HashedWedge => stroke_width.get() / 2.0,
-        // q1 pads its emitted centerline 0.35w toward each label; its separate
-        // round-cap radius is represented above.
-        BondStyle::HaworthFrontStroke => wedge_width.get() * 0.35,
+        // q1 shifts its centerline by 0.35w minus its round-cap radius.
+        // The cap therefore reaches exactly 0.35w beyond the clipped axis.
+        BondStyle::HaworthFrontStroke => 0.0,
         // The filled Haworth-front wedge extends its base exactly 0.25w past
         // the already-clipped carrier endpoint.
         BondStyle::HaworthFrontWedge => wedge_width.get() * 0.25,
@@ -232,7 +232,10 @@ pub(super) fn final_ink_footprint(
             endpoint_radius,
             transverse_half_width,
             axial_overhang,
-            axial_retreat: 0.0,
+            axial_retreat: match style {
+                BondStyle::HaworthFrontStroke => wedge_width.get() * (0.5 - 0.35),
+                _ => 0.0,
+            },
         })
     } else {
         Err(RenderIssueKind::UnrenderableTarget {

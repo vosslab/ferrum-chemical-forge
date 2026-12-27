@@ -18,6 +18,7 @@ developer commands, read
 | Can the checks catch deliberately bad scenes? | [Synthetic runner](runner.py) |
 | Did native Rust place the glyphs and bonds correctly? | [Rust capture](../devel/run_measure_stack_rust.sh) and [batch measurements](batch.py) |
 | Does the installed Qt application reproduce the intended geometry? | [Qt capture](../devel/run_measure_stack_qt.sh) in strict or baseline mode |
+| Are the catalog and graph-derived Haworth drawings complete and aligned? | [Haworth SVG measurements](../tests/e2e/e2e_measure_haworth.py) |
 | Which endpoint failed and where is it in the image? | [Pixel measurements](measure.py) and [annotated contact sheets](diagnostics.py) |
 | How do I reproduce reaction evidence from the public API? | [Rust capture example](../packages/ferrum-rust/crates/api/examples/reaction_audit.rs) |
 | Do the visible terminals, hydrogen labels and motion survive export? | [Archival audit](reaction_animation_audit.py), [transition checks](animation.py) and [hydrogen checks](animation_hydrogen.py) |
@@ -82,8 +83,8 @@ bond-glyph alignment policy.
 ## Permanent tests versus rebuild evidence
 
 `source source_me.sh && python3 -m pytest measure_stack/tests -q` is the
-permanent 21-test lane. It uses inline/generated arrays and `tmp_path`, stays
-offline, completes in under one second, and tests manifest rejection, content
+permanent unit test lane. It uses generated arrays and `tmp_path`, stays
+offline, and tests manifest rejection, content
 hashing, pure metric behavior, parallel optical-clearance rejection, style
 classification, transition-center separation, framing behavior, and nonfinite JSON refusal. It does not
 assert the exact fixture inventory, render
@@ -164,13 +165,16 @@ source source_me.sh && python3 -m measure_stack.reaction_animation_audit \
   --output-dir output_reaction_animation_alignment
 ```
 
-The rapid playback companion consumes that capture and a matching gallery
-directory. It rasterizes each full SVG through `resvg_py`, decodes the WebP,
+The rapid playback companion consumes that capture and the corresponding
+[verified WebP files](../examples/reactions/README.md). It rasterizes each full
+SVG through `resvg_py`, decodes the WebP,
 and maps every captured SVG sample to the WebP display interval that contains
 it. Consecutive byte-identical held SVGs reuse their independent molecular
 measurement while each sample remains represented in the JSON receipt.
 
 ```bash
+(cd packages/ferrum-rust && cargo run --release --locked -p ferrum-api \
+  --example reaction_gallery -- ../../examples/reactions ../../output_reactions)
 source source_me.sh && python3 -m measure_stack.reaction_playback \
   --capture-dir /private/tmp/ferrum-reaction-capture \
   --webp-dir output_reactions \

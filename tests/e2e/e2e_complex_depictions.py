@@ -1,4 +1,4 @@
-"""Protect complete public CLI depictions of two complex real structures."""
+"""Protect complete public CLI depictions of complex real structures."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ RIFAMPICIN = (
 	"[C@@H]([C@H]([C@H]([C@@H]([C@@H]([C@@H]([C@H]1O)C)O)C)OC(=O)C)C)OC)C)C)O)O)"
 	"/C=N/N5CCN(CC5)C)/C"
 )
+MORPHINE = "CN1CC[C@]23[C@H]4[C@H]1CC5=C2C(=C(C=C5)O)O[C@H]3[C@@H]4O"
 FIXTURES = (
 	("alpha_amanitin", ALPHA_AMANITIN, 64, 68, True),
 	("rifampicin", RIFAMPICIN, 59, 63, False),
@@ -132,6 +133,48 @@ def require_complete_scene(svg: str, label: str, atom_count: int, bond_count: in
 
 
 #============================================
+def require_morphine_stereobonds(cdml: str) -> None:
+	"""Require skeletal morphine to retain ring closures and directed bond ink."""
+	root = parse_xml(cdml, "morphine")
+	bonds = root.xpath("//*[local-name()='bond']")
+	if len(bonds) != 23:
+		raise ComplexDepictionsE2eError("morphine changed its bridged-ring topology")
+	directed = [bond.attrib.get("type") for bond in bonds if bond.attrib.get("type") in {"h1", "w1"}]
+	if sorted(directed) != ["h1", "h1", "h1", "w1", "w1"]:
+		raise ComplexDepictionsE2eError("morphine lost its three hashes or two wedges")
+	semantics = root.xpath("//*[local-name()='stereoSemantics']/*[local-name()='tetrahedral']")
+	if len(semantics) != 5:
+		raise ComplexDepictionsE2eError("morphine lost configured tetrahedral centers")
+
+
+#============================================
+def render_morphine(ferrum: Path, directory: Path) -> None:
+	"""Exercise bridged morphine rings through the public skeletal CLI route."""
+	source = directory / "morphine.smi"
+	cdml = directory / "morphine.cdml"
+	source.write_text(MORPHINE + "\n", encoding="utf-8")
+	require_success(
+		invoke(ferrum, "convert", str(source), "--to", "cdml", "-o", str(cdml)),
+		"convert morphine",
+	)
+	regenerated = directory / "morphine_regenerated.cdml"
+	require_success(
+		invoke(ferrum, "coords", str(cdml), "-o", str(regenerated)),
+		"regenerate morphine coordinates",
+	)
+	for document in (cdml, regenerated):
+		content = document.read_text(encoding="utf-8")
+		require_complete_cdml(content, document.stem, 19, 23, False)
+		require_morphine_stereobonds(content)
+		svg = document.with_suffix(".svg")
+		require_success(
+			invoke(ferrum, "render", str(document), "--skeletal", "--to", "svg", "-o", str(svg)),
+			f"render {document.stem}",
+		)
+		require_complete_scene(svg.read_text(encoding="utf-8"), document.stem, 19, 23)
+
+
+#============================================
 def render_fixture(
 		ferrum: Path, directory: Path, name: str, smiles: str, atom_count: int,
 		bond_count: int, sulfoxide: bool,
@@ -166,6 +209,7 @@ def main() -> None:
 		directory = Path(temporary)
 		for fixture in FIXTURES:
 			render_fixture(ferrum, directory, *fixture)
+		render_morphine(ferrum, directory)
 
 
 if __name__ == "__main__":

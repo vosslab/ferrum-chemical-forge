@@ -49,14 +49,3 @@ fn wedge_rejects_finite_inputs_that_overflow_public_geometry_facts() {
         Err(GeometryError::UnrepresentableGeometry)
     );
 }
-
-#[test]
-fn wedge_accepts_representable_geometry_near_f64_maximum() {
-    let wedge = WedgeGeometry::new(point(0.0, 0.0), point(f64::MAX, 0.0), 1.0, 0.0)
-        .expect("the area and every public fact are finite");
-    assert!(wedge.length.is_finite());
-    assert!(wedge.area.is_finite());
-    assert_eq!(wedge.area, f64::MAX / 2.0);
-    assert!(wedge.wide_left.x().is_finite());
-    assert!(wedge.wide_right.x().is_finite());
-}

@@ -10,6 +10,8 @@ origin belongs there too. Rules: [REPO_STYLE.md](REPO_STYLE.md).
 
 ## Direct preferences
 
+- Give me automated results and independent agent assessments. I do not want HTML
+  galleries to inspect. Never embed Base64 content in HTML.
 - Atkinson HyperLegible https://www.brailleinstitute.org/freefont/ is my
   favorite for written text and mononoki font https://madmalik.github.io/mononoki/ for monospace
 - Vendor all forms of Atkinson Hyperlegible Next, including Atkinson Hyperlegible Mono, and use
