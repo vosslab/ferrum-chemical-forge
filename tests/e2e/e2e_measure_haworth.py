@@ -178,6 +178,9 @@ def capture(svg: pathlib.Path, document: pathlib.Path) -> tuple[contracts.SceneL
 	profile = contracts.CaptureProfile("haworth", rect, rect[2] * 4, rect[3] * 4, 4, "diagnostic")
 	groups = {int(group.attrib["data-ferrum-source-order"]): group for group in root[0]}
 	ring_carbon_ids = implicit_haworth_carbons(atoms, bonds)
+	hidden = {atom.attrib["id"] for atom in atoms if atom.attrib.get("show") == "no"}
+	if hidden != ring_carbon_ids:
+		raise ValueError(f"{svg.name} must hide only its skeletal carbon junctions")
 	visible_atom_orders = {
 		index for index, atom in enumerate(atoms) if atom.attrib["id"] not in ring_carbon_ids
 	}
@@ -185,7 +188,7 @@ def capture(svg: pathlib.Path, document: pathlib.Path) -> tuple[contracts.SceneL
 	bond_orders = {
 		len(atoms) + index for index in range(len(bonds)) if index not in condensed_bonds
 	}
-	if set(groups) != visible_atom_orders | bond_orders:
+	if len(groups) != len(root[0]) or set(groups) != visible_atom_orders | bond_orders:
 		raise ValueError(
 			f"{svg.name} must omit only ring-carbon labels and condensed CH2OH C--O ink"
 		)
@@ -256,6 +259,15 @@ def capture(svg: pathlib.Path, document: pathlib.Path) -> tuple[contracts.SceneL
 	composite = alpha_layer(root[0], profile) != 0
 	if composite[[0, -1], :].any() or composite[:, [0, -1]].any():
 		raise ValueError(f"{svg.name} crosses the capture window")
+	# A wider diagnostic capture exposes any ink cut off by the actual SVG viewport.
+	left, top, width, height = map(float, root.attrib["viewBox"].split())
+	rows, cols = numpy.nonzero(composite)
+	x0, y0 = rect[:2]
+	if (
+		cols.min() < math.floor((left - x0) * 4) or cols.max() >= math.ceil((left + width - x0) * 4)
+		or rows.min() < math.floor((top - y0) * 4) or rows.max() >= math.ceil((top + height - y0) * 4)
+	):
+		capture_violations.append(f"{svg.name} has ink outside its SVG viewBox")
 	audit_composite = numpy.zeros_like(composite)
 	for atom in labels.values():
 		audit_composite |= atom.full_label_mask
@@ -276,11 +288,10 @@ def capture(svg: pathlib.Path, document: pathlib.Path) -> tuple[contracts.SceneL
 		"all_strokes": all_strokes,
 		"atoms": atoms,
 		"bonds": bonds,
-		"composite": composite,
 		"profile": profile,
 		"ring_carbons": ring_carbon_ids,
-		"label_pieces": label_pieces,
 		"capture_violations": capture_violations,
+		"groups": groups,
 	}
 
 
@@ -295,6 +306,21 @@ def raster_point(atom: lxml.etree._Element, profile: contracts.CaptureProfile) -
 
 
 #============================================
+def shoulder_profile(mask: numpy.ndarray, profile: contracts.CaptureProfile) -> contracts.CaptureProfile:
+	"""Sample the isolated shoulder at 16x within its 4x footprint and a one-unit margin."""
+	rows, cols = numpy.nonzero(mask)
+	scale = profile.device_pixel_ratio
+	x, y = profile.source_rect[:2]
+	left = math.floor(x + cols.min() / scale) - 1
+	top = math.floor(y + rows.min() / scale) - 1
+	width = math.ceil(x + (cols.max() + 1) / scale) + 1 - left
+	height = math.ceil(y + (rows.max() + 1) / scale) + 1 - top
+	return contracts.CaptureProfile(
+		"haworth-shoulder", (left, top, width, height), width * 16, height * 16, 16, "diagnostic",
+	)
+
+
+#============================================
 def haworth_front_receipt(facts: dict) -> tuple[list[str], list[dict]]:
 	"""Verify the q/w front silhouette without inventing glyphs for bare carbon."""
 	atoms = facts["atoms"]
@@ -303,7 +329,7 @@ def haworth_front_receipt(facts: dict) -> tuple[list[str], list[dict]]:
 	stroke_by_id = {stroke.bond_id: stroke for stroke in facts["all_strokes"]}
 	failures = []
 	receipts = []
-	for cycle in ring_cycles(atoms, bonds):
+	for cycle in sorted(ring_cycles(atoms, bonds), key=sorted):
 		ring_bonds = [
 			bond for bond in bonds
 			if {bond.attrib["start"], bond.attrib["end"]} <= cycle
@@ -348,10 +374,21 @@ def haworth_front_receipt(facts: dict) -> tuple[list[str], list[dict]]:
 		front_mask = q_stroke.footprint_mask.copy()
 		style_rows = [measure._style_topology(q_stroke, q_start, q_end)]
 		for shoulder, stroke in zip(shoulders, shoulder_strokes, strict=True):
-			start = raster_point(atom_by_id[shoulder.attrib["start"]], facts["profile"])
-			end = raster_point(atom_by_id[shoulder.attrib["end"]], facts["profile"])
 			front_mask |= stroke.footprint_mask
-			style_rows.append(measure._style_topology(stroke, start, end))
+			source_order = len(atoms) + bonds.index(shoulder)
+			group = facts["groups"][source_order]
+			fine_profile = shoulder_profile(stroke.footprint_mask, facts["profile"])
+			fine_alpha = alpha_layer(group, fine_profile)
+			fine_stroke = contracts.BondLayer(
+				stroke.bond_id, stroke.start_atom, stroke.end_atom, stroke.style,
+				fine_alpha != 0, fine_alpha,
+			)
+			fine_start = raster_point(atom_by_id[shoulder.attrib["start"]], fine_profile)
+			fine_end = raster_point(atom_by_id[shoulder.attrib["end"]], fine_profile)
+			style = measure._style_topology(fine_stroke, fine_start, fine_end)
+			if style["terminal_b_cross_section_px"] <= style["terminal_a_cross_section_px"]:
+				style["style_topology_pass"] = False
+			style_rows.append(style)
 		if cv2.connectedComponents(front_mask.astype(numpy.uint8), connectivity=8)[0] != 2:
 			failures.append(f"{q.attrib['id']} front face has a seam")
 		if not all(row["style_topology_pass"] for row in style_rows):
@@ -361,6 +398,8 @@ def haworth_front_receipt(facts: dict) -> tuple[list[str], list[dict]]:
 			"front_bond": q.attrib["id"],
 			"shoulder_bonds": [bond.attrib["id"] for bond in shoulders],
 			"style_topology": style_rows,
+			"center_samples_per_point": facts["profile"].device_pixel_ratio,
+			"shoulder_samples_per_point": fine_profile.device_pixel_ratio,
 		})
 	return failures, receipts
 
@@ -395,7 +434,13 @@ def glyph_endpoint_receipt(scene: contracts.SceneLayers, facts: dict) -> tuple[l
 				"core_overlap_pixels": core_overlap,
 				"full_overlap_pixels": full_overlap,
 			})
-			if not 0.10 <= ratio <= 0.26 or center_error > 0.12 or full_overlap:
+			policy = measure.MeasurementPolicy()
+			minimum = policy.min_gap_strokes * measure._stroke_width(bond.footprint_mask)
+			gap_ok = gap >= minimum and ratio <= policy.max_gap_glyph_height
+			if bond.style == "normal" and min(abs(target - other)) <= 1.0:
+				low, high = measure._STATIC_GAP_GLYPH_HEIGHT
+				gap_ok &= low * height - 0.5 <= gap <= high * height + 0.5
+			if not gap_ok or center_error > policy.max_perpendicular_glyph_height or full_overlap:
 				failures.append(f"bond {bond.bond_id} loses strict glyph alignment at {atom_id}")
 	return failures, receipts
 
@@ -406,7 +451,7 @@ def bare_junction_receipt(facts: dict) -> tuple[list[str], list[dict]]:
 	failures = []
 	receipts = []
 	strokes = facts["all_strokes"]
-	for atom_id in facts["ring_carbons"]:
+	for atom_id in sorted(facts["ring_carbons"]):
 		incident = [
 			stroke for stroke in strokes
 			if atom_id in {stroke.start_atom, stroke.end_atom} and stroke.style != "hashed-wedge"
@@ -424,18 +469,29 @@ def bare_junction_receipt(facts: dict) -> tuple[list[str], list[dict]]:
 
 
 #============================================
-def ordinary_stroke_receipt(facts: dict) -> tuple[list[str], list[dict]]:
-	"""Keep ordinary Haworth strokes uniform from their actual alpha coverage."""
-	strokes = [stroke for stroke in facts["all_strokes"] if stroke.style == "normal"]
-	widths = [measure._stroke_width(stroke.footprint_mask) for stroke in strokes]
-	baseline = float(numpy.median(widths)) if widths else 0.0
+def ordinary_stroke_receipt(scene: contracts.SceneLayers, facts: dict) -> tuple[list[str], list[dict]]:
+	"""Integrate the actual alpha across the middle of each ordinary stroke."""
+	atom_by_id = {atom.attrib["id"]: atom for atom in facts["atoms"]}
+	heights = [numpy.ptp(numpy.where(atom.core_mask)[0]) + 1 for atom in scene.atoms.values()]
+	cap_height = float(numpy.median(heights))
+	low, high = measure._REGULAR_HORIZONTAL_WIDTH_GLYPH_HEIGHT
 	failures = []
 	receipts = []
-	for stroke, width in zip(strokes, widths, strict=True):
-		ratio = width / baseline if baseline else 0.0
-		receipts.append({"bond": stroke.bond_id, "stroke_width_px": width, "relative_width": ratio})
-		if not 0.80 <= ratio <= 1.20:
-			failures.append(f"ordinary bond {stroke.bond_id} has inconsistent alpha stroke weight")
+	for stroke in facts["all_strokes"]:
+		if stroke.style != "normal":
+			continue
+		start = raster_point(atom_by_id[stroke.start_atom], facts["profile"])
+		end = raster_point(atom_by_id[stroke.end_atom], facts["profile"])
+		coverage = stroke.alpha_coverage
+		# Integrate along the shorter dimension and project onto the stroke normal.
+		if abs(end[0] - start[0]) > abs(end[1] - start[1]):
+			coverage, start, end = coverage.T, start[::-1], end[::-1]
+		projection = abs(end[1] - start[1]) / math.dist(start, end)
+		width = float(measure._horizontal_width(coverage, start, end) * projection)
+		ratio = width / cap_height
+		receipts.append({"bond": stroke.bond_id, "stroke_width_px": width, "width_cap_heights": ratio})
+		if not low <= ratio <= high:
+			failures.append(f"ordinary bond {stroke.bond_id} measures {ratio:.3f} cap heights wide")
 	return failures, receipts
 
 
@@ -453,7 +509,7 @@ def inspect_ink(svg: pathlib.Path, document: pathlib.Path) -> dict:
 	failures.extend(endpoint_failures)
 	junction_failures, junction_receipts = bare_junction_receipt(facts)
 	failures.extend(junction_failures)
-	weight_failures, weight_receipts = ordinary_stroke_receipt(facts)
+	weight_failures, weight_receipts = ordinary_stroke_receipt(scene, facts)
 	failures.extend(weight_failures)
 	for index, bond in enumerate(facts["all_strokes"]):
 		for other in facts["all_strokes"][index + 1:]:
@@ -467,14 +523,15 @@ def inspect_ink(svg: pathlib.Path, document: pathlib.Path) -> dict:
 				bond.footprint_mask & atom.full_label_mask
 			):
 				failures.append(f"bond {bond.bond_id} collides with glyph {atom_id}")
-	print(svg.name, len(facts["all_strokes"]), "drawn bonds", failures or "passed", flush=True)
+	status = failures or "passed"
+	print(f"{svg.name} {len(facts['all_strokes'])} drawn bonds {status}", flush=True)
 	return {
 		"schema": "ferrum-haworth-ink-receipt-v2",
 		"image": str(svg.relative_to(ROOT)),
 		"counts": {
 			"source_atoms": len(facts["atoms"]),
 			"visible_glyphs": len(scene.atoms),
-			"skeletal_ring_carbons": len(facts["ring_carbons"]),
+			"skeletal_carbons": len(facts["ring_carbons"]),
 			"source_bonds": len(facts["bonds"]),
 			"drawn_bonds": len(facts["all_strokes"]),
 		},

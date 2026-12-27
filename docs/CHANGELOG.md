@@ -7,6 +7,11 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Additions and New Features
 
+- Added [HAWORTH_GALLERY.md](HAWORTH_GALLERY.md) and a linked glucopyranose plate in
+  the README. The 24 comparison plates cover all 96 D/L and alpha/beta projections
+  with at most one carbon outside the ring. Each includes original CLI vectors,
+  editable CDML and configured SMILES. The capture tool checks every Fischer
+  configuration and measures the rendered bonds and glyphs before publication.
 - Added seeded simulated annealing for attached hydrogen placement. Ferrum chooses HO or OH
   across a molecule and keeps one choice per mapped atom throughout a reaction.
 - Added a neutral ATP drawing and tests for outward ribose hydroxyls, unchanged oxygen
@@ -56,6 +61,8 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
+- Placed inward CH2OH labels between the pyranose back edge and side vertices.
+  Alpha-L-allopyranose exercises this placement against two inward hydroxyls.
 - Corrected the C3 hydroxyl face in both D-glucofuranose catalog recipes. All four
   catalog glucose drawings now show five hydroxyl groups and the methylene hydrogens.
 - Restored terminal neutral amino labels in skeletal drawings, including ATP. Coordinate
@@ -140,10 +147,12 @@ archive navigation continues chronologically back through 2026-08-11.
 
 - Consolidated Qt group materialization into one workflow for Me, NO2 and OMe.
   Whole-field comparisons distinguish C3H8 from C3H8O in the molecule report.
-- The Haworth audit rerenders 14 graph projections and four catalog sugars. It checks
+- The Haworth audit rerenders 15 graph projections and four catalog sugars. It checks
   stereochemistry, front profiles, carbon junctions, stroke widths and glyph clearance.
   It writes vector SVGs and JSON measurements under `output/haworth/`. Removed redundant
-  line-intersection checks and replaced an SVG inequality check with actual catalog face checks.
+  line-intersection checks and replaced an SVG inequality check with catalog face checks.
+  Local 16x captures resolve the shoulder taper. Out-of-bounds cross-section samples now
+  produce native booleans so all measurement results serialize to JSON.
 - Pruned duplicate Rust, PyO3, Qt and measurement tests, the old Qt documentation
   ordering check and hard-coded glyph snapshots. Kept the live Atkinson metric
   exporter for comparison with Qt and the final SVG and WebP measurements.

@@ -17,6 +17,7 @@ import yaml
 
 ALPHA_GLUCOSE = "OC[C@H]1O[C@H](O)[C@H](O)[C@@H](O)[C@@H]1O"
 BETA_GLUCOSE = "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O"
+ALPHA_L_ALLOSE = "OC[C@@H]1O[C@@H](O)[C@@H](O)[C@@H](O)[C@H]1O"
 RIBOSE = "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H]1O"
 DEOXYRIBOSE = "OC[C@H]1O[C@@H](O)C[C@@H]1O"
 SUCROSE = "OC[C@H]1O[C@@](CO)(O[C@H]2O[C@H](CO)[C@@H](O)[C@H](O)[C@H]2O)[C@@H](O)[C@@H]1O"
@@ -63,6 +64,7 @@ KETOSE_CASES = (
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BIOMOLECULES_PATH = REPO_ROOT / "data" / "biomolecule_smiles.yaml"
+GLYCOGEN_FRAGMENT = REPO_ROOT / "examples" / "structures" / "glycogen_branch.smi"
 _SVG = "{http://www.w3.org/2000/svg}svg"
 _XML_PARSER = lxml.etree.XMLParser(
 	load_dtd=False,
@@ -143,18 +145,18 @@ def beta_d_fructofuranose_smiles() -> str:
 	return record["smiles"]
 
 
-def glucose_positions(svg: str) -> dict[int, tuple[float, float]]:
-	"""Recover bare glucose vertices from their vertical substituent bonds."""
+def aldohexose_positions(svg: str) -> dict[int, tuple[float, float]]:
+	"""Recover bare pyranose vertices from their vertical substituent bonds."""
 	root = lxml.etree.fromstring(svg.encode("utf-8"), parser=_XML_PARSER)
 	positions = source_origins(svg)
-	# Bond source order follows the 12 atoms in both glucose input strings.
+	# Bond source order follows the 12 atoms in the glucose and allose inputs.
 	for center, ligand, order in ((4, 5, 16), (6, 7, 18), (8, 9, 20), (10, 11, 22), (2, 1, 13)):
 		line = root.find(f".//{{*}}g[@data-ferrum-source-order='{order}']/{{*}}line")
 		if center in positions or line is None:
-			raise SugarProjectionE2eError(f"glucose lost its skeletal vertex {center}")
-		ends = visible_endpoints(line, "glucose")
+			raise SugarProjectionE2eError(f"aldohexose lost its skeletal vertex {center}")
+		ends = visible_endpoints(line, "aldohexose")
 		if any(not math.isclose(end[0], positions[ligand][0]) for end in ends):
-			raise SugarProjectionE2eError(f"glucose arm {center} is off axis")
+			raise SugarProjectionE2eError(f"aldohexose arm {center} is off axis")
 		positions[center] = max(ends, key=lambda end: math.dist(end, positions[ligand]))
 	return positions
 
@@ -174,8 +176,8 @@ def require_vertical_side(
 
 def require_glucose_haworth_faces(alpha: str, beta: str) -> None:
 	"""Require the four D-glucose sides and its sole alpha/beta inversion."""
-	alpha_positions = glucose_positions(alpha)
-	beta_positions = glucose_positions(beta)
+	alpha_positions = aldohexose_positions(alpha)
+	beta_positions = aldohexose_positions(beta)
 	# Source atom order comes from the public isomeric SMILES constants above.
 	for positions, label, anomeric_below in (
 		(alpha_positions, "alpha-D-glucopyranose", True),
@@ -263,6 +265,7 @@ def haworth_cases() -> tuple[tuple[str, str, int, int], ...]:
 	return (
 		("alpha_glucose", ALPHA_GLUCOSE, 12, 1),
 		("beta_glucose", BETA_GLUCOSE, 12, 1),
+		("alpha_l_allose", ALPHA_L_ALLOSE, 12, 1),
 		("beta_galactose", BETA_GALACTOSE, 12, 1),
 		("ribose", RIBOSE, 10, 1),
 		("deoxyribose", DEOXYRIBOSE, 9, 1),
@@ -274,6 +277,7 @@ def haworth_cases() -> tuple[tuple[str, str, int, int], ...]:
 		("isomaltose", ISOMALTOSE, 24, 2),
 		("alpha_maltotriose", MALTOTRIOSE, 36, 3),
 		("glycogen_branch", GLYCOGEN_BRANCH, 36, 3),
+		("glycogen_fragment", GLYCOGEN_FRAGMENT.read_text(encoding="ascii").strip(), 72, 6),
 		("beta_cellotetraose", BETA_CELLOTETRAOSE, 48, 4),
 	)
 
@@ -297,6 +301,11 @@ def check_haworth(ferrum: Path, temp: Path) -> None:
 	alpha = drawings["alpha_glucose"]
 	beta = drawings["beta_glucose"]
 	require_glucose_haworth_faces(alpha, beta)
+	# In L-allose the back CH2OH and both front hydroxyls project into the ring.
+	allose = aldohexose_positions(drawings["alpha_l_allose"])
+	require_vertical_side(allose, 2, 1, True, "alpha-L-allopyranose C5-CH2OH")
+	for center in (4, 6, 8, 10):
+		require_vertical_side(allose, center, center + 1, False, "alpha-L-allopyranose OH")
 
 
 def check_fischer(ferrum: Path, temp: Path) -> None:

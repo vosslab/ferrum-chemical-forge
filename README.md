@@ -38,14 +38,21 @@ native-window human review. See
 [docs/GLYPH_BOND_MEASUREMENT.md](docs/GLYPH_BOND_MEASUREMENT.md) for the measurement
 boundary and [docs/ROADMAP.md](docs/ROADMAP.md) for the remaining release work.
 
-## The desktop workspace
+## Compare Haworth projections
 
-Ferrum is a chemical drawing workspace, not a separate file-format viewer. The editor
-opens the supported CDML slice and presents Rust-issued document and rendering facts.
-The inspected current desktop tour appears in the managed block below; its complete
-capture workflow and all 14 scenes are in [docs/GUI_TOUR.md](docs/GUI_TOUR.md).
+The [Haworth gallery](docs/HAWORTH_GALLERY.md) shows 96 sugar structures in 24 plates.
+Compare alpha and beta glucopyranose below, or follow ribose from a five-membered ring
+to a six-membered ring. Each structure comes with a vector SVG and an editable CDML file.
 
 <!-- screenshots:begin (managed by screenshot-docs) -->
+
+[![Alpha and beta glucopyranose in the D and L series](docs/screenshots/haworth_glucopyranose.webp)](docs/HAWORTH_GALLERY.md#glucopyranose)
+
+## The desktop workspace
+
+The editor opens CDML drawings and displays the same Rust-rendered structures.
+See [docs/GUI_TOUR.md](docs/GUI_TOUR.md) for all 14 scenes and the capture workflow.
+
 ![Editable stereochemical sucrose drawing in the Ferrum workspace](docs/screenshots/workspace.png)
 ![Native ANKLE pentapeptide import with one 40-atom molecular graph](docs/screenshots/pentapeptide_import.png)
 ![Distearoylphosphatidylcholine with eight oxygen SMARTS matches](docs/screenshots/smarts_result.png)
@@ -55,7 +62,7 @@ capture workflow and all 14 scenes are in [docs/GUI_TOUR.md](docs/GUI_TOUR.md).
 
 ## Quick start
 
-The current local route requires macOS arm64, Rust 1.97.1 or newer, Python 3.12, and
+The current local route requires macOS arm64, Rust 1.101.0 or newer, Python 3.12, and
 the dependencies described in [docs/INSTALL.md](docs/INSTALL.md). From a checkout,
 build the CLI, private native runtime, and Qt launcher:
 

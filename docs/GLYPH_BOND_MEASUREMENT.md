@@ -106,7 +106,7 @@ miter extent participate in the same final-footprint check.
 
 ## Haworth projections
 
-After building the CLI, `./all_test.sh` rerenders and measures all 14 configured
+After building the CLI, `./all_test.sh` rerenders and measures all 15 configured
 Haworth examples and four catalog D-glucose drawings. To run that check alone, use
 
 ```bash
@@ -124,6 +124,22 @@ carbons and measures clearance and centering only at real glyphs. The single
 internal C-O stroke in a condensed CH2OH group is implied by neighboring
 labels. The audit checks the marked bond, both labels and their spacing.
 Glycosidic bridges still require two drawn bonds.
+
+The 19 drawings contain 30 rings and 355 chemical bonds. The report distinguishes
+324 drawn bonds from 31 C-O bonds within CH2OH labels. For each ordinary stroke,
+the audit integrates three central strips of alpha coverage and projects the
+width onto the stroke normal. This checks the 10 to 15 percent cap-height band
+even when every line in a drawing has changed weight together.
+
+The composite uses four samples per drawing point. Each shoulder also gets a
+local capture at 16 samples per point. At 4x a translated copy of the same
+shoulder can measure 8 or 9 samples near the tip and 17 near the base.
+The finer capture resolves the taper without relaxing the twofold widening
+requirement. The wide end must meet the heavy center.
+
+Alpha-L-allopyranose exercises the crowded case where the rear CH2OH and two front
+hydroxyls project into the ring. The [gallery capture](USAGE.md#refresh-the-haworth-gallery)
+applies these same measurements to all 96 monosaccharide drawings before publishing.
 
 The connectivity check uses the convex hull of the measured core glyph. A
 horizontal bond approaching the opening of C can be correctly centered while

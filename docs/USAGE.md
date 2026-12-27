@@ -201,6 +201,10 @@ example renders chlorophyll a and b with temporary, clipped dashed Mg--N links.
 
 ## Carbohydrate projections
 
+Browse [HAWORTH_GALLERY.md](HAWORTH_GALLERY.md) for 96 individual SVG and CDML
+examples. The [source table](haworth/structures.csv) lists the configured SMILES,
+ring size, sugar code and anomer for each pair of files.
+
 Ferrum accepts isomeric SMILES for carbohydrate projections. Each command
 writes SVG and uses the source graph as the authority for atom identity,
 connectivity, and stereochemistry. A positional `-` reads the SMILES from
@@ -241,6 +245,22 @@ with `SugarProjectionStyleV1::{Haworth, Fischer, Chair}` and their existing
 `ChemEngine`. For a decoded `MolGraph`, pass the graph and style to
 `sugar_projection_graph_cdml_v1` or `render_sugar_projection_graph_svg_v1` in
 the same module. Both return text or a typed `SugarProjectionErrorV1`.
+
+### Refresh the Haworth gallery
+
+After the local build, install the [development dependencies](../pip_requirements-dev.txt)
+and the WebP encoder (`brew install webp`). From the repository root, run
+
+```bash
+source source_me.sh && python3 devel/capture_haworth_gallery.py
+```
+
+[haworth_series.py](../devel/haworth_series.py) enumerates the allowed ring closures
+from [sugar_codes.yaml](../data/sugar_codes.yaml). The capture command verifies the
+projected substituent faces against the sugar codes and checks the CLI's SVG ink.
+It publishes the individual files under `docs/haworth/`, the comparison plates under
+`docs/screenshots/` and a local report at `output/haworth/gallery_measurements.json`.
+All inputs come from this checkout.
 
 ## Reaction animations
 

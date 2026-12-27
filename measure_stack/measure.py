@@ -177,7 +177,7 @@ def _cross_section(mask: numpy.ndarray, start: numpy.ndarray, end: numpy.ndarray
     result: list[bool] = []
     for offset in range(-radius, radius + 1):
         row, column = numpy.rint(point + normal * offset).astype(int)
-        result.append(0 <= row < mask.shape[0] and 0 <= column < mask.shape[1] and bool(mask[row, column]))
+        result.append(bool(0 <= row < mask.shape[0] and 0 <= column < mask.shape[1] and mask[row, column]))
     return result
 
 

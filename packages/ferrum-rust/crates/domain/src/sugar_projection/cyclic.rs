@@ -187,7 +187,7 @@ fn place_substituents(
                 let (center, previous, next, half_turn) = context[0];
                 stereochemical_point(graph, atom, center, previous, next, half_turn, points)?
             } else {
-                continuation_point(graph, atom, placed[0].0, placed[0].1, points, cycles)?
+                place_continuation(graph, atom, placed[0].0, placed[0].1, points, cycles)?
             };
             points[atom] = Some(point);
             changed = true;
@@ -282,12 +282,12 @@ fn midpoint(points: &[(usize, [f64; 2])]) -> [f64; 2] {
     [x / points.len() as f64, y / points.len() as f64]
 }
 
-fn continuation_point(
+fn place_continuation(
     graph: &MolGraph,
     atom: usize,
     parent: usize,
     parent_point: [f64; 2],
-    points: &[Option<[f64; 2]>],
+    points: &mut [Option<[f64; 2]>],
     cycles: &[Vec<usize>],
 ) -> Result<[f64; 2], String> {
     let grandparent = neighbors(graph, parent)?
@@ -302,12 +302,25 @@ fn continuation_point(
     let dx = parent_point[0] - grandparent_point[0];
     let dy = parent_point[1] - grandparent_point[1];
     if is_terminal_methylol_oxygen(graph, atom, parent)? {
-        // When an arm runs toward the lower edge, keep the entire label
-        // outside the shoulder. This also works after a ring half-turn.
+        // A terminal CH2OH is one label. Lay out both atoms together.
         let mut offset = METHYLOL_OXYGEN_OFFSET;
         if let Some(ring) = cycles.iter().find(|cycle| cycle.contains(&grandparent)) {
             let front = points[ring[2]].ok_or("unplaced ring front")?;
-            if (front[1] - grandparent_point[1]) * dy > 0.0 && parent_point[0] < front[0] {
+            let inward = (front[1] - grandparent_point[1]) * dy > 0.0;
+            if inward && ring.len() == 6 && grandparent == ring[5] {
+                // The back carbon projects into the ring. Center CH2OH in
+                // the strip between the back edge and the side vertices,
+                // out of the way of opposing hydroxyls on the front edge.
+                let side = points[ring[4]].ok_or("unplaced ring side")?;
+                let y = (grandparent_point[1] + side[1]) / 2.0;
+                points[parent] = Some([parent_point[0], y]);
+                return Ok([
+                    parent_point[0] + offset.copysign(front[0] - parent_point[0]),
+                    y,
+                ]);
+            }
+            // A side arm instead reads outwards, clear of the shoulder.
+            if inward && parent_point[0] < front[0] {
                 offset = -offset;
             }
         }

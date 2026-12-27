@@ -108,12 +108,12 @@ output or approve a drawing.
 | Adenine amino group | `e2e_stereo_depiction.py` and skeletal depiction unit tests | Both terminal N and bracketed NH2 produce the three amino glyphs. Explicit hydrogen suppression, charge and double-bond attachment prevent inference. |
 | Sugar identity | `e2e_sugar_projections.py` and `e2e_measure_haworth.py` | The D-glucose reference code `ARLRDM` names the sugar. Configured SMILES or one of four catalog keys supplies ring form and anomer. Only C1 changes side between alpha and beta. |
 | Projection comparison | `e2e_sugar_projections.py` and native sugar tests | C1 switches sides in both chair and Haworth forms. Fischer shows CHO and CH2OH termini and the right, left, right, right OH sequence. |
-| Haworth ink | `e2e_measure_haworth.py` | All four catalog and 14 graph projections retain their source edges, front profiles and continuous ring junctions, with no crossings or glyph violations. The manager reruns this after changes to geometry, labels or clipping. |
+| Haworth ink | `e2e_measure_haworth.py` | All four catalog and 15 graph projections retain their source edges, front profiles and continuous ring junctions, with no crossings or glyph violations. The manager reruns this after changes to geometry, labels or clipping. |
 | Skeletal connectivity | `e2e_complex_depictions.py` and `e2e_lipid_strokes.py` | Morphine retains 23 bonds and five directed stereobonds through conversion and coordinate regeneration. POPC retains both tails, separated cis double-bond strokes and the glycerol stereobond. |
 
 Run all CLI checks through `./all_test.sh`. The [Haworth check](../../GLYPH_BOND_MEASUREMENT.md#haworth-projections)
 writes plain SVGs and machine-readable measurements to `output/haworth/`.
-The 18 drawings cover single, linked and branched rings. A nonzero exit or a missing
+The 19 drawings cover single, linked and branched rings. A nonzero exit or a missing
 report fails the check. The example below provides a reproduction input for diagnostics.
 
 ### Charged ATP reproduction
