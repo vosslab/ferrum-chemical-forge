@@ -58,8 +58,10 @@ of the fixed default-style corpus.
 
 The ordinary gap is 0.10 em and the default stroke is 1/12 em. With the
 bundled Atkinson capitals these are roughly 15 and 12 percent of visible
-cap height. A general collision check alone can accept a visibly cramped
-endpoint. The fixed native and Qt fixtures therefore check the following.
+cap height. Parallel lanes share a slightly larger gap. Small reaction
+frames use a [pixel allowance](DESIGN_DECISIONS.md#semantic-label-registers-and-bond-owned-attachment-corridors)
+of up to 0.125 em to keep the antialiased caps clear. The native and Qt checks measure the
+following proportions.
 
 - Horizontal single bonds and parallel bonds keep gaps between 12.5 and
   20 percent of the measured core height, allowing half a pixel for sampling.
@@ -222,11 +224,17 @@ interiors use 90%, and the stroke-width reference stays full size. The
 [comparison with OASA](active_plans/audits/haworth_oasa_comparison.md) records
 the earlier clearance trials and the current label counts.
 
-The connectivity check uses the convex hull of the measured core glyph. A
+The connectivity check measures the shortest distance from the terminal
+pixels to the line segments of the measured core glyph's convex hull. A
 horizontal bond approaching the opening of C can be correctly centered while
 the nearest ink lies diagonally above or below the tip. Signed gaps and
 collision checks still use the actual ink. The synthetic suite checks both
 the centered case and a detached stroke.
+
+For a hashed wedge, measure each hash across the bond axis. This checks
+widening in the same direction as the drawn base even when the molecule
+rotates. The [reaction audit](REACTION_COOKBOOK.md#check-a-full-animation)
+uses the actual solid or hashed presentation of each sampled frame.
 
 ## Run the lanes
 

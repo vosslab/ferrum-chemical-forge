@@ -5,8 +5,23 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ## 2026-12-27
 
+### Additions and New Features
+
+- Added [glycolysis steps 4 and 5](REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5).
+  The 15-second example follows 30 atoms through cleavage, hydrogen transfer
+  and rotation of the two products. The CLI and Rust API can move a conserved
+  fragment by naming one atom and route a transferring H around crowded bonds.
+- Preserved tetrahedral and alkene configurations in
+  [reaction frames](REACTION_API.md#stereochemistry). The native renderer draws
+  solid and hashed wedges from the current geometry and clips highlights to match.
+  The [estradiol example](REACTION_COOKBOOK.md#rotate-a-steroid) highlights both
+  hydroxyl oxygens while all four rings turn together.
+
 ### Behavior or Interface Changes
 
+- Rust group motions take `MotionAtoms`. Existing lists convert with `.into()`.
+  A function can resolve CDML on demand. SMILES poses scale with the canvas and
+  use the document chemistry engine for configured centers and aromatic rings.
 - Complete SVG, PDF and PNG exports now report omitted molecule members and
   unrenderable targets. The editor still exposes partial observations.
   `DocumentNativeArtifactErrorV1::Incomplete` covers root and member failures.
@@ -17,6 +32,18 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
+- Kept parallel bond ends clear of ring labels in small reaction frames
+  without changing the gap in full-size drawings. Diagonal splits leave
+  room for antialiasing between the round caps.
+- Aligned generated poses before interpolation so reordered cis and trans
+  SMILES keep their geometry. Equivalent aromatic ring drawings no longer
+  generate spurious bond changes. Free protons use the same routing as H
+  exchanged between two partners with extra room for the charge mark.
+  Inspection, motion and recoil now share bond identity and fragment traversal.
+- Checked the local width of tapered bonds during label placement and allowed
+  neighboring H labels to use different axes when a shared baseline overlaps.
+  The playback audit measures hash widths across the bond and uses the exact
+  distance to the core glyph hull. Isolated parallel reaction CLI test files.
 - Fixed a [Qt import test race](FERRUM_E2E_TESTS.md#suite-ownership).
   SDF and peptide checks wait for the Import action to become available
   before closing the tab. A refusal now fails the check without a modal wait.

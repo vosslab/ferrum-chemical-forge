@@ -6,8 +6,8 @@ use std::fmt::Display;
 use ferrum_chemistry::AtomicNumber;
 use ferrum_core::{BondOrder, BondStyle};
 use ferrum_document::{
-    DocumentSession, TypedClass, TypedDocument, TypedRecord, UnrecognizedNode,
-    document_operation_budget_v1,
+    DocumentBondPresentationV1, DocumentSession, TypedClass, TypedDocument, TypedRecord,
+    UnrecognizedNode, document_operation_budget_v1,
 };
 use ferrum_document_projection::{
     AtomMarkKindV1, AtomProjectionV1, BondEndpointKindV1, BondProjectionV1,
@@ -48,6 +48,7 @@ pub(super) fn frame_from_cdml(
 
     let mut atoms = Vec::new();
     let mut bonds = Vec::new();
+    let mut stereo = Vec::new();
     for molecule in projection.molecules() {
         let molecule_id = source_id(molecule.source_id(), "molecule")?;
         if molecule.atoms().is_empty() {
@@ -55,11 +56,17 @@ pub(super) fn frame_from_cdml(
                 "molecule {molecule_id:?} has no atoms"
             )));
         }
+        let atom_start = atoms.len();
         for atom in molecule.atoms() {
             atoms.push(project_atom(molecule_id, atom, &source_ids)?);
         }
+        let bond_start = bonds.len();
         let mut bond_pairs = HashSet::new();
-        for bond in molecule.bonds() {
+        let mut directed_sources = Vec::new();
+        for (bond_index, bond) in molecule.bonds().iter().enumerate() {
+            if let Some(source_type @ ("w1" | "h1")) = bond.source_type() {
+                directed_sources.push((bond_index, source_type));
+            }
             let frame_bond = project_bond(molecule_id, bond, &source_ids)?;
             let (a, b) = (bond.start().source_id(), bond.end().source_id());
             if !bond_pairs.insert((a.min(b), a.max(b))) {
@@ -69,6 +76,19 @@ pub(super) fn frame_from_cdml(
             }
             bonds.push(frame_bond);
         }
+        let semantics = observation
+            .molecule_stereo_semantics_v1(molecule.document_object_id())
+            .map_err(source_error)?;
+        let depictions = observation
+            .molecule_stereo_depictions_v1(molecule.document_object_id())
+            .map_err(source_error)?;
+        validate_directed_sources(molecule_id, &directed_sources, depictions.as_ref())?;
+        stereo.extend(super::stereo::from_source(
+            semantics.as_ref(),
+            depictions.as_ref(),
+            &atoms[atom_start..],
+            &bonds[bond_start..],
+        )?);
     }
 
     let origin = Point { x: 0.0, y: 0.0 };
@@ -77,6 +97,7 @@ pub(super) fn frame_from_cdml(
         canvas: canvas.clone(),
         atoms,
         bonds,
+        stereo,
         transitions: Vec::new(),
         highlights: Vec::new(),
         arrows: Vec::new(),
@@ -87,6 +108,36 @@ pub(super) fn frame_from_cdml(
     };
     frames::update_bounds(&mut frame)?;
     Ok(frame)
+}
+
+fn validate_directed_sources(
+    molecule_id: &str,
+    sources: &[(usize, &str)],
+    depictions: Option<&ferrum_document::DocumentStereoDepictionReportV1>,
+) -> Result<(), ReactionError> {
+    let directed = depictions.map_or(&[][..], |report| report.directed_bonds());
+    if sources.len() != directed.len() {
+        return Err(source_error(format!(
+            "molecule {molecule_id:?} has unsupported type w1/h1 without matching typed stereo facts"
+        )));
+    }
+    for &(bond_index, source_type) in sources {
+        let expected = match source_type {
+            "w1" => DocumentBondPresentationV1::SolidWedge,
+            "h1" => DocumentBondPresentationV1::HashedWedge,
+            _ => unreachable!("caller retains only wedge/hash source types"),
+        };
+        directed
+            .iter()
+            .find(|depiction| depiction.bond_index() == bond_index)
+            .filter(|depiction| depiction.presentation() == expected)
+            .ok_or_else(|| {
+                source_error(format!(
+                    "molecule {molecule_id:?} has an incompatible {source_type} stereo depiction"
+                ))
+            })?;
+    }
+    Ok(())
 }
 
 // Check source cardinalities and chemistry before the render projection can
@@ -110,6 +161,9 @@ fn validate_source_profile(record: &TypedRecord) -> Result<(), ReactionError> {
         match child.node() {
             UnrecognizedNode::Text(text) if text.trim().is_empty() => {}
             UnrecognizedNode::Comment(_) => {}
+            UnrecognizedNode::Element { name, .. }
+                if record.class() == TypedClass::Molecule
+                    && matches!(name.local_name(), "stereoSemantics" | "stereoDepictions") => {}
             UnrecognizedNode::Element { name, .. } => {
                 return Err(source_error(format!(
                     "{}: unsupported child element {:?}",
@@ -246,7 +300,9 @@ fn project_bond(
         bond.style(),
         bond.haworth_position(),
     ) {
-        (Some("n1"), Some(BondOrder::Single), Some(BondStyle::Normal), None) => 1,
+        (Some("n1"), Some(BondOrder::Single), Some(BondStyle::Normal), None)
+        | (Some("w1"), Some(BondOrder::Single), Some(BondStyle::Wedge), None)
+        | (Some("h1"), Some(BondOrder::Single), Some(BondStyle::Hashed), None) => 1,
         (Some("n2"), Some(BondOrder::Double), Some(BondStyle::Normal), None) => 2,
         (Some("n3"), Some(BondOrder::Triple), Some(BondStyle::Normal), None) => 3,
         _ => {

@@ -11,6 +11,16 @@ use super::{AnimationStyle, ReactionStep};
 // timeline sampling can preserve that motion without sharing effect internals.
 const RECOIL_PEAK_THOUSANDTHS: u32 = 39;
 
+/// Leave the middle of the step for transit. The two outer intervals scale
+/// with the authored chemical commit so release and arrival stay on its sides.
+pub(super) fn transfer_window(step: &ReactionStep) -> (u32, u32) {
+    let commit = step.commit_ms();
+    (
+        commit / 3,
+        step.duration_ms - (step.duration_ms - commit) / 3,
+    )
+}
+
 /// Return every transition landmark that must survive regular frame sampling.
 ///
 /// The sequence includes the chemical commit, the energetic tension peak, and
@@ -35,6 +45,11 @@ pub(super) fn landmarks(step: &ReactionStep) -> Vec<u32> {
     // its encoded WebP in agreement.
     add_interior_landmark(&mut times, commit / 2, duration);
     add_interior_landmark(&mut times, commit + tail / 2, duration);
+    if step.to.is_some() {
+        let (release, arrival) = transfer_window(step);
+        add_interior_landmark(&mut times, release / 2, duration);
+        add_interior_landmark(&mut times, arrival + (duration - arrival) / 2, duration);
+    }
 
     if step.animation.style == AnimationStyle::Energetic {
         // Tension rises before the split. The renderer supplies glyph clipping,

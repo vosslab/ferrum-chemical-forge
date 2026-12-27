@@ -26,9 +26,11 @@ authoritative code or contract document, rather than a person.
 
 ### Joint hydrogen label placement
 
-**Decision.** Typeset the left and right alternatives for each displayed H group
-from one verified label. Keep the core, font, baseline, count and clipped bond ink fixed.
-Solve forbidden sides and side pairs with 2-SAT. Use bounded, seeded simulated
+**Decision.** Prefer left and right positions for each displayed H group.
+When both sides are blocked, try above and below. If two neighboring groups
+need the same space, compare a remaining horizontal position with the better
+vertical one. Keep the core, font, count and clipped bond ink fixed. Solve
+forbidden sides and side pairs with 2-SAT. Use bounded, seeded simulated
 annealing for coupled choices and a direct minimum for independent choices.
 
 **Why.** Both OH labels on a ribose ring can clear their own carbon bonds while
@@ -84,9 +86,17 @@ face more closely when the outline segment boxes prove that the full terminal
 has room. The correction cannot exceed the smaller projected half-extent
 of the core and leaves at least 1/16 em beyond the outline projection.
 This keeps the gap at the open side of a horizontal C while avoiding a
-detached diagonal at a narrow I. Double and triple bonds use one combined
-terminal envelope. Its width sets the reserve within 105 to 110 percent
-of the base gap, inside the independent 1.75-stroke raster ceiling.
+detached diagonal at a narrow I. Double and triple bonds share a clip at
+each end. The span of the outer lanes including the round caps sets a gap
+between 105 and 110 percent of the ordinary gap.
+
+At 640 by 360, antialiasing crowded parallel ends against aromatic carbon
+labels. Reaction frames use the smaller of 2.5 pixels and 0.125 em as
+a floor for the parallel gap. Applying 0.125 em at every size detached a rotating
+phosphate in four frames and left too little room to split a short triple
+bond. The pixel allowance leaves full-size frames and document geometry
+unchanged.
+
 Rust reserves the round cap radius when clipping each molecular stroke.
 Qt, exports and reaction frames use the issued cap. Measure clearance from
 the painted end, including both halves of a splitting bond. Filled wedges

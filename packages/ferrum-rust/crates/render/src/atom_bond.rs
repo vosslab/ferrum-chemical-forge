@@ -34,6 +34,7 @@ pub use bond::BondRenderTarget;
 // Native drawings and scaled reaction frames use the same proportions.
 pub(crate) const DEFAULT_ATOM_FONT_SIZE: f64 = 12.0;
 pub(crate) const DEFAULT_BOND_STROKE: f64 = 1.0;
+pub(crate) const DEFAULT_WEDGE_WIDTH: f64 = 5.0;
 // BKChem/OASA uses a 6 px lane separation with a 1.5 px stroke.
 pub(crate) const LANE_SPACING_IN_STROKES: f64 = 4.0;
 

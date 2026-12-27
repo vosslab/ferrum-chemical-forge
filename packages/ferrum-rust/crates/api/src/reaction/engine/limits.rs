@@ -11,7 +11,7 @@ const MAX_DIMENSION: u32 = 4096;
 const MAX_FPS: u32 = 60;
 const MAX_END_HOLD_MS: u32 = 60_000;
 const MAX_STEPS: usize = 512;
-const MAX_FRAMES: u64 = 3600;
+pub(in crate::reaction) const MAX_FRAMES: u64 = 3600;
 const MAX_RENDER_PIXELS: u64 = 512_000_000;
 const MAX_ATOMS: usize = 1024;
 const MAX_BONDS: usize = 3 * MAX_ATOMS;
@@ -111,7 +111,9 @@ fn validate_step_size(step: &ReactionStep, step_number: usize) -> Result<(), Rea
         .iter()
         .map(|motion| match motion {
             Motion::MoveAtom { .. } => 1,
-            Motion::TranslateGroup { atoms, .. } | Motion::RotateGroup { atoms, .. } => atoms.len(),
+            Motion::TranslateGroup { atoms, .. } | Motion::RotateGroup { atoms, .. } => {
+                atoms.explicit().map_or(1, |atoms| atoms.len())
+            }
         })
         .sum();
     if moved_atoms > MAX_ATOMS {
@@ -232,7 +234,7 @@ fn endpoint_size(frame: &ReactionFrame) -> Result<usize, ReactionError> {
         )));
     }
     let marks: usize = frame.atoms.iter().map(|atom| atom.marks.len()).sum();
-    Ok(frame.atoms.len() + frame.bonds.len() + marks)
+    Ok(frame.atoms.len() + frame.bonds.len() + frame.stereo.len() + marks)
 }
 
 pub(in crate::reaction) fn animation_timestamps(prepared: &PreparedReaction) -> Vec<u32> {

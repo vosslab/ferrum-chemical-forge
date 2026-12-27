@@ -62,7 +62,7 @@ pub struct ReactionSceneAtom {
     pub hydrogen_side: Option<ReactionHydrogenSide>,
 }
 
-/// One supported normal bond in a transient scene.
+/// One supported bond in a transient scene.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReactionSceneBond {
     /// First scene atom ID.
@@ -71,12 +71,26 @@ pub struct ReactionSceneBond {
     pub second: String,
     /// Normal bond order, from 1 through 3.
     pub order: u8,
+    /// Optional stereochemical presentation on this stable single-bond carrier.
+    ///
+    /// The first atom is the narrow end at the stereocenter. The reaction
+    /// evaluator supplies this only after it has validated source stereo facts.
+    pub wedge: Option<ReactionWedge>,
     /// Optional animated visual transition for this committed bond.
     ///
     /// The bond remains part of the chemical scene while this transition is
     /// drawn.  A zero order denotes the absent side of a formation or
     /// cleavage, while `progress` runs from zero through one.
     pub transition: Option<ReactionBondTransition>,
+}
+
+/// The two native directed presentations for a tetrahedral single bond.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReactionWedge {
+    /// A filled wedge extending from the first atom to the second atom.
+    Solid,
+    /// A hashed wedge extending from the first atom to the second atom.
+    Hashed,
 }
 
 /// One time-varying normal-bond presentation.
@@ -218,7 +232,19 @@ pub fn render_reaction_scene(
 }
 
 fn scene_scale(scene: &ReactionScene) -> f64 {
-    (f64::from(scene.width) / 1280.0).min(f64::from(scene.height) / 640.0)
+    canvas_scale(scene.width, scene.height)
+}
+
+fn canvas_scale(width: u32, height: u32) -> f64 {
+    (f64::from(width) / 1280.0).min(f64::from(height) / 640.0)
+}
+
+const BASE_LABEL_SIZE: f64 = 40.0;
+
+/// Em size in page pixels used for atom labels on this reaction canvas.
+#[must_use]
+pub fn reaction_label_size(width: u32, height: u32) -> f64 {
+    BASE_LABEL_SIZE * canvas_scale(width, height)
 }
 
 fn object_id(sequence: u128) -> DocumentObjectIdV1 {

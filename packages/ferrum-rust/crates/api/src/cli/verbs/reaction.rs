@@ -131,13 +131,17 @@ fn read_reaction(
             Some(retained_source),
         )
     };
-    let document = serde_json::from_str(&text).map_err(|source| VerbCliError::ReactionJson {
-        input: label,
-        source,
-    })?;
+    let document: ReactionDocument =
+        serde_json::from_str(&text).map_err(|source| VerbCliError::ReactionJson {
+            input: label,
+            source,
+        })?;
     let resolver = match source_root {
         Some(root) => Some(CliReactionResolver::new(root)),
-        None if has_cdml(&document) => {
+        None if document
+            .structures()
+            .any(|s| matches!(s, StructureSource::Cdml { .. })) =>
+        {
             return Err(reaction::ReactionError::Invalid(
                 "--base-dir is required when a standard-input reaction references CDML".to_owned(),
             )
@@ -145,7 +149,9 @@ fn read_reaction(
         }
         None => None,
     };
-    let native_engine = has_smiles(&document)
+    let native_engine = document
+        .structures()
+        .any(|s| matches!(s, StructureSource::Smiles { .. }))
         .then(engine_bundle::active_native_engine)
         .transpose()
         .map_err(|_| VerbCliError::ChemistryUnavailable)?;
@@ -184,14 +190,6 @@ fn canonical_source_root(path: &Path) -> Result<PathBuf, VerbCliError> {
         ))
         .into()
     })
-}
-
-fn has_smiles(document: &ReactionDocument) -> bool {
-    matches!(document.initial, StructureSource::Smiles { .. })
-        || document
-            .steps
-            .iter()
-            .any(|step| matches!(step.to, Some(StructureSource::Smiles { .. })))
 }
 
 struct CliReactionResolver {
@@ -234,14 +232,6 @@ impl ReactionResolver for CliReactionResolver {
         self.guards.borrow_mut().push(guard);
         Ok(source)
     }
-}
-
-fn has_cdml(document: &ReactionDocument) -> bool {
-    matches!(document.initial, StructureSource::Cdml { .. })
-        || document
-            .steps
-            .iter()
-            .any(|step| matches!(step.to, Some(StructureSource::Cdml { .. })))
 }
 
 fn source_path(root: &Path, name: &str) -> Result<PathBuf, VerbCliError> {

@@ -2,17 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::super::types::BondKey;
 use super::super::{AtomId, BondRef, Edit, FrameBond, ReactionError, ReactionFrame};
-
-pub(super) type BondKey<'a> = (&'a AtomId, &'a AtomId);
-
-pub(super) fn bond_key(bond: &BondRef) -> BondKey<'_> {
-    if bond.a <= bond.b {
-        (&bond.a, &bond.b)
-    } else {
-        (&bond.b, &bond.a)
-    }
-}
 
 pub(in crate::reaction) struct Graph<'a> {
     pub(in crate::reaction) frame: &'a ReactionFrame,
@@ -40,7 +31,7 @@ impl<'a> Graph<'a> {
         for (index, bond) in frame.bonds.iter().enumerate() {
             let (a, b) = graph.bond_atom_indices(&bond.bond)?;
             validate_order(&bond.bond, bond.order)?;
-            if graph.bonds.insert(bond_key(&bond.bond), index).is_some() {
+            if graph.bonds.insert(bond.bond.key(), index).is_some() {
                 return Err(ReactionError::Invalid(format!(
                     "duplicate bond {}-{}",
                     bond.bond.a, bond.bond.b
@@ -59,16 +50,16 @@ impl<'a> Graph<'a> {
             .ok_or_else(|| ReactionError::Invalid(format!("unknown atom {atom}")))
     }
 
-    pub(super) fn bond_index(&self, bond: &BondRef) -> Result<usize, ReactionError> {
+    pub(in crate::reaction) fn bond_index(&self, bond: &BondRef) -> Result<usize, ReactionError> {
         self.bonds
-            .get(&bond_key(bond))
+            .get(&bond.key())
             .copied()
             .ok_or_else(|| ReactionError::Invalid(format!("bond {}-{} is absent", bond.a, bond.b)))
     }
 
     pub(in crate::reaction) fn existing_bond_order(&self, bond: &BondRef) -> Option<u8> {
         self.bonds
-            .get(&bond_key(bond))
+            .get(&bond.key())
             .map(|index| self.frame.bonds[*index].order)
     }
 
@@ -109,7 +100,7 @@ impl<'a> Graph<'a> {
                 }
             };
             self.bond_atom_indices(bond)?;
-            let key = bond_key(bond);
+            let key = bond.key();
             if !edited_bonds.insert(key) {
                 return Err(ReactionError::Invalid(format!(
                     "multiple edits for bond {}-{}",

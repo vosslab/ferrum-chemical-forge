@@ -1,0 +1,59 @@
+{
+  "schema": "ferrum-reaction-v2",
+  "initial": {"cdml_file": "structures/fructose_1_6_bisphosphate.cdml"},
+  "canvas": {"width": 1600, "height": 660, "background": "#ffffff"},
+  "timing": {"fps": 25, "end_hold_ms": 1000},
+  "highlights": [
+    {"kind": "atom", "atom": "sugar/c1", "color": "#ffd580"},
+    {"kind": "atom", "atom": "sugar/c2", "color": "#ffd580"},
+    {"kind": "atom", "atom": "sugar/c3", "color": "#ffd580"},
+    {"kind": "atom", "atom": "sugar/c4", "color": "#86e0ca"},
+    {"kind": "atom", "atom": "sugar/c5", "color": "#86e0ca"},
+    {"kind": "atom", "atom": "sugar/c6", "color": "#86e0ca"}
+  ],
+  "steps": [
+    {"duration_ms": 1200},
+    {
+      "duration_ms": 2000,
+      "highlights": [
+        {"kind": "bond", "bond": {"a": "sugar/c3", "b": "sugar/c4"}, "color": "#f08479"}
+      ]
+    },
+    {
+      "duration_ms": 1800,
+      "edits": [
+        {"kind": "break_bond", "bond": {"a": "sugar/c3", "b": "sugar/c4"}},
+        {"kind": "break_bond", "bond": {"a": "sugar/o4", "b": "sugar/h4"}},
+        {"kind": "form_bond", "bond": {"a": "sugar/h4", "b": "sugar/c3"}, "order": 1},
+        {"kind": "set_bond_order", "bond": {"a": "sugar/c4", "b": "sugar/o4"}, "order": 2}
+      ],
+      "motions": [
+        {"kind": "translate_group", "atoms": {"fragment": "sugar/c3"}, "by": {"x": -100, "y": 0}},
+        {"kind": "translate_group", "atoms": {"fragment": "sugar/c4"}, "by": {"x": 100, "y": 0}},
+        {"kind": "move_atom", "atom": "sugar/h4", "to": {"x": 750.04, "y": 348}}
+      ]
+    },
+    {
+      "duration_ms": 3000,
+      "to": {"cdml_file": "structures/two_gap.cdml"},
+      "highlights": [
+        {"kind": "bond", "bond": {"a": "sugar/c2", "b": "sugar/o2"}, "color": "#ffd580"},
+        {"kind": "bond", "bond": {"a": "sugar/c4", "b": "sugar/o4"}, "color": "#86e0ca"}
+      ]
+    },
+    {
+      "duration_ms": 2000,
+      "highlights": [
+        {"kind": "bond", "bond": {"a": "sugar/c3", "b": "sugar/o3"}, "color": "#ffd580"},
+        {"kind": "bond", "bond": {"a": "sugar/c4", "b": "sugar/o4"}, "color": "#86e0ca"}
+      ]
+    },
+    {
+      "duration_ms": 2400,
+      "motions": [
+        {"kind": "rotate_group", "atoms": {"fragment": "sugar/c5"}, "center": {"x": 1211.77, "y": 330}, "degrees": 180}
+      ]
+    },
+    {"duration_ms": 1600}
+  ]
+}

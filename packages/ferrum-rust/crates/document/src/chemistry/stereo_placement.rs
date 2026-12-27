@@ -67,14 +67,44 @@ impl DocumentDirectedBondDepictionV1 {
         ) else {
             return Err(StereoPlacementError::MissingPosition);
         };
-        let positive = orientation(*a, *b, *c).ok_or(StereoPlacementError::DegenerateFace)?;
-        let clockwise = stereo.parity() == DocumentTetrahedralParityV1::Clockwise;
-        let presentation = if positive == (clockwise ^ (slot % 2 != 0)) {
+        let presentation = stereo
+            .parity()
+            .presentation_on_page(slot, [*a, *b, *c])
+            .ok_or(StereoPlacementError::DegenerateFace)?;
+        Ok(Self::new(self.bond_index(), center, tip, presentation))
+    }
+}
+
+impl DocumentTetrahedralParityV1 {
+    /// Project a ligand from its slot and the opposite ligands in source order.
+    /// Positions use a y-down page. A collinear face cannot show the assignment.
+    #[must_use]
+    pub fn presentation_on_page(
+        self,
+        slot: usize,
+        [a, b, c]: [Point2; 3],
+    ) -> Option<DocumentBondPresentationV1> {
+        let positive = orientation(a, b, c)?;
+        let clockwise = self == Self::Clockwise;
+        Some(if positive == (clockwise ^ (slot % 2 != 0)) {
             DocumentBondPresentationV1::SolidWedge
         } else {
             DocumentBondPresentationV1::HashedWedge
-        };
-        Ok(Self::new(self.bond_index(), center, tip, presentation))
+        })
+    }
+}
+
+impl DocumentDoubleBondConfigurationV1 {
+    /// Read the relationship between named ligands. Collinear ligands are ambiguous.
+    #[must_use]
+    pub fn on_page(
+        start: Point2,
+        end: Point2,
+        start_ligand: Point2,
+        end_ligand: Point2,
+    ) -> Option<Self> {
+        let same = orientation(start, end, start_ligand)? == orientation(start, end, end_ligand)?;
+        Some(if same { Self::Z } else { Self::E })
     }
 }
 
@@ -94,12 +124,14 @@ pub(super) fn validate_alkenes(
         let &(start, end) = edges
             .get(stereo.bond_index())
             .ok_or(StereoPlacementError::MissingPosition)?;
-        let (first, second) = (point(start)?, point(end)?);
-        let side = |index| {
-            orientation(first, second, point(index)?).ok_or(StereoPlacementError::DegenerateFace)
-        };
-        let is_z = side(stereo.start_ligand())? == side(stereo.end_ligand())?;
-        if is_z != (stereo.configuration() == DocumentDoubleBondConfigurationV1::Z) {
+        let visible = DocumentDoubleBondConfigurationV1::on_page(
+            point(start)?,
+            point(end)?,
+            point(stereo.start_ligand())?,
+            point(stereo.end_ligand())?,
+        )
+        .ok_or(StereoPlacementError::DegenerateFace)?;
+        if visible != stereo.configuration() {
             return Err(StereoPlacementError::ConflictingDoubleBondGeometry);
         }
     }

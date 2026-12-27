@@ -1,5 +1,7 @@
 //! Deterministic position interpolation for prepared reaction steps.
 
+mod transfer;
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     f64::consts::{PI, TAU},
@@ -8,7 +10,8 @@ use std::{
 use ferrum_geometry::{Point2, Vector2, fit_rigid_transform};
 
 use super::{
-    AtomId, AtomPath, FrameAtom, Point, ReactionError, ReactionFrame, ReactionStep, Waypoint,
+    AtomId, AtomPath, BondRef, FrameAtom, Point, ReactionError, ReactionFrame, ReactionStep,
+    Waypoint, choreography,
 };
 
 /// Prepared geometry for one reaction-step pose.
@@ -27,6 +30,23 @@ struct AtomTrajectory {
     radians: f64,
     residual: Point,
     route: Point,
+    transfer: bool,
+}
+
+impl Trajectory {
+    /// Delay a forming stroke or finish a breaking stroke early while a
+    /// hydrogen travels. This changes the ink only, never the graph commit.
+    pub(super) fn stroke_time(&self, step: &ReactionStep, bond: &BondRef, forming: bool) -> u32 {
+        if [&bond.a, &bond.b]
+            .iter()
+            .any(|id| self.atoms.get(*id).is_some_and(|motion| motion.transfer))
+        {
+            let (release, arrival) = choreography::transfer_window(step);
+            if forming { arrival } else { release }
+        } else {
+            step.commit_ms()
+        }
+    }
 }
 
 /// Prepare the position interpolation from one admitted endpoint to another.
@@ -43,7 +63,14 @@ pub(super) fn prepare(
         ));
     }
 
-    let components = conserved_components(before, after, &before_atoms);
+    let paths = prepare_paths(&step.paths, &before_atoms, &after_atoms, step.duration_ms)?;
+    if step.to.is_none() {
+        return Ok(Trajectory {
+            paths,
+            ..Trajectory::default()
+        });
+    }
+    let components = conserved_components(before, after);
     let mut atoms = BTreeMap::new();
     for component in components {
         let source = component
@@ -82,12 +109,16 @@ pub(super) fn prepare(
                         y: end.y - rigid_end.y,
                     },
                     route,
+                    transfer: false,
                 },
             );
         }
     }
-    let paths = prepare_paths(&step.paths, &before_atoms, &after_atoms, step.duration_ms)?;
-    Ok(Trajectory { atoms, paths })
+    let mut trajectory = Trajectory { atoms, paths };
+    if step.animation.style != super::AnimationStyle::Instant {
+        transfer::route(before, after, step, &mut trajectory)?;
+    }
+    Ok(trajectory)
 }
 
 /// Apply a prepared trajectory at the elapsed step time.
@@ -143,7 +174,14 @@ pub(super) fn apply(
         let motion = trajectory.atoms.get(&atom.id).ok_or_else(|| {
             ReactionError::Invalid(format!("trajectory omitted atom {}", atom.id))
         })?;
-        let generated = interpolated_position(motion, progress, eased)?;
+        let generated = if motion.transfer {
+            let (release, arrival) = choreography::transfer_window(step);
+            let time = f64::from(elapsed_ms.saturating_sub(release))
+                / f64::from((arrival - release).max(1));
+            transfer::position(motion, time.clamp(0.0, 1.0))
+        } else {
+            interpolated_position(motion, progress, eased)?
+        };
         atom.position = trajectory
             .paths
             .get(&atom.id)
@@ -169,93 +207,63 @@ pub(super) fn apply(
     Ok(())
 }
 
-/// Register a generated depiction to the existing drawing without reflection.
-///
-/// SMILES depictions choose their own canonical orientation. Registering their
-/// shared atoms before trajectory creation keeps visual movement compact while
-/// preserving coordinates exactly at the final keyframe after interpolation.
+/// Register generated coordinates before interpolation. Equivalent SMILES can
+/// lay out the same fragment on opposite sides of an axis. Choose the closer
+/// drawing, then project wedges from the unchanged chemical parity.
 pub(super) fn register_smiles(
     before: &ReactionFrame,
     after: &mut ReactionFrame,
 ) -> Result<(), ReactionError> {
     let before_atoms = atom_index(before)?;
-    let shared_ids = registration_atom_ids(before, after);
+    // Anchor the fit on the largest unchanged bonded fragment. With no
+    // retained bonds the complete shared atom set is the best reference.
+    let anchor = shared_components(before, after, |a, b| a == b)
+        .into_iter()
+        .filter(|group| group.len() > 1)
+        .min_by(|a, b| b.len().cmp(&a.len()).then(a.cmp(b)));
     let shared = after
         .atoms
         .iter()
-        .filter(|atom| shared_ids.contains(&atom.id))
+        .filter(|atom| before_atoms.contains_key(&atom.id))
+        .filter(|atom| {
+            anchor
+                .as_ref()
+                .is_none_or(|ids| ids.binary_search(&atom.id).is_ok())
+        })
         .collect::<Vec<_>>();
     if shared.is_empty() {
         return Ok(());
     }
-    let source = shared
-        .iter()
-        .map(|atom| point2(atom.position))
-        .collect::<Result<Vec<_>, _>>()?;
     let target = shared
         .iter()
         .map(|atom| point2(before_atoms[&atom.id].position))
         .collect::<Result<Vec<_>, _>>()?;
-    let fit = fit_rigid_transform(&source, &target).map_err(geometry_error)?;
+    let register = |sign: f64| {
+        let source = shared
+            .iter()
+            .map(|atom| Point2::new(sign * atom.position.x, atom.position.y))
+            .collect::<Result<Vec<_>, _>>()?;
+        let fit = fit_rigid_transform(&source, &target)?;
+        let mut error = 0.0;
+        for (from, &to) in source.into_iter().zip(&target) {
+            error += fit.apply(from)?.distance_to(to).powi(2);
+        }
+        Ok::<_, ferrum_geometry::GeometryError>((fit, error))
+    };
+    let (mut fit, error) = register(1.0).map_err(geometry_error)?;
+    let mut sign = 1.0;
+    if shared.len() >= 3 {
+        let (reflected, residual) = register(-1.0).map_err(geometry_error)?;
+        if residual < error {
+            fit = reflected;
+            sign = -1.0;
+        }
+    }
     for atom in &mut after.atoms {
+        atom.position.x *= sign;
         atom.position = point(fit.apply(point2(atom.position)?).map_err(geometry_error)?);
     }
     Ok(())
-}
-
-/// Select the largest unchanged bonded fragment as the depiction-registration
-/// reference. A newly formed atom must not rotate or translate the molecular
-/// skeleton it is joining. Bondless structures have no retained fragment, so
-/// their complete shared atom set remains the best available reference.
-fn registration_atom_ids(before: &ReactionFrame, after: &ReactionFrame) -> BTreeSet<AtomId> {
-    let after_orders = after
-        .bonds
-        .iter()
-        .map(|bond| (ordered_pair(&bond.bond.a, &bond.bond.b), bond.order))
-        .collect::<BTreeMap<_, _>>();
-    let mut neighbours = BTreeMap::<AtomId, Vec<AtomId>>::new();
-    for bond in &before.bonds {
-        let pair = ordered_pair(&bond.bond.a, &bond.bond.b);
-        if after_orders.get(&pair) != Some(&bond.order) {
-            continue;
-        }
-        neighbours
-            .entry(bond.bond.a.clone())
-            .or_default()
-            .push(bond.bond.b.clone());
-        neighbours
-            .entry(bond.bond.b.clone())
-            .or_default()
-            .push(bond.bond.a.clone());
-    }
-    let mut unvisited = neighbours.keys().cloned().collect::<BTreeSet<_>>();
-    let mut largest = BTreeSet::new();
-    while let Some(first) = unvisited.first().cloned() {
-        let mut stack = vec![first];
-        let mut component = BTreeSet::new();
-        while let Some(atom) = stack.pop() {
-            if !unvisited.remove(&atom) {
-                continue;
-            }
-            stack.extend(neighbours[&atom].iter().cloned());
-            component.insert(atom);
-        }
-        if component.len() > largest.len()
-            || (component.len() == largest.len() && component < largest)
-        {
-            largest = component;
-        }
-    }
-    if largest.is_empty() {
-        before
-            .atoms
-            .iter()
-            .filter(|atom| after.atoms.iter().any(|candidate| candidate.id == atom.id))
-            .map(|atom| atom.id.clone())
-            .collect()
-    } else {
-        largest
-    }
 }
 
 fn atom_index(frame: &ReactionFrame) -> Result<BTreeMap<AtomId, &FrameAtom>, ReactionError> {
@@ -271,24 +279,43 @@ fn atom_index(frame: &ReactionFrame) -> Result<BTreeMap<AtomId, &FrameAtom>, Rea
     Ok(index)
 }
 
-fn conserved_components(
+/// Fragments that stay connected during the change, including order changes.
+pub(super) fn conserved_components(
     before: &ReactionFrame,
     after: &ReactionFrame,
-    atoms: &BTreeMap<AtomId, &FrameAtom>,
+) -> Vec<Vec<AtomId>> {
+    shared_components(before, after, |_, _| true)
+}
+
+fn shared_components(
+    before: &ReactionFrame,
+    after: &ReactionFrame,
+    keep: impl Fn(u8, u8) -> bool,
 ) -> Vec<Vec<AtomId>> {
     let after_bonds = after
         .bonds
         .iter()
-        .map(|bond| ordered_pair(&bond.bond.a, &bond.bond.b))
-        .collect::<BTreeSet<_>>();
-    let mut neighbours = atoms
-        .keys()
-        .cloned()
-        .map(|id| (id, Vec::new()))
+        .map(|bond| (bond.bond.key(), bond.order))
         .collect::<BTreeMap<_, _>>();
-    for bond in &before.bonds {
-        let pair = ordered_pair(&bond.bond.a, &bond.bond.b);
-        if after_bonds.contains(&pair) {
+    components(before, |bond| {
+        after_bonds
+            .get(&bond.bond.key())
+            .is_some_and(|&order| keep(bond.order, order))
+    })
+}
+
+/// Connected groups of admitted atoms, retaining only the selected bonds.
+pub(super) fn components(
+    frame: &ReactionFrame,
+    keep: impl Fn(&super::FrameBond) -> bool,
+) -> Vec<Vec<AtomId>> {
+    let mut neighbours = frame
+        .atoms
+        .iter()
+        .map(|atom| (atom.id.clone(), Vec::new()))
+        .collect::<BTreeMap<_, _>>();
+    for bond in &frame.bonds {
+        if keep(bond) {
             neighbours
                 .get_mut(&bond.bond.a)
                 .expect("all bond atoms admitted")
@@ -507,6 +534,9 @@ fn waypoint_position(
     elapsed_ms: u32,
     duration_ms: u32,
 ) -> Result<Point, ReactionError> {
+    if elapsed_ms == duration_ms {
+        return Ok(end);
+    }
     let mut points = Vec::with_capacity(waypoints.len() + 2);
     points.push((0, start));
     points.extend(waypoints.iter().map(|waypoint| {
@@ -620,14 +650,6 @@ fn point(point: Point2) -> Point {
     }
 }
 
-fn ordered_pair(first: &AtomId, second: &AtomId) -> (AtomId, AtomId) {
-    if first <= second {
-        (first.clone(), second.clone())
-    } else {
-        (second.clone(), first.clone())
-    }
-}
-
 fn distance_to_segment(point: Point2, start: Point2, end: Point2) -> f64 {
     let segment = end - start;
     let squared_length = segment.dot(segment);
@@ -680,6 +702,7 @@ mod tests {
             canvas: ReactionCanvas::default(),
             atoms,
             bonds: Vec::new(),
+            stereo: Vec::new(),
             transitions: Vec::<BondTransition>::new(),
             highlights: Vec::new(),
             arrows: Vec::new(),

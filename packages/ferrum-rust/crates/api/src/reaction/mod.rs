@@ -11,6 +11,7 @@ mod input;
 mod inspect;
 mod mapping;
 mod sources;
+mod stereo;
 mod trajectory;
 mod types;
 
@@ -25,9 +26,10 @@ pub use inspect::{
     inspect_reaction, reaction_schema,
 };
 pub use sources::{ReactionResolver, ReactionSources};
+pub use stereo::{AlkeneConfiguration, FrameLigand, FrameStereo, TetrahedralParity};
 pub use types::{
     Animation, AnimationStyle, ArrowSource, ArrowTarget, AtomId, AtomPath, BondRef, BondTransition,
     Edit, ElectronArrow, FrameAtom, FrameBond, FrameBounds, FrameMark, Highlight, HydrogenSide,
-    Motion, Point, PreparedReaction, REACTION_SCHEMA_V2, ReactionCanvas, ReactionDocument,
-    ReactionFrame, ReactionStep, ReactionTiming, StructureSource, Waypoint,
+    Motion, MotionAtoms, Point, PreparedReaction, REACTION_SCHEMA_V2, ReactionCanvas,
+    ReactionDocument, ReactionFrame, ReactionStep, ReactionTiming, StructureSource, Waypoint,
 };

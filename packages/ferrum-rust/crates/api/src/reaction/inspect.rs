@@ -6,9 +6,8 @@ use schemars::{JsonSchema, schema_for};
 use serde::Serialize;
 
 use super::{
-    AnimationStyle, AtomId, BondRef, ElectronArrow, FrameBond, FrameBounds, Highlight,
-    PreparedReaction, REACTION_SCHEMA_V2, ReactionCanvas, ReactionDocument, ReactionFrame,
-    ReactionTiming,
+    AnimationStyle, AtomId, BondRef, ElectronArrow, FrameBounds, Highlight, PreparedReaction,
+    REACTION_SCHEMA_V2, ReactionCanvas, ReactionDocument, ReactionFrame, ReactionTiming,
 };
 
 /// The authored reaction's admitted states, step changes, and playback settings.
@@ -138,21 +137,16 @@ pub fn inspect_reaction(prepared: &PreparedReaction) -> ReactionInspection {
     }
 }
 
-fn bond_key(bond: &FrameBond) -> (&AtomId, &AtomId) {
-    let BondRef { a, b } = &bond.bond;
-    (a.min(b), a.max(b))
-}
-
 pub(super) fn bond_changes(
     previous: &ReactionFrame,
     state: &ReactionFrame,
 ) -> Vec<ReactionBondChange> {
     let mut orders = BTreeMap::<_, (Option<u8>, Option<u8>)>::new();
     for bond in &previous.bonds {
-        orders.entry(bond_key(bond)).or_default().0 = Some(bond.order);
+        orders.entry(bond.bond.key()).or_default().0 = Some(bond.order);
     }
     for bond in &state.bonds {
-        orders.entry(bond_key(bond)).or_default().1 = Some(bond.order);
+        orders.entry(bond.bond.key()).or_default().1 = Some(bond.order);
     }
     orders
         .into_iter()

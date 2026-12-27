@@ -142,15 +142,16 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
         .map(scene_atom)
         .collect::<Result<_, _>>()?;
     let transitions = transition_map(&frame.transitions)?;
-    let bonds = frame
+    let mut bonds = frame
         .bonds
         .iter()
         .map(|bond| {
-            let key = bond_key(&bond.bond);
+            let key = bond.bond.key();
             Ok(ReactionSceneBond {
                 first: bond.bond.a.0.clone(),
                 second: bond.bond.b.0.clone(),
                 order: bond.order,
+                wedge: None,
                 transition: transitions
                     .get(&key)
                     .copied()
@@ -169,6 +170,7 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
             "a transient bond must be present in its sampled chemical frame",
         ));
     }
+    super::stereo::project(frame, &mut bonds)?;
     let highlights = frame
         .highlights
         .iter()
@@ -209,23 +211,15 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
 
 fn transition_map(
     transitions: &[BondTransition],
-) -> Result<BTreeMap<(String, String), &BondTransition>, ReactionError> {
+) -> Result<BTreeMap<super::types::BondKey<'_>, &BondTransition>, ReactionError> {
     let mut result = BTreeMap::new();
     for transition in transitions {
-        let key = bond_key(&transition.bond);
+        let key = transition.bond.key();
         if result.insert(key, transition).is_some() {
             return Err(render_error("frame repeats a transient bond"));
         }
     }
     Ok(result)
-}
-
-fn bond_key(bond: &super::BondRef) -> (String, String) {
-    if bond.a <= bond.b {
-        (bond.a.0.clone(), bond.b.0.clone())
-    } else {
-        (bond.b.0.clone(), bond.a.0.clone())
-    }
 }
 
 fn reaction_transition(

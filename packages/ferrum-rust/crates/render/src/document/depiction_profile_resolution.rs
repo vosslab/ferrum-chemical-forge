@@ -4,7 +4,9 @@ use super::depiction_profile::{
     AtomLabelModeV1, DepictionIssueCodeV1, DepictionIssueV1, DepictionProfileV1,
 };
 use crate::atom_bond::bond::NormalBondEndpointClipPolicy;
-use crate::atom_bond::{DEFAULT_ATOM_FONT_SIZE, DEFAULT_BOND_STROKE, LANE_SPACING_IN_STROKES};
+use crate::atom_bond::{
+    DEFAULT_ATOM_FONT_SIZE, DEFAULT_BOND_STROKE, DEFAULT_WEDGE_WIDTH, LANE_SPACING_IN_STROKES,
+};
 use crate::render_target::RenderPlanEntryContextV1;
 use crate::{
     AtomLabelFacts, AtomLabelFontProfile, AtomMarkRenderFacts, AtomMarkRenderKind,
@@ -23,7 +25,6 @@ use ferrum_render_contract::MOLECULE_LABEL_RESOURCE_ID;
 const BUILTIN_ATOM_NUMBER_FONT_SIZE: f64 = 9.0;
 const BUILTIN_ATOM_NUMBER_OFFSET_X: f64 = 8.0;
 const BUILTIN_ATOM_NUMBER_OFFSET_Y: f64 = -12.0;
-const BUILTIN_BOND_WEDGE_WIDTH: f64 = 5.0;
 
 pub(super) fn apply_double_bond_carrier_marks(
     bonds: &mut [(&BondProjectionV1, BondRenderTarget)],
@@ -736,7 +737,7 @@ fn resolved_bond_wedge_width(
                     .and_then(|standard| standard.wedge_width())
                     .map(|value| value.value())
             })
-            .unwrap_or(BUILTIN_BOND_WEDGE_WIDTH),
+            .unwrap_or(DEFAULT_WEDGE_WIDTH),
     )
 }
 fn resolved_bond_paint(

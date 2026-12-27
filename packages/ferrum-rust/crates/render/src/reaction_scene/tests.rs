@@ -62,6 +62,7 @@ fn scene() -> ReactionScene {
             first: "one/oxygen".to_owned(),
             second: "one/carbon".to_owned(),
             order: 2,
+            wedge: None,
             transition: None,
         }],
         highlights: vec![
@@ -166,6 +167,115 @@ fn native_plan_uses_clipped_bonds_outlined_labels_and_ordered_accents() {
     );
 }
 
+#[test]
+fn stable_tetrahedral_wedges_use_native_directed_ink() {
+    let mut scene = scene();
+    scene.highlights.clear();
+    scene.arrows.clear();
+    scene.bonds[0].order = 1;
+
+    scene.bonds[0].wedge = Some(ReactionWedge::Solid);
+    let solid = reaction_bond_operations(&scene);
+    assert!(matches!(solid.as_slice(), [BondRenderOpV1::Path(_)]));
+
+    scene.bonds[0].wedge = Some(ReactionWedge::Hashed);
+    let hashed = reaction_bond_operations(&scene);
+    assert!(hashed.len() > 1);
+    assert!(
+        hashed
+            .iter()
+            .all(|operation| matches!(operation, BondRenderOpV1::Line(_)))
+    );
+}
+
+#[test]
+fn bond_highlights_follow_solid_and_hashed_wedge_ink() {
+    let mut scene = scene();
+    scene.arrows.clear();
+    scene
+        .highlights
+        .retain(|highlight| matches!(highlight, ReactionSceneHighlight::Bond { .. }));
+    scene.bonds[0].order = 1;
+
+    scene.bonds[0].wedge = Some(ReactionWedge::Solid);
+    let solid = reaction_highlight_operations(&scene);
+    assert!(matches!(
+        solid.as_slice(),
+        [DocumentVectorOpV1::Path { fill: Some(_), .. }]
+    ));
+
+    scene.bonds[0].wedge = Some(ReactionWedge::Hashed);
+    let hashed = reaction_highlight_operations(&scene);
+    assert!(hashed.len() > 1);
+    assert!(
+        hashed
+            .iter()
+            .all(|operation| matches!(operation, DocumentVectorOpV1::Path { fill: None, .. }))
+    );
+}
+
+#[test]
+fn tetrahedral_wedge_requires_a_stable_single_bond() {
+    let mut scene = scene();
+    scene.bonds[0].wedge = Some(ReactionWedge::Solid);
+    let error = render_reaction_scene(&scene).expect_err("double bond cannot carry a wedge");
+    assert!(matches!(
+        error,
+        ReactionSceneError::InvalidScene(detail)
+            if detail.contains("requires a stable single bond")
+    ));
+
+    scene.bonds[0].order = 1;
+    scene.bonds[0].transition = Some(ReactionBondTransition {
+        from_order: 1,
+        to_order: 2,
+        progress: 0.5,
+    });
+    let error = render_reaction_scene(&scene).expect_err("transition cannot carry a wedge");
+    assert!(matches!(
+        error,
+        ReactionSceneError::InvalidScene(detail)
+            if detail.contains("requires a stable single bond")
+    ));
+}
+
+fn reaction_bond_operations(scene: &ReactionScene) -> Vec<BondRenderOpV1> {
+    let plan = render_reaction_scene(scene).expect("renderable wedge scene");
+    let molecule = plan
+        .outcomes()
+        .iter()
+        .find_map(|outcome| {
+            let DocumentRenderOutcomeV1::Root(root) = outcome else {
+                return None;
+            };
+            let DocumentRenderContentV1::Molecule(molecule) = root.content() else {
+                return None;
+            };
+            Some(molecule)
+        })
+        .expect("expected molecule content");
+    let Some(bond) = molecule.batches().iter().find_map(|batch| {
+        let RenderBatchContentV4::Bond(bond) = batch.content() else {
+            return None;
+        };
+        Some(bond)
+    }) else {
+        return Vec::new();
+    };
+    bond.operations().to_vec()
+}
+
+fn reaction_highlight_operations(scene: &ReactionScene) -> Vec<DocumentVectorOpV1> {
+    let plan = render_reaction_scene(scene).expect("renderable highlighted wedge scene");
+    let Some(DocumentRenderOutcomeV1::Root(root)) = plan.outcomes().get(1) else {
+        panic!("expected a highlight root");
+    };
+    let DocumentRenderContentV1::Vector(vector) = root.content() else {
+        panic!("expected vector highlights");
+    };
+    vector.operations().to_vec()
+}
+
 fn scene_pixels(scene: &ReactionScene, plan: &DocumentRenderPlanV1) -> Vec<u8> {
     let dimensions = PngPixelSizeV1::new(
         NonZeroU32::new(scene.width).expect("positive pixel width"),
@@ -205,6 +315,7 @@ fn a_bridge_stays_open_when_the_crossing_bond_breaks() {
         first: a.to_owned(),
         second: b.to_owned(),
         order: 1,
+        wedge: None,
         transition: None,
     };
     scene.bonds = vec![bond("left", "right"), bond("top", "bottom")];
@@ -312,32 +423,10 @@ fn infeasible_arrows_and_canvas_extents_return_typed_diagnostics() {
 }
 
 fn scene_bond_lines(scene: &ReactionScene) -> Vec<LineOp> {
-    let plan = render_reaction_scene(scene).expect("renderable transition scene");
-    let molecule = plan
-        .outcomes()
-        .iter()
-        .find_map(|outcome| {
-            let DocumentRenderOutcomeV1::Root(root) = outcome else {
-                return None;
-            };
-            let DocumentRenderContentV1::Molecule(molecule) = root.content() else {
-                return None;
-            };
-            Some(molecule)
-        })
-        .expect("expected molecule content");
-    let Some(bond) = molecule.batches().iter().find_map(|batch| {
-        let RenderBatchContentV4::Bond(bond) = batch.content() else {
-            return None;
-        };
-        Some(bond)
-    }) else {
-        return Vec::new();
-    };
-    bond.operations()
-        .iter()
+    reaction_bond_operations(scene)
+        .into_iter()
         .map(|operation| match operation {
-            BondRenderOpV1::Line(line) => line.clone(),
+            BondRenderOpV1::Line(line) => line,
             _ => panic!("animated normal bond must issue only lines"),
         })
         .collect()

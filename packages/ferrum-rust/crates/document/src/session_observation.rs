@@ -2,7 +2,7 @@
 
 use super::{
     DocumentObjectIdV1, DocumentProjectionV1, DocumentSnapshot, DocumentStereoDepictionReportV1,
-    ProjectionError, TypedDocument, TypedDocumentError,
+    DocumentStereoSemanticReportV1, ProjectionError, TypedDocument, TypedDocumentError,
 };
 
 /// The complete Rust-owned document observation available before render-plan
@@ -59,5 +59,16 @@ impl SessionDocumentObservationV1 {
         molecule_id: &DocumentObjectIdV1,
     ) -> Result<Option<DocumentStereoDepictionReportV1>, TypedDocumentError> {
         TypedDocument::parse(self.snapshot.cdml())?.molecule_stereo_depictions_v1(molecule_id)
+    }
+
+    /// Return durable chemical stereo facts through the typed document boundary.
+    ///
+    /// The report belongs to this exact immutable snapshot and never derives
+    /// chemical configuration from a projected drawing.
+    pub fn molecule_stereo_semantics_v1(
+        &self,
+        molecule_id: &DocumentObjectIdV1,
+    ) -> Result<Option<DocumentStereoSemanticReportV1>, TypedDocumentError> {
+        TypedDocument::parse(self.snapshot.cdml())?.molecule_stereo_semantics_v1(molecule_id)
     }
 }

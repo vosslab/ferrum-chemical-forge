@@ -1,5 +1,20 @@
 {
   "$defs": {
+    "AlkeneConfiguration": {
+      "description": "Orientation of the two named ligands across a double bond.",
+      "oneOf": [
+        {
+          "const": "e",
+          "description": "Ligands on opposite sides.",
+          "type": "string"
+        },
+        {
+          "const": "z",
+          "description": "Ligands on the same side.",
+          "type": "string"
+        }
+      ]
+    },
     "Animation": {
       "additionalProperties": false,
       "description": "Per-step controls for automatically generated choreography.",
@@ -2914,6 +2929,34 @@
       ],
       "type": "object"
     },
+    "FrameLigand": {
+      "description": "One ligand, including sites that have no independently movable atom.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "An atom with its own persistent identity, including a tracked hydrogen.",
+          "properties": {
+            "atom": {
+              "$ref": "#/$defs/AtomId"
+            }
+          },
+          "required": [
+            "atom"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "explicit_hydrogen",
+          "description": "A hydrogen written on the center's label.",
+          "type": "string"
+        },
+        {
+          "const": "lone_pair",
+          "description": "The stereochemically active lone pair of a sulfoxide.",
+          "type": "string"
+        }
+      ]
+    },
     "FrameMark": {
       "additionalProperties": false,
       "description": "An electron-pair mark attached to an atom.",
@@ -2949,6 +2992,79 @@
         "dotted"
       ],
       "type": "object"
+    },
+    "FrameStereo": {
+      "description": "Configured chemistry of the active endpoint.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A center drawn with a wedge or hash toward an available ligand.",
+          "properties": {
+            "center": {
+              "$ref": "#/$defs/AtomId",
+              "description": "Persistent identity of the stereocenter."
+            },
+            "kind": {
+              "const": "tetrahedral",
+              "type": "string"
+            },
+            "ligands": {
+              "description": "Ordered ligands. The first is the preferred wedge or hash carrier.",
+              "items": {
+                "$ref": "#/$defs/FrameLigand"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            },
+            "parity": {
+              "$ref": "#/$defs/TetrahedralParity",
+              "description": "Configuration relative to that order."
+            }
+          },
+          "required": [
+            "kind",
+            "center",
+            "ligands",
+            "parity"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One configured double bond with a reference ligand on each end.",
+          "properties": {
+            "bond": {
+              "$ref": "#/$defs/BondRef",
+              "description": "The directed axis from a to b."
+            },
+            "configuration": {
+              "$ref": "#/$defs/AlkeneConfiguration",
+              "description": "Relationship of the two reference ligands."
+            },
+            "end_ligand": {
+              "$ref": "#/$defs/AtomId",
+              "description": "Ligand attached to b."
+            },
+            "kind": {
+              "const": "double_bond",
+              "type": "string"
+            },
+            "start_ligand": {
+              "$ref": "#/$defs/AtomId",
+              "description": "Ligand attached to a."
+            }
+          },
+          "required": [
+            "kind",
+            "bond",
+            "start_ligand",
+            "end_ligand",
+            "configuration"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Highlight": {
       "description": "A colored halo on an atom or bond.",
@@ -3483,11 +3599,8 @@
           "description": "Translate a group by the same displacement.",
           "properties": {
             "atoms": {
-              "description": "Atoms to move together.",
-              "items": {
-                "$ref": "#/$defs/AtomId"
-              },
-              "type": "array"
+              "$ref": "#/$defs/MotionAtoms",
+              "description": "Explicit atoms, or one anchor selecting its conserved fragment."
             },
             "by": {
               "$ref": "#/$defs/Point",
@@ -3521,11 +3634,8 @@
           "description": "Rotate a group about a fixed point.",
           "properties": {
             "atoms": {
-              "description": "Atoms to rotate together.",
-              "items": {
-                "$ref": "#/$defs/AtomId"
-              },
-              "type": "array"
+              "$ref": "#/$defs/MotionAtoms",
+              "description": "Explicit atoms, or one anchor selecting its conserved fragment."
             },
             "center": {
               "$ref": "#/$defs/Point",
@@ -3550,6 +3660,32 @@
           "type": "object"
         }
       ]
+    },
+    "MotionAtoms": {
+      "anyOf": [
+        {
+          "description": "Atoms selected directly by their persistent identifiers.",
+          "items": {
+            "$ref": "#/$defs/AtomId"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The conserved bonded fragment containing this persistent atom.",
+          "properties": {
+            "fragment": {
+              "$ref": "#/$defs/AtomId",
+              "description": "An atom in the fragment to move."
+            }
+          },
+          "required": [
+            "fragment"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "An explicit motion group or the retained fragment containing one atom.\n\nA fragment is expanded during reaction preparation using bonds that exist at\nboth ends of the step. The stored prepared step therefore retains only\nexplicit atom identities for sampling and validation."
     },
     "OperationProtocolErrorCategoryV1": {
       "description": "Stable V1 error categories.",
@@ -6997,6 +7133,13 @@
           },
           "type": "array"
         },
+        "stereo": {
+          "description": "Configured centers and alkenes, relative to persistent atom IDs.",
+          "items": {
+            "$ref": "#/$defs/FrameStereo"
+          },
+          "type": "array"
+        },
         "transitions": {
           "description": "Temporary visual geometry for changing bonds.",
           "items": {
@@ -7524,6 +7667,21 @@
         }
       ],
       "description": "One complete chemical drawing used by an animation endpoint."
+    },
+    "TetrahedralParity": {
+      "description": "Configuration relative to the four listed ligands.",
+      "oneOf": [
+        {
+          "const": "clockwise",
+          "description": "Clockwise for the supplied ligand order.",
+          "type": "string"
+        },
+        {
+          "const": "counter_clockwise",
+          "description": "Counterclockwise for the supplied ligand order.",
+          "type": "string"
+        }
+      ]
     },
     "Waypoint": {
       "additionalProperties": false,

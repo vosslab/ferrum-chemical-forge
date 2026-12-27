@@ -411,8 +411,10 @@ build/bin/ferrum reaction animate examples/reactions/highlight_oxygen.json -o et
   for position-only steps. `instant` is a deliberate end-of-step cut and rejects paths, motions,
   and an earlier commit time.
 
-See [REACTION_COOKBOOK.md](REACTION_COOKBOOK.md) for progressive examples and
-[REACTION_API.md](REACTION_API.md) for authoring, limits, and the Rust API.
+Try [glycolysis](REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5) for a
+mapped transfer and [estradiol](REACTION_COOKBOOK.md#rotate-a-steroid) for
+a configured SMILES pose. See [REACTION_API.md](REACTION_API.md) for
+authoring, limits, and the Rust API.
 
 ## Molecular interchange
 

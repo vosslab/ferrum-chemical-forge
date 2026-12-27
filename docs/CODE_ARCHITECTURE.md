@@ -82,15 +82,17 @@ refuses an artifact that would omit a root or molecule member.
 ## Reaction flow
 
 [../packages/ferrum-rust/crates/api/src/reaction/](../packages/ferrum-rust/crates/api/src/reaction/)
-owns reaction input, source resolution, validation, choreography, frame
-sampling, inspection, and SVG, PNG, or WebP export. It prepares a reaction scene for
-the renderer. [../packages/ferrum-rust/crates/render/src/reaction_scene.rs](../packages/ferrum-rust/crates/render/src/reaction_scene.rs)
-owns the renderer-side scene types and lowers atoms, bonds, highlights, and
-arrows into a document render plan.
+resolves CDML and SMILES, maps persistent atom IDs, validates chemical
+changes and prepares motion. Each [sampled frame](REACTION_API.md#stereochemistry)
+carries the configured centers and double bonds. The API uses the same
+[stereo geometry](../packages/ferrum-rust/crates/document/src/chemistry/stereo_placement.rs)
+as static drawings to choose wedges and check alkene configurations.
 
-The public API exposes reaction protocol operations through `ferrum_api`.
-CLI commands use that facade rather than a separate reaction implementation.
-Reaction stills are available as SVG or PNG and animations are encoded as WebP.
+[The reaction renderer](../packages/ferrum-rust/crates/render/src/reaction_scene.rs)
+keeps one attached H position per atom across playback. It clips complete
+bonds to the glyphs before splitting or growing their strokes at the center.
+The CLI and Rust callers use the same API to produce SVG or PNG stills and
+looping WebP animations.
 
 ## Testing and verification
 

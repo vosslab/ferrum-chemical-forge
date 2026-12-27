@@ -3,13 +3,7 @@
 //! From the Rust workspace, run `cargo run --release --locked -p ferrum-api
 //! --example reaction_gallery -- ../../examples/reactions ../../output_reactions`.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    error::Error,
-    fs, io,
-    path::Path,
-    time::Instant,
-};
+use std::{collections::BTreeSet, error::Error, fs, io, path::Path, time::Instant};
 
 use ferrum_api::reaction::{
     self, ArrowSource, ArrowTarget, BondRef, FrameAtom, Highlight, PreparedReaction,
@@ -22,7 +16,6 @@ use webp_animation::Decoder;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
-const DIMENSIONS: (u32, u32) = (1280, 640);
 const CARBONYL_C: &str = "acetaldehyde/carbonyl_carbon";
 const CARBONYL_O: &str = "acetaldehyde/carbonyl_oxygen";
 
@@ -110,6 +103,13 @@ const EXAMPLES: &[Example] = &[
         verify: check_enolase,
     },
     Example {
+        name: "glycolysis",
+        svg_ms: 6500,
+        duration_ms: 15000,
+        proof_ms: &[0, 2000, 4100, 5000, 6040, 6500, 8000, 11200, 14000],
+        verify: check_glycolysis,
+    },
+    Example {
         name: "hcl_cleavage",
         svg_ms: 360,
         duration_ms: 2400,
@@ -169,16 +169,15 @@ fn write_example(example: &Example, input: &Path, output: &Path) -> Result<Examp
     let start = Instant::now();
     let json = fs::read(input.join(format!("{}.json", example.name)))?;
     let document: ReactionDocument = serde_json::from_slice(&json)?;
-    let source_text = read_sources(input)?;
-    let sources = ReactionSources::new(&source_text);
+    let read = |name: &str| {
+        fs::read_to_string(input.join(name))
+            .map_err(|error| reaction::ReactionError::Invalid(format!("{name}: {error}")))
+    };
+    let sources = ReactionSources::new(&read);
     let reaction = reaction::prepare_reaction(document, &sources)?;
     reaction::validate_reaction(&reaction)?;
     let inspection = reaction::inspect_reaction(&reaction);
     assert_eq!(inspection.duration_ms, example.duration_ms);
-    assert_eq!(
-        (inspection.canvas.width, inspection.canvas.height),
-        DIMENSIONS
-    );
     assert_eq!(inspection.canvas.background, "#ffffff");
     assert_eq!(inspection.timing.fps, 25);
     check_atom_conservation(&reaction);
@@ -210,24 +209,6 @@ fn write_example(example: &Example, input: &Path, output: &Path) -> Result<Examp
     })
 }
 
-fn read_sources(input: &Path) -> Result<BTreeMap<String, String>> {
-    let directory = input.join("structures");
-    let mut sources = BTreeMap::new();
-    for entry in fs::read_dir(&directory)? {
-        let entry = entry?;
-        let path = entry.path();
-        if path.extension().is_none_or(|extension| extension != "cdml") {
-            continue;
-        }
-        let filename = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .ok_or_else(|| io::Error::other("reaction source filename is not UTF-8"))?;
-        sources.insert(format!("structures/{filename}"), fs::read_to_string(path)?);
-    }
-    Ok(sources)
-}
-
 fn rasterize_svg(svg: &[u8]) -> Result<Pixmap> {
     let text = std::str::from_utf8(svg)?;
     assert!(text.contains("<path"), "missing vector chemistry");
@@ -236,9 +217,9 @@ fn rasterize_svg(svg: &[u8]) -> Result<Pixmap> {
         "expected outlines"
     );
     let tree = Tree::from_data(svg, &Options::default(), &Resolvers::default())?;
-    assert_eq!(tree.size().to_int_size().dimensions(), DIMENSIONS);
-    let mut pixmap = Pixmap::new(DIMENSIONS.0, DIMENSIONS.1)
-        .ok_or_else(|| io::Error::other("allocate SVG raster"))?;
+    let (width, height) = tree.size().to_int_size().dimensions();
+    let mut pixmap =
+        Pixmap::new(width, height).ok_or_else(|| io::Error::other("allocate SVG raster"))?;
     resvg::render(&tree, Transform::identity(), &mut pixmap.as_mut());
     Ok(pixmap)
 }
@@ -252,8 +233,11 @@ fn decode_proof_frames(
 ) -> Result<usize> {
     assert_eq!(loop_count(webp), Some(0), "indefinite WebP loop");
     let decoder = Decoder::new(webp)?;
-    assert_eq!(decoder.dimensions(), DIMENSIONS);
-    let size = IntSize::from_wh(DIMENSIONS.0, DIMENSIONS.1)
+    let canvas = &reaction.input().canvas;
+    let dimensions = (canvas.width, canvas.height);
+    assert_eq!(decoder.dimensions(), dimensions);
+    assert_eq!((svg.width(), svg.height()), dimensions);
+    let size = IntSize::from_wh(canvas.width, canvas.height)
         .ok_or_else(|| io::Error::other("proof canvas dimensions"))?;
     let proof_dir = output.join("proof").join(example.name);
     fs::create_dir_all(&proof_dir)?;
@@ -273,7 +257,7 @@ fn decode_proof_frames(
             end_ms <= reaction.duration_ms(),
             "WebP frame end must not exceed the reaction duration"
         );
-        assert_eq!(decoded.dimensions(), DIMENSIONS);
+        assert_eq!(decoded.dimensions(), dimensions);
         while let Some(at_ms) = landmarks.next_if(|at_ms| *at_ms < end_ms) {
             assert!(at_ms >= previous_end_ms);
             let expected_frame = reaction::sample_reaction(reaction, at_ms)?;
@@ -624,6 +608,31 @@ fn check_enolase(reaction: &PreparedReaction) -> Result<()> {
     assert_eq!(atom(after, WATER_O).explicit_hydrogens, Some(1));
     assert_eq!(atom(after, WATER_O).charge, 0);
     assert_eq!(net_charge(after), -3);
+    Ok(())
+}
+
+fn check_glycolysis(reaction: &PreparedReaction) -> Result<()> {
+    let initial = &reaction.endpoints()[0];
+    let split = reaction::sample_reaction(reaction, 5000)?;
+    let transfer = reaction::sample_reaction(reaction, 6500)?;
+    let products = reaction::sample_reaction(reaction, reaction.duration_ms())?;
+    assert_eq!(initial.atoms.len(), 30);
+    assert_eq!(net_charge(initial), -4);
+    assert_eq!(initial.stereo.len(), 3);
+    assert_eq!(split.stereo.len(), 1);
+    assert_eq!(products.stereo.len(), 2);
+    for id in ["sugar/h3", "sugar/h4"] {
+        let moving = atom(&transfer, id).position;
+        assert_ne!(moving, atom(&split, id).position);
+        assert_ne!(moving, atom(&products, id).position);
+    }
+    check_bond(initial, "sugar/c3", "sugar/c4", Some(1));
+    check_bond(&split, "sugar/c3", "sugar/c4", None);
+    check_bond(&split, "sugar/c2", "sugar/o2", Some(2));
+    check_bond(&split, "sugar/c4", "sugar/o4", Some(2));
+    check_bond(&products, "sugar/c2", "sugar/o2", Some(1));
+    check_bond(&products, "sugar/c3", "sugar/o3", Some(2));
+    check_bond(&products, "sugar/c4", "sugar/o4", Some(2));
     Ok(())
 }
 

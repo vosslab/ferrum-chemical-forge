@@ -35,8 +35,9 @@ fn invoke(arguments: &[&str], input: Option<&str>) -> Output {
         .stderr(Stdio::piped());
     match input {
         Some(input) => {
-            let base_dir = stdin_source_root();
-            command.arg("--base-dir").arg(base_dir);
+            // Concurrent invocations must not truncate another reader's CDML.
+            let base_dir = test_directory(&format!("stdin-{:?}", std::thread::current().id()));
+            command.arg("--base-dir").arg(&base_dir);
             let mut child = command
                 .stdin(Stdio::piped())
                 .spawn()
@@ -47,20 +48,12 @@ fn invoke(arguments: &[&str], input: Option<&str>) -> Output {
                 .expect("stdin is piped")
                 .write_all(input.as_bytes())
                 .expect("reaction input reaches stdin");
-            child.wait_with_output().expect("ferrum completes")
+            let output = child.wait_with_output().expect("ferrum completes");
+            fs::remove_dir_all(base_dir).expect("stdin directory is cleaned");
+            output
         }
         None => command.stdin(Stdio::null()).output().expect("ferrum runs"),
     }
-}
-
-fn stdin_source_root() -> PathBuf {
-    let directory = std::env::temp_dir()
-        .canonicalize()
-        .expect("temporary root resolves")
-        .join(format!("ferrum-reaction-cli-{}-stdin", std::process::id()));
-    fs::create_dir_all(&directory).expect("stdin fixture directory is created");
-    fs::write(directory.join("molecule.cdml"), DOCUMENT).expect("stdin CDML fixture is written");
-    directory
 }
 
 fn success(output: Output) -> Vec<u8> {

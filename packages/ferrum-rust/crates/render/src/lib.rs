@@ -241,7 +241,8 @@ pub use presentation_path_v1::{
 pub use reaction_scene::{
     ReactionBondTransition, ReactionHydrogenLayout, ReactionHydrogenSide, ReactionScene,
     ReactionSceneArrow, ReactionSceneAtom, ReactionSceneBond, ReactionSceneError,
-    ReactionSceneHighlight, reaction_hydrogen_sides, render_reaction_scene,
+    ReactionSceneHighlight, ReactionWedge, reaction_hydrogen_sides, reaction_label_size,
+    render_reaction_scene,
 };
 /// Closed V4 atom, compact-group, and bond render contracts.
 pub use render_batch::{

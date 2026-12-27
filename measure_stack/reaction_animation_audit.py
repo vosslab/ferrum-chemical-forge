@@ -336,6 +336,7 @@ def _manifest_for_frame(reaction_path: pathlib.Path, at_ms: int, output: pathlib
 			),
 		})
 	bond_layers = []
+	styles = measure_stack.animation.expected_bond_styles(frame)
 	visible_bonds = []
 	for index, bond in enumerate(bonds):
 		if type(bond) is not dict:
@@ -386,7 +387,7 @@ def _manifest_for_frame(reaction_path: pathlib.Path, at_ms: int, output: pathlib
 					"bond_id": _bond_id(bond["bond"]),
 					"start_atom_id": _audit_atom_id(bond["bond"]["a"]),
 					"end_atom_id": _audit_atom_id(bond["bond"]["b"]),
-					"style": {1: "normal", 2: "double", 3: "triple"}[int(bond["order"])],
+					"style": styles[frozenset((bond["bond"]["a"], bond["bond"]["b"]))],
 				}
 				for bond in visible_bonds
 			],

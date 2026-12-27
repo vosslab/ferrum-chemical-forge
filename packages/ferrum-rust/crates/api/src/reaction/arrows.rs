@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::engine::{self, Graph};
+use super::types::BondKey;
 use super::{
     ArrowSource, ArrowTarget, AtomId, BondRef, ElectronArrow, Point, ReactionError, ReactionFrame,
     ReactionStep,
@@ -10,8 +11,6 @@ use super::{
 
 // Distinguish a meaningful direction from numerical noise in page coordinates.
 const MINIMUM_DIRECTION_LENGTH: f64 = 1e-6;
-
-type BondKey<'a> = (&'a AtomId, &'a AtomId);
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ResolvedArrowGeometry {
@@ -205,16 +204,11 @@ fn resolved_curve(
     Ok(geometry)
 }
 
-fn bond_key(bond: &BondRef) -> BondKey<'_> {
-    let BondRef { a, b } = bond;
-    (a.min(b), a.max(b))
-}
-
 fn bond_orders(frame: &ReactionFrame) -> BTreeMap<BondKey<'_>, u8> {
     frame
         .bonds
         .iter()
-        .map(|bond| (bond_key(&bond.bond), bond.order))
+        .map(|bond| (bond.bond.key(), bond.order))
         .collect()
 }
 
@@ -246,7 +240,7 @@ impl<'a> ElectronChanges<'a> {
                 *self.charge_delta.entry(atom).or_default() += 2;
             }
             ArrowSource::Bond { bond } => {
-                let key = bond_key(bond);
+                let key = bond.key();
                 let donations = self.bond_donations.entry(key).or_default();
                 *donations += 1;
                 let order = graph.existing_bond_order(bond).unwrap_or(0);
@@ -264,7 +258,7 @@ impl<'a> ElectronChanges<'a> {
                 *self.charge_delta.entry(atom).or_default() -= 2;
             }
             ArrowTarget::Bond { bond } | ArrowTarget::FormingBond { bond } => {
-                self.adjust_bond(bond_key(bond), 1);
+                self.adjust_bond(bond.key(), 1);
             }
         }
         Ok(())
@@ -433,6 +427,7 @@ mod tests {
                 bond: carbonyl_bond,
                 order: 2,
             }],
+            stereo: Vec::new(),
             transitions: Vec::new(),
             highlights: Vec::new(),
             arrows: Vec::new(),

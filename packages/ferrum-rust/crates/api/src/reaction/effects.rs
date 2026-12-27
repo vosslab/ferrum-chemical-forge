@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 
-use super::{AtomId, BondRef, Point, ReactionError, ReactionFrame, ReactionStep, inspect};
+use super::{AtomId, BondRef, Point, ReactionBondChange, ReactionFrame, ReactionStep, trajectory};
 
 const MAX_FRAGMENT_OFFSET: f64 = 14.0;
 const MAX_COMBINED_OFFSET: f64 = 18.0;
@@ -15,52 +15,48 @@ const MAX_COMBINED_OFFSET: f64 = 18.0;
 /// Apply energetic fragment motion after the normal trajectory is sampled.
 pub(super) fn apply(
     frame: &mut ReactionFrame,
-    before: &ReactionFrame,
-    after: &ReactionFrame,
+    changes: &[ReactionBondChange],
     step: &ReactionStep,
     elapsed_ms: u32,
-) -> Result<(), ReactionError> {
-    if step.animation.intensity <= 0.0 || elapsed_ms == 0 || elapsed_ms >= step.duration_ms {
-        return Ok(());
+    trajectory: &trajectory::Trajectory,
+) {
+    if changes.is_empty()
+        || step.animation.intensity <= 0.0
+        || elapsed_ms == 0
+        || elapsed_ms >= step.duration_ms
+    {
+        return;
     }
-    let changes = inspect::bond_changes(before, after);
-    if changes.is_empty() {
-        return Ok(());
-    }
-    let changed = changes
-        .iter()
-        .map(|change| bond_key(&change.bond))
-        .collect();
     let protected = step
         .paths
         .iter()
         .filter(|path| !path.waypoints.is_empty())
         .map(|path| path.atom.clone())
         .collect::<BTreeSet<_>>();
-    let before_components = components(before, &changed)?;
-    let after_components = components(after, &changed)?;
+    // Removing every changed bond leaves the same fragments on both sides.
+    let changed = changes
+        .iter()
+        .map(|c| c.bond.key())
+        .collect::<BTreeSet<_>>();
+    let groups = trajectory::components(frame, |b| !changed.contains(&b.bond.key()));
+    let membership = groups
+        .iter()
+        .flat_map(|group| group.iter().map(|id| (id, group.as_slice())))
+        .collect::<BTreeMap<_, _>>();
     let mut offsets = BTreeMap::<AtomId, Point>::new();
     let intensity = step.animation.intensity.clamp(0.0, 1.0);
 
     for change in changes {
         let from = change.before.unwrap_or_default();
         let to = change.after.unwrap_or_default();
+        let stroke_time = trajectory.stroke_time(step, &change.bond, from == 0);
         let Some((mode, envelope)) =
-            effect_amount(elapsed_ms, step.duration_ms, step.commit_ms(), from, to)
+            effect_amount(elapsed_ms, step.duration_ms, stroke_time, from, to)
         else {
             continue;
         };
-        let graph = if from > 0 && to == 0 {
-            &before_components
-        } else {
-            &after_components
-        };
-        let (Some(left), Some(right)) = (
-            graph.component(&change.bond.a),
-            graph.component(&change.bond.b),
-        ) else {
-            continue;
-        };
+        let left = membership[&change.bond.a];
+        let right = membership[&change.bond.b];
         if left == right
             || left.iter().any(|id| protected.contains(id))
             || right.iter().any(|id| protected.contains(id))
@@ -116,7 +112,6 @@ pub(super) fn apply(
         };
         atom.position = candidate;
     }
-    Ok(())
 }
 
 #[derive(Clone, Copy)]
@@ -181,78 +176,6 @@ fn damped(elapsed: u32, duration: u32, commit: u32, initial: f64) -> f64 {
     initial * (1.0 - local) * (-3.0 * local).exp() * wave
 }
 
-struct Components {
-    roots: BTreeMap<AtomId, AtomId>,
-    members: BTreeMap<AtomId, Vec<AtomId>>,
-}
-
-impl Components {
-    fn component(&self, atom: &AtomId) -> Option<&[AtomId]> {
-        self.roots
-            .get(atom)
-            .and_then(|root| self.members.get(root))
-            .map(Vec::as_slice)
-    }
-}
-
-fn components(
-    frame: &ReactionFrame,
-    excluded: &BTreeSet<(AtomId, AtomId)>,
-) -> Result<Components, ReactionError> {
-    let mut links = frame
-        .atoms
-        .iter()
-        .map(|atom| (atom.id.clone(), Vec::<AtomId>::new()))
-        .collect::<BTreeMap<_, _>>();
-    for bond in &frame.bonds {
-        if excluded.contains(&bond_key(&bond.bond)) {
-            continue;
-        }
-        let Some(left) = links.get_mut(&bond.bond.a) else {
-            return Err(ReactionError::Invalid(format!(
-                "reaction bond references unknown atom {}",
-                bond.bond.a
-            )));
-        };
-        left.push(bond.bond.b.clone());
-        let Some(right) = links.get_mut(&bond.bond.b) else {
-            return Err(ReactionError::Invalid(format!(
-                "reaction bond references unknown atom {}",
-                bond.bond.b
-            )));
-        };
-        right.push(bond.bond.a.clone());
-    }
-    let mut roots = BTreeMap::new();
-    let mut members = BTreeMap::new();
-    let mut visited = BTreeSet::new();
-    for atom in links.keys() {
-        if !visited.insert(atom.clone()) {
-            continue;
-        }
-        let mut stack = vec![atom.clone()];
-        let mut component = Vec::new();
-        while let Some(current) = stack.pop() {
-            component.push(current.clone());
-            for next in &links[&current] {
-                if visited.insert(next.clone()) {
-                    stack.push(next.clone());
-                }
-            }
-        }
-        component.sort_unstable();
-        let root = component
-            .first()
-            .cloned()
-            .expect("component starts from a known atom");
-        for member in &component {
-            roots.insert(member.clone(), root.clone());
-        }
-        members.insert(root, component);
-    }
-    Ok(Components { roots, members })
-}
-
 fn axis(frame: &ReactionFrame, bond: &BondRef) -> Option<(Point, f64)> {
     let left = frame.atoms.iter().find(|atom| atom.id == bond.a)?;
     let right = frame.atoms.iter().find(|atom| atom.id == bond.b)?;
@@ -297,17 +220,10 @@ fn negate(point: Point) -> Point {
     }
 }
 
-fn bond_key(bond: &BondRef) -> (AtomId, AtomId) {
-    if bond.a <= bond.b {
-        (bond.a.clone(), bond.b.clone())
-    } else {
-        (bond.b.clone(), bond.a.clone())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{EffectMode, apply, effect_amount};
+    use crate::reaction::inspect::bond_changes;
     use crate::reaction::{
         Animation, AtomId, AtomPath, BondRef, FrameAtom, FrameBond, FrameBounds, Point,
         ReactionCanvas, ReactionFrame, ReactionStep, Waypoint,
@@ -346,6 +262,7 @@ mod tests {
             },
             atoms,
             bonds,
+            stereo: Vec::new(),
             transitions: Vec::new(),
             highlights: Vec::new(),
             arrows: Vec::new(),
@@ -429,13 +346,24 @@ mod tests {
             Vec::new(),
         );
         let mut moving = before.clone();
-        apply(&mut moving, &before, &after, &breaking_step(1.0), 450).expect("effect applies");
+        apply(
+            &mut moving,
+            &bond_changes(&before, &after),
+            &breaking_step(1.0),
+            450,
+            &Default::default(),
+        );
         assert!(position(&moving, "left").x < position(&before, "left").x);
         assert!(position(&moving, "right").x > position(&before, "right").x);
 
         let mut final_frame = after.clone();
-        apply(&mut final_frame, &before, &after, &breaking_step(1.0), 1000)
-            .expect("endpoint accepts no generated displacement");
+        apply(
+            &mut final_frame,
+            &bond_changes(&before, &after),
+            &breaking_step(1.0),
+            1000,
+            &Default::default(),
+        );
         assert_eq!(final_frame.atoms, after.atoms);
     }
 
@@ -452,17 +380,21 @@ mod tests {
         let mut zero_intensity = before.clone();
         apply(
             &mut zero_intensity,
-            &before,
-            &after,
+            &bond_changes(&before, &after),
             &breaking_step(0.0),
             450,
-        )
-        .expect("zero intensity is valid");
+            &Default::default(),
+        );
         assert_eq!(zero_intensity.atoms, before.atoms);
 
         let mut bounded = before.clone();
-        apply(&mut bounded, &before, &after, &breaking_step(1.0), 450)
-            .expect("edge frame is valid");
+        apply(
+            &mut bounded,
+            &bond_changes(&before, &after),
+            &breaking_step(1.0),
+            450,
+            &Default::default(),
+        );
         assert_eq!(position(&bounded, "left"), position(&before, "left"));
         assert!(position(&bounded, "right").x > position(&before, "right").x);
 
@@ -476,8 +408,13 @@ mod tests {
             }],
         });
         let mut protected = before.clone();
-        apply(&mut protected, &before, &after, &protected_step, 450)
-            .expect("waypoint protection is valid");
+        apply(
+            &mut protected,
+            &bond_changes(&before, &after),
+            &protected_step,
+            450,
+            &Default::default(),
+        );
         assert_eq!(protected.atoms, before.atoms);
     }
 
@@ -504,8 +441,20 @@ mod tests {
         let step = breaking_step(1.0);
         let mut first = before.clone();
         let mut second = before.clone();
-        apply(&mut first, &before, &after, &step, 450).expect("first effect applies");
-        apply(&mut second, &before, &after, &step, 450).expect("second effect applies");
+        apply(
+            &mut first,
+            &bond_changes(&before, &after),
+            &step,
+            450,
+            &Default::default(),
+        );
+        apply(
+            &mut second,
+            &bond_changes(&before, &after),
+            &step,
+            450,
+            &Default::default(),
+        );
         assert_eq!(first.atoms, second.atoms);
         for (original, displaced) in before.atoms.iter().zip(&first.atoms) {
             let distance = (displaced.position.x - original.position.x)

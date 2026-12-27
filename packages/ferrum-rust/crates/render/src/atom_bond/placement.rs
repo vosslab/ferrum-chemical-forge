@@ -382,20 +382,34 @@ impl HydrogenLayout {
         Ok(())
     }
 
+    pub(crate) fn blocked_atom(&self) -> Option<&str> {
+        self.ids.iter().find_map(|(id, &i)| {
+            self.costs[i]
+                .iter()
+                .all(|cost| !cost.is_finite())
+                .then_some(id.as_str())
+        })
+    }
+
     pub(crate) fn solve(&self) -> Option<Selection> {
+        // Preserve shared baselines when possible. A horizontal placement
+        // can be individually safe but collide with a neighbor's only side.
+        self.choose_sides(false).or_else(|| self.choose_sides(true))
+    }
+
+    fn choose_sides(&self, allow_mixed: bool) -> Option<Selection> {
         let count = self.frames.max(1) as f64;
-        // Preserve a shared baseline wherever both the bonds and the
-        // surrounding ink allow it throughout playback. Only a blocked
-        // baseline needs the two stacked placements.
         let axes = self
             .costs
             .iter()
-            .map(|row| {
-                if row[0].is_finite() || row[1].is_finite() {
-                    [0, 1]
-                } else {
-                    [2, 3]
+            .map(|row| match (row[0].is_finite(), row[1].is_finite()) {
+                (false, false) => [2, 3],
+                (true, false) | (false, true) if allow_mixed => {
+                    let horizontal = usize::from(row[1].is_finite());
+                    let vertical = 2 + usize::from(row[3] < row[2]);
+                    [horizontal, vertical]
                 }
+                _ => [0, 1],
             })
             .collect::<Vec<_>>();
         let costs = self

@@ -30,6 +30,13 @@ pub struct ReactionDocument {
     pub highlights: Vec<Highlight>,
 }
 
+impl ReactionDocument {
+    /// Initial and target structures in playback order, including repeated sources.
+    pub fn structures(&self) -> impl Iterator<Item = &StructureSource> {
+        std::iter::once(&self.initial).chain(self.steps.iter().filter_map(|step| step.to.as_ref()))
+    }
+}
+
 /// Pixel dimensions and background of the output canvas.
 #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -239,6 +246,15 @@ pub struct BondRef {
     pub b: AtomId,
 }
 
+pub(super) type BondKey<'a> = (&'a AtomId, &'a AtomId);
+
+impl BondRef {
+    /// Match connectivity without changing the endpoints of a directed drawing.
+    pub(super) fn key(&self) -> BondKey<'_> {
+        ((&self.a).min(&self.b), (&self.a).max(&self.b))
+    }
+}
+
 /// A two-dimensional point or vector in document coordinates.
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -296,8 +312,8 @@ pub enum Motion {
     },
     /// Translate a group by the same displacement.
     TranslateGroup {
-        /// Atoms to move together.
-        atoms: Vec<AtomId>,
+        /// Explicit atoms, or one anchor selecting its conserved fragment.
+        atoms: MotionAtoms,
         /// Final displacement of each atom.
         by: Point,
         /// Quadratic Bézier control displacement from each start. Omit for straight motion.
@@ -305,13 +321,47 @@ pub enum Motion {
     },
     /// Rotate a group about a fixed point.
     RotateGroup {
-        /// Atoms to rotate together.
-        atoms: Vec<AtomId>,
+        /// Explicit atoms, or one anchor selecting its conserved fragment.
+        atoms: MotionAtoms,
         /// Fixed center in document coordinates.
         center: Point,
         /// Signed rotation angle in degrees.
         degrees: f64,
     },
+}
+
+/// An explicit motion group or the retained fragment containing one atom.
+///
+/// A fragment is expanded during reaction preparation using bonds that exist at
+/// both ends of the step. The stored prepared step therefore retains only
+/// explicit atom identities for sampling and validation.
+#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum MotionAtoms {
+    /// Atoms selected directly by their persistent identifiers.
+    Atoms(Vec<AtomId>),
+    /// The conserved bonded fragment containing this persistent atom.
+    Fragment {
+        /// An atom in the fragment to move.
+        fragment: AtomId,
+    },
+}
+
+impl From<Vec<AtomId>> for MotionAtoms {
+    fn from(atoms: Vec<AtomId>) -> Self {
+        Self::Atoms(atoms)
+    }
+}
+
+impl MotionAtoms {
+    /// Return the resolved atoms when this selection is explicit.
+    #[must_use]
+    pub(super) fn explicit(&self) -> Option<&[AtomId]> {
+        match self {
+            Self::Atoms(atoms) => Some(atoms),
+            Self::Fragment { .. } => None,
+        }
+    }
 }
 
 /// A colored halo on an atom or bond.
@@ -484,6 +534,9 @@ pub struct ReactionFrame {
     pub atoms: Vec<FrameAtom>,
     /// Bonds present in the frame.
     pub bonds: Vec<FrameBond>,
+    /// Configured centers and alkenes, relative to persistent atom IDs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stereo: Vec<super::FrameStereo>,
     /// Temporary visual geometry for changing bonds.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub transitions: Vec<BondTransition>,

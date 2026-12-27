@@ -153,6 +153,12 @@ sources. The CLI resolves names beside the reaction JSON or below `--base-dir`
 when JSON arrives on standard input. Inline SMILES needs the trusted chemistry
 runtime and does not provide file access.
 
+Group motions accept an atom ID list or a selector such as
+`{"fragment":"sugar/c3"}`. A sampled frame can carry a `stereo` array with
+tetrahedral and double-bond assignments keyed by persistent atom ID. The
+[reaction API](REACTION_API.md#stereochemistry) explains when the assignments
+are drawn during a transition.
+
 | Command | Output |
 | --- | --- |
 | `ferrum reaction render` | One SVG or PNG frame |

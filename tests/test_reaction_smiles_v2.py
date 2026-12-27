@@ -1,13 +1,11 @@
-"""Exercise mapped explicit hydrogen reaction animation through the staged CLI.
+"""Exercise mapped hydrogen and stereochemistry through the staged CLI.
 
 Run this native integration check explicitly after ``./build.sh``:
 
     source source_me.sh && python3 tests/test_reaction_smiles_v2.py
 
-Failure means the staged chemistry adapter, SMILES source boundary, atom mapping,
-or reaction renderer lost a mapped hydrogen. Rebuild the staged runtime, inspect
-the public JSON diagnostics, and repair the owning boundary before publishing
-reaction animation artifacts.
+The mapped inputs cover a proton transfer and equivalent SMILES that generate
+different drawing orientations.
 """
 
 # Standard Library
@@ -24,12 +22,12 @@ _FERRUM = _REPOSITORY / "build/bin/ferrum"
 
 #============================================
 class ReactionSmilesV2Error(RuntimeError):
-	"""Report one broken staged mapped-hydrogen reaction contract."""
+	"""Report one broken staged reaction contract."""
 
 
 #============================================
 def _reaction(initial: str, target: str) -> dict[str, object]:
-	"""Return one mapped proton-transfer transition with two SMILES drawings."""
+	"""Return a transition between two mapped SMILES drawings."""
 	return {
 		"schema": "ferrum-reaction-v2",
 		"initial": {"smiles": initial},
@@ -141,14 +139,62 @@ def _write_reaction(directory: pathlib.Path, initial: str, target: str) -> None:
 
 
 #============================================
+def _check_reordered_inputs(directory: pathlib.Path) -> None:
+	"""Atom order must preserve alkene geometry and avoid false aromatic edits."""
+	_write_reaction(
+		directory, r"[CH3:1]/[CH:2]=[CH:3]\[CH3:4]", r"[CH3:4]\[CH:3]=[CH:2]/[CH3:1]",
+	)
+	_require_success(_run(directory, "validate", "reaction.json"), "reordered cis alkene")
+	for time in (0, 600, 1200):
+		stereo = _frame(directory, time).get("stereo", [])
+		if len(stereo) != 1 or stereo[0].get("configuration") != "z":
+			raise ReactionSmilesV2Error(f"lost Z configuration at {time} ms: {stereo!r}")
+	phenoxide = "[c:1]1([O-:7])[cH:2][cH:3][cH:4][cH:5][cH:6]1.[H+:8]"
+	phenol = "[cH:2]1[cH:3][cH:4][cH:5][cH:6][c:1]1[O:7][H:8]"
+	for initial, target, before, after in ((phenoxide, phenol, None, 1), (phenol, phenoxide, 1, None)):
+		_write_reaction(directory, initial, target)
+		_require_success(_run(directory, "validate", "reaction.json"), "free proton motion")
+		result = _run(directory, "inspect", "reaction.json", "--json")
+		step = json.loads(_require_success(result, "reordered phenol"))["steps"][0]
+		changes = step["bond_changes"]
+		if len(changes) != 1 or set(changes[0]["bond"].values()) != {"smiles/7", "smiles/8"}:
+			raise ReactionSmilesV2Error(f"only O-H should change on the ring: {changes!r}")
+		if (changes[0]["before"], changes[0]["after"]) != (before, after):
+			raise ReactionSmilesV2Error(f"incorrect O-H transition: {changes!r}")
+
+
+#============================================
+def _check_steroid_rotation(directory: pathlib.Path) -> None:
+	"""Cholic acid needs neighboring hydrogen placements that stay clear together."""
+	cholic_acid = (
+		"C[C@H](CCC(=O)[OH])[C@H]1CC[C@@H]2[C@@]1([C@H](C[C@H]3[C@H]2"
+		"[C@@H](C[C@H]4[C@@]3(CC[C@H](C4)[OH])C)[OH])[OH])C"
+	)
+	pose = {
+		"schema": "ferrum-reaction-v2",
+		"initial": {"smiles": cholic_acid},
+		"steps": [{"duration_ms": 400, "motions": [{
+			"kind": "rotate_group", "atoms": {"fragment": "smiles/1"},
+			"center": {"x": 640, "y": 320}, "degrees": 12,
+		}]}],
+	}
+	(directory / "reaction.json").write_text(json.dumps(pose), encoding="utf-8")
+	_require_success(_run(directory, "validate", "reaction.json"), "cholic acid rotation")
+	if len(_frame(directory, 200).get("stereo", [])) != 11:
+		raise ReactionSmilesV2Error("cholic acid lost a stereocenter during rotation")
+
+
+#============================================
 def main() -> int:
-	"""Exercise preserved mapped hydrogen identity, topology, rendering, and refusal."""
+	"""Exercise mapped identity, stereochemistry, rendering, and refusal."""
 	if not _FERRUM.is_file():
 		raise ReactionSmilesV2Error(
 			f"missing staged Ferrum CLI: {_FERRUM}; run ./build.sh first",
 		)
 	with tempfile.TemporaryDirectory(prefix="ferrum-reaction-smiles-v2-") as temporary:
 		directory = pathlib.Path(temporary)
+		_check_reordered_inputs(directory)
+		_check_steroid_rotation(directory)
 		_write_reaction(
 			directory,
 			"[CH3:1][O-:2].[H+:3]",
@@ -208,7 +254,7 @@ def main() -> int:
 			"repeats atom map number 2",
 			"duplicate target atom map",
 		)
-	print("mapped explicit-H reaction CLI contract OK")
+	print("mapped hydrogen and stereochemistry reaction CLI checks OK")
 	return 0
 
 

@@ -3,7 +3,7 @@
 This ledger records delivery evidence for
 [ferrum_rust_reaction_animation.md](ferrum_rust_reaction_animation.md). `Verified` means the
 listed check passed. The counts below describe the original eight-study release.
-For the current twelve CDML studies and separate SMILES run, see the
+For the current CDML studies and separate SMILES run, see the
 [choreography ledger](ferrum_reaction_choreography_progress.md).
 
 ## Milestone ledger

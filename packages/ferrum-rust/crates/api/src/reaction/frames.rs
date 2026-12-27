@@ -6,9 +6,9 @@ use std::f64::consts::{FRAC_PI_2, PI, TAU};
 use ferrum_render::{ReactionHydrogenLayout, ReactionHydrogenSide};
 
 use super::{
-    AnimationStyle, AtomId, BondRef, BondTransition, FrameBounds, Highlight, HydrogenSide, Motion,
-    Point, PreparedReaction, ReactionCanvas, ReactionError, ReactionFrame, ReactionStep,
-    choreography, export, inspect, trajectory,
+    AnimationStyle, AtomId, BondTransition, FrameBounds, Highlight, HydrogenSide, Motion, Point,
+    PreparedReaction, ReactionCanvas, ReactionError, ReactionFrame, ReactionStep, choreography,
+    export, inspect, trajectory,
 };
 
 /// Sample the reaction in milliseconds, including the final endpoint and hold.
@@ -62,24 +62,19 @@ pub fn sample_reaction(
             frame = after.clone();
             frame.at_ms = at_ms;
         }
-        trajectory::apply(
-            &plan.trajectories[endpoint_index],
-            &mut frame,
-            before,
-            after,
-            step,
-            elapsed_ms,
-        )?;
+        let trajectory = &plan.trajectories[endpoint_index];
+        trajectory::apply(trajectory, &mut frame, before, after, step, elapsed_ms)?;
+        let changes = inspect::bond_changes(before, after);
         if step.animation.style == AnimationStyle::Energetic {
-            super::effects::apply(&mut frame, before, after, step, elapsed_ms)?;
+            super::effects::apply(&mut frame, &changes, step, elapsed_ms, trajectory);
         }
-        frame.transitions = transitions(before, after, step, elapsed_ms);
+        let chemical_change =
+            !changes.is_empty() || !inspect::charge_changes(before, after).is_empty();
+        frame.transitions = transitions(changes, step, elapsed_ms, trajectory);
         frame.highlights = global_highlights(&frame, &plan.input().highlights);
         frame
             .highlights
             .extend(global_highlights(&frame, &step.highlights));
-        let chemical_change = !inspect::bond_changes(before, after).is_empty()
-            || !inspect::charge_changes(before, after).is_empty();
         if elapsed_ms < commit_ms || !chemical_change {
             frame.arrows.clone_from(&step.arrows);
         }
@@ -94,28 +89,24 @@ fn global_highlights(frame: &ReactionFrame, highlights: &[Highlight]) -> Vec<Hig
     if highlights.is_empty() {
         return Vec::new();
     }
-    let present_bonds: BTreeSet<_> = frame
-        .bonds
-        .iter()
-        .map(|bond| bond_key(&bond.bond))
-        .collect();
+    let present_bonds: BTreeSet<_> = frame.bonds.iter().map(|bond| bond.bond.key()).collect();
     highlights
         .iter()
         .filter(|highlight| match highlight {
             Highlight::Atom { .. } => true,
-            Highlight::Bond { bond, .. } => present_bonds.contains(&bond_key(bond)),
+            Highlight::Bond { bond, .. } => present_bonds.contains(&bond.key()),
         })
         .cloned()
         .collect()
 }
 
 fn transitions(
-    before: &ReactionFrame,
-    after: &ReactionFrame,
+    changes: Vec<super::ReactionBondChange>,
     step: &ReactionStep,
     elapsed_ms: u32,
+    trajectory: &trajectory::Trajectory,
 ) -> Vec<BondTransition> {
-    inspect::bond_changes(before, after)
+    changes
         .into_iter()
         .filter_map(|change| {
             let from_order = change.before.unwrap_or_default();
@@ -126,6 +117,7 @@ fn transitions(
                 (false, false) => true,
                 (true, true) => false,
             };
+            let stroke_time = trajectory.stroke_time(step, &change.bond, from_order == 0);
             visible.then(|| BondTransition {
                 bond: change.bond,
                 from_order,
@@ -134,17 +126,13 @@ fn transitions(
                     step.animation.style,
                     elapsed_ms,
                     step.duration_ms,
-                    step.commit_ms(),
+                    stroke_time,
                     from_order,
                     to_order,
                 ),
             })
         })
         .collect()
-}
-
-fn bond_key(bond: &BondRef) -> (&AtomId, &AtomId) {
-    ((&bond.a).min(&bond.b), (&bond.a).max(&bond.b))
 }
 
 /// Solve jointly for one side per stable atom across the playback samples.
@@ -218,7 +206,13 @@ pub(super) fn apply_motion(
     for motion in &step.motions {
         let atoms = match motion {
             Motion::MoveAtom { atom, .. } => std::slice::from_ref(atom),
-            Motion::TranslateGroup { atoms, .. } | Motion::RotateGroup { atoms, .. } => atoms,
+            Motion::TranslateGroup { atoms, .. } | Motion::RotateGroup { atoms, .. } => {
+                atoms.explicit().ok_or_else(|| {
+                    ReactionError::Invalid(
+                        "motion fragment was not expanded during preparation".to_owned(),
+                    )
+                })?
+            }
         };
         if atoms.is_empty() {
             return Err(ReactionError::Invalid(
@@ -498,8 +492,8 @@ fn check_canvas_position(
 mod tests {
     use super::*;
     use crate::reaction::{
-        ArrowSource, ArrowTarget, ElectronArrow, FrameAtom, FrameBond, FrameMark,
-        REACTION_SCHEMA_V2, ReactionDocument, ReactionTiming, StructureSource,
+        ArrowSource, ArrowTarget, BondRef, ElectronArrow, FrameAtom, FrameBond, FrameMark,
+        MotionAtoms, REACTION_SCHEMA_V2, ReactionDocument, ReactionTiming, StructureSource,
     };
 
     fn point(x: f64, y: f64) -> Point {
@@ -547,6 +541,7 @@ mod tests {
                 bond: bond("a", "b"),
                 order: 1,
             }],
+            stereo: Vec::new(),
             transitions: Vec::new(),
             highlights: Vec::new(),
             arrows: Vec::new(),
@@ -678,7 +673,7 @@ mod tests {
             stroke_width: 1.0,
             dotted: false,
         });
-        let group = vec![atom_id("a"), atom_id("b")];
+        let group = MotionAtoms::Atoms(vec![atom_id("a"), atom_id("b")]);
         let translate = motion_step(vec![Motion::TranslateGroup {
             atoms: group.clone(),
             by: point(10.0, 20.0),
@@ -767,7 +762,7 @@ mod tests {
             (move_a.clone(), "more than once"),
             (
                 Motion::TranslateGroup {
-                    atoms: Vec::new(),
+                    atoms: MotionAtoms::Atoms(Vec::new()),
                     by: point(1.0, 2.0),
                     control: None,
                 },
@@ -799,7 +794,7 @@ mod tests {
             ),
             (
                 Motion::RotateGroup {
-                    atoms: vec![atom_id("b")],
+                    atoms: MotionAtoms::Atoms(vec![atom_id("b")]),
                     center: point(10.0, 40.0),
                     degrees: 360.0,
                 },

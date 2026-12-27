@@ -281,6 +281,7 @@ def _scene(root: xml.etree.ElementTree.Element, frame: dict[str, object]) -> tup
 		)
 		molecular_groups.append(group)
 	bond_layers = []
+	styles = measure_stack.animation.expected_bond_styles(frame)
 	expectations = []
 	omissions = []
 	for index, bond in enumerate(bonds):
@@ -294,8 +295,7 @@ def _scene(root: xml.etree.ElementTree.Element, frame: dict[str, object]) -> tup
 		if group.attrib.get("data-ferrum-space") != "scene":
 			raise ValueError(f"bond batch is not scene-local: {bond_id}")
 		footprint = _raster(_standalone(root, [group]))
-		order = int(bond["order"])
-		style = {1: "normal", 2: "double", 3: "triple"}[order]
+		style = styles[frozenset((bond["bond"]["a"], bond["bond"]["b"]))]
 		bond_layers.append(measure_stack.contracts.BondLayer(
 			bond_id, str(bond["bond"]["a"]), str(bond["bond"]["b"]), style, footprint,
 		))

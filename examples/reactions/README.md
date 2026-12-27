@@ -1,8 +1,9 @@
 # Reaction animation examples
 
-These scripts start with a single atom highlight and build toward mapped reactions. The twelve
-CDML-backed example scripts use a 1280 x 640 canvas at 25 frames per second. `smiles_pose.json`
-is a separate generated-pose smoke with a 640 x 360 canvas at 30 frames per second.
+These scripts start with a single atom highlight and build toward mapped reactions.
+The CDML examples run at 25 frames per second. They use a 1280 x 640 canvas except
+for glycolysis, which uses 1600 x 660 to show both products. `smiles_pose.json`
+uses a 640 x 360 canvas at 30 frames per second.
 
 Run these commands from the repository root with the Ferrum CLI on your path.
 
@@ -29,6 +30,12 @@ ferrum reaction animate examples/reactions/carbonyl_hydration.json -o hydration.
 | [carbonyl_hydration.json](carbonyl_hydration.json) | Protonation, water attack, and deprotonation form the geminal diol and regenerate hydronium. | 7000 |
 | [hemiacetal.json](hemiacetal.json) | Acetaldehyde and methanol form 1-methoxyethan-1-ol in one net reaction event. | 5200 |
 | [enolase.json](enolase.json) | 2-Phosphoglycerate loses water and gains the double bond in phosphoenolpyruvate. | 4880 |
+| [glycolysis.json](glycolysis.json) | Two groups of three carbons become matching D-glyceraldehyde 3-phosphate molecules. | 6500 |
+
+The [glycolysis walkthrough](../../docs/REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5)
+shows how to move whole fragments, track hydrogens through a net transformation
+and compare the two products after a half-turn. Each of the 30 atoms keeps its
+identity throughout the 15-second loop.
 
 The hydration script draws paired electron-flow arrows at its three chemical commits. Inspect
 the states immediately before, at, and after those commits with `reaction inspect --at-ms`.
@@ -49,7 +56,7 @@ native bond must be at least six stroke widths long. Ferrum refuses a bond that 
 those conditions, preventing a short fragment from reading as a detached dot.
 
 The example runner produces SVG, looping WebP, PNG proof frames, and a machine-readable
-`summary.json` for the 12 CDML-backed scripts.
+`summary.json` for the 13 CDML-backed scripts.
 `smiles_pose.json` is a separate staged-CLI smoke because it requires the trusted native chemistry
 bundle.
 

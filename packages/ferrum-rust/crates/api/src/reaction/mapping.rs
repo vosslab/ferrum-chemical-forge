@@ -44,6 +44,9 @@ pub(super) fn normalize_target(
         .map(|(stable, target)| (target.clone(), stable.clone()))
         .collect::<BTreeMap<_, _>>();
 
+    for descriptor in &mut target.stereo {
+        descriptor.remap(&target_to_stable);
+    }
     for bond in &mut target.bonds {
         bond.bond.a = target_to_stable.get(&bond.bond.a).cloned().ok_or_else(|| {
             ReactionError::Invalid(format!(
@@ -80,6 +83,35 @@ pub(super) fn normalize_target(
     }
     target.atoms = atoms;
     Ok(target)
+}
+
+/// Equivalent Kekule drawings can alternate the other way around a ring.
+/// Keep the previous drawing only if it satisfies every target aromatic
+/// atom's bond-order sum. Real additions and valence changes remain edits.
+pub(super) fn align_aromatic_orders(
+    before: &super::engine::Graph<'_>,
+    target: &mut ReactionFrame,
+    aromatic: &[usize],
+) {
+    let mut changes = Vec::new();
+    let mut balance = BTreeMap::new();
+    for &index in aromatic {
+        let bond = &target.bonds[index];
+        let Some(old @ (1 | 2)) = before.existing_bond_order(&bond.bond) else {
+            continue;
+        };
+        if old != bond.order {
+            for atom in [&bond.bond.a, &bond.bond.b] {
+                *balance.entry(atom).or_insert(0) += i32::from(old) - i32::from(bond.order);
+            }
+            changes.push((index, old));
+        }
+    }
+    if balance.values().all(|&sum| sum == 0) {
+        for (index, order) in changes {
+            target.bonds[index].order = order;
+        }
+    }
 }
 
 fn resolve_mapping(
@@ -159,6 +191,7 @@ mod tests {
                 })
                 .collect(),
             bonds: Vec::new(),
+            stereo: Vec::new(),
             transitions: Vec::new(),
             highlights: Vec::new(),
             arrows: Vec::new(),

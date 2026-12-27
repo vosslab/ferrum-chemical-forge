@@ -678,6 +678,22 @@ impl MolGraph {
         &self.bonds
     }
 
+    /// Return this graph without source atom-map numbers.
+    ///
+    /// The graph order, coordinates, and stereochemical facts remain unchanged.
+    #[must_use]
+    pub fn without_atom_maps(mut self) -> Self {
+        self.atoms = self
+            .atoms
+            .into_iter()
+            .map(|mut atom| {
+                atom.atom_map_number = None;
+                atom
+            })
+            .collect();
+        self
+    }
+
     /// Return the complete coordinate set, if the graph has one.
     #[must_use]
     pub fn coordinates(&self) -> Option<&Coordinates> {

@@ -126,6 +126,8 @@ CDML. Ferrum prepares reaction scenes from CDML or trusted SMILES, derives chemi
 changes, and produces SVG, PNG, or looping WebP output. Start with
 [docs/USAGE.md](docs/USAGE.md) for projection commands and
 [docs/REACTION_COOKBOOK.md](docs/REACTION_COOKBOOK.md) for a runnable reaction sequence.
+Follow [glycolysis steps 4 and 5](docs/REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5)
+to see how two three-carbon fragments become matching products.
 
 ## What is supported today
 

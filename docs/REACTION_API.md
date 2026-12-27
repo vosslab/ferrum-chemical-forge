@@ -20,10 +20,10 @@ serde_json = "1"
 ```
 
 ```rust
-use std::{collections::BTreeMap, error::Error, fs, path::Path};
+use std::{error::Error, fs, path::Path};
 
 use ferrum_api::reaction::{
-    ReactionDocument, ReactionSources, inspect_reaction, prepare_reaction,
+    ReactionDocument, ReactionError, ReactionSources, inspect_reaction, prepare_reaction,
     render_reaction_svg, sample_reaction,
 };
 
@@ -31,11 +31,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let examples = Path::new("../ferrum-chemical-forge/examples/reactions");
     let json = fs::read(examples.join("hcl_cleavage.json"))?;
     let input: ReactionDocument = serde_json::from_slice(&json)?;
-    let mut sources = BTreeMap::new();
-    for name in ["structures/hcl_cleavage.cdml", "structures/hcl_cleavage_product.cdml"] {
-        sources.insert(name.to_owned(), fs::read_to_string(examples.join(name))?);
-    }
-    let prepared = prepare_reaction(input, &ReactionSources::new(&sources))?;
+    let read = |name: &str| {
+        fs::read_to_string(examples.join(name))
+            .map_err(|error| ReactionError::Invalid(format!("{name}: {error}")))
+    };
+    let prepared = prepare_reaction(input, &ReactionSources::new(&read))?;
     println!("{} ms", inspect_reaction(&prepared).duration_ms);
     let split = sample_reaction(&prepared, 360)?;
     fs::write("frame.svg", render_reaction_svg(&split)?)?;
@@ -43,7 +43,12 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 ```
 
-Pass `.with_chemistry(&engine)` to `ReactionSources` when a script uses SMILES. The supplied `ChemEngine` must provide the hydrogen-preserving SMILES capability. SMILES sources have generated two-dimensional coordinates, stable IDs from atom-map numbers, and no implicit external file access.
+The resolver runs once per distinct CDML filename during preparation. A
+`BTreeMap<String, String>` also works as a resolver for in-memory drawings.
+`ReactionDocument::structures()` visits the initial source and each target in
+order. Pass `.with_chemistry(&engine)` to `ReactionSources` for SMILES. The
+engine must support hydrogen-preserving input and, for aromatic rings, Kekule
+bond assignment.
 
 ## Public operations
 
@@ -57,7 +62,11 @@ Pass `.with_chemistry(&engine)` to `ReactionSources` when a script uses SMILES. 
 | `render_reaction_svg`, `render_reaction_rgba`, `render_reaction_png` | One admitted frame |
 | `encode_reaction_webp` | One complete lossless infinite-loop animation |
 
-`PreparedReaction::endpoints()` holds the initial keyframe and each committed endpoint. `sample_reaction` exposes moving atoms, active overlays, and transitional bond facts. Reuse a prepared reaction to render many timestamps. Prepare a fresh one after changing the input or source text.
+`PreparedReaction::endpoints()` holds the initial keyframe and each committed
+endpoint. Iterate over `prepared.sample_times_ms()` to use the export timeline
+in a caller's own renderer. Each `sample_reaction` result exposes moving atoms,
+stereo assignments, overlays and bond transitions. Reuse the prepared reaction
+until the input or its sources change.
 
 ## Structure sources and identity
 
@@ -119,13 +128,64 @@ and settles. During a change between a single and a multiple bond, one centered 
 remains until the parallel lanes can leave a full stroke width of background between them.
 Double-to-triple changes grow or retract the center lane. Chemistry stays discrete throughout.
 
+### Move a fragment
+
+For `translate_group` or `rotate_group`, set `atoms` to a list of atom IDs or
+name one atom in the part that should move together.
+
+```json
+{"kind":"translate_group","atoms":{"fragment":"sugar/c3"},"by":{"x":-100,"y":0}}
+```
+
+Ferrum follows bonds present at both ends of the step, including those that
+change order. It stops at a broken or newly formed bond. In a cleavage this
+moves just the selected product. A transferring H can move independently.
+Use `MotionAtoms::Fragment { fragment }` from Rust or convert a `Vec<AtomId>`
+with `.into()`. Preparation expands the selection to stable IDs once per step.
+
+### Route a moving hydrogen
+
+On an interpolated `to` step, give H its own atom ID. In the target drawing,
+add, remove or change its bond partner. Ferrum looks for a short clear arc
+when a direct transfer would cross the skeleton or another moving atom. A
+free proton also needs room for its charge mark. On a detour the old
+bond retracts before H travels and the new bond grows after it
+arrives. The chemical commit time stays fixed. An authored path for H takes
+precedence. If no route passes the ink checks, adjust the drawing or supply
+waypoints. The [glycolysis example](REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5)
+uses two simultaneous transfers.
+
 ## Chemical profile, arrows, and highlights
 
-The supported reaction profile covers planar direct-root CDML molecules with normal single, double, and triple bonds. It retains isotope, formal-charge, attached-hydrogen, and electron-pair facts. Styled and aromatic bonds, compact groups, disconnected drawing labels, radicals, stereochemical SMILES, and unsupported reactive valences are refused.
+The reaction profile accepts planar direct-root CDML molecules with ordinary
+single, double and triple bonds and configured stereo wedges. It retains
+isotopes, formal charges, attached hydrogens and electron pairs. SMILES
+aromatic rings use alternating single and double strokes. For a mapped ring,
+Ferrum retains the previous assignment when it satisfies the new aromatic
+bond-order sum at every atom. Unsupported drawing styles, compact groups,
+disconnected drawing labels, radicals and unsupported reactive valences
+produce errors.
 
 Explicit edits keep total formal charge and persistent atom identity. A proton transfer needs an individually identified H atom. Attached-hydrogen counts describe a label and do not create a transferable atom.
 
 Electron arrows use the moving atom or bond anchors and must account for a step's explicit chemistry. Named electron-pair marks cannot be spent twice. Transient arrows without chemistry still require valid donor capacity. Highlights and arrows appear only while their targets are meaningful in the sampled state.
+
+## Stereochemistry
+
+Use configured SMILES or CDML with `stereoSemantics` and matching
+`stereoDepictions`. The sampled frame's `stereo` array identifies tetrahedral
+centers by ordered ligands and parity, and double bonds by the axis, two
+reference ligands and `e` or `z`. The field is omitted for unconfigured frames.
+The same stable IDs apply after `atom_map` normalization. Generated SMILES
+targets are aligned to the preceding pose. CDML positions stay as authored.
+
+Ferrum carries unchanged assignments forward. An edit that changes the local
+bonding clears the affected assignment. Use a configured `to` drawing to
+specify a product's new stereochemistry. A tetrahedral wedge is drawn from
+the current ligand positions once the center's bonds are intact. During a
+partial bond the chemical assignment can be present in the frame while the
+wedge is hidden. An alkene drawing that contradicts its configured geometry
+fails validation.
 
 ## Strict bond-glyph alignment
 
@@ -136,10 +196,10 @@ works throughout playback, preparation reports a rendering error. Change the pos
 or waypoints to make space. No placement settings are required in the animation JSON.
 
 The sampled frame's `hydrogen_side` is `left` or `right` when a common baseline
-position is available. If both sides are blocked across the sequence, Ferrum
-tries `above` and `below`. A C-NH-C group can keep H below N through cleavage
-even when the final drawing has room beside N. The H stays at full size and
-the element remains the bond anchor.
+position is available. Ferrum can use `above` or `below` if other ink blocks
+the baseline or two neighboring H labels would overlap. A C-NH-C group can
+keep H below N through cleavage even when the final drawing has room beside N.
+The H stays at full size and the element remains the bond anchor.
 
 For direct Rust scene rendering, call `ferrum_render::ReactionHydrogenLayout::default()`,
 call `observe(&scene)` on each sample, then call `solve()` once. Copy the resulting
@@ -153,8 +213,10 @@ breaking or forming stroke may open only at its center. Its terminal remains cli
 actual label outline used by a complete bond. Ferrum omits a transition stroke only at exact zero
 extent. Every positive partial bond keeps both clipped terminals. Each half is at least 2.5 stroke
 widths long and the center gap is at least one stroke width. The native bond must therefore span at
-least six stroke widths from glyph-facing tip to glyph-facing tip. Ferrum refuses a bond too short
-to meet those conditions, which prevents a detached dot from being drawn.
+least six stroke widths from glyph-facing tip to glyph-facing tip. At small
+output sizes Ferrum also keeps two pixel widths projected along the bond axis
+clear between the caps. This prevents antialiasing from closing a diagonal
+split. Ferrum refuses a bond too short to meet those conditions.
 
 The acceptance audit checks every sampled frame. It separately measures both glyph-facing ends
 and the intentional middle gap. It rejects label collisions, terminal detachment, off-axis
@@ -163,10 +225,11 @@ existing static thresholds remain in force for every completed bond.
 
 Atkinson Hyperlegible Next Regular provides molecule labels as bundled outlines. A viewer does not need that font installed.
 
-The default stroke is 1/12 of the atom font size. The ordinary face-on gap is 0.10 em.
-For example, at 640 by 320 the 20 px font gives a 1.67 px stroke and a nominal 2 px
-gap. Both double at 1280 by 640. Measured gaps vary with the outline, angle, decorations
-and raster sampling. See [the measurement guide](GLYPH_BOND_MEASUREMENT.md).
+The default stroke is 1/12 of the atom font size. A single bond aimed straight at
+a label uses a nominal 0.10 em gap. At 640 by 320 the 20 px font gives a 1.67 px
+stroke and a 2 px gap. Parallel strokes share a 2.5 px gap at this size so their
+round caps stay clear of the label. Measured gaps vary with the outline, angle,
+decorations and raster sampling. See [the measurement guide](GLYPH_BOND_MEASUREMENT.md).
 
 ## Timing, output, and limits
 

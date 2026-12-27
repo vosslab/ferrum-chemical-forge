@@ -80,6 +80,37 @@ cut is clearer. An instant step has no path or motion override and commits only 
 Keep an energetic commit inside the step. Use intermediate target drawings for multistep
 mechanisms.
 
+## Follow glycolysis steps 4 and 5
+
+The [15-second example](../examples/reactions/glycolysis.json) starts with
+fructose 1,6-bisphosphate. Gold follows C1 through C3 and teal follows C4
+through C6. Aldolase cleavage gives dihydroxyacetone phosphate (DHAP) and
+D-glyceraldehyde 3-phosphate (GAP). The gold DHAP becomes a second GAP.
+These are net changes. The script omits enzyme-bound intermediates.
+
+```bash
+glycolysis=examples/reactions/glycolysis.json
+build/bin/ferrum reaction validate "$glycolysis"
+build/bin/ferrum reaction inspect "$glycolysis" --at-ms 6500 --json
+build/bin/ferrum reaction animate "$glycolysis" -o "$reaction_output/glycolysis-steps.webp"
+```
+
+| Time | What to inspect |
+| --- | --- |
+| 2,000 ms | Red marks the C3-C4 bond before cleavage. |
+| 5,000 ms | The two fragments have separated. The gold carbonyl is at C2. |
+| 6,500 ms | The carbonyl moves toward C3 as the mapped hydrogens change partners. |
+| 8,000 ms | The two products share the same configuration. |
+| 14,000 ms | A half-turn of the teal product puts both GAPs in the same orientation. |
+
+To reuse this pattern, name one atom in each fragment. In the cleavage step,
+`"atoms":{"fragment":"sugar/c3"}` selects the connected part that stays with
+C3. The H that changes partners moves separately. The next step needs only
+the [product drawing](../examples/reactions/structures/two_gap.cdml) to
+derive the chemical edits and route the transferring hydrogens. See
+[fragment selection](REACTION_API.md#move-a-fragment) and
+[stereo assignments](REACTION_API.md#stereochemistry).
+
 ## Use SMILES for a simple scene
 
 Atom-map numbers carry identity across a SMILES transition. In this example
@@ -110,6 +141,41 @@ build/bin/ferrum reaction animate "$reaction_output/pose.json" -o "$reaction_out
 
 The CLI loads Ferrum's sealed chemistry bundle for SMILES. Rust callers provide their trusted chemistry engine through `ReactionSources::with_chemistry`. Use CDML when a hand-authored drawing, electron-pair marks, or a complex reaction mechanism is required.
 
+### Rotate a steroid
+
+This estradiol pose uses `[OH]` to show both hydroxyl hydrogens. The gold and
+teal highlights track their oxygens. The fragment selector rotates all four
+rings together and returns them to the starting pose. Save the JSON as
+`"$reaction_output/estradiol.json"`.
+
+```json
+{
+  "schema":"ferrum-reaction-v2",
+  "initial":{"smiles":"C[C@]12CC[C@H]3[C@H]([C@@H]1CC[C@@H]2[OH])CCC4=C3C=CC(=C4)[OH]"},
+  "highlights":[
+    {"kind":"atom","atom":"smiles/11","color":"#ffd580"},
+    {"kind":"atom","atom":"smiles/20","color":"#86e0ca"}
+  ],
+  "timing":{"fps":25,"end_hold_ms":600},
+  "steps":[
+    {"duration_ms":1200,"motions":[{
+      "kind":"rotate_group","atoms":{"fragment":"smiles/1"},
+      "center":{"x":640,"y":320},"degrees":12
+    }]},
+    {"duration_ms":600},
+    {"duration_ms":1200,"motions":[{
+      "kind":"rotate_group","atoms":{"fragment":"smiles/1"},
+      "center":{"x":640,"y":320},"degrees":-12
+    }]}
+  ]
+}
+```
+
+```bash
+build/bin/ferrum reaction validate "$reaction_output/estradiol.json"
+build/bin/ferrum reaction animate "$reaction_output/estradiol.json" -o "$reaction_output/estradiol.webp"
+```
+
 ## Check a full animation
 
 ```bash
@@ -120,7 +186,7 @@ for reaction_input in examples/reactions/*.json; do
 done
 ```
 
-The Rust example renders 12 CDML-backed studies, decodes their WebPs, and checks declared
+The Rust example renders 13 CDML-backed studies, decodes their WebPs, and checks declared
 landmarks. A successful run writes `output_reactions/summary.json` with artifact paths,
 sample times and decoded frame counts. The staged CLI verifies `smiles_pose.json` with
 the native chemistry adapter.
@@ -143,7 +209,8 @@ source source_me.sh && python3 -m measure_stack.reaction_animation_audit \
 The audit accepts an omitted transition stroke only at exact zero extent. Every positive partial
 stroke keeps both native glyph-facing terminals. Each half is at least 2.5 stroke widths long and
 the center gap is at least one stroke width. The full native bond must be at least six stroke
-widths long. Ferrum refuses a bond that cannot meet those limits.
+widths long. Small frames can need more space to keep the round caps apart
+on a diagonal. See the [clipping rules](REACTION_API.md#strict-bond-glyph-alignment).
 
 ## Inspect a split and join
 

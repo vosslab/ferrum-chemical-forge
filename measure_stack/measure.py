@@ -49,10 +49,10 @@ class MeasurementPolicy:
 # ============================================
 def _bbox(mask: numpy.ndarray, label: str) -> tuple[int, int, int, int]:
 	"""Return inclusive ink bounds and reject empty target masks."""
-	rows, columns = numpy.where(mask)
-	if len(rows) == 0:
+	left, top, width, height = cv2.boundingRect(mask.view(numpy.uint8))
+	if width == 0:
 		raise ValueError(f"empty ink mask: {label}")
-	return int(columns.min()), int(rows.min()), int(columns.max()), int(rows.max())
+	return left, top, left + width - 1, top + height - 1
 
 
 # ============================================
@@ -83,7 +83,7 @@ def _stroke_width(mask: numpy.ndarray) -> float:
 	if not width:
 		return 1.0
 	local = numpy.pad(ink[y:y + height, x:x + width], 1)
-	distance = cv2.distanceTransform(local, cv2.DIST_L2, 5)
+	distance = cv2.distanceTransform(local, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
 	ridge = (distance > 0) & (distance == cv2.dilate(distance, None))
 	# A straight stroke has either one central row (2r-1 pixels) or two
 	# (2r pixels). Each 2x2 block contributes its smallest radius to its
@@ -341,9 +341,15 @@ def _style_topology(bond: BondLayer, start: numpy.ndarray, end: numpy.ndarray) -
 		passed = components == 1 and expansion_width >= max(3, 2 * tip_width)
 	elif style == "hashed-wedge":
 		predicate = "hashed_wedge_expanding_segments"
-		_count, labels, stats, _centroids = cv2.connectedComponentsWithStats(mask.astype(numpy.uint8), connectivity=8)
-		heights = [int(row[cv2.CC_STAT_HEIGHT]) for row in stats[1:]]
-		passed = components >= 3 and min(heights, default=0) > 0 and max(heights, default=0) >= 2 * min(heights)
+		# Measure the span perpendicular to this bond. Contours use (x, y),
+		# while the axis is in (row, column) order.
+		unit, _ = _axis(start, end)
+		normal = numpy.array((unit[0], -unit[1]))
+		contours, _ = cv2.findContours(
+			mask.astype(numpy.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE,
+		)
+		widths = [float(numpy.ptp(contour[:, 0] @ normal)) + 1.0 for contour in contours]
+		passed = components >= 3 and max(widths) >= 2 * min(widths)
 	elif style in _HAWORTH_FRONT_STROKE_STYLES:
 		predicate = "haworth_front_stroke_connected_constant_width"
 		passed = components == 1 and lanes == 1 and stroke >= 2.0 and taper_ratio <= 1.5
@@ -463,13 +469,7 @@ def _endpoint_neighborhood(
 	# Its measured core hull represents that visible character boundary for
 	# this connectivity receipt only.  Collision and gap checks continue to
 	# use the actual core and full-label masks.
-	rows, columns = numpy.where(target_core)
-	hull_points = numpy.column_stack((columns, rows)).astype(numpy.int32)
-	hull = cv2.convexHull(hull_points)
-	# The test and capture callers may provide rotated views, so this mask
-	# must own contiguous storage before OpenCV fills it in place.
-	core_hull = numpy.zeros(target_core.shape, dtype=bool)
-	cv2.fillConvexPoly(core_hull.view(numpy.uint8), hull, 1)
+	hull = cv2.convexHull(cv2.findNonZero(target_core.view(numpy.uint8)))
 	# This is a connection diagnostic, so its neighborhood must accommodate
 	# the declared final footprint. Capping it at 16 pixels made a compliant
 	# bold endpoint appear orphaned solely because its 12-pixel stroke has a
@@ -479,8 +479,9 @@ def _endpoint_neighborhood(
 		2.0 * _stroke_width(footprint),
 		0.25 * _glyph_height(target_core, "target core"),
 	)
-	distance = cv2.distanceTransform((~core_hull).astype(numpy.uint8), cv2.DIST_L2, 5)
-	nearest = float(min(distance[int(row), int(column)] for row, column in points))
+	# A second rasterization and an approximate distance transform both
+	# introduce angle-dependent error when a rigid fragment rotates.
+	nearest = max(0.0, -max(cv2.pointPolygonTest(hull, (x, y), True) for y, x in points))
 	return {
 		"connected": nearest <= maximum,
 		"nearest_core_hull_distance_px": nearest,

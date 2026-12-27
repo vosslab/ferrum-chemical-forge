@@ -100,11 +100,16 @@ def _style_scene(style: str, good: bool) -> SceneLayers:
 	core_b = numpy.zeros(shape, dtype=bool)
 	core_a[40:60, 12:22] = True
 	core_b[40:60, 138:148] = True
+	footprint = _style_mask(style, good)
+	if style == "hashed-wedge":
+		# Vertical stereobonds widen horizontally, even when all hashes
+		# have exactly the same height.
+		core_a, core_b, footprint = core_a.T, core_b.T, footprint.T
+		shape = footprint.shape
 	atoms = {
 		"a": AtomLayer("a", "C", core_a, core_a.copy()),
 		"b": AtomLayer("b", "O", core_b, core_b.copy()),
 	}
-	footprint = _style_mask(style, good)
 	return SceneLayers(
 		RASTER_LAYER_MANIFEST_V2_SCHEMA,
 		core_a | core_b | footprint,

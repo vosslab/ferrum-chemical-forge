@@ -2,7 +2,7 @@
 
 use crate::{
     BondRenderOpV1, DocumentVectorOpV1, MoleculeRenderPlanV4, PathCommandV1, PositiveFinite,
-    RenderBatchContentV4, RenderError, RenderPaintV3, RenderPoint, StrokeV1,
+    RenderBatchContentV4, RenderError, RenderPaintV3, RenderPoint, ScenePathCommandV3, StrokeV1,
 };
 
 use super::{ReactionScene, ReactionSceneError, ReactionSceneHighlight};
@@ -45,25 +45,23 @@ pub(super) fn lower_highlights(
                 )
                 .into());
             };
-            for op in bond.operations() {
-                let BondRenderOpV1::Line(line) = op else {
-                    return Err(RenderError::InvalidRequest(
-                        "normal reaction bond highlight requires issued bond lines".to_owned(),
-                    )
-                    .into());
-                };
-                let stroke = StrokeV1::new(
-                    RenderPaintV3::authored_rgb24(color.clone()),
-                    PositiveFinite::new(line.width().get() + 12.0 * scale)?,
-                );
-                operations.push(DocumentVectorOpV1::path(
-                    vec![
-                        PathCommandV1::MoveTo(line.start()),
-                        PathCommandV1::LineTo(line.end()),
-                    ],
-                    Some(stroke),
-                    None,
-                )?);
+            let paint = RenderPaintV3::authored_rgb24(color.clone());
+            for operation in bond.operations() {
+                match operation {
+                    BondRenderOpV1::Line(line) => {
+                        operations.push(highlight_line(
+                            line.start(),
+                            line.end(),
+                            line.width(),
+                            paint.clone(),
+                            scale,
+                        )?);
+                    }
+                    BondRenderOpV1::Path(path) => {
+                        operations.push(highlight_path(path.commands(), paint.clone(), scale)?);
+                    }
+                    BondRenderOpV1::DoubleBondCarrierMark(_) => {}
+                }
             }
         }
     }
@@ -115,4 +113,51 @@ pub(super) fn lower_highlights(
         }
     }
     Ok(operations)
+}
+
+fn highlight_line(
+    start: RenderPoint,
+    end: RenderPoint,
+    width: PositiveFinite,
+    paint: RenderPaintV3,
+    scale: f64,
+) -> Result<DocumentVectorOpV1, RenderError> {
+    let stroke = StrokeV1::new(paint, PositiveFinite::new(width.get() + 12.0 * scale)?);
+    DocumentVectorOpV1::path(
+        vec![PathCommandV1::MoveTo(start), PathCommandV1::LineTo(end)],
+        Some(stroke),
+        None,
+    )
+}
+
+fn highlight_path(
+    commands: &[ScenePathCommandV3],
+    paint: RenderPaintV3,
+    scale: f64,
+) -> Result<DocumentVectorOpV1, RenderError> {
+    let commands = commands
+        .iter()
+        .map(|command| match command {
+            ScenePathCommandV3::MoveTo(point) => PathCommandV1::MoveTo(*point),
+            ScenePathCommandV3::LineTo(point) => PathCommandV1::LineTo(*point),
+            ScenePathCommandV3::CubicTo {
+                control_1,
+                control_2,
+                end,
+            } => PathCommandV1::CubicTo {
+                control_1: *control_1,
+                control_2: *control_2,
+                end: *end,
+            },
+            ScenePathCommandV3::Close => PathCommandV1::Close,
+        })
+        .collect();
+    DocumentVectorOpV1::path(
+        commands,
+        Some(StrokeV1::new(
+            paint.clone(),
+            PositiveFinite::new(12.0 * scale)?,
+        )),
+        Some(paint),
+    )
 }

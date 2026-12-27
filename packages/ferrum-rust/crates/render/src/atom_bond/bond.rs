@@ -21,10 +21,7 @@ use crate::{
     RenderOp, RenderPaintV3, RenderTarget, VectorStrokeLineCapV1,
 };
 
-use ink::{
-    BondInkFootprint, EndpointBondInkFootprints, ParallelBondTerminalEnvelope, final_ink_footprint,
-    final_ink_footprints,
-};
+use ink::{BondInkFootprint, EndpointBondInkFootprints, final_ink_footprint, final_ink_footprints};
 
 use super::{
     BondInkClearance, EndpointClipGeometry, RenderEndpointGeometry, TargetVisibility,
@@ -40,6 +37,7 @@ use super::{
 pub(crate) struct NormalBondEndpointClipPolicy {
     clearance: BondInkClearance,
     footprint: BondInkFootprint,
+    parallel_floor: f64,
 }
 
 impl NormalBondEndpointClipPolicy {
@@ -72,7 +70,16 @@ impl NormalBondEndpointClipPolicy {
         Ok(Self {
             clearance,
             footprint: final_ink_footprint(&BondStyle::NormalSingle, stroke_width, stroke_width)?,
+            parallel_floor: 0.0,
         })
+    }
+
+    /// Reaction coordinates map directly to pixels. At small sizes the two
+    /// antialiased lanes need 2.5 px of clearance, bounded at 1/8 em so the
+    /// tips stay attached as the whole drawing shrinks.
+    pub(crate) fn on_pixel_canvas(mut self) -> Self {
+        self.parallel_floor = (self.clearance.gap().get() * 1.25).min(2.5);
+        self
     }
 
     pub(crate) const fn clearance(self) -> BondInkClearance {
@@ -87,6 +94,7 @@ impl NormalBondEndpointClipPolicy {
         Ok(Self {
             clearance,
             footprint: final_ink_footprint(&BondStyle::NormalSingle, stroke_width, stroke_width)?,
+            parallel_floor: 0.0,
         })
     }
 
@@ -208,23 +216,18 @@ impl BondRenderTarget {
         };
         let lane_offsets = bond_lane_offsets(&self.style, appearance.lane_spacing)
             .map_err(render_issue_as_invalid_request)?;
-        let clearance = if lane_offsets.len() > 1 {
-            ParallelBondTerminalEnvelope::from_lanes(&lane_offsets, footprints)
-                .and_then(|terminal| terminal.optical_clearance(normal_single_policy.clearance()))
-                .map_err(render_issue_as_invalid_request)?
+        let clearance = normal_single_policy
+            .lane_clearance(&lane_offsets, appearance.stroke_width)
+            .map_err(render_issue_as_invalid_request)?;
+        // A taper reaches its mean width halfway along the shaft. Reserve
+        // the widest part of the near half for label placement. The final
+        // ink check still tests the whole painted bond against each label.
+        let base = footprints.second.terminal_half_width();
+        let mut maximum_style_half_width = if endpoint_is_first {
+            (footprints.first.terminal_half_width() + base) / 2.0
         } else {
-            normal_single_policy.clearance()
+            base
         };
-        let endpoint_footprint = if endpoint_is_first {
-            footprints.first
-        } else {
-            footprints.second
-        };
-        let mut maximum_style_half_width = footprints
-            .first
-            .terminal_half_width()
-            .max(footprints.second.terminal_half_width())
-            .max(endpoint_footprint.terminal_half_width());
         if matches!(self.style, BondStyle::Wavy) {
             maximum_style_half_width = maximum_style_half_width.max(
                 bond_presentation_geometry::wavy_transverse_half_width(appearance.stroke_width)
@@ -479,9 +482,15 @@ pub(super) fn build_bond_batch(
     // Per-lane clipping permits a near lane to enter label ink while a farther
     // lane happens to stop safely, which is neither a valid final footprint
     // nor a stable attachment relation.
-    let shared_parallel_clips = (alkene.is_none() && lane_offsets.len() > 1)
-        .then(|| parallel_endpoint_clips(&line_context, &lane_offsets, clip))
-        .transpose()?;
+    let shared_parallel_clips = if alkene.is_none() && lane_offsets.len() > 1 {
+        let clip = BondClipConfiguration {
+            clearance: resolved_normal_single_policy.lane_clearance(&lane_offsets, stroke_width)?,
+            ..clip
+        };
+        Some(parallel_endpoint_clips(&line_context, &lane_offsets, clip)?)
+    } else {
+        None
+    };
     let mut operations = Vec::with_capacity(lane_offsets.len());
     for (index, offset) in lane_offsets.into_iter().enumerate() {
         let line = build_bond_line(
@@ -672,10 +681,6 @@ fn parallel_endpoint_clips(
     lane_offsets: &[f64],
     clip: BondClipConfiguration,
 ) -> Result<(f64, f64), RenderIssueKind> {
-    // Parallel strokes read as one terminal mark. Resolve one bounded optical
-    // gap from that complete terminal width before finding the shared axial
-    // clips, so double and triple bonds do not inherit a single-stroke gap.
-    let clip = clip.for_parallel_lanes(lane_offsets)?;
     let reverse = negated(context.direction)?;
     let mut first_clip = 0.0_f64;
     let mut second_clip = 0.0_f64;
@@ -762,14 +767,6 @@ struct BondClipConfiguration {
 }
 
 impl BondClipConfiguration {
-    fn for_parallel_lanes(self, lane_offsets: &[f64]) -> Result<Self, RenderIssueKind> {
-        let terminal = ParallelBondTerminalEnvelope::from_lanes(lane_offsets, self.footprints)?;
-        Ok(Self {
-            clearance: terminal.optical_clearance(self.clearance)?,
-            ..self
-        })
-    }
-
     fn first_endpoint_clip_distance(
         self,
         endpoint: &RenderEndpointGeometry,

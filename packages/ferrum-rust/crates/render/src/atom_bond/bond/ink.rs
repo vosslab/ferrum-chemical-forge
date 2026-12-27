@@ -8,6 +8,26 @@ use crate::{PositiveFinite, RenderIssueKind};
 use super::super::{BondInkClearance, EndpointClipGeometry, RenderEndpointGeometry};
 
 impl super::NormalBondEndpointClipPolicy {
+    /// The ordered outer lanes and their round caps form one visual terminal.
+    /// Use its full width in label placement and again in final clipping.
+    pub(super) fn lane_clearance(
+        self,
+        offsets: &[f64],
+        stroke: PositiveFinite,
+    ) -> Result<BondInkClearance, RenderIssueKind> {
+        let [first, .., last] = offsets else {
+            return Ok(self.clearance);
+        };
+        let base = self.clearance.gap().get();
+        let width = last - first + stroke.get();
+        let gap = (width * 0.25).clamp(1.05 * base, 1.10 * base);
+        PositiveFinite::new(gap.max(self.parallel_floor))
+            .map(BondInkClearance::new)
+            .map_err(|error| RenderIssueKind::UnrenderableTarget {
+                reason: error.to_string(),
+            })
+    }
+
     /// An oblique approach can project a distant corner far past the ink
     /// immediately facing the line. Credit only space proven clear across
     /// the entire cap, retaining a minimum axial outline exclusion.
@@ -100,65 +120,6 @@ impl EndpointBondInkFootprints {
     }
 }
 
-/// Governing transverse final-ink envelope across both parallel-bond terminals.
-///
-/// Lane offsets may become asymmetric as depiction support grows. Measuring
-/// the occupied interval rather than distance from the attachment axis keeps
-/// optical clearance independent of that placement choice.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct ParallelBondTerminalEnvelope {
-    width: PositiveFinite,
-}
-
-impl ParallelBondTerminalEnvelope {
-    pub(super) fn from_lanes(
-        lane_offsets: &[f64],
-        footprints: EndpointBondInkFootprints,
-    ) -> Result<Self, RenderIssueKind> {
-        if lane_offsets.len() < 2 {
-            return Err(RenderIssueKind::UnrenderableTarget {
-                reason: "parallel-bond terminal envelope requires at least two lanes".to_owned(),
-            });
-        }
-        let width = terminal_occupied_width(lane_offsets, footprints.first)?
-            .max(terminal_occupied_width(lane_offsets, footprints.second)?);
-        let width =
-            PositiveFinite::new(width).map_err(|_| RenderIssueKind::UnrenderableTarget {
-                reason: "parallel-bond terminal envelope is not representable".to_owned(),
-            })?;
-        Ok(Self { width })
-    }
-
-    pub(super) fn optical_clearance(
-        self,
-        base: BondInkClearance,
-    ) -> Result<BondInkClearance, RenderIssueKind> {
-        const TERMINAL_WIDTH_GAP_FACTOR: f64 = 0.25;
-        // Even the narrowest animated pair needs more room than a single.
-        const MINIMUM_PARALLEL_CLEARANCE_FACTOR: f64 = 1.05;
-        // Stay materially inside the independent 1.75-stroke visual ceiling.
-        // A boundary-equal vector distance can grow by one device pixel when
-        // rasterized, especially in a reduced-size frame.
-        const MAXIMUM_BASE_CLEARANCE_FACTOR: f64 = 1.10;
-
-        let base_clearance = base.gap().get();
-        let width_clearance = self.width.get() * TERMINAL_WIDTH_GAP_FACTOR;
-        let minimum_clearance = base_clearance * MINIMUM_PARALLEL_CLEARANCE_FACTOR;
-        let maximum_clearance = base_clearance * MAXIMUM_BASE_CLEARANCE_FACTOR;
-        let resolved = minimum_clearance.max(width_clearance.min(maximum_clearance));
-        let gap =
-            PositiveFinite::new(resolved).map_err(|_| RenderIssueKind::UnrenderableTarget {
-                reason: "parallel-bond optical clearance is not representable".to_owned(),
-            })?;
-        Ok(BondInkClearance::new(gap))
-    }
-
-    #[cfg(test)]
-    const fn width(self) -> PositiveFinite {
-        self.width
-    }
-}
-
 pub(super) fn final_ink_footprints(
     style: &BondStyle,
     stroke_width: PositiveFinite,
@@ -248,32 +209,6 @@ pub(super) fn final_ink_footprint(
     }
 }
 
-fn terminal_occupied_width(
-    lane_offsets: &[f64],
-    footprint: BondInkFootprint,
-) -> Result<f64, RenderIssueKind> {
-    let half_width = footprint.terminal_half_width();
-    let mut minimum = f64::INFINITY;
-    let mut maximum = f64::NEG_INFINITY;
-    for offset in lane_offsets {
-        if !offset.is_finite() {
-            return Err(RenderIssueKind::UnrenderableTarget {
-                reason: "parallel-bond lane offset is not representable".to_owned(),
-            });
-        }
-        minimum = minimum.min(offset - half_width);
-        maximum = maximum.max(offset + half_width);
-    }
-    let width = maximum - minimum;
-    if width.is_finite() && width > 0.0 {
-        Ok(width)
-    } else {
-        Err(RenderIssueKind::UnrenderableTarget {
-            reason: "parallel-bond terminal width is not representable".to_owned(),
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::NormalBondEndpointClipPolicy;
@@ -331,90 +266,6 @@ mod tests {
                 assert!((0.75..1.2).contains(&gap), "oblique clearance {gap}");
             }
         }
-    }
-
-    #[test]
-    fn parallel_terminal_envelope_is_independent_of_axis_translation() {
-        let footprint = final_ink_footprint(
-            &BondStyle::Double,
-            PositiveFinite::new(1.0).expect("stroke width"),
-            PositiveFinite::new(5.0).expect("wedge width"),
-        )
-        .expect("double-bond footprint");
-        let footprints = EndpointBondInkFootprints::symmetric(footprint);
-        let centered = ParallelBondTerminalEnvelope::from_lanes(&[-3.0, 3.0], footprints)
-            .expect("centered envelope");
-        let translated = ParallelBondTerminalEnvelope::from_lanes(&[-1.0, 5.0], footprints)
-            .expect("translated envelope");
-        assert_eq!(centered.width().get(), 7.0);
-        assert_eq!(translated.width(), centered.width());
-    }
-
-    #[test]
-    fn parallel_terminal_clearance_is_bounded_and_scale_equivariant() {
-        let base = BondInkClearance::new(PositiveFinite::new(1.2).expect("base clearance"));
-        let footprint = final_ink_footprint(
-            &BondStyle::Double,
-            PositiveFinite::new(1.0).expect("stroke width"),
-            PositiveFinite::new(5.0).expect("wedge width"),
-        )
-        .expect("double-bond footprint");
-        let footprints = EndpointBondInkFootprints::symmetric(footprint);
-        let double = ParallelBondTerminalEnvelope::from_lanes(&[-3.0, 3.0], footprints)
-            .expect("double-bond envelope")
-            .optical_clearance(base)
-            .expect("double-bond clearance")
-            .gap()
-            .get();
-        let triple = ParallelBondTerminalEnvelope::from_lanes(&[-4.2, 0.0, 4.2], footprints)
-            .expect("triple-bond envelope")
-            .optical_clearance(base)
-            .expect("triple-bond clearance")
-            .gap()
-            .get();
-        assert_eq!(double, base.gap().get() * 1.10);
-        assert_eq!(triple, double);
-
-        let scaled_footprint = final_ink_footprint(
-            &BondStyle::Double,
-            PositiveFinite::new(2.0).expect("scaled stroke width"),
-            PositiveFinite::new(10.0).expect("scaled wedge width"),
-        )
-        .expect("scaled double-bond footprint");
-        let scaled = ParallelBondTerminalEnvelope::from_lanes(
-            &[-6.0, 6.0],
-            EndpointBondInkFootprints::symmetric(scaled_footprint),
-        )
-        .expect("scaled double-bond envelope")
-        .optical_clearance(BondInkClearance::new(
-            PositiveFinite::new(base.gap().get() * 2.0).expect("scaled clearance"),
-        ))
-        .expect("scaled double-bond clearance")
-        .gap()
-        .get();
-        assert_eq!(scaled, double * 2.0);
-    }
-
-    #[test]
-    fn narrow_parallel_terminal_retains_the_calibrated_glyph_clearance() {
-        let base = BondInkClearance::new(PositiveFinite::new(1.2).expect("base clearance"));
-        let footprint = final_ink_footprint(
-            &BondStyle::Double,
-            PositiveFinite::new(1.0).expect("stroke width"),
-            PositiveFinite::new(5.0).expect("wedge width"),
-        )
-        .expect("double-bond footprint");
-        let clearance = ParallelBondTerminalEnvelope::from_lanes(
-            &[-0.2, 0.2],
-            EndpointBondInkFootprints::symmetric(footprint),
-        )
-        .expect("narrow envelope")
-        .optical_clearance(base)
-        .expect("narrow parallel clearance")
-        .gap()
-        .get();
-        assert_eq!(clearance, base.gap().get() * 1.05);
-        assert!(clearance < base.gap().get() * 1.10);
     }
 
     #[test]

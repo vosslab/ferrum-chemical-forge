@@ -4,7 +4,6 @@
 //! --example reaction_audit -- ../../examples/reactions /private/tmp/reaction-audit`.
 
 use std::{
-    collections::BTreeMap,
     error::Error,
     fs, io,
     path::{Path, PathBuf},
@@ -38,7 +37,11 @@ fn main() -> Result<()> {
     let output = Path::new(output);
     fs::create_dir_all(output)?;
 
-    let source_text = read_sources(input)?;
+    let read = |name: &str| {
+        fs::read_to_string(input.join(name))
+            .map_err(|error| reaction::ReactionError::Invalid(format!("{name}: {error}")))
+    };
+    let sources = ReactionSources::new(&read);
     let mut reactions = Vec::new();
     let mut skipped_smiles = Vec::new();
     for path in reaction_scripts(input)? {
@@ -48,11 +51,14 @@ fn main() -> Result<()> {
             .ok_or_else(|| io::Error::other("reaction script filename is not UTF-8"))?
             .to_owned();
         let document: ReactionDocument = serde_json::from_slice(&fs::read(&path)?)?;
-        if uses_smiles(&document) {
+        if document
+            .structures()
+            .any(|source| matches!(source, StructureSource::Smiles { .. }))
+        {
             skipped_smiles.push(name);
             continue;
         }
-        reactions.push(capture(&name, document, &source_text, output)?);
+        reactions.push(capture(&name, document, &sources, output)?);
     }
     let summary = CaptureSummary {
         reactions,
@@ -68,11 +74,10 @@ fn main() -> Result<()> {
 fn capture(
     name: &str,
     document: ReactionDocument,
-    source_text: &BTreeMap<String, String>,
+    sources: &ReactionSources<'_>,
     output: &Path,
 ) -> Result<ReactionCapture> {
-    let sources = ReactionSources::new(source_text);
-    let reaction = reaction::prepare_reaction(document, &sources)?;
+    let reaction = reaction::prepare_reaction(document, sources)?;
     reaction::validate_reaction(&reaction)?;
     let sample_times_ms = reaction.sample_times_ms();
     let reaction_output = output.join(name);
@@ -106,30 +111,4 @@ fn reaction_scripts(input: &Path) -> Result<Vec<PathBuf>> {
         .collect::<Vec<_>>();
     scripts.sort();
     Ok(scripts)
-}
-
-fn uses_smiles(document: &ReactionDocument) -> bool {
-    matches!(document.initial, StructureSource::Smiles { .. })
-        || document
-            .steps
-            .iter()
-            .any(|step| matches!(step.to, Some(StructureSource::Smiles { .. })))
-}
-
-fn read_sources(input: &Path) -> Result<BTreeMap<String, String>> {
-    let directory = input.join("structures");
-    let mut sources = BTreeMap::new();
-    for entry in fs::read_dir(&directory)? {
-        let entry = entry?;
-        let path = entry.path();
-        if path.extension().is_none_or(|extension| extension != "cdml") {
-            continue;
-        }
-        let filename = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .ok_or_else(|| io::Error::other("reaction source filename is not UTF-8"))?;
-        sources.insert(format!("structures/{filename}"), fs::read_to_string(path)?);
-    }
-    Ok(sources)
 }

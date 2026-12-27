@@ -6,6 +6,16 @@ the observed acceptance evidence for the pre-production V2 reaction animation
 system. The evidence covers the shipped example corpus. It does not prove
 alignment for every future structure an author may supply.
 
+## 2026-12-27 playback recheck
+
+The [glycolysis example](../../REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5)
+brings the current set to 13 CDML studies. All 1,885 sampled states passed
+the playback audit, including 363 for glycolysis. The glycolysis loop keeps
+30 atoms and total charge -4 through both net transformations. The second
+transformation now plays continuously in both smooth and energetic modes.
+Seven separate steroid rotations passed all 49 measured WebP frames.
+The original delivery counts below refer to the earlier example set.
+
 ## Accepted decisions
 
 | ID | Decision | Evidence |
@@ -87,9 +97,9 @@ source source_me.sh && python3 -m measure_stack.batch \
 Build a clean Rust capture and verified animation set as described in
 [measure_stack/README.md](../../../measure_stack/README.md), then run both
 animation evidence routes with empty caller-selected directories. The Rust
-example publishes `output_reactions/summary.json` only after the 12 studies
-pass. The report lists 1,038 decoded frames and 61 proof times across this
-set. The separate SMILES case runs through the staged CLI.
+example publishes `output_reactions/summary.json` after checking the CDML
+studies. The latest run listed 1,244 decoded frames and 70 proof times.
+The separate SMILES case runs through the staged CLI.
 
 ```bash
 source source_me.sh && python3 -m measure_stack.reaction_animation_audit \

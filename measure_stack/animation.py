@@ -30,6 +30,49 @@ class TransitionExpectation:
 
 
 # ============================================
+def expected_bond_styles(frame: dict[str, object]) -> dict[frozenset[str], str]:
+	"""Predict the ink to measure from ordered ligands and the sampled page positions."""
+	def pair(record: dict) -> frozenset[str]:
+		return frozenset((record["bond"]["a"], record["bond"]["b"]))
+
+	styles = {
+		pair(bond): {1: "normal", 2: "double", 3: "triple"}[bond["order"]]
+		for bond in frame["bonds"]
+	}
+	moving = {
+		atom for change in frame.get("transitions", [])
+		if transition_visibility(change) != "full" for atom in pair(change)
+	}
+	positions = {atom["id"]: atom["position"] for atom in frame["atoms"]}
+	for site in frame.get("stereo", []):
+		if site["kind"] != "tetrahedral":
+			continue
+		center = site["center"]
+		if center in moving:
+			continue
+		neighbors = [
+			ligand["atom"] if isinstance(ligand, dict) else center
+			for ligand in site["ligands"]
+		]
+		for slot, neighbor in enumerate(neighbors):
+			key = frozenset((center, neighbor))
+			if styles.get(key) != "normal":
+				continue
+			a, b, c = [positions[atom] for i, atom in enumerate(neighbors) if i != slot]
+			area = ((b["x"] - a["x"]) * (c["y"] - a["y"])
+				- (b["y"] - a["y"]) * (c["x"] - a["x"]))
+			if area == 0:
+				continue
+			clockwise = site["parity"] == "clockwise"
+			solid = (area > 0) == (clockwise != bool(slot % 2))
+			styles[key] = "solid-wedge" if solid else "hashed-wedge"
+			break
+		else:
+			raise ValueError(f"no stereochemical carrier for {center}")
+	return styles
+
+
+# ============================================
 def _bond(scene: measure_stack.contracts.SceneLayers, bond_id: str) -> object:
 	"""Find one final-ink layer by its stable fixture identity."""
 	matches = [bond for bond in scene.bonds if bond.bond_id == bond_id]

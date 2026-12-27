@@ -7,8 +7,8 @@ use ferrum_core::{Identifier, RecordId, RecordKind};
 
 use crate::atom_bond::bond::NormalBondEndpointClipPolicy;
 use crate::atom_bond::{
-    DEFAULT_ATOM_FONT_SIZE, DEFAULT_BOND_STROKE, LANE_SPACING_IN_STROKES, PreparedMolecule,
-    placement::HydrogenLayout, prepare_atom_bond_plan,
+    DEFAULT_ATOM_FONT_SIZE, DEFAULT_BOND_STROKE, DEFAULT_WEDGE_WIDTH, LANE_SPACING_IN_STROKES,
+    PreparedMolecule, placement::HydrogenLayout, prepare_atom_bond_plan,
 };
 use crate::render_target::RenderPlanEntryContextV1;
 use crate::{
@@ -21,7 +21,7 @@ use crate::{
 
 use super::{
     ReactionBondTransition, ReactionHydrogenSide, ReactionScene, ReactionSceneBond,
-    ReactionSceneError, invalid_scene, object_id, scene_scale,
+    ReactionSceneError, ReactionWedge, invalid_scene, object_id, scene_scale,
 };
 
 /// Discover placements on the chosen hydrogen axis at a key frame.
@@ -128,6 +128,11 @@ impl ReactionHydrogenLayout {
     /// # Errors
     /// Returns an error if no placement satisfies all sampled constraints.
     pub fn solve(self) -> Result<BTreeMap<String, ReactionHydrogenSide>, ReactionSceneError> {
+        if let Some(id) = self.layout.blocked_atom() {
+            return invalid_scene(format!(
+                "no collision-free fixed hydrogen side for {id} across the sampled reaction"
+            ));
+        }
         self.layout.solve().ok_or_else(|| {
             ReactionSceneError::InvalidScene(
                 "no collision-free fixed hydrogen sides across the sampled reaction".to_owned(),
@@ -140,6 +145,7 @@ pub(super) struct DepictionProfile {
     font: AtomLabelFontProfile,
     line_width: PositiveFinite,
     lane_spacing: PositiveFinite,
+    wedge_width: PositiveFinite,
     pub(super) provenance: RenderProvenance,
 }
 
@@ -147,12 +153,14 @@ impl DepictionProfile {
     pub(super) fn new(scale: f64) -> Result<Self, RenderError> {
         let font = AtomLabelFontProfile::new(
             FontFace::molecule_label(),
-            PositiveFinite::new(40.0 * scale)?,
+            PositiveFinite::new(super::BASE_LABEL_SIZE * scale)?,
             RenderPaintV3::document_foreground(),
         );
         let line_width =
             PositiveFinite::new(font.size().get() * DEFAULT_BOND_STROKE / DEFAULT_ATOM_FONT_SIZE)?;
         let lane_spacing = PositiveFinite::new(line_width.get() * LANE_SPACING_IN_STROKES)?;
+        let wedge_width =
+            PositiveFinite::new(font.size().get() * DEFAULT_WEDGE_WIDTH / DEFAULT_ATOM_FONT_SIZE)?;
         // Transient frames carry no durable CDML observation. This identity
         // serves the shared draw stream's internal consistency check.
         let provenance = RenderProvenance::new(RenderRevision::new(0)?, [0; 32]);
@@ -160,6 +168,7 @@ impl DepictionProfile {
             font,
             line_width,
             lane_spacing,
+            wedge_width,
             provenance,
         })
     }
@@ -230,12 +239,22 @@ fn molecule_request(
         if !bond_keys.insert(key) {
             return invalid_scene(format!("duplicate bond {}--{}", bond.first, bond.second));
         }
-        bonds.push(build_bond(index, bond, &atom_records, depiction)?);
+        let built = build_bond(index, bond, &atom_records, depiction)?;
+        // A fully split or not-yet-started line has no ink to clip. Its
+        // chemical bond and paint slot still exist in the sampled scene.
+        if bond.transition.is_some_and(|change| {
+            (change.from_order == 0 && change.progress == 0.0)
+                || (change.to_order == 0 && change.progress == 1.0)
+        }) {
+            continue;
+        }
+        bonds.push(built);
     }
 
     let ink_policy =
         NormalBondEndpointClipPolicy::from_depiction(depiction.line_width, depiction.font.size())
-            .map_err(|issue| RenderError::InvalidRequest(format!("reaction bond ink: {issue:?}")))?;
+            .map_err(|issue| RenderError::InvalidRequest(format!("reaction bond ink: {issue:?}")))?
+            .on_pixel_canvas();
     let request = AtomBondRenderRequest::new_with_normal_single_clip_policy(
         depiction.provenance,
         atoms,
@@ -411,7 +430,7 @@ fn split_lines_from_center(
 ///
 /// A normal bond is formed from two glyph-facing halves. The normal renderer
 /// cannot represent a final painted half shorter than two and a half stroke
-/// widths, and an open center needs one painted stroke width.
+/// widths. The open center needs a stroke width and a clear raster gap.
 /// Instead of silently dropping a positive transition, retain the smallest
 /// admitted pair of halves until the exact absent or full endpoint. A bond too
 /// short to satisfy both conditions is refused with its ordinary scene error.
@@ -420,7 +439,6 @@ fn resolved_partial_fraction(
     requested_fraction: f64,
 ) -> Result<f64, ReactionSceneError> {
     const MIN_TERMINAL_FINAL_INK_STROKE_WIDTHS: f64 = 2.5;
-    const MIN_CENTER_GAP_STROKE_WIDTHS: f64 = 1.0;
 
     let length = line_length(line.start(), line.end());
     let stroke = line.width().get();
@@ -440,7 +458,12 @@ fn resolved_partial_fraction(
         crate::VectorStrokeLineCapV1::Butt => 0.0,
         crate::VectorStrokeLineCapV1::Round => stroke,
     };
-    let minimum_centerline_gap = MIN_CENTER_GAP_STROKE_WIDTHS * stroke + center_cap_overhang;
+    // Two neighboring pixels can each contain antialiased cap ink. Leave
+    // room for both projected pixel widths, including on a diagonal.
+    let dx = (line.end().x() - line.start().x()).abs();
+    let dy = (line.end().y() - line.start().y()).abs();
+    let pixel = (dx + dy) / length;
+    let minimum_centerline_gap = stroke.max(2.0 * pixel) + center_cap_overhang;
     let maximum_fraction = 1.0 - minimum_centerline_gap / length;
     if minimum_fraction > maximum_fraction {
         return invalid_scene(format!(
@@ -615,11 +638,21 @@ fn build_bond(
         return invalid_scene(format!("bond endpoints both refer to {}", bond.first));
     }
     let (rendered_order, spacing_factor) = animated_bond_style(bond)?;
-    let style = match rendered_order {
-        1 => BondStyle::NormalSingle,
-        2 => BondStyle::Double,
-        3 => BondStyle::Triple,
-        _ => return invalid_scene(format!("unsupported bond order {}", bond.order)),
+    if bond.wedge.is_some() && (bond.order != 1 || bond.transition.is_some()) {
+        return invalid_scene(format!(
+            "stereochemical wedge {}--{} requires a stable single bond",
+            bond.first, bond.second
+        ));
+    }
+    let style = match bond.wedge {
+        Some(ReactionWedge::Solid) => BondStyle::SolidWedge,
+        Some(ReactionWedge::Hashed) => BondStyle::HashedWedge,
+        None => match rendered_order {
+            1 => BondStyle::NormalSingle,
+            2 => BondStyle::Double,
+            3 => BondStyle::Triple,
+            _ => return invalid_scene(format!("unsupported bond order {}", bond.order)),
+        },
     };
     let first = get_atom(&bond.first)?;
     let second = get_atom(&bond.second)?;
@@ -631,16 +664,25 @@ fn build_bond(
         style,
         TargetVisibility::Visible,
     )?;
-    let Some(spacing_factor) = spacing_factor else {
-        return Ok(target);
+    let target = match (bond.wedge, spacing_factor) {
+        (Some(_), _) => target.with_appearance(
+            depiction.line_width,
+            depiction.lane_spacing,
+            depiction.wedge_width,
+            RenderPaintV3::document_foreground(),
+        ),
+        (None, Some(spacing_factor)) => {
+            let spacing = PositiveFinite::new(depiction.lane_spacing.get() * spacing_factor)?;
+            target.with_appearance(
+                depiction.line_width,
+                spacing,
+                spacing,
+                RenderPaintV3::document_foreground(),
+            )
+        }
+        (None, None) => target,
     };
-    let spacing = PositiveFinite::new(depiction.lane_spacing.get() * spacing_factor)?;
-    Ok(target.with_appearance(
-        depiction.line_width,
-        spacing,
-        spacing,
-        RenderPaintV3::document_foreground(),
-    ))
+    Ok(target)
 }
 
 fn animated_bond_style(bond: &ReactionSceneBond) -> Result<(u8, Option<f64>), ReactionSceneError> {

@@ -3,15 +3,18 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path};
 
-use ferrum_chemistry::{AtomChirality, BondDirection, BondOrder, BondStereo, ChemEngine, MolGraph};
-use ferrum_geometry::{MoleculePlacementV1, Point2, place_molecule_depiction_v1};
+use ferrum_chemistry::{AtomChirality, ChemEngine, MolGraph};
+use ferrum_document::DocumentBondOrderV1;
+use ferrum_geometry::{MoleculePlacementV1, Point2};
 
 use super::{
     AtomId, BondRef, FrameAtom, FrameBond, FrameBounds, Point, ReactionCanvas, ReactionError,
     ReactionFrame, StructureSource, input,
 };
 
-const SMILES_BOND_LENGTH: f64 = 48.0;
+// Allow room for two labeled ends and a visible shaft as the canvas scales.
+// Authored CDML supplies its own page coordinates.
+const SMILES_BOND_EM: f64 = 2.0;
 const MAX_SOURCE_BYTES: usize = 1_048_576;
 
 /// Resolve a named CDML asset owned by the caller.
@@ -26,6 +29,15 @@ pub trait ReactionResolver {
     ///
     /// Returns [`ReactionError`] when the requested source cannot be supplied.
     fn resolve_cdml(&self, name: &str) -> Result<String, ReactionError>;
+}
+
+impl<F> ReactionResolver for F
+where
+    F: Fn(&str) -> Result<String, ReactionError>,
+{
+    fn resolve_cdml(&self, name: &str) -> Result<String, ReactionError> {
+        self(name)
+    }
 }
 
 impl ReactionResolver for BTreeMap<String, String> {
@@ -62,10 +74,17 @@ impl<'a> ReactionSources<'a> {
     }
 }
 
+/// Retain source-only facts until a target has stable atom identities.
+#[derive(Clone)]
+pub(super) struct SourceFrame {
+    pub frame: ReactionFrame,
+    pub unmapped: bool,
+    pub aromatic: Vec<usize>,
+}
+
 /// Prepared source frames cached by an exact source reference.
 pub(super) struct SourceCache {
-    frames: BTreeMap<String, ReactionFrame>,
-    unmapped: BTreeSet<String>,
+    frames: BTreeMap<String, SourceFrame>,
     admitted_bytes: usize,
 }
 
@@ -75,7 +94,6 @@ impl SourceCache {
     pub(super) fn new() -> Self {
         Self {
             frames: BTreeMap::new(),
-            unmapped: BTreeSet::new(),
             admitted_bytes: 0,
         }
     }
@@ -86,10 +104,10 @@ impl SourceCache {
         source: &StructureSource,
         canvas: &ReactionCanvas,
         sources: &ReactionSources<'_>,
-    ) -> Result<ReactionFrame, ReactionError> {
+    ) -> Result<SourceFrame, ReactionError> {
         let key = source_key(source);
         if let Some(frame) = self.frames.get(&key) {
-            if frame.canvas != *canvas {
+            if frame.frame.canvas != *canvas {
                 return Err(ReactionError::Invalid(
                     "one structure source cannot be reused with different canvases".to_owned(),
                 ));
@@ -97,12 +115,16 @@ impl SourceCache {
             return Ok(frame.clone());
         }
 
-        let (frame, unmapped) = match source {
+        let frame = match source {
             StructureSource::Cdml { cdml_file } => {
                 validate_cdml_filename(cdml_file)?;
                 let source = sources.resolver.resolve_cdml(cdml_file)?;
                 self.admit_bytes(source.len(), &format!("CDML source {cdml_file:?}"))?;
-                (input::frame_from_cdml(&source, canvas)?, false)
+                SourceFrame {
+                    frame: input::frame_from_cdml(&source, canvas)?,
+                    unmapped: false,
+                    aromatic: Vec::new(),
+                }
             }
             StructureSource::Smiles { smiles } => {
                 self.admit_bytes(smiles.len(), "SMILES source")?;
@@ -114,20 +136,11 @@ impl SourceCache {
                 let molecule = chemistry
                     .smiles_to_molecule_preserving_hydrogens(smiles)
                     .map_err(|error| ReactionError::Invalid(format!("reaction SMILES: {error}")))?;
-                frame_from_smiles(molecule.molecule(), canvas)?
+                frame_from_smiles(molecule.molecule(), chemistry, canvas)?
             }
         };
-        if unmapped {
-            self.unmapped.insert(key.clone());
-        }
         self.frames.insert(key, frame.clone());
         Ok(frame)
-    }
-
-    /// Report whether a source lacks persistent explicit atom-map identifiers.
-    #[must_use]
-    pub(super) fn unmapped(&self, source: &StructureSource) -> bool {
-        self.unmapped.contains(&source_key(source))
     }
 
     fn admit_bytes(&mut self, bytes: usize, description: &str) -> Result<(), ReactionError> {
@@ -173,11 +186,14 @@ fn validate_cdml_filename(name: &str) -> Result<(), ReactionError> {
 
 fn frame_from_smiles(
     graph: &MolGraph,
+    chemistry: &dyn ChemEngine,
     canvas: &ReactionCanvas,
-) -> Result<(ReactionFrame, bool), ReactionError> {
-    let coordinates = graph.coordinates().ok_or_else(|| {
-        ReactionError::Invalid("reaction SMILES did not provide 2D coordinates".to_owned())
-    })?;
+) -> Result<SourceFrame, ReactionError> {
+    if graph.coordinates().is_none() {
+        return Err(ReactionError::Invalid(
+            "reaction SMILES did not provide 2D coordinates".to_owned(),
+        ));
+    }
     let has_map = graph
         .atoms()
         .iter()
@@ -193,23 +209,9 @@ fn frame_from_smiles(
         ));
     }
     for (index, atom) in graph.atoms().iter().enumerate() {
-        if atom.is_aromatic()
-            || atom.radical_electrons() != 0
-            || atom.chirality() != AtomChirality::Unspecified
-        {
+        if atom.radical_electrons() != 0 || atom.chirality() == AtomChirality::Other {
             return Err(ReactionError::Invalid(format!(
                 "reaction SMILES atom {} is outside the supported ordinary 2D profile",
-                index + 1
-            )));
-        }
-    }
-    for (index, bond) in graph.bonds().iter().enumerate() {
-        if bond.is_aromatic()
-            || bond.stereo() != BondStereo::None
-            || bond.direction() != BondDirection::None
-        {
-            return Err(ReactionError::Invalid(format!(
-                "reaction SMILES bond {} is outside the supported ordinary 2D profile",
                 index + 1
             )));
         }
@@ -229,32 +231,32 @@ fn frame_from_smiles(
             Ok(AtomId(format!("smiles/{serial}")))
         })
         .collect::<Result<Vec<_>, ReactionError>>()?;
-    let source_points = coordinates
-        .points()
-        .iter()
-        .map(|point| Point2::new(point.x(), point.y()))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| ReactionError::Invalid(format!("reaction SMILES coordinates: {error}")))?;
-    let pairs = graph
-        .bonds()
-        .iter()
-        .map(|bond| (bond.start(), bond.end()))
-        .collect::<Vec<_>>();
     let anchor = Point2::new(
         f64::from(canvas.width) / 2.0,
         f64::from(canvas.height) / 2.0,
     )
     .map_err(|error| ReactionError::Invalid(format!("reaction canvas: {error}")))?;
-    let placement = MoleculePlacementV1::new(SMILES_BOND_LENGTH, anchor)
+    let label_size = ferrum_render::reaction_label_size(canvas.width, canvas.height);
+    let placement = MoleculePlacementV1::new(SMILES_BOND_EM * label_size, anchor)
         .map_err(|error| ReactionError::Invalid(format!("reaction SMILES placement: {error}")))?;
-    let points = place_molecule_depiction_v1(&source_points, &pairs, placement)
-        .map_err(|error| ReactionError::Invalid(format!("reaction SMILES placement: {error}")))?;
+    let prepared = ferrum_document::prepare_complete_graph_for_document_v2(
+        chemistry,
+        &graph.clone().without_atom_maps(),
+        placement,
+    )
+    .map_err(|error| ReactionError::Invalid(format!("reaction SMILES: {error}")))?;
+    let prepared_atoms = prepared.molecule_insertion().atoms();
+    if prepared_atoms.len() != graph.atoms().len() {
+        return Err(ReactionError::Invalid(
+            "reaction SMILES preparation changed atom cardinality".to_owned(),
+        ));
+    }
     let atoms = graph
         .atoms()
         .iter()
         .zip(ids)
-        .zip(points)
-        .map(|((atom, id), point)| FrameAtom {
+        .zip(prepared_atoms)
+        .map(|((atom, id), prepared_atom)| FrameAtom {
             id,
             element: atom.atomic_number().symbol().to_owned(),
             explicit_hydrogens: atom
@@ -264,33 +266,44 @@ fn frame_from_smiles(
             charge: atom.formal_charge().unwrap_or(0),
             isotope: atom.isotope().map(u32::from),
             position: Point {
-                x: point.x(),
-                y: point.y(),
+                x: prepared_atom.position().x(),
+                y: prepared_atom.position().y(),
             },
             marks: Vec::new(),
             hydrogen_side: None,
         })
         .collect::<Vec<_>>();
-    let bonds = graph
+    // Bond order and stereo indices belong to the same prepared drawing.
+    // This also uses the chemistry engine's Kekule assignment for aromatic rings.
+    let bonds = prepared
+        .molecule_insertion()
         .bonds()
         .iter()
-        .map(|bond| {
-            let order = ordinary_order(bond.order())?;
-            Ok(FrameBond {
-                bond: BondRef {
-                    a: atoms[bond.start()].id.clone(),
-                    b: atoms[bond.end()].id.clone(),
-                },
-                order,
-            })
+        .map(|bond| FrameBond {
+            bond: BondRef {
+                a: atoms[bond.start()].id.clone(),
+                b: atoms[bond.end()].id.clone(),
+            },
+            order: match bond.order() {
+                DocumentBondOrderV1::Single => 1,
+                DocumentBondOrderV1::Double => 2,
+                DocumentBondOrderV1::Triple => 3,
+            },
         })
-        .collect::<Result<Vec<_>, ReactionError>>()?;
+        .collect::<Vec<_>>();
+    let stereo = super::stereo::from_source(
+        prepared.stereo_semantics(),
+        prepared.stereo_depictions(),
+        &atoms,
+        &bonds,
+    )?;
     let origin = Point { x: 0.0, y: 0.0 };
     let mut frame = ReactionFrame {
         at_ms: 0,
         canvas: canvas.clone(),
         atoms,
         bonds,
+        stereo,
         highlights: Vec::new(),
         arrows: Vec::new(),
         transitions: Vec::new(),
@@ -300,18 +313,27 @@ fn frame_from_smiles(
         },
     };
     super::frames::update_bounds(&mut frame)?;
-    Ok((frame, !has_map))
-}
-
-fn ordinary_order(order: BondOrder) -> Result<u8, ReactionError> {
-    match order {
-        BondOrder::Single => Ok(1),
-        BondOrder::Double => Ok(2),
-        BondOrder::Triple => Ok(3),
-        BondOrder::Aromatic | BondOrder::Quadruple => Err(ReactionError::Invalid(
-            "reaction SMILES supports ordinary single, double, and triple bonds".to_owned(),
-        )),
-    }
+    // Directed presentations can reverse endpoints, so match unordered pairs.
+    let pair = |a: usize, b: usize| (a.min(b), a.max(b));
+    let aromatic_pairs = graph
+        .bonds()
+        .iter()
+        .filter(|b| b.is_aromatic())
+        .map(|b| pair(b.start(), b.end()))
+        .collect::<BTreeSet<_>>();
+    let aromatic = prepared
+        .molecule_insertion()
+        .bonds()
+        .iter()
+        .enumerate()
+        .filter(|(_, b)| aromatic_pairs.contains(&pair(b.start(), b.end())))
+        .map(|(index, _)| index)
+        .collect();
+    Ok(SourceFrame {
+        frame,
+        unmapped: !has_map,
+        aromatic,
+    })
 }
 
 #[cfg(test)]
@@ -319,8 +341,8 @@ mod tests {
     use std::{cell::Cell, collections::BTreeMap};
 
     use ferrum_chemistry::{
-        AtomicNumber, ChemistryError, Coordinates, KekulizeOptions, MolAtom, MolBond, MolGraph,
-        Point2 as ChemistryPoint2, SmilesMolecule,
+        AtomicNumber, BondOrder, ChemistryError, Coordinates, KekulizeOptions, MolAtom, MolBond,
+        MolGraph, Point2 as ChemistryPoint2, SmilesMolecule,
     };
 
     use super::*;
@@ -424,7 +446,8 @@ mod tests {
         };
         let frame = SourceCache::new()
             .frame(&source, &ReactionCanvas::default(), &sources)
-            .expect("ordinary SMILES frame");
+            .expect("ordinary SMILES frame")
+            .frame;
         assert_eq!(frame.atoms.len(), 3);
         assert_eq!(frame.atoms[0].id.as_str(), "smiles/1");
         assert_eq!(frame.atoms[2].id.as_str(), "smiles/3");
@@ -435,6 +458,21 @@ mod tests {
                 .all(|atom| atom.explicit_hydrogens.is_none())
         );
         assert_eq!(frame.bonds.len(), 2);
+        let smaller = ReactionCanvas {
+            width: frame.canvas.width / 2,
+            height: frame.canvas.height / 2,
+            ..frame.canvas.clone()
+        };
+        let half = SourceCache::new()
+            .frame(&source, &smaller, &sources)
+            .expect("half-size SMILES frame")
+            .frame;
+        let span = |pose: &ReactionFrame| {
+            let start = pose.atoms[0].position;
+            let end = pose.atoms[2].position;
+            (end.x - start.x).hypot(end.y - start.y)
+        };
+        assert!((span(&frame) - 2.0 * span(&half)).abs() < 1e-6);
     }
 
     #[test]
