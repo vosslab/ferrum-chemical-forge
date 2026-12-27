@@ -372,6 +372,24 @@ network connection. It arranges the molecules in memory, checks their standard
 InChIs, then measures the CLI's [rendered ink](GLYPH_BOND_MEASUREMENT.md#skeletal-gallery-checks).
 Only the WebP plates and the fatty acid index are published.
 
+To rebuild the [steroid comparisons](STEROID_GALLERY.md) or
+[glycolysis animations](GLYCOLYSIS_GALLERY.md), run the corresponding command.
+
+```bash
+source source_me.sh && python3 devel/capture_steroid_gallery.py
+source source_me.sh && python3 devel/capture_glycolysis_gallery.py
+```
+
+The steroid command also accepts `--check`. It uses Python RDKit to find the
+same ring junctions in each drawing, aligns C10 and C13 horizontally, and
+compares the standard InChI before and after placement. The glycolysis command
+uses RDKit to check hydrogen counts and compare the stereochemistry and
+connectivity of each intermediate across adjacent steps. It uses Cargo,
+WebP tools and ImageMagick to compare decoded animations with the public Rust
+API's SVG samples. It writes `output/glycolysis_playback.json` and updates the
+ten WebPs under `docs/screenshots/` after the audit passes. Both commands run
+from local structure records.
+
 ## Reaction animations
 
 Pass a `ferrum-reaction-v2` JSON script to the reaction commands. The script references

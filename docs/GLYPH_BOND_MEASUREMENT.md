@@ -120,13 +120,14 @@ miter extent participate in the same final-footprint check.
 
 ## Skeletal gallery checks
 
-The [biochemistry capture](USAGE.md#refresh-the-biochemistry-galleries) checks
-all complete peptide and fatty acid scenes before composing the plates.
+The [biochemistry gallery commands](USAGE.md#refresh-the-biochemistry-galleries)
+check peptide, fatty acid and steroid scenes before composing the plates.
 [gallery_ink.py](../devel/gallery_ink.py) rasterizes each native stroke group
 and atom outline in the same local frame at six samples per point. It measures
 the approach to the element glyph, clearance from the entire label, cap
 heights, line weight, lane count and continuity through unlabeled carbons.
-It also checks that the native strokes have round ends. The shared
+It also checks round ends on ordinary strokes and distinguishes solid
+and hashed wedges by their rendered shape. The shared
 [hydrogen checks](../measure_stack/animation_hydrogen.py) measure cap height,
 baseline and the subscript on the terminal amino group. For a stacked H
 they check the reported direction, horizontal center and visible separation

@@ -1,0 +1,33 @@
+{
+  "schema": "ferrum-reaction-v2",
+  "canvas": {"width": 880, "height": 650, "background": "#ffffff"},
+  "timing": {"fps": 25, "end_hold_ms": 1600},
+  "initial": {"cdml_file": "mutase_3_phosphoglycerate.cdml"},
+  "highlights": [
+    {"kind": "atom", "atom": "mutase/c2", "color": "#ffd580"},
+    {"kind": "atom", "atom": "mutase/phosphorus", "color": "#86e0ca"}
+  ],
+  "steps": [
+    {"duration_ms": 1200},
+    {
+      "duration_ms": 2200,
+      "edits": [
+        {"kind": "break_bond", "bond": {"a": "mutase/oxygen_2", "b": "mutase/transferred_hydrogen"}},
+        {"kind": "break_bond", "bond": {"a": "mutase/oxygen_3", "b": "mutase/phosphorus"}},
+        {"kind": "form_bond", "bond": {"a": "mutase/oxygen_3", "b": "mutase/transferred_hydrogen"}, "order": 1},
+        {"kind": "form_bond", "bond": {"a": "mutase/oxygen_2", "b": "mutase/phosphorus"}, "order": 1}
+      ],
+      "motions": [
+        {"kind": "translate_group", "atoms": {"fragment": "mutase/phosphorus"}, "by": {"x": -240, "y": 0}},
+        {"kind": "move_atom", "atom": "mutase/transferred_hydrogen", "to": {"x": 465, "y": 300}}
+      ],
+      "animation": {"style": "energetic", "intensity": 0.78, "commit_ms": 1100},
+      "highlights": [
+        {"kind": "bond", "bond": {"a": "mutase/oxygen_2", "b": "mutase/transferred_hydrogen"}, "color": "#f08479"},
+        {"kind": "bond", "bond": {"a": "mutase/oxygen_3", "b": "mutase/phosphorus"}, "color": "#f08479"},
+        {"kind": "atom", "atom": "mutase/phosphorus", "color": "#86e0ca"}
+      ]
+    },
+    {"duration_ms": 1400}
+  ]
+}

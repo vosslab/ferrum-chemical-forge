@@ -168,7 +168,12 @@ produce errors.
 
 Explicit edits keep total formal charge and persistent atom identity. A proton transfer needs an individually identified H atom. Attached-hydrogen counts describe a label and do not create a transferable atom.
 
-Electron arrows use the moving atom or bond anchors and must account for a step's explicit chemistry. Named electron-pair marks cannot be spent twice. Transient arrows without chemistry still require valid donor capacity. Highlights and arrows appear only while their targets are meaningful in the sampled state.
+Electron arrows use the moving atom or bond anchors and must account for a step's explicit chemistry. Named electron-pair marks cannot be spent twice. Transient arrows without chemistry still require valid donor capacity.
+
+A step can highlight a bond present at either endpoint, whether you supply
+a target structure or explicit edits. The highlight follows the sampled graph.
+At the chemical commit, a breaking bond loses its highlight and a forming
+bond gains it. Step highlights end when the next step or final hold begins.
 
 ## Stereochemistry
 

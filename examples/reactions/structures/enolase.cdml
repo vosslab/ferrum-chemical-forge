@@ -18,10 +18,16 @@
     <bond id="phosphoglycerate_b4" start="carbon_2" end="carbon_3" type="n1"/>
     <bond id="phosphoglycerate_b5" start="carbon_2" end="transferred_hydrogen" type="n1"/>
     <bond id="phosphoglycerate_b6" start="carbon_3" end="hydroxyl_oxygen" type="n1"/>
-    <bond id="phosphoglycerate_b7" start="carbon_2" end="phosphate_bridge" type="n1"/>
+    <bond id="phosphoglycerate_b7" start="carbon_2" end="phosphate_bridge" type="w1"/>
     <bond id="phosphoglycerate_b8" start="phosphate_bridge" end="phosphorus" type="n1"/>
     <bond id="phosphoglycerate_b9" start="phosphorus" end="phosphoryl_oxygen" type="n2"/>
     <bond id="phosphoglycerate_b10" start="phosphorus" end="phosphate_oxygen_right" type="n1"/>
     <bond id="phosphoglycerate_b11" start="phosphorus" end="phosphate_oxygen_bottom" type="n1"/>
+    <stereoSemantics>
+      <tetrahedral center="3" ligands="0,4,5,7" parity="counterClockwise"/>
+    </stereoSemantics>
+    <stereoDepictions>
+      <tetrahedralDirectedBond bondIndex="6" start="3" end="7" presentation="w1"/>
+    </stereoDepictions>
   </molecule>
 </cdml>

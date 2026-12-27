@@ -1,0 +1,43 @@
+<cdml xmlns="urn:ferrum:cdml" version="26.07">
+  <molecule id="reaction">
+    <atom id="c1" name="C" explicit_hydrogens="0"><point x="185" y="347"/></atom>
+    <atom id="o1" name="O" explicit_hydrogens="0"><point x="81" y="287"/></atom>
+    <atom id="o1minus" name="O" explicit_hydrogens="0" charge="-1"><point x="185" y="467"/></atom>
+    <atom id="c2" name="C" explicit_hydrogens="0"><point x="310" y="275"/></atom>
+    <atom id="c3" name="C" explicit_hydrogens="2"><point x="435" y="347"/></atom>
+    <atom id="enol_oxygen" name="O" explicit_hydrogens="0"><point x="310" y="155"/></atom>
+    <atom id="gamma_p" name="P" explicit_hydrogens="0"><point x="430" y="155"/></atom>
+    <atom id="gamma_oxo" name="O" explicit_hydrogens="0"><point x="430" y="50"/></atom>
+    <atom id="gamma_left" name="O" explicit_hydrogens="0" charge="-1"><point x="380" y="253"/></atom>
+    <atom id="gamma_right" name="O" explicit_hydrogens="0" charge="-1"><point x="500" y="248"/></atom>
+    <atom id="proton" name="H" explicit_hydrogens="0" charge="1"><point x="653" y="431"/></atom>
+    <atom id="alpha_p" name="P" explicit_hydrogens="0"><point x="1050" y="155"/></atom>
+    <atom id="alpha_oxo" name="O" explicit_hydrogens="0"><point x="1050" y="50"/></atom>
+    <atom id="alpha_minus" name="O" explicit_hydrogens="0" charge="-1"><point x="1050" y="270"/></atom>
+    <atom id="adenosine_oxygen" name="O" explicit_hydrogens="0"><point x="1160" y="155"/></atom>
+    <atom id="adenosine_methyl" name="C" explicit_hydrogens="3"><point x="1255" y="210"/></atom>
+    <atom id="beta_bridge" name="O" explicit_hydrogens="0"><point x="940" y="155"/></atom>
+    <atom id="beta_p" name="P" explicit_hydrogens="0"><point x="830" y="155"/></atom>
+    <atom id="beta_oxo" name="O" explicit_hydrogens="0"><point x="830" y="50"/></atom>
+    <atom id="beta_minus_a" name="O" explicit_hydrogens="0" charge="-1"><point x="830" y="270"/></atom>
+    <atom id="beta_acceptor" name="O" explicit_hydrogens="0" charge="-1"><point x="720" y="155"/></atom>
+    <bond id="c1_o1" start="c1" end="o1" type="n2"/>
+    <bond id="c1_o1minus" start="c1" end="o1minus" type="n1"/>
+    <bond id="c1_c2" start="c1" end="c2" type="n1"/>
+    <bond id="c2_c3" start="c2" end="c3" type="n2"/>
+    <bond id="c2_enol" start="c2" end="enol_oxygen" type="n1"/>
+    <bond id="enol_gamma" start="enol_oxygen" end="gamma_p" type="n1"/>
+    <bond id="gamma_oxo_bond" start="gamma_p" end="gamma_oxo" type="n2"/>
+    <bond id="gamma_left_bond" start="gamma_p" end="gamma_left" type="n1"/>
+    <bond id="gamma_right_bond" start="gamma_p" end="gamma_right" type="n1"/>
+    <bond id="alpha_oxo_bond" start="alpha_p" end="alpha_oxo" type="n2"/>
+    <bond id="alpha_minus_bond" start="alpha_p" end="alpha_minus" type="n1"/>
+    <bond id="alpha_adenosine" start="alpha_p" end="adenosine_oxygen" type="n1"/>
+    <bond id="adenosine_methyl_bond" start="adenosine_oxygen" end="adenosine_methyl" type="n1"/>
+    <bond id="alpha_beta" start="alpha_p" end="beta_bridge" type="n1"/>
+    <bond id="beta_bridge_bond" start="beta_bridge" end="beta_p" type="n1"/>
+    <bond id="beta_oxo_bond" start="beta_p" end="beta_oxo" type="n2"/>
+    <bond id="beta_minus_bond" start="beta_p" end="beta_minus_a" type="n1"/>
+    <bond id="beta_acceptor_bond" start="beta_p" end="beta_acceptor" type="n1"/>
+  </molecule>
+</cdml>

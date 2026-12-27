@@ -1,4 +1,4 @@
-//! Regression coverage for the disconnected C=C junctions in skeletal fatty acids.
+//! Regression coverage for the disconnected C=C junctions in skeletal fatty acids and steroids.
 
 use super::*;
 
@@ -128,4 +128,28 @@ fn explicit_centering_and_labeled_carbonyls_keep_symmetric_lanes() {
         assert_eq!(a.start().y(), -b.start().y());
         assert_eq!(a.end().y(), -b.end().y());
     }
+}
+
+#[test]
+fn junction_alkenes_keep_the_primary_lane_on_the_skeleton() {
+    let exocyclic = render(
+        vec![
+            carbon(1, "a", 0.0, 0.0),
+            carbon(2, "b", 40.0, 0.0),
+            carbon(3, "lower", -20.0, -34.0),
+            carbon(4, "upper", 0.0, 40.0),
+            carbon(5, "right", 60.0, 40.0),
+        ],
+        vec![
+            bond(6, "central", "a", "b", BondStyle::Double),
+            bond(7, "lower", "a", "lower", BondStyle::NormalSingle),
+            bond(8, "upper", "a", "upper", BondStyle::SolidWedge),
+            bond(9, "right", "b", "right", BondStyle::NormalSingle),
+        ],
+    );
+    let (axis, inset) = lanes(&exocyclic[0]);
+    assert_eq!(axis.start(), point(0.0, 0.0));
+    assert_eq!(axis.end(), point(40.0, 0.0));
+    assert_eq!(inset.start().y(), inset.end().y());
+    assert!(inset.start().y() > 0.0);
 }

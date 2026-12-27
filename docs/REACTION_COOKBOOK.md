@@ -82,6 +82,9 @@ mechanisms.
 
 ## Follow glycolysis steps 4 and 5
 
+Watch [all ten glycolysis reactions](GLYCOLYSIS_GALLERY.md) separately or use
+this longer example to follow both halves of the sugar through two steps.
+
 The [15-second example](../examples/reactions/glycolysis.json) starts with
 fructose 1,6-bisphosphate. Gold follows C1 through C3 and teal follows C4
 through C6. Aldolase cleavage gives dihydroxyacetone phosphate (DHAP) and

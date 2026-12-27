@@ -79,6 +79,11 @@ pub fn prepare_reaction(
         endpoints,
         trajectories,
     };
+    // Automatic choreography now has its final style and playback landmarks.
+    limits::validate_output_size(
+        &prepared.input.canvas,
+        prepared.sample_times_ms().len() as u64,
+    )?;
     frames::assign_hydrogen_sides(&mut prepared)?;
     Ok(prepared)
 }
@@ -137,17 +142,6 @@ fn prepare_step(
     }
     step.animation.resolve_default_style(!step.edits.is_empty());
     let before_graph = Graph::new(before)?;
-    for highlight in &step.highlights {
-        match highlight {
-            Highlight::Atom { atom, .. } => {
-                before_graph.atom_index(atom)?;
-            }
-            Highlight::Bond { bond, .. } => {
-                before_graph.bond_index(bond)?;
-            }
-        }
-    }
-
     let mut after = before.clone();
     before_graph.apply_edits(&mut after, &step.edits)?;
     if !before.stereo.is_empty() && !step.edits.is_empty() {
@@ -156,6 +150,7 @@ fn prepare_step(
     }
     let after_graph = Graph::new(&after)?;
     chemistry::validate_transition(&before_graph, &after_graph)?;
+    validate_step_highlights(&before_graph, &after_graph, step)?;
     let after_bond_orders = after_graph.bond_orders;
     resolve_motion_fragments(before, &after, step)?;
     frames::apply_motion(&mut after, step, 1.0)?;

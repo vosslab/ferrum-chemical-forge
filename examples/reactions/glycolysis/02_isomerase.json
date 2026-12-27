@@ -1,0 +1,31 @@
+{
+  "schema": "ferrum-reaction-v2",
+  "canvas": {"width": 1440, "height": 560, "background": "#ffffff"},
+  "timing": {"fps": 25, "end_hold_ms": 1600},
+  "initial": {"cdml_file": "02_g6p.cdml"},
+  "highlights": [
+    {"kind": "atom", "atom": "sugar/c1", "color": "#ffd580"},
+    {"kind": "atom", "atom": "sugar/c2", "color": "#86e0ca"}
+  ],
+  "steps": [
+    {
+      "duration_ms": 1200,
+      "highlights": [
+        {"kind": "bond", "bond": {"a": "sugar/c1", "b": "sugar/o1"}, "color": "#f08479"},
+        {"kind": "bond", "bond": {"a": "sugar/c2", "b": "sugar/o2"}, "color": "#f08479"}
+      ]
+    },
+    {
+      "duration_ms": 2200,
+      "to": {"cdml_file": "02_f6p.cdml"},
+      "highlights": [
+        {"kind": "bond", "bond": {"a": "sugar/c1", "b": "sugar/o1"}, "color": "#ffd580"},
+        {"kind": "bond", "bond": {"a": "sugar/c2", "b": "sugar/o2"}, "color": "#86e0ca"},
+        {"kind": "atom", "atom": "sugar/h2c", "color": "#f08479"},
+        {"kind": "atom", "atom": "sugar/h2o", "color": "#f08479"}
+      ],
+      "animation": {"style": "energetic", "intensity": 0.72, "commit_ms": 1100}
+    },
+    {"duration_ms": 1400}
+  ]
+}

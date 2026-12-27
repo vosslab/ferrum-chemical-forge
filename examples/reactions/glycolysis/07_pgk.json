@@ -1,0 +1,31 @@
+{
+  "schema": "ferrum-reaction-v2",
+  "initial": {"cdml_file": "07_pgk_initial.cdml"},
+  "canvas": {"width": 1800, "height": 620, "background": "#ffffff"},
+  "timing": {"fps": 25, "end_hold_ms": 1600},
+  "highlights": [
+    {"kind": "atom", "atom": "reaction/c1", "color": "#ffd580"},
+    {"kind": "atom", "atom": "reaction/gamma_p", "color": "#86e0ca"}
+  ],
+  "steps": [
+    {"duration_ms": 1200},
+    {
+      "duration_ms": 2200,
+      "edits": [
+        {"kind": "break_bond", "bond": {"a": "reaction/donor_o", "b": "reaction/gamma_p"}},
+        {"kind": "form_bond", "bond": {"a": "reaction/beta_acceptor", "b": "reaction/gamma_p"}, "order": 1},
+        {"kind": "set_charge", "atom": "reaction/beta_acceptor", "charge": 0},
+        {"kind": "set_charge", "atom": "reaction/donor_o", "charge": -1}
+      ],
+      "motions": [
+        {"kind": "translate_group", "atoms": {"fragment": "reaction/gamma_p"}, "by": {"x": 170, "y": 0}}
+      ],
+      "highlights": [
+        {"kind": "bond", "bond": {"a": "reaction/donor_o", "b": "reaction/gamma_p"}, "color": "#f08479"},
+        {"kind": "atom", "atom": "reaction/gamma_p", "color": "#86e0ca"}
+      ],
+      "animation": {"style": "energetic", "intensity": 0.8, "commit_ms": 1100}
+    },
+    {"duration_ms": 1200}
+  ]
+}

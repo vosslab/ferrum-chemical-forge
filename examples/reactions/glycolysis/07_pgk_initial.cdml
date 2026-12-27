@@ -1,0 +1,60 @@
+<cdml xmlns="urn:ferrum:cdml" version="26.07">
+  <molecule id="reaction">
+    <atom id="c1" name="C" explicit_hydrogens="0"><point x="600" y="300"/></atom>
+    <atom id="o1" name="O" explicit_hydrogens="0"><point x="616" y="180"/></atom>
+    <atom id="donor_o" name="O" explicit_hydrogens="0"><point x="705" y="371"/></atom>
+    <atom id="c2" name="C" explicit_hydrogens="1"><point x="460" y="354"/></atom>
+    <atom id="o2" name="O" explicit_hydrogens="0"><point x="460" y="224"/></atom>
+    <atom id="h2" name="H" explicit_hydrogens="0"><point x="365" y="169"/></atom>
+    <atom id="c3" name="C" explicit_hydrogens="2"><point x="320" y="300"/></atom>
+    <atom id="o3" name="O" explicit_hydrogens="0"><point x="210" y="300"/></atom>
+    <atom id="p3" name="P" explicit_hydrogens="0"><point x="100" y="300"/></atom>
+    <atom id="p3o" name="O" explicit_hydrogens="0"><point x="40" y="196"/></atom>
+    <atom id="p3a" name="O" explicit_hydrogens="0" charge="-1"><point x="40" y="404"/></atom>
+    <atom id="p3b" name="O" explicit_hydrogens="0" charge="-1"><point x="160" y="404"/></atom>
+    <atom id="gamma_p" name="P" explicit_hydrogens="0"><point x="825" y="371"/></atom>
+    <atom id="gamma_oxo" name="O" explicit_hydrogens="0"><point x="825" y="266"/></atom>
+    <atom id="gamma_left" name="O" explicit_hydrogens="0" charge="-1"><point x="775" y="469"/></atom>
+    <atom id="gamma_right" name="O" explicit_hydrogens="0" charge="-1"><point x="895" y="464"/></atom>
+    <atom id="alpha_p" name="P" explicit_hydrogens="0"><point x="1445" y="371"/></atom>
+    <atom id="alpha_oxo" name="O" explicit_hydrogens="0"><point x="1445" y="266"/></atom>
+    <atom id="alpha_minus" name="O" explicit_hydrogens="0" charge="-1"><point x="1415" y="481"/></atom>
+    <atom id="adenosine_oxygen" name="O" explicit_hydrogens="0"><point x="1555" y="371"/></atom>
+    <atom id="adenosine_methyl" name="C" explicit_hydrogens="3"><point x="1650" y="426"/></atom>
+    <atom id="beta_bridge" name="O" explicit_hydrogens="0"><point x="1335" y="371"/></atom>
+    <atom id="beta_p" name="P" explicit_hydrogens="0"><point x="1225" y="371"/></atom>
+    <atom id="beta_oxo" name="O" explicit_hydrogens="0"><point x="1225" y="266"/></atom>
+    <atom id="beta_minus_a" name="O" explicit_hydrogens="0" charge="-1"><point x="1195" y="481"/></atom>
+    <atom id="beta_acceptor" name="O" explicit_hydrogens="0" charge="-1"><point x="1115" y="371"/></atom>
+    <bond id="c1_o1" start="c1" end="o1" type="n2"/>
+    <bond id="c1_donor_o" start="c1" end="donor_o" type="n1"/>
+    <bond id="c1_c2" start="c1" end="c2" type="n1"/>
+    <bond id="c2_o2" start="c2" end="o2" type="h1"/>
+    <bond id="o2_h2" start="o2" end="h2" type="n1"/>
+    <bond id="c2_c3" start="c2" end="c3" type="n1"/>
+    <bond id="c3_o3" start="c3" end="o3" type="n1"/>
+    <bond id="o3_p3" start="o3" end="p3" type="n1"/>
+    <bond id="p3_p3o" start="p3" end="p3o" type="n2"/>
+    <bond id="p3_p3a" start="p3" end="p3a" type="n1"/>
+    <bond id="p3_p3b" start="p3" end="p3b" type="n1"/>
+    <bond id="donor_gamma" start="donor_o" end="gamma_p" type="n1"/>
+    <bond id="gamma_oxo_bond" start="gamma_p" end="gamma_oxo" type="n2"/>
+    <bond id="gamma_left_bond" start="gamma_p" end="gamma_left" type="n1"/>
+    <bond id="gamma_right_bond" start="gamma_p" end="gamma_right" type="n1"/>
+    <bond id="alpha_oxo_bond" start="alpha_p" end="alpha_oxo" type="n2"/>
+    <bond id="alpha_minus_bond" start="alpha_p" end="alpha_minus" type="n1"/>
+    <bond id="alpha_adenosine" start="alpha_p" end="adenosine_oxygen" type="n1"/>
+    <bond id="adenosine_methyl_bond" start="adenosine_oxygen" end="adenosine_methyl" type="n1"/>
+    <bond id="alpha_beta" start="alpha_p" end="beta_bridge" type="n1"/>
+    <bond id="beta_bridge_bond" start="beta_bridge" end="beta_p" type="n1"/>
+    <bond id="beta_oxo_bond" start="beta_p" end="beta_oxo" type="n2"/>
+    <bond id="beta_minus_bond" start="beta_p" end="beta_minus_a" type="n1"/>
+    <bond id="beta_acceptor_bond" start="beta_p" end="beta_acceptor" type="n1"/>
+    <stereoSemantics>
+      <tetrahedral center="3" ligands="0,4,6,H" parity="counterClockwise"/>
+    </stereoSemantics>
+    <stereoDepictions>
+      <tetrahedralDirectedBond bondIndex="3" start="3" end="4" presentation="h1"/>
+    </stereoDepictions>
+  </molecule>
+</cdml>

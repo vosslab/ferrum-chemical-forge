@@ -69,6 +69,23 @@ the last double bond in each [omega-3 chain](docs/FATTY_ACID_GALLERY.md#omega-3-
 
 [![Three 18-carbon acids with a single, cis double or trans double bond at carbon 9](docs/screenshots/fatty_acids_cis_trans.webp)](docs/FATTY_ACID_GALLERY.md)
 
+## Compare steroid structures
+
+Find the OH group that distinguishes cortisol from cortisone. The
+[steroid gallery](docs/STEROID_GALLERY.md) puts cholesterol, adrenal and sex
+hormones, and anabolic steroids side by side at the same bond scale.
+
+[![Cholesterol, progesterone and related steroids, including cortisol and cortisone](docs/screenshots/steroids_origins.webp)](docs/STEROID_GALLERY.md)
+
+## Follow glucose to pyruvate
+
+The [glycolysis gallery](docs/GLYCOLYSIS_GALLERY.md) shows all ten reactions
+as individual loops. Below, aldolase breaks the red bond between carbons 3 and 4.
+Follow the gold half through [step 5](docs/GLYCOLYSIS_GALLERY.md#5-triose-phosphate-isomerase)
+to see how both halves yield the same three-carbon sugar phosphate.
+
+[![Aldolase splits fructose 1,6-bisphosphate into gold and teal three-carbon products](docs/screenshots/glycolysis_04_aldolase.webp)](docs/GLYCOLYSIS_GALLERY.md)
+
 ## The desktop workspace
 
 The editor opens CDML drawings and displays the same Rust-rendered structures.

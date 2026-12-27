@@ -1,0 +1,39 @@
+<cdml xmlns="urn:ferrum:cdml" version="26.07">
+  <molecule id="triose">
+    <atom id="c1" name="C" explicit_hydrogens="0"><point x="241" y="225"/></atom>
+    <atom id="o1" name="O" explicit_hydrogens="0"><point x="137" y="285"/></atom>
+    <atom id="h7" name="H" explicit_hydrogens="0"><point x="241" y="119"/></atom>
+    <atom id="c2" name="C" explicit_hydrogens="0"><point x="345" y="285"/></atom>
+    <atom id="o2" name="O" explicit_hydrogens="0"><point x="345" y="405"/></atom>
+    <atom id="h4" name="H" explicit_hydrogens="0"><point x="345" y="173"/></atom>
+    <atom id="h3" name="H" explicit_hydrogens="0"><point x="255" y="457"/></atom>
+    <atom id="c3" name="C" explicit_hydrogens="0"><point x="449" y="225"/></atom>
+    <atom id="ha" name="H" explicit_hydrogens="0"><point x="501" y="135"/></atom>
+    <atom id="hb" name="H" explicit_hydrogens="0"><point x="397" y="135"/></atom>
+    <atom id="ester3" name="O" explicit_hydrogens="0"><point x="553" y="285"/></atom>
+    <atom id="p1" name="P" explicit_hydrogens="0"><point x="657" y="225"/></atom>
+    <atom id="ox1" name="O" explicit_hydrogens="0"><point x="717" y="329"/></atom>
+    <atom id="oa1" name="O" explicit_hydrogens="0" charge="-1"><point x="597" y="121"/></atom>
+    <atom id="ob1" name="O" explicit_hydrogens="0" charge="-1"><point x="761" y="165"/></atom>
+    <bond id="b0" start="c1" end="c2" type="n1"/>
+    <bond id="b1" start="c2" end="o2" type="h1"/>
+    <bond id="b2" start="c2" end="c3" type="n1"/>
+    <bond id="b3" start="c3" end="ester3" type="n1"/>
+    <bond id="b4" start="ester3" end="p1" type="n1"/>
+    <bond id="b5" start="p1" end="ox1" type="n2"/>
+    <bond id="b6" start="p1" end="oa1" type="n1"/>
+    <bond id="b7" start="p1" end="ob1" type="n1"/>
+    <bond id="b8" start="c1" end="o1" type="n2"/>
+    <bond id="b9" start="c3" end="ha" type="n1"/>
+    <bond id="b10" start="c3" end="hb" type="n1"/>
+    <bond id="b11" start="c1" end="h7" type="n1"/>
+    <bond id="b12" start="c2" end="h4" type="n1"/>
+    <bond id="b13" start="o2" end="h3" type="n1"/>
+    <stereoSemantics>
+      <tetrahedral center="3" ligands="0,4,5,7" parity="clockwise"/>
+    </stereoSemantics>
+    <stereoDepictions>
+      <tetrahedralDirectedBond bondIndex="1" start="3" end="4" presentation="h1"/>
+    </stereoDepictions>
+  </molecule>
+</cdml>

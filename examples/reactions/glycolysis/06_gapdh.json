@@ -1,0 +1,55 @@
+{
+  "schema": "ferrum-reaction-v2",
+  "initial": {"cdml_file": "06_gapdh_initial.cdml"},
+  "canvas": {"width": 1400, "height": 790, "background": "#ffffff"},
+  "timing": {"fps": 25, "end_hold_ms": 1600},
+  "highlights": [
+    {"kind": "atom", "atom": "reaction/c1", "color": "#ffd580"},
+    {"kind": "atom", "atom": "reaction/pi", "color": "#86e0ca"},
+    {"kind": "atom", "atom": "reaction/hydride", "color": "#f08479"}
+  ],
+  "steps": [
+    {"duration_ms": 1200},
+    {
+      "duration_ms": 2500,
+      "animation": {"style": "energetic", "intensity": 0.75, "commit_ms": 1350},
+      "motions": [
+        {
+          "kind": "translate_group",
+          "atoms": [
+            "reaction/pi", "reaction/pio", "reaction/pia", "reaction/pib", "reaction/pih"
+          ],
+          "by": {"x": 92, "y": -116}
+        },
+        {
+          "kind": "move_atom",
+          "atom": "reaction/hydride",
+          "to": {"x": 880, "y": 300}
+        }
+      ],
+      "edits": [
+        {"kind": "break_bond", "bond": {"a": "reaction/c1", "b": "reaction/hydride"}},
+        {"kind": "break_bond", "bond": {"a": "reaction/pih", "b": "reaction/proton"}},
+        {"kind": "form_bond", "bond": {"a": "reaction/c1", "b": "reaction/pih"}, "order": 1},
+        {"kind": "form_bond", "bond": {"a": "reaction/r4", "b": "reaction/hydride"}, "order": 1},
+        {"kind": "set_bond_order", "bond": {"a": "reaction/r4", "b": "reaction/r5"}, "order": 1},
+        {"kind": "set_bond_order", "bond": {"a": "reaction/r5", "b": "reaction/r6"}, "order": 2},
+        {"kind": "set_bond_order", "bond": {"a": "reaction/r6", "b": "reaction/n"}, "order": 1},
+        {"kind": "set_charge", "atom": "reaction/n", "charge": 0},
+        {"kind": "set_charge", "atom": "reaction/proton", "charge": 1}
+      ],
+      "highlights": [
+        {"kind": "bond", "bond": {"a": "reaction/c1", "b": "reaction/hydride"}, "color": "#f08479"},
+        {"kind": "bond", "bond": {"a": "reaction/pi", "b": "reaction/pih"}, "color": "#86e0ca"},
+        {"kind": "atom", "atom": "reaction/r4", "color": "#f08479"}
+      ]
+    },
+    {
+      "duration_ms": 1600,
+      "highlights": [
+        {"kind": "bond", "bond": {"a": "reaction/c1", "b": "reaction/pih"}, "color": "#86e0ca"},
+        {"kind": "bond", "bond": {"a": "reaction/r4", "b": "reaction/hydride"}, "color": "#f08479"}
+      ]
+    }
+  ]
+}

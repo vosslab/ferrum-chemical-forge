@@ -19,6 +19,7 @@ import measure_stack.animation_hydrogen as hydrogen
 import measure_stack.measure as measure
 
 SCALE = 6
+WEDGES = {"w1": "solid-wedge", "h1": "hashed-wedge"}
 
 
 #============================================
@@ -66,7 +67,7 @@ def _verify_molecule(mol: lxml.etree._Element, drawing: lxml.etree._Element) -> 
 	groups = {int(group.attrib["data-ferrum-source-order"]): group for group in drawing}
 	valence = collections.Counter()
 	for bond in bonds:
-		order = {"n1": 1, "n2": 2}[bond.attrib["type"]]
+		order = {"n1": 1, "w1": 1, "h1": 1, "n2": 2}[bond.attrib["type"]]
 		for end in ("start", "end"):
 			valence[bond.attrib[end]] += order
 	expected = set(range(len(atoms), len(atoms) + len(bonds)))
@@ -84,8 +85,8 @@ def _verify_molecule(mol: lxml.etree._Element, drawing: lxml.etree._Element) -> 
 		expected.add(index)
 		group = groups[index]
 		labels[key] = group
-		# Compute attached hydrogen counts from the neutral peptide or acid graph.
-		attached = {"N": 3, "O": 2, "H": 1}[name] - valence[key]
+		# Compute attached hydrogen counts from the neutral molecule graph.
+		attached = {"N": 3, "O": 2, "H": 1, "F": 1}[name] - valence[key]
 		if attached not in (0, 1, 2) or len(group[0]) != 1 + attached:
 			raise ValueError(f"Incorrect hydrogen display at {key}")
 		visible.append({"id": key, "element": name, "explicit_hydrogens": attached})
@@ -102,11 +103,10 @@ def _verify_molecule(mol: lxml.etree._Element, drawing: lxml.etree._Element) -> 
 	for index, bond in enumerate(bonds, start=len(atoms)):
 		name = bond.attrib["id"]
 		group = groups[index]
-		lanes = {"n1": 1, "n2": 2}[bond.attrib["type"]]
-		if len(group) != lanes or any(line.attrib["stroke-linecap"] != "round" for line in group):
-			raise ValueError(f"{name} lost its rounded ends or a bond lane")
+		kind = bond.attrib["type"]
+		lanes = 2 if kind == "n2" else 1
 		keys = (bond.attrib["start"], bond.attrib["end"])
-		if all(key not in labels for key in keys):
+		if kind not in WEDGES and all(key not in labels for key in keys):
 			# A skeletal backbone needs a continuous primary stroke through both
 			# vertices, including at a cis or trans double bond.
 			for index_key, key in enumerate(keys, 1):
@@ -118,11 +118,18 @@ def _verify_molecule(mol: lxml.etree._Element, drawing: lxml.etree._Element) -> 
 		frame = (left, top, math.ceil(max(xs)) + 24 - left, math.ceil(max(ys)) + 24 - top)
 		alpha = _alpha(group, *frame)
 		start, end = (numpy.array((y - top, x - left)) * SCALE - 0.5 for x, y in zip(xs, ys))
-		if measure._component_count(alpha != 0) != lanes:
-			raise ValueError(f"{name} has missing, broken or merged strokes")
 		for key, other in zip(keys, (end, start)):
 			if key in labels:
 				_endpoint(name, alpha, labels[key], frame, other, lanes == 2)
+		if kind in WEDGES:
+			layer = measure.BondLayer(name, *keys, WEDGES[kind], alpha != 0)
+			if not measure._style_topology(layer, start, end)["style_topology_pass"]:
+				raise ValueError(f"{name} lost its {layer.style} shape")
+			continue
+		if len(group) != lanes or any(line.attrib["stroke-linecap"] != "round" for line in group):
+			raise ValueError(f"{name} lost its rounded ends or a bond lane")
+		if measure._component_count(alpha != 0) != lanes:
+			raise ValueError(f"{name} has missing, broken or merged strokes")
 		# Integrate three interior samples across the isolated bond, projecting onto its normal.
 		if abs(end[0] - start[0]) > abs(end[1] - start[1]):
 			alpha, start, end = alpha.T, start[::-1], end[::-1]

@@ -184,15 +184,23 @@ fn authored_proton_transfer_is_simultaneous_and_charge_balanced() {
             bond: bond("water/o", "water/h"),
         },
     ];
+    let forming = Highlight::Bond {
+        bond: bond("ammonia/n", "water/h"),
+        color: "#15abef".to_owned(),
+    };
     let input = document(
         "initial.cdml",
         vec![ReactionStep {
             duration_ms: 300,
             edits: edits.clone(),
+            highlights: vec![forming.clone()],
             ..ReactionStep::default()
         }],
     );
     let plan = prepare_reaction(input, &ReactionSources::new(&sources)).expect("transfer prepares");
+    let at = |ms| frames::sample_reaction(&plan, ms).expect("transfer frame");
+    assert!(at(149).highlights.is_empty());
+    assert_eq!(at(150).highlights, [forming]);
     assert_eq!(
         plan.endpoints()[1].bonds[0].bond,
         bond("ammonia/n", "water/h")

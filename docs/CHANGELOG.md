@@ -7,6 +7,12 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Additions and New Features
 
+- Added the [steroid gallery](STEROID_GALLERY.md) for side-by-side comparisons
+  of cholesterol, hormones and anabolic steroids at a shared bond scale.
+- Animated [all ten glycolysis reactions](GLYCOLYSIS_GALLERY.md) with separate
+  loops and a carbon tracing guide. The capture command checks decoded WebP
+  against Ferrum's SVG samples. The enolase example now specifies the D
+  configuration of 2-phosphoglycerate.
 - Added [glycolysis steps 4 and 5](REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5).
   The 15-second example follows 30 atoms through cleavage, hydrogen transfer
   and rotation of the two products. The CLI and Rust API can move a conserved
@@ -19,6 +25,10 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
+- Kept skeletal double bonds connected at substituted ring junctions and
+  exocyclic alkenes. The [steroid plates](STEROID_GALLERY.md) exposed gaps
+  where both strokes missed the carbon vertices. Gallery measurements now
+  also check solid and hashed wedges.
 - Rust group motions take `MotionAtoms`. Existing lists convert with `.into()`.
   A function can resolve CDML on demand. SMILES poses scale with the canvas and
   use the document chemistry engine for configured centers and aromatic rings.
@@ -32,6 +42,11 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
+- Counted automatic tension and recoil frames against the same playback
+  limits as explicitly energetic animations.
+- Unified step highlight validation for explicit edits and target structures.
+  Both can now highlight a forming bond from the chemical commit onward
+  [within that step](REACTION_API.md#chemical-profile-arrows-and-highlights).
 - Kept parallel bond ends clear of ring labels in small reaction frames
   without changing the gap in full-size drawings. Diagonal splits leave
   room for antialiasing between the round caps.

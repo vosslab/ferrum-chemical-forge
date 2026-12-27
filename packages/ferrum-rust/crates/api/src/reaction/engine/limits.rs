@@ -55,30 +55,27 @@ pub(super) fn validate_document(input: &ReactionDocument) -> Result<Vec<u32>, Re
     end.checked_add(hold)
         .ok_or_else(|| ReactionError::Invalid("final hold overflows the timeline".into()))?;
 
-    let regular_count = regular_count(end, fps);
-    // The last endpoint is an additional frame start, even when it lies on the sample grid.
-    if regular_count >= MAX_FRAMES {
-        return Err(frame_limit_error());
-    }
-    let landmarks = timeline_landmarks(input, &times)?;
-    let frame_count = sample_times(
-        times.iter().copied(),
-        landmarks.into_iter(),
-        regular_count,
-        fps,
-    )
-    .len() as u64;
+    // Reject an oversized frame grid before reading structures. The final
+    // endpoint starts the hold and lies outside the regular samples.
+    validate_output_size(&input.canvas, regular_count(end, fps) + 1)?;
+    Ok(times)
+}
+
+pub(super) fn validate_output_size(
+    canvas: &ReactionCanvas,
+    frame_count: u64,
+) -> Result<(), ReactionError> {
     if frame_count > MAX_FRAMES {
-        return Err(frame_limit_error());
+        return Err(ReactionError::Invalid(format!(
+            "animation exceeds {MAX_FRAMES} sampled frames"
+        )));
     }
-    if frame_count * u64::from(input.canvas.width) * u64::from(input.canvas.height)
-        > MAX_RENDER_PIXELS
-    {
+    if frame_count * u64::from(canvas.width) * u64::from(canvas.height) > MAX_RENDER_PIXELS {
         return Err(ReactionError::Invalid(format!(
             "animation samples exceed {MAX_RENDER_PIXELS} total canvas pixels"
         )));
     }
-    Ok(times)
+    Ok(())
 }
 
 fn validate_canvas(canvas: &ReactionCanvas) -> Result<(), ReactionError> {
@@ -257,55 +254,16 @@ pub(in crate::reaction) fn animation_timestamps(prepared: &PreparedReaction) -> 
                 )
                 .filter_map(move |relative| start.checked_add(relative))
         });
-    sample_times(endpoint_times, landmarks, regular_count(end, fps), fps)
+    let regular_times =
+        (0..regular_count(end, fps)).map(|index| (index * 1000 / u64::from(fps)) as u32);
+    regular_times
+        .chain(endpoint_times)
+        .chain(landmarks)
+        .collect::<BTreeSet<_>>()
         .into_iter()
         .collect()
 }
 
-fn timeline_landmarks(
-    input: &ReactionDocument,
-    endpoint_times: &[u32],
-) -> Result<Vec<u32>, ReactionError> {
-    let mut landmarks = Vec::new();
-    for (step, start) in input.steps.iter().zip(endpoint_times.iter().copied()) {
-        for relative in super::super::choreography::landmarks(step)
-            .into_iter()
-            .chain(
-                step.paths
-                    .iter()
-                    .flat_map(|path| path.waypoints.iter().map(|waypoint| waypoint.at_ms)),
-            )
-        {
-            if relative > step.duration_ms {
-                return Err(ReactionError::Invalid(
-                    "generated animation landmark is outside its step".to_owned(),
-                ));
-            }
-            landmarks.push(start.checked_add(relative).ok_or_else(|| {
-                ReactionError::Invalid("animation landmark overflows the timeline".to_owned())
-            })?);
-        }
-    }
-    Ok(landmarks)
-}
-
 fn regular_count(end: u32, fps: u32) -> u64 {
     (u64::from(end) * u64::from(fps)).div_ceil(1000)
-}
-
-fn sample_times(
-    endpoint_times: impl Iterator<Item = u32>,
-    landmarks: impl Iterator<Item = u32>,
-    regular_count: u64,
-    fps: u32,
-) -> BTreeSet<u32> {
-    let regular_times = (0..regular_count).map(|index| (index * 1000 / u64::from(fps)) as u32);
-    regular_times
-        .chain(endpoint_times)
-        .chain(landmarks)
-        .collect()
-}
-
-fn frame_limit_error() -> ReactionError {
-    ReactionError::Invalid(format!("animation exceeds {MAX_FRAMES} sampled frames"))
 }

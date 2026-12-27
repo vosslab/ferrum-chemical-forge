@@ -1,0 +1,35 @@
+<cdml xmlns="urn:ferrum:cdml" version="26.07">
+  <molecule id="mutase">
+    <atom id="c1" name="C" explicit_hydrogens="0"><point x="200" y="435"/></atom>
+    <atom id="carboxyl_oxygen" name="O" explicit_hydrogens="0"><point x="140" y="331"/></atom>
+    <atom id="carboxylate_oxygen" name="O" explicit_hydrogens="0" charge="-1"><point x="140" y="539"/></atom>
+    <atom id="c2" name="C" explicit_hydrogens="0"><point x="350" y="435"/></atom>
+    <atom id="c3" name="C" explicit_hydrogens="2"><point x="512" y="435"/></atom>
+    <atom id="c2_hydrogen" name="H" explicit_hydrogens="0"><point x="350" y="550"/></atom>
+    <atom id="oxygen_2" name="O" explicit_hydrogens="0"><point x="320" y="300"/></atom>
+    <atom id="oxygen_3" name="O" explicit_hydrogens="0"><point x="560" y="300"/></atom>
+    <atom id="transferred_hydrogen" name="H" explicit_hydrogens="0"><point x="415" y="300"/></atom>
+    <atom id="phosphorus" name="P" explicit_hydrogens="0"><point x="560" y="180"/></atom>
+    <atom id="phosphoryl_oxygen" name="O" explicit_hydrogens="0"><point x="560" y="70"/></atom>
+    <atom id="phosphate_oxygen_right" name="O" explicit_hydrogens="0" charge="-1"><point x="670" y="180"/></atom>
+    <atom id="phosphate_oxygen_left" name="O" explicit_hydrogens="0" charge="-1"><point x="450" y="180"/></atom>
+    <bond id="c1_carbonyl" start="c1" end="carboxyl_oxygen" type="n2"/>
+    <bond id="c1_carboxylate" start="c1" end="carboxylate_oxygen" type="n1"/>
+    <bond id="c1_c2" start="c1" end="c2" type="n1"/>
+    <bond id="c2_c3" start="c2" end="c3" type="n1"/>
+    <bond id="c2_h" start="c2" end="c2_hydrogen" type="n1"/>
+    <bond id="c2_oxygen" start="c2" end="oxygen_2" type="w1"/>
+    <bond id="c3_oxygen" start="c3" end="oxygen_3" type="n1"/>
+    <bond id="oxygen_h" start="oxygen_2" end="transferred_hydrogen" type="n1"/>
+    <bond id="oxygen_phosphate" start="oxygen_3" end="phosphorus" type="n1"/>
+    <bond id="p_oxo" start="phosphorus" end="phosphoryl_oxygen" type="n2"/>
+    <bond id="p_right" start="phosphorus" end="phosphate_oxygen_right" type="n1"/>
+    <bond id="p_left" start="phosphorus" end="phosphate_oxygen_left" type="n1"/>
+    <stereoSemantics>
+      <tetrahedral center="3" ligands="0,4,5,6" parity="counterClockwise"/>
+    </stereoSemantics>
+    <stereoDepictions>
+      <tetrahedralDirectedBond bondIndex="5" start="3" end="6" presentation="w1"/>
+    </stereoDepictions>
+  </molecule>
+</cdml>

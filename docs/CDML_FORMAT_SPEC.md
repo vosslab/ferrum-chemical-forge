@@ -700,9 +700,11 @@ These are only written when their values differ from the document `<standard>`.
 
 ### Skeletal double bonds
 
-For an `n2` between two unlabeled skeletal carbons, each with one visible
-ordinary single-bond substituent, Ferrum can draw one stroke along the chain
-and offset the second. At a substituent on the same side, the offset stroke
+For an `n2` between two substituted, unlabeled skeletal carbons, Ferrum can
+draw one stroke along the chain and offset the second. At a ring junction,
+Ferrum chooses the pair of single bonds on the same side with the most
+clearance perpendicular to the double bond. Solid and hashed wedges count
+as neighbors. At a substituent on the same side, the offset stroke
 stops at the angle bisector. This follows
 [IUPAC GR-1.10](https://www.epfl.ch/labs/lcso/wp-content/uploads/2018/06/IUPAC-drawing-rules.pdf#page=20).
 The drawing retains the E/Z and carrier records in CDML and omits the extra

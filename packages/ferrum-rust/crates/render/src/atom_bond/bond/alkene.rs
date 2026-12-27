@@ -1,4 +1,4 @@
-//! Skeletal alkenes with one substituent at each unlabeled carbon (IUPAC GR-1.10).
+//! Skeletal alkenes with substituted, unlabeled carbons (IUPAC GR-1.10).
 
 use std::collections::HashMap;
 
@@ -31,65 +31,84 @@ pub(in crate::atom_bond) fn offset_lanes<'a>(
             .get(id)
             .is_some_and(|atom| matches!(atom.clipping, EndpointClipGeometry::BareAtomPoint))
     };
-    let candidates = bonds.iter().filter(|bond| {
-        bond.style == BondStyle::Double
-            && bond.center != Some(true)
-            && bond.visibility == TargetVisibility::Visible
-            && bare(&bond.first_endpoint)
-            && bare(&bond.second_endpoint)
-    });
-    let mut incident = HashMap::<_, Vec<_>>::new();
-    for bond in candidates.clone() {
-        incident.entry(&bond.first_endpoint).or_default();
-        incident.entry(&bond.second_endpoint).or_default();
+    let candidates: Vec<_> = bonds
+        .iter()
+        .filter(|bond| {
+            bond.style == BondStyle::Double
+                && bond.center != Some(true)
+                && bond.visibility == TargetVisibility::Visible
+                && bare(&bond.first_endpoint)
+                && bare(&bond.second_endpoint)
+        })
+        .collect();
+    let mut incident = HashMap::<_, Vec<Vector2>>::new();
+    for bond in &candidates {
+        incident.entry(bond.first_endpoint()).or_default();
+        incident.entry(bond.second_endpoint()).or_default();
     }
     if incident.is_empty() {
         return lanes;
     }
     for bond in bonds {
-        for id in [&bond.first_endpoint, &bond.second_endpoint] {
-            if let Some(neighbors) = incident.get_mut(id) {
-                neighbors.push(bond);
+        if bond.visibility != TargetVisibility::Visible
+            || !matches!(
+                bond.style,
+                BondStyle::NormalSingle
+                    | BondStyle::SolidWedge
+                    | BondStyle::HashedWedge
+                    | BondStyle::DoubleBondCarrierUp
+                    | BondStyle::DoubleBondCarrierDown
+            )
+        {
+            continue;
+        }
+        let (a, b) = (bond.first_endpoint(), bond.second_endpoint());
+        for (id, other) in [(a, b), (b, a)] {
+            if let (Some(directions), Some(neighbor)) = (incident.get_mut(id), endpoints.get(other))
+            {
+                directions.push(neighbor.position - endpoints[id].position);
             }
         }
     }
-    let substituent = |id: &RecordId| {
-        let atom = endpoints.get(id)?;
-        let [a, b] = incident.get(id)?.as_slice() else {
-            return None;
-        };
-        let neighbor = if a.style == BondStyle::Double { b } else { a };
-        if neighbor.style != BondStyle::NormalSingle
-            || neighbor.visibility != TargetVisibility::Visible
-        {
-            return None;
-        }
-        let other = if neighbor.first_endpoint == *id {
-            &neighbor.second_endpoint
-        } else {
-            &neighbor.first_endpoint
-        };
-        let direction = (endpoints.get(other)?.position - atom.position)
-            .normalized()
-            .ok()?;
-        Some((atom.position, direction))
-    };
     for bond in candidates {
-        let (Some((start, a)), Some((end, b))) = (
-            substituent(&bond.first_endpoint),
-            substituent(&bond.second_endpoint),
-        ) else {
+        let (a, b) = (bond.first_endpoint(), bond.second_endpoint());
+        let axis = endpoints[b].position - endpoints[a].position;
+        let Some((first, second)) = substituents(axis, &incident[a], &incident[b]) else {
             continue;
         };
         let distance = bond
             .appearance
             .as_ref()
             .map_or(spacing, |style| style.lane_spacing);
-        if let Some(lane) = offset_lane(end - start, a, b, distance.get()) {
+        if let Some(lane) = offset_lane(axis, first, second, distance.get()) {
             lanes.insert(bond.context.record_id(), lane);
         }
     }
     lanes
+}
+
+/// Keep the only pair for cis/trans chains. At a junction, inset toward
+/// the same-side pair with the most clearance perpendicular to the axis.
+fn substituents(
+    axis: Vector2,
+    first: &[Vector2],
+    second: &[Vector2],
+) -> Option<(Vector2, Vector2)> {
+    let normal = axis.perpendicular_left();
+    let (a, b) = if let ([a], [b]) = (first, second) {
+        (*a, *b)
+    } else {
+        first
+            .iter()
+            .flat_map(|&a| second.iter().map(move |&b| (a, b)))
+            .filter_map(|(a, b)| {
+                let (x, y) = (normal.dot(a), normal.dot(b));
+                (x * y > 0.0).then_some((x.abs().min(y.abs()), a, b))
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, a, b)| (a, b))?
+    };
+    Some((a.normalized().ok()?, b.normalized().ok()?))
 }
 
 fn offset_lane(axis: Vector2, first: Vector2, second: Vector2, spacing: f64) -> Option<OffsetLane> {

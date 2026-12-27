@@ -1,8 +1,8 @@
 # Reaction animation examples
 
 These scripts start with a single atom highlight and build toward mapped reactions.
-The CDML examples run at 25 frames per second. They use a 1280 x 640 canvas except
-for glycolysis, which uses 1600 x 660 to show both products. `smiles_pose.json`
+The CDML examples run at 25 frames per second. Most use a 1280 x 640 canvas.
+The combined glycolysis example uses 1600 x 660 to show both products. `smiles_pose.json`
 uses a 640 x 360 canvas at 30 frames per second.
 
 Run these commands from the repository root with the Ferrum CLI on your path.
@@ -32,18 +32,32 @@ ferrum reaction animate examples/reactions/carbonyl_hydration.json -o hydration.
 | [enolase.json](enolase.json) | 2-Phosphoglycerate loses water and gains the double bond in phosphoenolpyruvate. | 4880 |
 | [glycolysis.json](glycolysis.json) | Two groups of three carbons become matching D-glyceraldehyde 3-phosphate molecules. | 6500 |
 
+## Glycolysis examples
+
+Watch [all ten steps](../../docs/GLYCOLYSIS_GALLERY.md). Each script in
+`glycolysis/` references separate CDML drawings. The
+[gallery command](../../docs/USAGE.md#refresh-the-biochemistry-galleries) takes
+step 4 from the first part of `glycolysis.json` and step 9 from `enolase.json`.
+To render the triose isomerase close-up alone, run
+
+```bash
+build/bin/ferrum reaction animate examples/reactions/glycolysis/05_triose_isomerase.json -o triose.webp
+```
+
 The [glycolysis walkthrough](../../docs/REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5)
 shows how to move whole fragments, track hydrogens through a net transformation
 and compare the two products after a half-turn. Each of the 30 atoms keeps its
 identity throughout the 15-second loop.
+
+## Reading the animations
 
 The hydration script draws paired electron-flow arrows at its three chemical commits. Inspect
 the states immediately before, at, and after those commits with `reaction inspect --at-ms`.
 
 The hemiacetal and enolase scripts each play for 9 seconds, including a
 2-second final hold. They depict net connectivity changes. The enolase scene
-uses the trianionic forms of 2-phosphoglycerate and phosphoenolpyruvate and
-leaves substrate stereochemistry unspecified. Each moving hydrogen has its
+uses the trianionic forms of 2-phospho-D-glycerate and phosphoenolpyruvate.
+The C2 stereocenter disappears as the double bond forms. Each moving hydrogen has its
 own atom ID throughout the reaction.
 
 The `hcl_cleavage`, `association`, `structure_interpolation`, `smiles_pose`, and

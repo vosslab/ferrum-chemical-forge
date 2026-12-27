@@ -81,18 +81,23 @@ refuses an artifact that would omit a root or molecule member.
 
 ## Reaction flow
 
-[../packages/ferrum-rust/crates/api/src/reaction/](../packages/ferrum-rust/crates/api/src/reaction/)
-resolves CDML and SMILES, maps persistent atom IDs, validates chemical
-changes and prepares motion. Each [sampled frame](REACTION_API.md#stereochemistry)
-carries the configured centers and double bonds. The API uses the same
-[stereo geometry](../packages/ferrum-rust/crates/document/src/chemistry/stereo_placement.rs)
-as static drawings to choose wedges and check alkene configurations.
+The [CLI](../packages/ferrum-rust/crates/api/src/cli/verbs/reaction.rs) handles
+paths, streams and output files. Rust callers can supply an in-memory resolver.
+Both use the [reaction API](REACTION_API.md) to turn a `ReactionDocument` into
+a `PreparedReaction` and sample an owned `ReactionFrame` at any playback time.
 
-[The reaction renderer](../packages/ferrum-rust/crates/render/src/reaction_scene.rs)
-keeps one attached H position per atom across playback. It clips complete
-bonds to the glyphs before splitting or growing their strokes at the center.
-The CLI and Rust callers use the same API to produce SVG or PNG stills and
-looping WebP animations.
+| Task | Where to work |
+| --- | --- |
+| Resolve a structure and match atoms across drawings | [sources.rs](../packages/ferrum-rust/crates/api/src/reaction/sources.rs) and [mapping.rs](../packages/ferrum-rust/crates/api/src/reaction/mapping.rs) |
+| Validate a chemical change | [engine/graph.rs](../packages/ferrum-rust/crates/api/src/reaction/engine/graph.rs) applies simultaneous edits. [engine/chemistry.rs](../packages/ferrum-rust/crates/api/src/reaction/engine/chemistry.rs) checks the resulting graph. |
+| Change when a bond breaks or forms | [choreography.rs](../packages/ferrum-rust/crates/api/src/reaction/choreography.rs) sets timing. [frames.rs](../packages/ferrum-rust/crates/api/src/reaction/frames.rs) selects the committed graph and visible highlights. |
+| Change how atoms move | [trajectory.rs](../packages/ferrum-rust/crates/api/src/reaction/trajectory.rs) interpolates poses. [effects.rs](../packages/ferrum-rust/crates/api/src/reaction/effects.rs) adds tension and recoil. |
+| Draw wedges, labels and partial strokes | [stereo.rs](../packages/ferrum-rust/crates/api/src/reaction/stereo.rs) projects configured centers using the same [geometry](../packages/ferrum-rust/crates/document/src/chemistry/stereo_placement.rs) as static drawings. [reaction_scene/molecule.rs](../packages/ferrum-rust/crates/render/src/reaction_scene/molecule.rs) clips bonds to glyphs before splitting them at the center. |
+| Convert a frame to a scene or encode an animation | [export.rs](../packages/ferrum-rust/crates/api/src/reaction/export.rs) feeds the native renderer and WebP encoder. |
+
+Preparation resolves automatic motion before checking the final sample count.
+Hydrogen placement, validation and WebP export use the same timestamps so
+even a short recoil contributes to the choice of a stable H position.
 
 ## Testing and verification
 

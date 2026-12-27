@@ -1,0 +1,33 @@
+{
+  "schema": "ferrum-reaction-v2",
+  "initial": {"cdml_file": "pfk_fructose_6_phosphate_atp.cdml"},
+  "canvas": {"width": 2060, "height": 680, "background": "#ffffff"},
+  "timing": {"fps": 25, "end_hold_ms": 1600},
+  "highlights": [
+    {"kind": "atom", "atom": "sugar/c1", "color": "#ffd580"},
+    {"kind": "atom", "atom": "atp/p_gamma", "color": "#86e0ca"}
+  ],
+  "steps": [
+    {"duration_ms": 1200},
+    {
+      "duration_ms": 2200,
+      "highlights": [
+        {"kind": "bond", "bond": {"a": "atp/o_beta_gamma", "b": "atp/p_gamma"}, "color": "#f08479"},
+        {"kind": "atom", "atom": "atp/p_gamma", "color": "#86e0ca"}
+      ],
+      "motions": [
+        {"kind": "translate_group", "atoms": {"fragment": "atp/p_gamma"}, "by": {"x": 90, "y": 0}},
+        {"kind": "move_atom", "atom": "sugar/h1", "to": {"x": 850, "y": 470}, "control": {"x": 830, "y": 560}}
+      ],
+      "edits": [
+        {"kind": "break_bond", "bond": {"a": "atp/o_beta_gamma", "b": "atp/p_gamma"}},
+        {"kind": "break_bond", "bond": {"a": "sugar/o1", "b": "sugar/h1"}},
+        {"kind": "form_bond", "bond": {"a": "sugar/o1", "b": "atp/p_gamma"}, "order": 1},
+        {"kind": "set_charge", "atom": "atp/o_beta_gamma", "charge": -1},
+        {"kind": "set_charge", "atom": "sugar/h1", "charge": 1}
+      ],
+      "animation": {"style": "energetic", "intensity": 0.85, "commit_ms": 1120}
+    },
+    {"duration_ms": 1200}
+  ]
+}
