@@ -701,6 +701,10 @@ from C4 to C3. All three carry `haworth_position="front"`. Other cycle bonds use
 depicts depth and does not assign a tetrahedral configuration. Ring carbons use
 `show="no"` and their incident strokes join at the carbon position.
 
+An oxygen joining two declared back edges defaults to dark red (`#8b0000`).
+An explicit atom font color or drawing standard color takes precedence.
+Hydroxyl and glycosidic bridge oxygens keep their ordinary label colors.
+
 A bond marked `condensed="hydroxymethyl"` keeps both atom IDs and the chemical
 edge. It draws adjacent CH2 and OH labels, with their internal C-O bond implied.
 The neutral carbon has two neighbors and `explicit_hydrogens="2"`. The terminal
@@ -739,8 +743,11 @@ consume this handoff, but neither layer is an authoring, serialization, or
 document route.
 
 The renderer consumes the closed presentation selected by the token table.
-Bold is one wider butt-capped line; dashed uses equal endpoint margins with
-three-line-width dashes and three-line-width gaps; wavy uses explicit cubic
+Single, double, triple, bold, dashed and wavy bond strokes have round ends.
+The renderer clips the painted end against each glyph, allowing for the
+radius of the cap. Hatch marks across a stereobond keep flat ends.
+Bold uses one wider line. Each painted dash spans three line widths and
+the intervening gaps span at least three. Wavy uses explicit cubic
 whole waves. Each fixed-single presentation refuses a non-single source rather
 than applying a style/order fallback. The document preserves unsupported source
 depiction attributes and reports their limits through the read-only projection;

@@ -3,10 +3,8 @@
 
 # Standard Library
 import concurrent.futures
-import csv
 import json
 import pathlib
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,7 +23,6 @@ sys.path.insert(0, str(ROOT / "tests/e2e"))
 
 import e2e_measure_haworth as audit
 import e2e_stereo_depiction as stereo
-import e2e_sugar_projections as sugar
 
 CLI = ROOT / "build/bin/ferrum"
 DOCS = ROOT / "docs"
@@ -36,23 +33,45 @@ END = "<!-- screenshots:end -->"
 
 
 #============================================
-def capture(case: series.GalleryCase, folder: pathlib.Path) -> dict:
+def render_case(
+	case: series.GalleryCase, cdml: bool, destination: pathlib.Path,
+) -> None:
+	"""Ask the native code-to-Haworth command for one publication artifact."""
+	command = [
+		str(CLI), "haworth", "--sugar-code", case.code, "--ring", case.form,
+		"--anomer", case.anomer, "-o", str(destination),
+	]
+	if cdml:
+		command.insert(-2, "--cdml")
+	result = subprocess.run(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+	if result.returncode != 0 or result.stdout or result.stderr or not destination.is_file():
+		raise ValueError(f"native Haworth command did not publish {destination.name}: {result.stderr.strip()}")
+
+
+#============================================
+def capture(
+	case: series.GalleryCase, drawings: pathlib.Path, documents: pathlib.Path,
+) -> dict:
 	"""Require both the configured faces and the rendered ink before publication."""
-	svg = folder / f"{case.slug}.svg"
-	document = folder / f"{case.slug}.cdml"
-	audit.haworth_cdml(CLI, case.smiles, document)
+	svg = drawings / f"{case.slug}.svg"
+	document = documents / f"{case.slug}.cdml"
+	render_case(case, True, document)
 	series.check_projection(case, document)
-	sugar.invoke(CLI, "haworth", case.smiles, svg)
+	render_case(case, False, svg)
 	result = audit.inspect_ink(svg, document)
-	result["image"] = f"docs/haworth/{svg.name}"
+	ring = case.title.split("-", 2)[2]
+	result["image"] = f"docs/screenshots/haworth_{ring}.webp"
+	result.update(code=case.code, form=case.form, anomer=case.anomer)
 	return result
 
 
 #============================================
-def panel(case: series.GalleryCase, folder: pathlib.Path) -> tuple[str, tuple[float, ...]]:
+def panel(
+	case: series.GalleryCase, drawings: pathlib.Path, documents: pathlib.Path,
+) -> tuple[str, tuple[float, ...]]:
 	"""Register each CLI drawing on the midpoint of its heavy foreground edge."""
-	svg = stereo.xml((folder / f"{case.slug}.svg").read_text(), case.slug)
-	document = stereo.xml((folder / f"{case.slug}.cdml").read_text(), case.slug)
+	svg = stereo.xml((drawings / f"{case.slug}.svg").read_text(), case.slug)
+	document = stereo.xml((documents / f"{case.slug}.cdml").read_text(), case.slug)
 	front = document.find(".//{*}bond[@type='q1']")
 	vertices = [
 		document.find(f".//{{*}}atom[@id='{front.attrib[end]}']/{{*}}point")
@@ -70,9 +89,12 @@ def panel(case: series.GalleryCase, folder: pathlib.Path) -> tuple[str, tuple[fl
 
 
 #============================================
-def plate(cases: list[series.GalleryCase], folder: pathlib.Path, destination: pathlib.Path) -> None:
+def plate(
+	cases: list[series.GalleryCase], drawings: pathlib.Path, documents: pathlib.Path,
+	destination: pathlib.Path,
+) -> None:
 	"""Compose four unmodified vector drawings on a shared scale and white background."""
-	panels = [panel(case, folder) for case in cases]
+	panels = [panel(case, drawings, documents) for case in cases]
 	left, top, right, bottom = zip(*(bounds for _, bounds in panels))
 	width = max(right) - min(left)
 	height = max(bottom) - min(top)
@@ -100,13 +122,8 @@ def plate(cases: list[series.GalleryCase], folder: pathlib.Path, destination: pa
 		svg_string="".join(parts), skip_system_fonts=True,
 		font_files=[str(FONT / "atkinson_hyperlegible_next_bold.ttf")],
 	)
-	with tempfile.TemporaryDirectory(dir="/tmp") as temporary:
-		source = pathlib.Path(temporary) / "plate.png"
-		source.write_bytes(png)
-		webp = source.with_suffix(".webp")
-		subprocess.run(["cwebp", "-quiet", "-q", "90", str(source), "-o", str(webp)], check=True)
-		check_plate(webp)
-		shutil.copyfile(webp, destination)
+	subprocess.run(["cwebp", "-quiet", "-q", "90", "-o", str(destination), "--", "-"], input=png, check=True)
+	check_plate(destination)
 
 
 #============================================
@@ -133,14 +150,6 @@ def description(case: series.GalleryCase) -> str:
 
 
 #============================================
-def downloads(case: series.GalleryCase) -> str:
-	"""Link an individual anomer to its two original CLI files."""
-	prefix = f"haworth/{case.slug}"
-	links = f"[SVG]({prefix}.svg) / [CDML]({prefix}.cdml)"
-	return links
-
-
-#============================================
 def gallery_text(cases: list[series.GalleryCase], staging: pathlib.Path) -> str:
 	"""Build a linked index and a comparison plate for every eligible ring."""
 	groups = {}
@@ -159,16 +168,17 @@ def gallery_text(cases: list[series.GalleryCase], staging: pathlib.Path) -> str:
 		for ring in rings:
 			ordered = [groups[ring][side, anomer] for side in "DL" for anomer in ("alpha", "beta")]
 			filename = f"haworth_{ring}.webp"
-			plate(ordered, staging / "haworth", staging / "screenshots" / filename)
+			plate(
+				ordered, staging / "haworth", staging / "cdml",
+				staging / "screenshots" / filename,
+			)
 			alt = f"{ring.capitalize()} with alpha left, beta right, D above and L below. "
 			alt += description(ordered[0]) + ". The L series reverses these positions."
 			body.extend([
 				f"### {ring.capitalize()}", "",
 				f"![{alt}](screenshots/{filename})", "",
-				"| Parent sugar | Code | Alpha | Beta |", "| --- | --- | --- | --- |",
+				f"{ordered[0].name} `{ordered[0].code}` &middot; {ordered[2].name} `{ordered[2].code}`",
 			])
-			for alpha, beta in (ordered[:2], ordered[2:]):
-				body.append(f"| {alpha.name} | `{alpha.code}` | {downloads(alpha)} | {downloads(beta)} |")
 			body.extend(["", "[Back to the index](#find-a-sugar)", ""])
 	source = GALLERY.read_text(encoding="utf-8")
 	if source.count(BEGIN) != 1 or source.count(END) != 1:
@@ -189,29 +199,23 @@ def main() -> None:
 	receipt.unlink(missing_ok=True)
 	with tempfile.TemporaryDirectory(dir=output) as temporary:
 		staging = pathlib.Path(temporary)
-		folder = staging / "haworth"
-		folder.mkdir()
+		drawings = staging / "haworth"
+		drawings.mkdir()
+		# CDML is evidence for this run only. The sugar-code command recreates it.
+		documents = staging / "cdml"
+		documents.mkdir()
 		(staging / "screenshots").mkdir()
 		with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
-			results = list(executor.map(capture, cases, [folder] * len(cases)))
-		failures = [row["image"] for row in results if row["violations"]]
+			results = list(executor.map(capture, cases, [drawings] * len(cases), [documents] * len(cases)))
+		failures = [case.title for case, row in zip(cases, results, strict=True) if row["violations"]]
 		if failures:
 			raise ValueError(f"Haworth ink violations in {failures}")
-		with (folder / "structures.csv").open("w", encoding="ascii", newline="") as stream:
-			writer = csv.writer(stream, lineterminator="\n")
-			writer.writerow(["sugar", "code", "form", "anomer", "smiles", "svg", "cdml"])
-			for case in cases:
-				writer.writerow([
-					case.name, case.code, case.form, case.anomer, case.smiles,
-					f"{case.slug}.svg", f"{case.slug}.cdml",
-				])
 		text = gallery_text(cases, staging)
 		report = json.dumps({"drawings": results}, indent=2, allow_nan=False)
-		for subfolder in ("haworth", "screenshots"):
-			(DOCS / subfolder).mkdir(exist_ok=True)
-			for path in (staging / subfolder).iterdir():
-				path.chmod(0o644)
-				path.replace(DOCS / subfolder / path.name)
+		(DOCS / "screenshots").mkdir(exist_ok=True)
+		for path in (staging / "screenshots").glob("haworth_*.webp"):
+			path.chmod(0o644)
+			path.replace(DOCS / "screenshots" / path.name)
 		GALLERY.write_text(text, encoding="utf-8")
 		receipt.write_text(report + "\n", encoding="utf-8")
 	print(f"Published {len(cases)} measured drawings in {GALLERY.name}")

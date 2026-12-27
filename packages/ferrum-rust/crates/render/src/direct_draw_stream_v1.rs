@@ -24,7 +24,7 @@ pub(crate) fn lower_direct_glycosidic_haworth_plan_to_sink_v1<S: DrawSinkV1>(
                 *endpoints,
                 plan.paint(),
                 *width,
-                DrawLineCapV1::Butt,
+                DrawLineCapV1::Round,
                 DrawMetadataV1::DirectGlycosidicOrdinary,
             )?,
             DirectGlycosidicHaworthDrawOpV1::HaworthFrontStroke {

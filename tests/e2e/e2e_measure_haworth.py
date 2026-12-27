@@ -68,6 +68,98 @@ def ring_cycles(atoms: list[lxml.etree._Element], bonds: list[lxml.etree._Elemen
 
 
 #============================================
+def check_glycogen_fragment(document: pathlib.Path) -> None:
+	"""Verify two alpha(1-4) glucose trimers with an alpha(1-6) branch."""
+	root = stereo.xml(document.read_text(encoding="utf-8"), document.name)
+	atoms = root.findall(".//{*}atom")
+	bonds = root.findall(".//{*}bond")
+	atom_by_id = {atom.attrib["id"]: atom for atom in atoms}
+	names = {atom_id: atom.attrib["name"] for atom_id, atom in atom_by_id.items()}
+	neighbors = {atom_id: set() for atom_id in atom_by_id}
+	for bond in bonds:
+		start = bond.attrib["start"]
+		end = bond.attrib["end"]
+		neighbors[start].add(end)
+		neighbors[end].add(start)
+	coordinates = {
+		atom_id: tuple(
+			stereo.coordinate_points(atom.find("{*}point").attrib[axis])
+			for axis in ("x", "y")
+		)
+		for atom_id, atom in atom_by_id.items()
+	}
+	cycles = ring_cycles(atoms, bonds)
+	if len(cycles) != 6 or any(len(cycle) != 6 for cycle in cycles):
+		raise ValueError("glycogen fragment needs six glucopyranose rings")
+	residues = {}
+	positions = {}
+	for cycle in cycles:
+		ring_oxygen, = (atom_id for atom_id in cycle if names[atom_id] == "O")
+		anomeric_carbon = max(neighbors[ring_oxygen] & cycle, key=lambda atom_id: coordinates[atom_id][0])
+		residue_id = anomeric_carbon
+		previous = ring_oxygen
+		carbon = anomeric_carbon
+		attachments = {}
+		for position, expected_down in enumerate((True, True, False, True, False), start=1):
+			ligands = neighbors[carbon] - cycle
+			if len(ligands) != 1:
+				raise ValueError(f"glycogen C{position} needs one external ligand")
+			ligand, = ligands
+			expected_element = "C" if position == 5 else "O"
+			if names[ligand] != expected_element:
+				raise ValueError(f"glycogen C{position} needs an external {expected_element}")
+			delta = coordinates[ligand][1] - coordinates[carbon][1]
+			if delta == 0 or (delta > 0) != expected_down:
+				raise ValueError(f"glycogen C{position} loses its alpha-D-glucose face")
+			positions[carbon] = (residue_id, position)
+			attachments[position] = ligand
+			following = (neighbors[carbon] & cycle) - {previous}
+			if len(following) != 1:
+				raise ValueError(f"glycogen C{position} does not continue around one ring")
+			previous, carbon = carbon, following.pop()
+		if carbon != ring_oxygen:
+			raise ValueError("glycogen glucose ring does not close at its oxygen")
+		positions[attachments[5]] = (residue_id, 6)
+		residues[residue_id] = attachments
+	if len(positions) != 36:
+		raise ValueError("glycogen fragment needs six complete glucose residue maps")
+	links = []
+	for residue_id, attachments in residues.items():
+		bridge = attachments[1]
+		if len(neighbors[bridge]) == 1:
+			continue
+		if len(neighbors[bridge]) != 2:
+			raise ValueError("glycogen anomeric oxygen has an invalid valence")
+		acceptor, = neighbors[bridge] - {residue_id}
+		if acceptor not in positions or positions[acceptor][1] not in {4, 6}:
+			raise ValueError("glycogen link must terminate at glucose C4 or C6")
+		links.append((residue_id, *positions[acceptor]))
+	if len(links) != 5:
+		raise ValueError("glycogen fragment needs five glycosidic links")
+	c4_links = [(source, target) for source, target, position in links if position == 4]
+	c6_links = [(source, target) for source, target, position in links if position == 6]
+	if len(c4_links) != 4 or len(c6_links) != 1:
+		raise ValueError("glycogen fragment needs four alpha(1-4) and one alpha(1-6) links")
+	c4_sources = {source for source, _ in c4_links}
+	c4_targets = {target for _, target in c4_links}
+	chain_leaves = c4_targets - c4_sources
+	chain_internal = c4_sources & c4_targets
+	branch_source, branch_target = c6_links[0]
+	if len(c4_sources - c4_targets) != 2 or len(chain_leaves) != 2 or len(chain_internal) != 2:
+		raise ValueError("glycogen alpha(1-4) links do not form two maltotriose chains")
+	if {target for source, target in c4_links if source in chain_internal} != chain_leaves:
+		raise ValueError("each maltotriose needs exactly one internal glucose")
+	if branch_source not in chain_leaves or branch_target not in chain_internal:
+		raise ValueError("glycogen alpha(1-6) branch misses its chain leaf or middle glucose")
+	if (branch_target, branch_source) in c4_links:
+		raise ValueError("glycogen branch must join the two different chains")
+	linked_sources = {source for source, _, _ in links}
+	free_anomers = set(residues) - linked_sources
+	if free_anomers != chain_leaves - {branch_source}:
+		raise ValueError("glycogen fragment needs one free alpha reducing end")
+
+
+#============================================
 def ring_carbons(atoms: list[lxml.etree._Element], bonds: list[lxml.etree._Element]) -> set[str]:
 	"""Return carbon vertices in five- or six-membered C/O ring cycles."""
 	atom_by_id = {atom.attrib["id"]: atom for atom in atoms}
@@ -193,6 +285,7 @@ def capture(svg: pathlib.Path, document: pathlib.Path) -> tuple[contracts.SceneL
 			f"{svg.name} must omit only ring-carbon labels and condensed CH2OH C--O ink"
 		)
 	degrees = collections.Counter(bond.attrib[end] for bond in bonds for end in ("start", "end"))
+	ring_atoms = set().union(*ring_cycles(atoms, bonds))
 	labels = {}
 	label_pieces = {}
 	capture_violations = []
@@ -204,6 +297,10 @@ def capture(svg: pathlib.Path, document: pathlib.Path) -> tuple[contracts.SceneL
 		# Terminal oxygens need O and H outlines. Bridging oxygens need only O.
 		if atom.attrib["name"] == "O" and len(group[0]) != {1: 2, 2: 1}[degrees[atom_id]]:
 			raise ValueError(f"{svg.name} has incorrect hydroxyl ink at {atom_id}")
+		if atom.attrib["name"] == "O":
+			expected = "#8b0000" if atom_id in ring_atoms else "#000000"
+			if group[0].attrib.get("fill", "").lower() != expected:
+				capture_violations.append(f"{svg.name} oxygen {atom_id} needs {expected} ink")
 		# The first outline is the elemental core, even for a left-facing HO.
 		core = copy.deepcopy(group)
 		del core[0][1:]
@@ -242,6 +339,8 @@ def capture(svg: pathlib.Path, document: pathlib.Path) -> tuple[contracts.SceneL
 		group = groups[index]
 		if len(group) != 1 and bond.attrib["type"] != "h1":
 			raise ValueError(f"{svg.name} requires one stroke per single bond")
+		if bond.attrib["type"] in {"n1", "q1"} and group[0].attrib.get("stroke-linecap") != "round":
+			capture_violations.append(f"{svg.name} bond {bond.attrib['id']} lost its round caps")
 		style = "normal"
 		if bond.attrib["type"] == "w1" and bond.attrib.get("haworth_position") == "front":
 			style = "haworth-front-wedge"
@@ -573,6 +672,8 @@ def main() -> int:
 			document = haworth_cdml(
 				ferrum, smiles, pathlib.Path(temporary).resolve() / f"{name}.cdml",
 			)
+			if name == "glycogen_fragment":
+				check_glycogen_fragment(document)
 			results.append(inspect_ink(graph / f"{name}.svg", document))
 		receipt.write_text(json.dumps({
 			"schema": "ferrum-haworth-ink-measurements-v2",

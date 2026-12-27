@@ -106,7 +106,7 @@ miter extent participate in the same final-footprint check.
 
 ## Haworth projections
 
-After building the CLI, `./all_test.sh` rerenders and measures all 15 configured
+After building the CLI, `./all_test.sh` rerenders and measures all 16 configured
 Haworth examples and four catalog D-glucose drawings. To run that check alone, use
 
 ```bash
@@ -125,8 +125,11 @@ internal C-O stroke in a condensed CH2OH group is implied by neighboring
 labels. The audit checks the marked bond, both labels and their spacing.
 Glycosidic bridges still require two drawn bonds.
 
-The 19 drawings contain 30 rings and 355 chemical bonds. The report distinguishes
-324 drawn bonds from 31 C-O bonds within CH2OH labels. For each ordinary stroke,
+The 20 drawings contain 36 rings and 427 chemical bonds. The report distinguishes
+391 drawn bonds from 36 C-O bonds within CH2OH labels. The audit checks the
+round ends and distinguishes the dark red ring oxygen from every other oxygen.
+The six-residue glycogen test traces four alpha(1-4) bonds and the alpha(1-6)
+branch between the two trimers. For each ordinary stroke,
 the audit integrates three central strips of alpha coverage and projects the
 width onto the stroke normal. This checks the 10 to 15 percent cap-height band
 even when every line in a drawing has changed weight together.

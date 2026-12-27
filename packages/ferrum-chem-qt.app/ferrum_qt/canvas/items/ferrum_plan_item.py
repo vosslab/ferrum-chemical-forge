@@ -495,7 +495,7 @@ def _copy_operation(kind: str, payload: object, anchor: _Point,
 		pen = PySide6.QtGui.QPen(_paint(palette, payload.paint))
 		pen.setWidthF(_positive(payload.width, "line width"))
 		pen.setCosmetic(False)
-		pen.setCapStyle(PySide6.QtCore.Qt.PenCapStyle.FlatCap)
+		pen.setCapStyle(_line_cap(payload.line_cap))
 		pen.setJoinStyle(PySide6.QtCore.Qt.PenJoinStyle.MiterJoin)
 		path = PySide6.QtGui.QPainterPath()
 		path.moveTo(start.x, start.y)
@@ -753,6 +753,16 @@ def _positive(value: object, label: str) -> float:
 	if value <= 0.0:
 		raise FerrumPlanError(f"Ferrum render {label} must be positive")
 	return value
+
+
+#============================================
+def _line_cap(value: object) -> PySide6.QtCore.Qt.PenCapStyle:
+	"""Map one Rust-issued line cap without allowing a Qt default."""
+	if value == "butt":
+		return PySide6.QtCore.Qt.PenCapStyle.FlatCap
+	if value == "round":
+		return PySide6.QtCore.Qt.PenCapStyle.RoundCap
+	raise FerrumPlanError("Ferrum render line cap is unsupported")
 
 
 #============================================

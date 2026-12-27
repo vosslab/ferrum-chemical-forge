@@ -1,8 +1,11 @@
 //! Shared graph facts for stereochemistry-aware carbohydrate projections.
 
 pub mod chair;
+mod code;
 pub mod cyclic;
 pub mod fischer;
+
+pub use code::{AnomerV1, SugarCodeErrorV1, sugar_code_graph_v1};
 
 use ferrum_chemistry::{AtomChirality, BondOrder, MolGraph};
 

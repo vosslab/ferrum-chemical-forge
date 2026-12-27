@@ -38,12 +38,6 @@ pub enum VerbCliError {
         /// Maximum accepted bytes.
         limit: usize,
     },
-    /// Structural SMILES did not satisfy the closed detached Haworth profile.
-    #[error("input: {0}")]
-    HaworthInput(String),
-    /// The checked Haworth receipt could not be lowered or serialized.
-    #[error("processing: Haworth SVG rendering failed: {0}")]
-    HaworthRender(String),
     /// Graph-derived carbohydrate projection preparation or rendering failed.
     #[error("input: {0}")]
     SugarProjection(String),
@@ -156,8 +150,6 @@ impl VerbCliError {
             | Self::Snapshot(_)
             | Self::Input { .. }
             | Self::InputTooLarge { .. }
-            | Self::HaworthInput(_)
-            | Self::HaworthRender(_)
             | Self::SugarProjection(_)
             | Self::InvalidUtf8 { .. }
             | Self::Json(_)

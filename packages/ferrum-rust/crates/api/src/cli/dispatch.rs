@@ -118,16 +118,36 @@ pub fn run(
         )?),
         Command::Haworth {
             smiles,
+            sugar_code,
+            ring,
+            anomer,
             output,
             cdml,
-        } => Ok(haworth::run(
-            cdml,
-            &smiles,
-            output.as_deref(),
-            stdin,
-            stdout,
-            stderr,
-        )?),
+        } => {
+            let output = output.as_deref();
+            match (smiles, sugar_code, ring, anomer) {
+                (Some(input), None, None, None) => {
+                    let decoded = sugar::decode_smiles(&input, stdin)?;
+                    Ok(haworth::publish_graph(
+                        decoded.molecule(),
+                        cdml,
+                        output,
+                        stdout,
+                        stderr,
+                    )?)
+                }
+                (None, Some(code), Some(ring), Some(anomer)) => {
+                    let graph = haworth::code_graph(&code, ring, anomer)?;
+                    Ok(haworth::publish_graph(
+                        &graph, cdml, output, stdout, stderr,
+                    )?)
+                }
+                _ => Err(super::verbs::VerbCliError::SugarProjection(
+                    "supply SMILES or a sugar code with ring and anomer".into(),
+                )
+                .into()),
+            }
+        }
         Command::Fischer { smiles, output } => Ok(sugar::run(
             &smiles,
             crate::sugar_projection::SugarProjectionStyleV1::Fischer,

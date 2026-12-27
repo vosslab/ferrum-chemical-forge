@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use ferrum_render_contract::MOLECULE_LABEL_RESOURCE_ID;
 
-use crate::{RenderError, RenderPaintV3};
+use crate::{RenderError, RenderPaintV3, VectorStrokeLineCapV1};
 
 const SCHEMA_V4: &str = "ferrum-render-plan-v4";
 
@@ -429,6 +429,7 @@ pub struct LineOp {
     end: RenderPoint,
     width: PositiveFinite,
     paint: RenderPaintV3,
+    line_cap: VectorStrokeLineCapV1,
     z: i32,
 }
 
@@ -527,8 +528,22 @@ impl LineOp {
             end,
             width,
             paint,
+            line_cap: VectorStrokeLineCapV1::Butt,
             z,
         })
+    }
+
+    /// Select the terminal shape for the clipped stroke.
+    #[must_use]
+    pub const fn with_line_cap(mut self, line_cap: VectorStrokeLineCapV1) -> Self {
+        self.line_cap = line_cap;
+        self
+    }
+
+    /// Return the terminal shape shared by all drawing backends.
+    #[must_use]
+    pub const fn line_cap(&self) -> VectorStrokeLineCapV1 {
+        self.line_cap
     }
 
     /// Return the accepted clipped start point.
@@ -570,10 +585,12 @@ impl<'de> Deserialize<'de> for LineOp {
             end: RenderPoint,
             width: PositiveFinite,
             paint: RenderPaintV3,
+            line_cap: VectorStrokeLineCapV1,
             z: i32,
         }
         let wire = WireLineOp::deserialize(deserializer)?;
         Self::new(wire.start, wire.end, wire.width, wire.paint, wire.z)
+            .map(|line| line.with_line_cap(wire.line_cap))
             .map_err(serde::de::Error::custom)
     }
 }

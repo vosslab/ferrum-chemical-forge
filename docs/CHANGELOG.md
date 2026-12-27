@@ -7,11 +7,21 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Additions and New Features
 
+- Restored the sugar-code path in Rust. `ferrum haworth --sugar-code ALRLM
+  --ring furanose --anomer beta` builds a configured graph for beta-L-xylofuranose.
+  The CLI and Rust API share the editable CDML projection and SVG renderer.
 - Added [HAWORTH_GALLERY.md](HAWORTH_GALLERY.md) and a linked glucopyranose plate in
   the README. The 24 comparison plates cover all 96 D/L and alpha/beta projections
-  with at most one carbon outside the ring. Each includes original CLI vectors,
-  editable CDML and configured SMILES. The capture tool checks every Fischer
-  configuration and measures the rendered bonds and glyphs before publication.
+  with at most one carbon outside the ring. The capture tool checks the Fischer
+  configuration and rendered ink in temporary files. Only plates and short codes
+  appear in the gallery.
+- Restored round molecular bond ends across native exports, the Qt canvas and reaction
+  frames. The render plan carries the cap shape. Clipping accounts for its radius.
+  Haworth ring oxygens default to dark red while hydroxyl and bridge oxygens retain
+  the ordinary label color.
+- Rechecked the [slide-builder handoff](active_plans/audits/ferrum_26_12_handoff.md)
+  and added a [six-residue glycogen branch](../examples/structures/glycogen_branch.smi).
+  The audit traces all five linkages and checks the stereochemistry of each glucose.
 - Added seeded simulated annealing for attached hydrogen placement. Ferrum chooses HO or OH
   across a molecule and keeps one choice per mapped atom throughout a reaction.
 - Added a neutral ATP drawing and tests for outward ribose hydroxyls, unchanged oxygen
@@ -147,7 +157,7 @@ archive navigation continues chronologically back through 2026-08-11.
 
 - Consolidated Qt group materialization into one workflow for Me, NO2 and OMe.
   Whole-field comparisons distinguish C3H8 from C3H8O in the molecule report.
-- The Haworth audit rerenders 15 graph projections and four catalog sugars. It checks
+- The Haworth audit rerenders 16 graph projections and four catalog sugars. It checks
   stereochemistry, front profiles, carbon junctions, stroke widths and glyph clearance.
   It writes vector SVGs and JSON measurements under `output/haworth/`. Removed redundant
   line-intersection checks and replaced an SVG inequality check with catalog face checks.

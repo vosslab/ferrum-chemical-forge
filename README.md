@@ -42,7 +42,7 @@ boundary and [docs/ROADMAP.md](docs/ROADMAP.md) for the remaining release work.
 
 The [Haworth gallery](docs/HAWORTH_GALLERY.md) shows 96 sugar structures in 24 plates.
 Compare alpha and beta glucopyranose below, or follow ribose from a five-membered ring
-to a six-membered ring. Each structure comes with a vector SVG and an editable CDML file.
+to a six-membered ring. Each plate gives the short sugar codes for both series.
 
 <!-- screenshots:begin (managed by screenshot-docs) -->
 

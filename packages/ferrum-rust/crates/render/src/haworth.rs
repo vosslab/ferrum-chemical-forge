@@ -4,7 +4,7 @@ use ferrum_domain::haworth::{BondDepiction, HaworthFragment, HaworthPoint};
 
 use crate::{
     BatchSpace, LineOp, PositiveFinite, RenderError, RenderOp, RenderPaintV3, RenderPoint,
-    RenderProvenance,
+    RenderProvenance, VectorStrokeLineCapV1,
 };
 
 /// Identifier-free Haworth paint batch for detached previews.
@@ -104,13 +104,16 @@ pub fn lower_haworth_fragment(
                 Some(BondDepiction::Back {
                     face: ferrum_domain::haworth::Face::Back,
                 })
-                | None => vec![RenderOp::Line(LineOp::new(
-                    point(points[0])?,
-                    point(points[1])?,
-                    request.line_width,
-                    request.line_paint.clone(),
-                    0,
-                )?)],
+                | None => vec![RenderOp::Line(
+                    LineOp::new(
+                        point(points[0])?,
+                        point(points[1])?,
+                        request.line_width,
+                        request.line_paint.clone(),
+                        0,
+                    )?
+                    .with_line_cap(VectorStrokeLineCapV1::Round),
+                )],
                 Some(_) => {
                     return Err(RenderError::InvalidRequest(
                         "Haworth fragment contains invalid face semantics".to_owned(),
@@ -161,13 +164,10 @@ fn wide_face_lines(
                 x: points[1].x + nx * multiplier,
                 y: points[1].y + ny * multiplier,
             };
-            Ok(RenderOp::Line(LineOp::new(
-                point(start)?,
-                point(end)?,
-                width,
-                paint.clone(),
-                z,
-            )?))
+            Ok(RenderOp::Line(
+                LineOp::new(point(start)?, point(end)?, width, paint.clone(), z)?
+                    .with_line_cap(VectorStrokeLineCapV1::Round),
+            ))
         })
         .collect()
 }
@@ -180,7 +180,10 @@ mod tests {
     };
 
     use super::{HaworthPreviewBatchV1, HaworthRenderRequest, lower_haworth_fragment};
-    use crate::{PositiveFinite, RenderOp, RenderPaintV3, RenderProvenance, RenderRevision};
+    use crate::{
+        PositiveFinite, RenderOp, RenderPaintV3, RenderProvenance, RenderRevision,
+        VectorStrokeLineCapV1,
+    };
 
     fn atom(index: usize, element: &str) -> Atom {
         Atom::new(
@@ -284,10 +287,12 @@ mod tests {
             3
         );
         assert!(plan.batches().iter().all(|batch| {
-            batch
-                .operations()
-                .iter()
-                .all(|op| matches!(op, RenderOp::Line(_)))
+            batch.operations().iter().all(|op| {
+                matches!(
+                    op,
+                    RenderOp::Line(line) if line.line_cap() == VectorStrokeLineCapV1::Round
+                )
+            })
         }));
     }
 }

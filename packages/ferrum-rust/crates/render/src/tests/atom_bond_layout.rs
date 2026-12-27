@@ -107,8 +107,12 @@ fn styled_single_bonds_share_normal_label_clipping_before_explicit_lowering() {
     let normal = normal.first().expect("normal bond line");
     let bold = rendered_bond_lines(BondStyle::Bold);
     assert_eq!(bold.len(), 1);
-    assert_eq!(bold[0].start(), normal.start());
-    assert_eq!(bold[0].end(), normal.end());
+    let painted_ends = |line: &LineOp| {
+        assert_eq!(line.line_cap(), VectorStrokeLineCapV1::Round);
+        let radius = line.width().get() / 2.0;
+        (line.start().x() - radius, line.end().x() + radius)
+    };
+    assert_eq!(painted_ends(&bold[0]), painted_ends(normal));
     assert_eq!(bold[0].width().get(), normal.width().get() * 2.0);
 
     let dashes = rendered_bond_lines(BondStyle::Dashed);
@@ -116,9 +120,9 @@ fn styled_single_bonds_share_normal_label_clipping_before_explicit_lowering() {
     assert_eq!(dashes.first().expect("first dash").start(), normal.start());
     assert_eq!(dashes.last().expect("last dash").end(), normal.end());
     for pair in dashes.windows(2) {
-        assert!(pair[0].end().x() < pair[1].start().x());
-        assert!((pair[0].end().x() - pair[0].start().x() - 3.0).abs() < 1.0e-12);
-        assert!(pair[1].start().x() - pair[0].end().x() >= 3.0);
+        let (start, end) = painted_ends(&pair[0]);
+        assert!((end - start - 3.0).abs() < 1.0e-12);
+        assert!(painted_ends(&pair[1]).0 - end >= 3.0);
     }
 
     let wave = rendered_bond_operations(BondStyle::Wavy);
@@ -132,8 +136,8 @@ fn styled_single_bonds_share_normal_label_clipping_before_explicit_lowering() {
     let ScenePathCommandV3::CubicTo { end, .. } = path.commands().last().expect("wave end") else {
         panic!("wave ends in cubic")
     };
-    assert!(start.x() > normal.start().x());
-    assert!(end.x() < normal.end().x());
+    assert_eq!(start, normal.start());
+    assert_eq!(*end, normal.end());
 }
 
 fn rendered_directed_bond_operations(style: BondStyle, reverse: bool) -> Vec<RenderOp> {

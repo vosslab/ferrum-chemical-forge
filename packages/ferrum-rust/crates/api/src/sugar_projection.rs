@@ -4,10 +4,11 @@ use ferrum_chemistry::{BondOrder, ChemEngine, ChemistryError, MolGraph};
 use ferrum_document::{
     DocumentSession, DocumentSvgArtifactErrorV1, compose_complete_document_render_plan_v1,
 };
+pub use ferrum_domain::haworth::RingForm;
 use ferrum_domain::haworth::{
-    RingForm, StandaloneHaworthBondTokenV1 as Token, StandaloneHaworthPositionV1 as Depth,
-    ring_bonds,
+    StandaloneHaworthBondTokenV1 as Token, StandaloneHaworthPositionV1 as Depth, ring_bonds,
 };
+pub use ferrum_domain::sugar_projection::{AnomerV1, SugarCodeErrorV1, sugar_code_graph_v1};
 use ferrum_domain::sugar_projection::{Layout, chair, cyclic, fischer};
 use ferrum_render::{
     DocumentRenderContentV1, DocumentRenderOutcomeV1, DocumentRenderPlanV1,

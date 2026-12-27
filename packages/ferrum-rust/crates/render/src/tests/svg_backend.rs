@@ -266,7 +266,7 @@ fn svg_backend_maps_the_closed_v1_plan_in_source_and_paint_order() {
     assert_eq!(attribute(&tree, bond_line[0], "stroke"), Some("#112233"));
     assert_eq!(
         attribute(&tree, bond_line[0], "stroke-linecap"),
-        Some("butt")
+        Some("round")
     );
     assert_eq!(
         attribute(&tree, bond_line[0], "stroke-linejoin"),

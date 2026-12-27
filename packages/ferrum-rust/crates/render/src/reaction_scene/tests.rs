@@ -3,8 +3,8 @@ use std::num::NonZeroU32;
 
 use crate::{
     AtomMarkRenderKind, BondRenderOpV1, LineOp, PngBackgroundV1, PngPixelSizeV1, PositiveFinite,
-    RenderBatchContentV4, local_png_render_request_v1, render_document_plan_to_png_v1,
-    render_document_plan_to_svg_v1,
+    RenderBatchContentV4, VectorStrokeLineCapV1, local_png_render_request_v1,
+    render_document_plan_to_png_v1, render_document_plan_to_svg_v1,
 };
 
 use super::*;
@@ -116,6 +116,7 @@ fn native_plan_uses_clipped_bonds_outlined_labels_and_ordered_accents() {
             panic!("expected clipped double bond lanes");
         };
         assert!(line.start().x() > 160.0 && line.end().x() < 270.0);
+        assert_eq!(line.line_cap(), VectorStrokeLineCapV1::Round);
     }
     let RenderBatchContentV4::Atom(nitrogen) = molecule.batches()[3].content() else {
         panic!("expected native nitrogen label");
@@ -310,6 +311,14 @@ fn line_length(line: &LineOp) -> f64 {
     point_distance(line.start(), line.end())
 }
 
+fn painted_line_length(line: &LineOp) -> f64 {
+    let cap_extension = match line.line_cap() {
+        VectorStrokeLineCapV1::Butt => 0.0,
+        VectorStrokeLineCapV1::Round => line.width().get(),
+    };
+    line_length(line) + cap_extension
+}
+
 fn point_distance(first: RenderPoint, second: RenderPoint) -> f64 {
     (first.x() - second.x()).hypot(first.y() - second.y())
 }
@@ -317,14 +326,26 @@ fn point_distance(first: RenderPoint, second: RenderPoint) -> f64 {
 fn assert_native_terminal_range(lines: &[LineOp]) {
     for line in lines {
         assert!(
-            line_length(line) >= line.width().get() * 2.5,
-            "partial fragments must retain a readable attached terminal"
+            painted_line_length(line) >= line.width().get() * 2.5,
+            "partial fragments must retain a 2.5-stroke painted terminal"
         );
         assert!(
             line.start().x() > 160.0 && line.end().x() < 270.0,
             "every visible terminal must remain inside the native O-glyph clipping corridor"
         );
     }
+}
+
+fn painted_center_gap(first: &LineOp, second: &LineOp) -> f64 {
+    let centerline_gap = point_distance(first.end(), second.start());
+    let cap_overhang = match (first.line_cap(), second.line_cap()) {
+        (VectorStrokeLineCapV1::Round, VectorStrokeLineCapV1::Round) => {
+            (first.width().get() + second.width().get()) / 2.0
+        }
+        (VectorStrokeLineCapV1::Butt, VectorStrokeLineCapV1::Butt) => 0.0,
+        _ => first.width().get().max(second.width().get()) / 2.0,
+    };
+    centerline_gap - cap_overhang
 }
 
 fn assert_parallel_lanes_have_clear_channels(lines: &[LineOp]) {
@@ -380,6 +401,11 @@ fn split_and_growing_bonds_keep_the_native_glyph_endpoints() {
     assert_eq!(growing.len(), 2);
     assert_eq!(growing[0].start(), full[0].start());
     assert_eq!(growing[1].end(), full[0].end());
+    assert!(
+        growing
+            .iter()
+            .all(|line| line.line_cap() == VectorStrokeLineCapV1::Round)
+    );
 }
 
 #[test]
@@ -400,16 +426,16 @@ fn positive_split_and_growing_strokes_keep_two_readable_native_tips() {
             assert_eq!(halves[0].start(), full[0].start());
             assert_eq!(halves[1].end(), full[0].end());
             assert!(
-                line_length(&halves[0]) >= halves[0].width().get() * 2.5,
-                "left terminal must remain readable at {progress}",
+                painted_line_length(&halves[0]) >= halves[0].width().get() * 2.5,
+                "left terminal must retain 2.5 strokes of final ink at {progress}",
             );
             assert!(
-                line_length(&halves[1]) >= halves[1].width().get() * 2.5,
-                "right terminal must remain readable at {progress}",
+                painted_line_length(&halves[1]) >= halves[1].width().get() * 2.5,
+                "right terminal must retain 2.5 strokes of final ink at {progress}",
             );
             assert!(
-                point_distance(halves[0].end(), halves[1].start()) >= halves[0].width().get(),
-                "center gap must stay open at {progress}",
+                painted_center_gap(&halves[0], &halves[1]) >= halves[0].width().get() - 0.000_001,
+                "painted center gap must stay open at {progress}",
             );
         }
     }
@@ -513,8 +539,9 @@ fn dense_transition_sweep_keeps_curved_glyph_tips_clipped_and_lanes_symmetric() 
                 };
                 for halves in pairs {
                     assert!(
-                        halves[0].end().x() < halves[1].start().x(),
-                        "split halves must keep an intentional center gap"
+                        painted_center_gap(&halves[0], &halves[1])
+                            >= halves[0].width().get() - 0.000_001,
+                        "split halves must keep an intentional painted center gap"
                     );
                 }
                 continue;

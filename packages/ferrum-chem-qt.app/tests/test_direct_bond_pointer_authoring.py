@@ -227,10 +227,9 @@ def test_normal_direct_preview_stroke_stops_at_its_rust_issued_endpoints(
 		)
 		issued_bounds = line_item.path().boundingRect()
 		painted_bounds = line_item.shape().boundingRect()
-		assert line_item.pen().capStyle() is PySide6.QtCore.Qt.PenCapStyle.FlatCap
-		assert (painted_bounds.left(), painted_bounds.right()) == (
-			issued_bounds.left(), issued_bounds.right(),
-		)
+		assert line_item.pen().capStyle() is PySide6.QtCore.Qt.PenCapStyle.RoundCap
+		assert painted_bounds.left() < issued_bounds.left()
+		assert painted_bounds.right() > issued_bounds.right()
 	finally:
 		_close_window(qapp, window)
 

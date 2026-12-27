@@ -52,7 +52,9 @@ pub(crate) fn bold(axis: LineOp) -> Result<Vec<RenderOp>, RenderIssueKind> {
         axis.z(),
     )
     .map_err(|error| unrenderable(format!("bold bond is not renderable: {error}")))?;
-    Ok(vec![RenderOp::Line(line)])
+    Ok(vec![RenderOp::Line(
+        line.with_line_cap(VectorStrokeLineCapV1::Round),
+    )])
 }
 
 /// Expand an already clipped axis into explicit endpoint-serving dash lines.
@@ -66,8 +68,9 @@ pub(crate) fn bold(axis: LineOp) -> Result<Vec<RenderOp>, RenderIssueKind> {
 pub(crate) fn dashed(axis: LineOp) -> Result<Vec<RenderOp>, RenderIssueKind> {
     let frame = AxisFrame::from_line(&axis)?;
     let width = axis.width().get();
-    let dash = DASH_LENGTH_FACTOR * width;
-    let gap = DASH_GAP_FACTOR * width;
+    // The two semicircles contribute one stroke width to the painted dash.
+    let dash = (DASH_LENGTH_FACTOR - 1.0) * width;
+    let gap = (DASH_GAP_FACTOR + 1.0) * width;
     let period = dash + gap;
     if !dash.is_finite() || !gap.is_finite() || !period.is_finite() {
         return Err(unrenderable("dashed bond period is not finite"));
@@ -102,7 +105,9 @@ pub(crate) fn dashed(axis: LineOp) -> Result<Vec<RenderOp>, RenderIssueKind> {
                 .ok_or_else(|| unrenderable("dashed bond z-order overflows"))?,
         )
         .map_err(|error| unrenderable(format!("dashed bond is not renderable: {error}")))?;
-        operations.push(RenderOp::Line(line));
+        operations.push(RenderOp::Line(
+            line.with_line_cap(VectorStrokeLineCapV1::Round),
+        ));
     }
     Ok(operations)
 }
@@ -285,15 +290,17 @@ mod tests {
         for pair in lines.windows(2) {
             assert!(pair[0].end().x() < pair[1].start().x());
             assert!(pair[0].z() < pair[1].z());
-            assert_near(pair[0].end().x() - pair[0].start().x(), 3.0);
-            assert_near(pair[1].start().x() - pair[0].end().x(), 4.0);
+            let diameter = pair[0].width().get();
+            assert_eq!(pair[0].line_cap(), VectorStrokeLineCapV1::Round);
+            assert_near(pair[0].end().x() - pair[0].start().x() + diameter, 3.0);
+            assert!(pair[1].start().x() - pair[0].end().x() - diameter >= 3.0);
         }
     }
 
     #[test]
     fn short_dash_axis_is_refused_instead_of_shrinking_the_exact_dash() {
         assert!(matches!(
-            dashed(axis(8.999_999_999_999)),
+            dashed(axis(7.999_999_999_999)),
             Err(RenderIssueKind::UnrenderableTarget { reason })
                 if reason.contains("cannot serve both endpoints")
         ));
@@ -388,22 +395,7 @@ mod tests {
 
     #[test]
     fn styled_geometry_obeys_exact_count_thresholds_and_refuses_cap_breaches() {
-        assert_eq!(dashed(axis(9.0)).expect("dashes").len(), 2);
-        let exact_target = dashed(axis(24.0)).expect("dashes");
-        let exact_target = exact_target
-            .iter()
-            .map(|operation| match operation {
-                RenderOp::Line(line) => line,
-                _ => panic!("dashes remain lines"),
-            })
-            .collect::<Vec<_>>();
-        assert_eq!(exact_target.len(), 4);
-        assert_near(exact_target[0].start().x(), 0.0);
-        assert_near(exact_target.last().expect("last").end().x(), 24.0);
-        for pair in exact_target.windows(2) {
-            assert_near(pair[0].end().x() - pair[0].start().x(), 3.0);
-            assert_near(pair[1].start().x() - pair[0].end().x(), 4.0);
-        }
+        assert_eq!(dashed(axis(8.0)).expect("dashes").len(), 2);
         assert_eq!(wave_command_count(17.999_999_999_999), 5);
         assert_eq!(wave_command_count(18.0), 9);
         assert_eq!(

@@ -284,8 +284,8 @@ fn assert_visible_clipped_halves(
     let mut full_frame = frame.clone();
     full_frame.transitions.clear();
     let full_svg = reaction::render_reaction_svg(&full_frame).expect("render full bond SVG");
-    let split = source_order_zero_lines(&split_svg);
-    let full = source_order_zero_lines(&full_svg);
+    let split = painted_horizontal_spans(&split_svg);
+    let full = painted_horizontal_spans(&full_svg);
     assert_eq!(full.len(), 1, "{description} has one full native bond line");
     assert_eq!(
         split.len(),
@@ -319,6 +319,10 @@ fn assert_visible_clipped_halves(
     let pixels = Pixels::new(raster.data(), canvas);
     let center_start = left_end.ceil() as u32;
     let center_end = right_start.floor() as u32;
+    assert!(
+        center_start < center_end,
+        "{description} needs a visible center gap"
+    );
     let line_y = full_y.round() as u32;
     assert_eq!(
         pixels.count(
@@ -331,7 +335,8 @@ fn assert_visible_clipped_halves(
     );
 }
 
-fn source_order_zero_lines(svg: &[u8]) -> Vec<(f64, f64, f64)> {
+/// Measure the painted limits of the horizontal first bond, including its caps.
+fn painted_horizontal_spans(svg: &[u8]) -> Vec<(f64, f64, f64)> {
     let svg = std::str::from_utf8(svg).expect("reaction SVG is UTF-8");
     let (_, after_start) = svg
         .split_once("data-ferrum-source-order=\"0\"")
@@ -343,9 +348,12 @@ fn source_order_zero_lines(svg: &[u8]) -> Vec<(f64, f64, f64)> {
         .split("<line ")
         .skip(1)
         .map(|line| {
+            let line = line.split_once('>').expect("complete bond line").0;
+            assert!(line.contains("stroke-linecap=\"round\""));
+            let radius = svg_number(line, "stroke-width") / 2.0;
             (
-                svg_number(line, "x1"),
-                svg_number(line, "x2"),
+                svg_number(line, "x1") - radius,
+                svg_number(line, "x2") + radius,
                 svg_number(line, "y1"),
             )
         })

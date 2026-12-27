@@ -16,7 +16,7 @@ use crate::render_target::RenderPlanEntryContextV1;
 use crate::{
     BondAttachmentAxisV1, BondRenderBatchV1, DoubleBondCarrierMarkDirectionV1,
     DoubleBondCarrierMarkOp, LineOp, PositiveFinite, RenderBatchV4, RenderError, RenderIssueKind,
-    RenderOp, RenderPaintV3, RenderTarget,
+    RenderOp, RenderPaintV3, RenderTarget, VectorStrokeLineCapV1,
 };
 
 use ink::{
@@ -64,10 +64,8 @@ impl NormalBondEndpointClipPolicy {
         stroke_width: PositiveFinite,
         font_size: PositiveFinite,
     ) -> Result<Self, RenderIssueKind> {
-        // Ordinary lines have butt caps, so their transverse half-width is not
-        // an axial reserve. This font-relative gap therefore owns the complete
-        // core-to-final-ink separation at a normal endpoint. It is also used
-        // for label envelopes and compact-group admission.
+        // Measure the font-relative gap from final ink. The footprint reserves
+        // the round cap radius between the centerline endpoint and that ink.
         let clearance = Self::label_clearance_for_font(font_size)?;
         Ok(Self {
             clearance,
@@ -478,7 +476,9 @@ pub(super) fn build_bond_batch(
             paint.clone(),
             10 + i32::try_from(index).expect("bond line count fits i32"),
         )?;
-        operations.push(RenderOp::Line(line));
+        operations.push(RenderOp::Line(
+            line.with_line_cap(VectorStrokeLineCapV1::Round),
+        ));
     }
     for (index, mark) in bond.carrier_marks.iter().enumerate() {
         let RenderOp::Line(carrier_line) = &operations[0] else {

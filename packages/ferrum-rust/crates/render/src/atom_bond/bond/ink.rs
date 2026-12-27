@@ -10,7 +10,7 @@ use super::super::{BondInkClearance, EndpointClipGeometry, RenderEndpointGeometr
 impl super::NormalBondEndpointClipPolicy {
     /// An oblique approach can project a distant corner far past the ink
     /// immediately facing the line. Credit only space proven clear across
-    /// the entire butt cap, retaining a minimum axial outline exclusion.
+    /// the entire cap, retaining a minimum axial outline exclusion.
     pub(super) fn single_terminal_clearance(
         self,
         endpoint: &RenderEndpointGeometry,
@@ -197,7 +197,12 @@ pub(super) fn final_ink_footprint(
         // A wavy bond starts and ends on its carrier axis. Its endpoint clip
         // needs only the round-cap radius there; the later lateral amplitude
         // belongs to complete-plan collision admission, not label clearance.
-        BondStyle::Wavy => stroke_width.get() / 2.0,
+        BondStyle::NormalSingle
+        | BondStyle::Double
+        | BondStyle::Triple
+        | BondStyle::Dashed
+        | BondStyle::Wavy => stroke_width.get() / 2.0,
+        BondStyle::Bold => stroke_width.get(),
         BondStyle::HaworthFrontStroke => wedge_width.get() / 2.0,
         _ => 0.0,
     };
@@ -205,8 +210,7 @@ pub(super) fn final_ink_footprint(
         BondStyle::SolidWedge | BondStyle::HashedWedge | BondStyle::HaworthFrontWedge => {
             wedge_width.get() / 2.0
         }
-        BondStyle::Bold => stroke_width.get(),
-        BondStyle::Wavy | BondStyle::HaworthFrontStroke => 0.0,
+        _ if endpoint_radius > 0.0 => 0.0,
         _ => stroke_width.get() / 2.0,
     };
     let axial_overhang = match style {

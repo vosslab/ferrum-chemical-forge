@@ -79,6 +79,11 @@ impl AtomLabelFontProfile {
         &self.paint
     }
 
+    pub(crate) fn with_paint(mut self, paint: RenderPaintV3) -> Self {
+        self.paint = paint;
+        self
+    }
+
     /// Attach an exact opaque mask; absence means transparent with no mask operation.
     #[must_use]
     pub fn with_label_mask(mut self, paint: RenderPaintV3) -> Self {

@@ -48,7 +48,7 @@ pub use durable_reobservation::{
 pub use layout::{HAWORTH_ARM, HAWORTH_BOND, layout_single_ring, ring_template};
 pub use smiles::{
     DirectHaworthFromSmilesBuildErrorV1, PreparedDirectHaworthFromSmilesV1,
-    build_direct_haworth_from_smiles_v1, build_direct_haworth_from_text_smiles_v1,
+    build_direct_haworth_from_smiles_v1,
 };
 pub use standalone_glucose_recipe_v1::{
     StandaloneDGlucoseHaworthErrorV1, StandaloneDGlucoseHaworthReceiptV1,

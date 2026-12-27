@@ -100,8 +100,7 @@ fn map_preparation_error(py: Python<'_>, error: PreparationFailure) -> PyErr {
             "direct Haworth preparation could not reserve private storage",
         ),
         PreparationFailure::Build(error) => match error {
-            DirectHaworthFromSmilesBuildErrorV1::InvalidInput(_)
-            | DirectHaworthFromSmilesBuildErrorV1::SmilesSyntax { .. } => {
+            DirectHaworthFromSmilesBuildErrorV1::InvalidInput(_) => {
                 input_error(py, "structural SMILES could not be parsed")
             }
             DirectHaworthFromSmilesBuildErrorV1::Chemistry(ChemistryError::ResourceExhausted {

@@ -22,7 +22,6 @@ class GalleryCase:
 	name: str
 	form: str
 	anomer: str
-	smiles: str
 
 	@property
 	def title(self) -> str:
@@ -35,29 +34,6 @@ class GalleryCase:
 		return self.title.lower().replace("-", "_")
 
 
-#============================================
-def cyclic_smiles(code: str, size: int, anomer: str) -> str:
-	"""Walk from the ring oxygen through the anomeric carbon to the closing carbon."""
-	ketose = code.startswith("MK")
-	d_series = code[-2] == "D"
-	alpha = anomer == "alpha"
-	# In this traversal the C1 branch at a ketose center reverses local parity.
-	if ketose:
-		start = "[C@@](O)(CO)" if alpha == d_series else "[C@](O)(CO)"
-	else:
-		start = "[C@H](O)" if alpha == d_series else "[C@@H](O)"
-	first = 2 if ketose else 1
-	closing = first + size - 1
-	middle = "".join(
-		"[C@@H](O)" if letter == "L" else "[C@H](O)" for letter in code[first:closing - 1]
-	)
-	end = "C1"
-	if closing < len(code):
-		end = "[C@H]1CO" if d_series else "[C@@H]1CO"
-	return f"O1{start}{middle}{end}"
-
-
-#============================================
 def gallery_cases() -> list[GalleryCase]:
 	"""Allow at most one external carbon, including the C1 branch of a 2-ketose."""
 	cases = []
@@ -69,8 +45,7 @@ def gallery_cases() -> list[GalleryCase]:
 				if not int(code.startswith("MK")) <= len(code) - size <= 1:
 					continue
 				for anomer in ("alpha", "beta"):
-					smiles = cyclic_smiles(code, size, anomer)
-					cases.append(GalleryCase(code, name, form, anomer, smiles))
+					cases.append(GalleryCase(code, name, form, anomer))
 	# Each independent Fischer center can be left or right. Cyclization adds one more.
 	expected = {
 		(form, length, ketose): 2 ** (length - 1 - ketose)

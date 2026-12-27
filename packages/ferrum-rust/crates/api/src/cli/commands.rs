@@ -148,13 +148,23 @@ pub(crate) enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Render an isomeric carbohydrate SMILES as a Haworth SVG.
+    /// Project a carbohydrate SMILES or a sugar code as Haworth SVG or CDML.
     #[command(
-        after_help = "Examples:\n  ferrum haworth 'OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O' -o haworth.svg\n  ferrum haworth 'O1CCCCC1OC2CCCCO2' -o glycoside.svg"
+        after_help = "Examples:\n  ferrum haworth --sugar-code ALRLM --ring furanose --anomer beta --cdml -o xylose.cdml\n  ferrum haworth 'OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O' -o haworth.svg"
     )]
     Haworth {
-        /// Structural SMILES text, or `-` for standard input.
-        smiles: String,
+        /// Configured carbohydrate SMILES, or `-` for standard input.
+        #[arg(required_unless_present = "sugar_code", conflicts_with = "sugar_code")]
+        smiles: Option<String>,
+        /// Fischer backbone code such as ARLRDM for D-glucose.
+        #[arg(long, requires_all = ["ring", "anomer"])]
+        sugar_code: Option<String>,
+        /// Ring formed by the sugar code.
+        #[arg(long, requires = "sugar_code", value_enum)]
+        ring: Option<HaworthRing>,
+        /// Configuration of the anomeric hydroxyl.
+        #[arg(long, requires = "sugar_code", value_enum)]
+        anomer: Option<HaworthAnomer>,
         /// Write the editable projected CDML for a configured carbohydrate.
         #[arg(long)]
         cdml: bool,
@@ -323,6 +333,18 @@ impl From<InterchangeFormat> for InterchangeFormatV1 {
 pub(crate) enum ValidationLevel {
     Structural,
     Typed,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub(crate) enum HaworthRing {
+    Furanose,
+    Pyranose,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub(crate) enum HaworthAnomer {
+    Alpha,
+    Beta,
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]

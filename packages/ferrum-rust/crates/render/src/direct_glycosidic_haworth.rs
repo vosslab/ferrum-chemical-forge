@@ -77,7 +77,7 @@ impl DirectGlycosidicHaworthRenderRequestV1 {
 /// Closed direct-profile operation; this is deliberately not a wire DTO.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum DirectGlycosidicHaworthDrawOpV1 {
-    /// An ordinary ring or bridge stroke with butt caps.
+    /// An ordinary ring or bridge stroke with rounded caps.
     OrdinaryLine {
         bond: RecordId,
         source_order: u32,

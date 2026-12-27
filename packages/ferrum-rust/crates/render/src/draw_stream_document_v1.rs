@@ -203,7 +203,7 @@ fn lower_authored_direct_operations_to_sink_v1<S: DrawSinkV1>(
                 *endpoints,
                 plan.paint(),
                 *width,
-                DrawLineCapV1::Butt,
+                DrawLineCapV1::Round,
                 DrawMetadataV1::DirectGlycosidicOrdinary,
             )?,
             AuthoredDirectGlycosidicHaworthDrawOpV1::HaworthFrontStroke {

@@ -91,7 +91,7 @@ pub(super) fn resolve_atom(
 ) -> Result<(AtomRenderTarget, RecordId), DepictionIssueV1> {
     let context = atom_context(atom, owner_molecule_object_id)?;
     let record_id = context.record_id().clone();
-    let font = resolved_font(
+    let mut font = resolved_font(
         projection,
         profile,
         atom.label_font(),
@@ -101,6 +101,28 @@ pub(super) fn resolve_atom(
                 .and_then(|standard| standard.area_color())
         }),
     )?;
+    // The two declared back edges identify the ring oxygen without relying on
+    // source order or coloring hydroxyls and glycosidic bridges. Authored paint wins.
+    if atom.element() == Some("O")
+        && atom.label_font().and_then(|font| font.color()).is_none()
+        && projection
+            .drawing_standard()
+            .and_then(|style| style.line_color())
+            .is_none()
+        && molecule
+            .bonds()
+            .iter()
+            .filter(|bond| {
+                bond.haworth_position() == Some(DocumentHaworthPositionV1::Back)
+                    && [bond.start(), bond.end()]
+                        .iter()
+                        .any(|end| end.object_id() == Some(atom.document_object_id()))
+            })
+            .count()
+            == 2
+    {
+        font = font.with_paint(paint("8b0000"));
+    }
     let label = resolved_atom_label(atom, molecule.bonds(), projection, profile)?;
     let visibility = resolved_atom_visibility(atom, profile);
     let number_label = match (atom.number(), atom.show_number()) {

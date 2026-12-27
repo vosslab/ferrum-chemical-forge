@@ -136,6 +136,8 @@ pub(crate) struct PyLineOpV1 {
     #[pyo3(get)]
     pub(crate) paint: PyRenderPaintV3,
     #[pyo3(get)]
+    pub(crate) line_cap: String,
+    #[pyo3(get)]
     pub(crate) z: i32,
 }
 
@@ -369,6 +371,7 @@ pub(crate) fn line_from(line: &LineOp) -> PyLineOpV1 {
         end: line.end().into(),
         width: line.width().get(),
         paint: paint_from(line.paint()),
+        line_cap: line.line_cap().svg_keyword().to_owned(),
         z: line.z(),
     }
 }

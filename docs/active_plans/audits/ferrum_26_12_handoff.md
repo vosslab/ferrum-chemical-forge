@@ -35,6 +35,35 @@ The baseline also found an incorrect beta-D-fructofuranose record and two
 swapped L-ketohexose names. Those data corrections are independent of layout
 or rendering work.
 
+## December 26 recheck
+
+The updated slide-builder handoff identifies the original failures as historical.
+Its linked illustration review asks for a six-residue glycogen graph on 04C35.
+The slide data includes a three-residue branch. The accompanying
+`openstax-3.9-glycogen` figure shows two maltotriose chains. The
+[Ferrum example](../../../examples/structures/glycogen_branch.smi) follows the
+figure's upper C1 to the lower middle C6, with the free reducing OH down.
+The audit follows the projected graph through all six rings and five bridges.
+
+The [gallery](../../HAWORTH_GALLERY.md) checks 96 simple sugars from codes.
+Cellotetraose requires the reducing end to be configured. The source with
+unspecified C1 fails at atom 25. The beta fixture exercises the configured
+molecule. Alternating cellulose illustrations, repeat brackets, hydrogen bonds,
+fiber hierarchy, slide placement and projected readability belong to the slide
+composition. The [enolase example](../../../examples/reactions/README.md) shows
+net connectivity with unspecified substrate stereochemistry.
+
+The following SHA-256 values distinguish these inputs and the installed build
+from earlier runs carrying the same 26.12.0 version.
+
+| Input | SHA-256 |
+| --- | --- |
+| Slide-builder handoff | `67c77923002dd8115c64786ff87026cac90b791797bba812ea0e81ef205aed8e` |
+| Linked illustration review | `0cc23fedd99d0037afa1b07f19002a931d9b1b6df1f94afbc75a6a427901eea3` |
+| Cargo source | `39a571c42ce34bc84d4cdc9ca39f6ad5c7f4bc2228e404daae02c437eb793644` |
+| CLI launcher | `8ea6103742eef8ccc133e5b71004e67132fe1b5a9e947af359902cf7530516b9` |
+| CLI payload | `5eab7e5f872d559997938e780f4815eb4c8152242f5fbc59d7baf968ff61a455` |
+
 ## Decisions
 
 - Follow the [CDML ring design](../../CDML_FORMAT_SPEC.md#haworth-sugar-drawings)
@@ -71,7 +100,7 @@ or rendering work.
 | H07 | `skeletal` | Keep eligible hidden-carbon bond vertices in the render plan. | H01-H03 for stereo cases | Ethanol and stereo fixtures retain every expected source bond. Neutral terminal hydroxyls show one hydrogen when skeletal facts permit it. | Complete |
 | H08 | `static` | Add typed static atom and bond highlights plus the `--skeletal` CLI path. | H07 | Rust and public CLI checks retain ordinary ink and stereo while placing three ATP atom colors and bond highlights below molecule ink in SVG, PDF, and PNG. | Complete |
 | H09 | `sugar_core` | Provide graph stereo and layout facts shared by projections. | H01 | Domain and native-adapter tests establish ring detection, neighbor order, parity, and explicit typed rejection. | Complete |
-| H10 | `cyclic` | Generate graph-driven Haworth layouts for configured sugars and linked rings. | H09 | CLI and native-adapter tests cover glucose, ribose, deoxyribose, sucrose, lactose, maltose, and alpha(1-6) isomaltose. Tests also cover maltotriose, a branched trisaccharide and beta-cellotetraose. Only a marked terminal CH2OH can imply its C-O stroke. The sucrose fructofuranose rotates as a complete unit, retaining the same molecular front face even though its bold edges appear above the rotated ring on the page. | Complete |
+| H10 | `cyclic` | Generate graph-driven Haworth layouts for configured sugars and linked rings. | H09 | CLI and native-adapter tests cover glucose, ribose, deoxyribose, sucrose, lactose, maltose, and alpha(1-6) isomaltose. Tests also cover maltotriose, three- and six-residue glycogen branches and beta-cellotetraose. Only a marked terminal CH2OH can imply its C-O stroke. The sucrose fructofuranose rotates as a complete unit, retaining the same molecular front face even though its bold edges appear above the rotated ring on the page. | Complete |
 | H11 | `fischer` | Generate open-chain Fischer projections from configured graphs. | H09 | CLI checks require CHO-to-CH2OH placement and D-glucose OH sides right, left, right, right. They check C2 ketones, including fructose and dihydroxyacetone. | Complete |
 | H12 | `chair` | Generate the beta-D-glucopyranose 4C1 chair. | H09, H10 | Domain and CLI checks render both anomers with a nonplanar contour, distinct output, and all 12 source bonds. | Complete |
 | H13 | `sugar_api` | Publish Haworth, Fischer, and chair CLI and Rust routes. | H09-H12 | Public CLI and Rust API routes accept configured SMILES, refuse unsupported topology, and publish complete SVGs. | Complete |
@@ -106,14 +135,14 @@ output or approve a drawing.
 | --- | --- | --- |
 | Charged ATP | `e2e_stereo_depiction.py` | Native ATP retains all four ribose centers. Charged and neutral drawings retain their molecular strokes under three phosphorus highlights and a bond highlight. |
 | Adenine amino group | `e2e_stereo_depiction.py` and skeletal depiction unit tests | Both terminal N and bracketed NH2 produce the three amino glyphs. Explicit hydrogen suppression, charge and double-bond attachment prevent inference. |
-| Sugar identity | `e2e_sugar_projections.py` and `e2e_measure_haworth.py` | The D-glucose reference code `ARLRDM` names the sugar. Configured SMILES or one of four catalog keys supplies ring form and anomer. Only C1 changes side between alpha and beta. |
+| Sugar identity | `e2e_sugar_projections.py` and `e2e_measure_haworth.py` | The D-glucose reference code `ARLRDM` names the sugar. The code path requires explicit ring form and anomer. Configured SMILES and four catalog keys also supply these facts. Only C1 changes side between alpha and beta. |
 | Projection comparison | `e2e_sugar_projections.py` and native sugar tests | C1 switches sides in both chair and Haworth forms. Fischer shows CHO and CH2OH termini and the right, left, right, right OH sequence. |
-| Haworth ink | `e2e_measure_haworth.py` | All four catalog and 15 graph projections retain their source edges, front profiles and continuous ring junctions, with no crossings or glyph violations. The manager reruns this after changes to geometry, labels or clipping. |
+| Haworth ink | `e2e_measure_haworth.py` | All four catalog and 16 graph projections retain their source edges, front profiles and continuous ring junctions, with no crossings or glyph violations. The manager reruns this after changes to geometry, labels or clipping. |
 | Skeletal connectivity | `e2e_complex_depictions.py` and `e2e_lipid_strokes.py` | Morphine retains 23 bonds and five directed stereobonds through conversion and coordinate regeneration. POPC retains both tails, separated cis double-bond strokes and the glycerol stereobond. |
 
 Run all CLI checks through `./all_test.sh`. The [Haworth check](../../GLYPH_BOND_MEASUREMENT.md#haworth-projections)
 writes plain SVGs and machine-readable measurements to `output/haworth/`.
-The 19 drawings cover single, linked and branched rings. A nonzero exit or a missing
+The 20 drawings cover single, linked and branched rings. A nonzero exit or a missing
 report fails the check. The example below provides a reproduction input for diagnostics.
 
 ### Charged ATP reproduction

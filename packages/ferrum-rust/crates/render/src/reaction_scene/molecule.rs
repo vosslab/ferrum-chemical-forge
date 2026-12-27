@@ -381,21 +381,27 @@ fn split_lines_from_center(
         let left_end = interpolate(line.start(), center, visible_fraction)?;
         let right_start = interpolate(line.end(), center, visible_fraction)?;
         let left_z = next_z(result.len())?;
-        result.push(LineOp::new(
-            line.start(),
-            left_end,
-            line.width(),
-            line.paint().clone(),
-            left_z,
-        )?);
+        result.push(
+            LineOp::new(
+                line.start(),
+                left_end,
+                line.width(),
+                line.paint().clone(),
+                left_z,
+            )?
+            .with_line_cap(line.line_cap()),
+        );
         let right_z = next_z(result.len())?;
-        result.push(LineOp::new(
-            right_start,
-            line.end(),
-            line.width(),
-            line.paint().clone(),
-            right_z,
-        )?);
+        result.push(
+            LineOp::new(
+                right_start,
+                line.end(),
+                line.width(),
+                line.paint().clone(),
+                right_z,
+            )?
+            .with_line_cap(line.line_cap()),
+        );
     }
     Ok(result)
 }
@@ -403,8 +409,8 @@ fn split_lines_from_center(
 /// Keep every nonzero reaction stroke readable while its native clipped ends stay fixed.
 ///
 /// A normal bond is formed from two glyph-facing halves. The normal renderer
-/// cannot represent a half shorter than two and a half stroke widths as a
-/// reliable attached terminal, and an open center needs one stroke width.
+/// cannot represent a final painted half shorter than two and a half stroke
+/// widths, and an open center needs one painted stroke width.
 /// Instead of silently dropping a positive transition, retain the smallest
 /// admitted pair of halves until the exact absent or full endpoint. A bond too
 /// short to satisfy both conditions is refused with its ordinary scene error.
@@ -412,13 +418,29 @@ fn resolved_partial_fraction(
     line: &LineOp,
     requested_fraction: f64,
 ) -> Result<f64, ReactionSceneError> {
-    const MIN_TERMINAL_STROKE_WIDTHS: f64 = 2.5;
+    const MIN_TERMINAL_FINAL_INK_STROKE_WIDTHS: f64 = 2.5;
     const MIN_CENTER_GAP_STROKE_WIDTHS: f64 = 1.0;
 
     let length = line_length(line.start(), line.end());
     let stroke = line.width().get();
-    let minimum_fraction = (2.0 * MIN_TERMINAL_STROKE_WIDTHS * stroke) / length;
-    let maximum_fraction = 1.0 - (MIN_CENTER_GAP_STROKE_WIDTHS * stroke) / length;
+    // Each round-capped fragment gains one whole stroke width of final ink
+    // across its two caps. Reserve the same 2.5-stroke visible terminal while
+    // avoiding an impossible centerline requirement at compact scene scales.
+    let minimum_terminal_centerline = match line.line_cap() {
+        crate::VectorStrokeLineCapV1::Butt => MIN_TERMINAL_FINAL_INK_STROKE_WIDTHS * stroke,
+        crate::VectorStrokeLineCapV1::Round => {
+            (MIN_TERMINAL_FINAL_INK_STROKE_WIDTHS - 1.0) * stroke
+        }
+    };
+    let minimum_fraction = (2.0 * minimum_terminal_centerline) / length;
+    // A round cap extends half a stroke width past each split centerline.
+    // Keep the declared visual gap after both caps have reached their final ink.
+    let center_cap_overhang = match line.line_cap() {
+        crate::VectorStrokeLineCapV1::Butt => 0.0,
+        crate::VectorStrokeLineCapV1::Round => stroke,
+    };
+    let minimum_centerline_gap = MIN_CENTER_GAP_STROKE_WIDTHS * stroke + center_cap_overhang;
+    let maximum_fraction = 1.0 - minimum_centerline_gap / length;
     if minimum_fraction > maximum_fraction {
         return invalid_scene(format!(
             "reaction bond of length {length:.3} cannot show two attached transition terminals and a center gap at stroke width {stroke:.3}"
@@ -483,7 +505,8 @@ fn transition_order_lines(
             line.width(),
             line.paint().clone(),
             next_z(index)?,
-        )?;
+        )?
+        .with_line_cap(line.line_cap());
     }
     Ok(result)
 }

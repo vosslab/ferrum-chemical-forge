@@ -102,7 +102,11 @@ fn operation_intersects_rectangle(
     rectangle: Rectangle,
 ) -> Result<bool, String> {
     match operation {
-        BondRenderOpV1::Line(line) => stroked_line_intersects_rectangle(line, rectangle, false),
+        BondRenderOpV1::Line(line) => stroked_line_intersects_rectangle(
+            line,
+            rectangle,
+            line.line_cap() == VectorStrokeLineCapV1::Round,
+        ),
         BondRenderOpV1::Path(path) => path_intersects_rectangle(path, rectangle),
         BondRenderOpV1::DoubleBondCarrierMark(mark) => {
             stroked_line_intersects_rectangle(&mark.accent_line(), rectangle, false)

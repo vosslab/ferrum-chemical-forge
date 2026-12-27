@@ -600,7 +600,7 @@ fn private_stream_keeps_direct_haworth_tiers_and_paint_profiles() {
     assert!(
         sink.direct_events[..first_q]
             .iter()
-            .all(|event| matches!(event, DirectDrawEvent::Ordinary(DrawLineCapV1::Butt)))
+            .all(|event| matches!(event, DirectDrawEvent::Ordinary(DrawLineCapV1::Round)))
     );
     assert!(
         sink.direct_events[first_q..first_w]
@@ -677,7 +677,7 @@ fn composite_stream_replaces_only_selected_bond_outcomes_once() {
     assert_eq!(
         sink.direct_events,
         vec![
-            DirectDrawEvent::Ordinary(DrawLineCapV1::Butt),
+            DirectDrawEvent::Ordinary(DrawLineCapV1::Round),
             DirectDrawEvent::Q1(DrawLineCapV1::Round),
             DirectDrawEvent::W1 {
                 fill: true,

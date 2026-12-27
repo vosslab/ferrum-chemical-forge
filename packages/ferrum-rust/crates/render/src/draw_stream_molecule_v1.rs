@@ -124,7 +124,10 @@ fn lower_line<S: DrawSinkV1>(
             stroke: Some(DrawStrokeV1 {
                 paint: line.paint(),
                 width: line.width(),
-                line_cap: DrawLineCapV1::Butt,
+                line_cap: match line.line_cap() {
+                    VectorStrokeLineCapV1::Butt => DrawLineCapV1::Butt,
+                    VectorStrokeLineCapV1::Round => DrawLineCapV1::Round,
+                },
                 line_join: VectorStrokeLineJoinV1::v1(),
                 miter_limit: VectorStrokeLineJoinV1::v1().miter_limit(),
             }),

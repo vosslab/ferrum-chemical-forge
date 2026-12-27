@@ -201,9 +201,22 @@ example renders chlorophyll a and b with temporary, clipped dashed Mg--N links.
 
 ## Carbohydrate projections
 
-Browse [HAWORTH_GALLERY.md](HAWORTH_GALLERY.md) for 96 individual SVG and CDML
-examples. The [source table](haworth/structures.csv) lists the configured SMILES,
-ring size, sugar code and anomer for each pair of files.
+The [Haworth gallery](HAWORTH_GALLERY.md) compares 96 projections on 24 plates.
+Use the short code under a plate, its ring form and the anomer to recreate a
+drawing. For example, the lower right panel of [xylofuranose](HAWORTH_GALLERY.md#xylofuranose)
+is beta-L-xylofuranose.
+
+```bash
+build/bin/ferrum haworth --sugar-code ALRLM --ring furanose --anomer beta -o xylose.svg
+build/bin/ferrum haworth --sugar-code ALRLM --ring furanose --anomer beta --cdml -o xylose.cdml
+```
+
+Each code character describes one backbone carbon. Start with `A` for an aldose
+or `MK` for a 2-ketose. Interior `R` and `L` give the hydroxyl side in the Fischer
+projection. Lowercase `d` means deoxy, as in `AdRDM` for 2-deoxy-D-ribose.
+The final `DM` or `LM` gives the series and terminal CH2OH. The ring closes
+at the last or penultimate carbon. The code route builds a configured graph
+directly in Rust. SVG output passes through the same CDML projection as `--cdml`.
 
 Ferrum accepts isomeric SMILES for carbohydrate projections. Each command
 writes SVG and uses the source graph as the authority for atom identity,
@@ -225,7 +238,12 @@ build/bin/ferrum fischer 'O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO' \
   -o d_glucose_fischer.svg
 build/bin/ferrum chair 'OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O' \
   -o beta_d_glucose_chair.svg
+build/bin/ferrum haworth - -o glycogen.svg < examples/structures/glycogen_branch.smi
 ```
+
+The [glycogen example](../examples/structures/glycogen_branch.smi) joins two
+alpha(1-4) glucose trimers. The upper trimer donates its C1 to C6 of the
+middle residue below. The free reducing end is alpha.
 
 Use `haworth --cdml` to inspect or edit the graph projection. Its bond records
 identify the heavy center, directed shoulders and back edges. Terminal CH2OH
@@ -240,7 +258,9 @@ five- or six-membered carbohydrate rings and linked glycosides. Each command
 refuses unsupported topology or stereochemical facts instead of changing a
 structure into a different projection.
 
-Rust callers use `ferrum_api::sugar_projection::render_sugar_projection_svg_v1`
+Rust callers can use `sugar_code_graph_v1("ALRLM", RingForm::Furanose, AnomerV1::Beta)`
+from `ferrum_api::sugar_projection` to build a graph without a chemistry engine.
+For SMILES, use `ferrum_api::sugar_projection::render_sugar_projection_svg_v1`
 with `SugarProjectionStyleV1::{Haworth, Fischer, Chair}` and their existing
 `ChemEngine`. For a decoded `MolGraph`, pass the graph and style to
 `sugar_projection_graph_cdml_v1` or `render_sugar_projection_graph_svg_v1` in
@@ -258,8 +278,9 @@ source source_me.sh && python3 devel/capture_haworth_gallery.py
 [haworth_series.py](../devel/haworth_series.py) enumerates the allowed ring closures
 from [sugar_codes.yaml](../data/sugar_codes.yaml). The capture command verifies the
 projected substituent faces against the sugar codes and checks the CLI's SVG ink.
-It publishes the individual files under `docs/haworth/`, the comparison plates under
-`docs/screenshots/` and a local report at `output/haworth/gallery_measurements.json`.
+It keeps the intermediate SVG and CDML files in a temporary directory, publishes
+the comparison plates under `docs/screenshots/` and writes a local report at
+`output/haworth/gallery_measurements.json`.
 All inputs come from this checkout.
 
 ## Reaction animations
