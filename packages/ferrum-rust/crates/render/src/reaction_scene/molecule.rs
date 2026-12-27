@@ -7,7 +7,7 @@ use ferrum_core::{Identifier, RecordId, RecordKind};
 
 use crate::atom_bond::bond::NormalBondEndpointClipPolicy;
 use crate::atom_bond::{
-    DEFAULT_ATOM_FONT_SIZE, DEFAULT_BOND_STROKE, LANE_SPACING_IN_STROKES,
+    DEFAULT_ATOM_FONT_SIZE, DEFAULT_BOND_STROKE, LANE_SPACING_IN_STROKES, PreparedMolecule,
     placement::HydrogenLayout, prepare_atom_bond_plan,
 };
 use crate::render_target::RenderPlanEntryContextV1;
@@ -24,7 +24,7 @@ use super::{
     ReactionSceneError, invalid_scene, object_id, scene_scale,
 };
 
-/// Discover native horizontal hydrogen placements available at a key frame.
+/// Discover placements on the chosen hydrogen axis at a key frame.
 ///
 /// Results use scene atom IDs. The jointly optimized choice comes first. An
 /// alternative is listed only when it clears the ordinary native checks with
@@ -54,8 +54,12 @@ pub fn reaction_hydrogen_sides(
         let ink = metrics.run_ink_bounds_at(text.origin(), text.size(), hydrogen)?;
         atom.hydrogen_side = Some(if ink.max_x() <= 0.0 {
             ReactionHydrogenSide::Left
-        } else {
+        } else if ink.min_x() >= 0.0 {
             ReactionHydrogenSide::Right
+        } else if ink.max_y() <= 0.0 {
+            ReactionHydrogenSide::Above
+        } else {
+            ReactionHydrogenSide::Below
         });
     }
     let mut sides = BTreeMap::new();
@@ -67,6 +71,8 @@ pub fn reaction_hydrogen_sides(
         let alternative = match preferred {
             ReactionHydrogenSide::Left => ReactionHydrogenSide::Right,
             ReactionHydrogenSide::Right => ReactionHydrogenSide::Left,
+            ReactionHydrogenSide::Above => ReactionHydrogenSide::Below,
+            ReactionHydrogenSide::Below => ReactionHydrogenSide::Above,
         };
         let mut candidates = vec![preferred];
         pinned.atoms[index].hydrogen_side = Some(alternative);
@@ -263,13 +269,14 @@ pub(super) fn depict_molecule(
     metrics: &VerifiedMoleculeLabelGlyphMetrics,
 ) -> Result<MoleculeRenderPlanV4, ReactionSceneError> {
     let request = molecule_request(scene, depiction, SideMode::Render)?;
-    let plan =
-        prepare_atom_bond_plan(&request, metrics)?.finish(Some((scene.width, scene.height)))?;
+    let mut prepared = prepare_atom_bond_plan(&request, metrics)?;
+    transition_bond_ink(scene, &mut prepared)?;
+    let plan = prepared.finish(Some((scene.width, scene.height)))?;
     if let Some(issue) = plan.issues().first() {
         return Err(molecule_issue(scene, issue));
     }
     reject_overlapping_atom_labels(scene, &plan, metrics)?;
-    transition_bond_ink(scene, plan)
+    Ok(plan)
 }
 
 /// Replace native full bond ink with the transition's clipped fragments.
@@ -279,16 +286,15 @@ pub(super) fn depict_molecule(
 /// visible terminal continues to use the native clipped endpoint.
 fn transition_bond_ink(
     scene: &ReactionScene,
-    plan: MoleculeRenderPlanV4,
-) -> Result<MoleculeRenderPlanV4, ReactionSceneError> {
+    prepared: &mut PreparedMolecule<'_>,
+) -> Result<(), ReactionSceneError> {
     if !scene.bonds.iter().any(|bond| bond.transition.is_some()) {
-        return Ok(plan);
+        return Ok(());
     }
-    let mut batches = Vec::with_capacity(plan.batches().len());
-    for batch in plan.batches() {
-        let index = batch.paint_order() as usize;
-        let Some(scene_bond) = scene.bonds.get(index) else {
-            batches.push(batch.clone());
+    let mut bonds = Vec::with_capacity(prepared.bonds.len());
+    for (target, batch) in prepared.bonds.drain(..) {
+        let Some(transition) = scene.bonds[batch.paint_order() as usize].transition else {
+            bonds.push((target, batch));
             continue;
         };
         let RenderBatchContentV4::Bond(native_bond) = batch.content() else {
@@ -297,17 +303,12 @@ fn transition_bond_ink(
             )
             .into());
         };
-        let Some(transition) = scene_bond.transition else {
-            batches.push(batch.clone());
-            continue;
-        };
-        let Some(content) = transition_bond_batch(native_bond, transition)? else {
-            continue;
-        };
-        batches.push(batch.with_bond_content(content)?);
+        if let Some(content) = transition_bond_batch(native_bond, transition)? {
+            bonds.push((target, batch.with_bond_content(content)?));
+        }
     }
-    MoleculeRenderPlanV4::new(plan.provenance(), batches, plan.issues().to_vec())
-        .map_err(ReactionSceneError::from)
+    prepared.bonds = bonds;
+    Ok(())
 }
 
 fn transition_bond_batch(

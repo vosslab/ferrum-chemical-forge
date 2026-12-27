@@ -725,13 +725,10 @@ fn condensed_hydroxymethyl_oxygen_position(
     )?
     .get();
     let carbon_point = carbon.position();
-    let oxygen_x = match condensed.side() {
-        crate::glyph_metrics::HydrogenLabelSide::Right => {
-            carbon_point.x() + carbon_layout.bounds().max_x() + gap - oxygen_layout.bounds().min_x()
-        }
-        crate::glyph_metrics::HydrogenLabelSide::Left => {
-            carbon_point.x() + carbon_layout.bounds().min_x() - gap - oxygen_layout.bounds().max_x()
-        }
+    let oxygen_x = if condensed.side() == crate::glyph_metrics::HydrogenLabelSide::Right {
+        carbon_point.x() + carbon_layout.bounds().max_x() + gap - oxygen_layout.bounds().min_x()
+    } else {
+        carbon_point.x() + carbon_layout.bounds().min_x() - gap - oxygen_layout.bounds().max_x()
     };
     RenderPoint::new(oxygen_x, carbon_point.y())
 }

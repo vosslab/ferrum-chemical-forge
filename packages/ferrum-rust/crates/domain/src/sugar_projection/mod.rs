@@ -23,14 +23,14 @@ pub struct Layout {
     pub hydrogens: Vec<(usize, [f64; 2])>,
 }
 
-/// A directed bond from a CHOH stereocenter to its hydroxyl oxygen.
+/// A directed bond from a CHOH stereocenter to a side-chain ligand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SideChainWedge {
     /// Narrow, skeletal end.
     pub center: usize,
-    /// Wide end at the hydroxyl.
-    pub oxygen: usize,
-    /// Solid when the oxygen projects toward the viewer, hashed otherwise.
+    /// Wide end at the hydroxyl or the next carbon.
+    pub ligand: usize,
+    /// Solid when the ligand projects toward the viewer, hashed otherwise.
     pub toward: bool,
 }
 

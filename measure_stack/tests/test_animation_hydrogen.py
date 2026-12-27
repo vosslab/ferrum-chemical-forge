@@ -35,13 +35,31 @@ def _svg(
 
 
 # ============================================
-def test_hydrogen_tallies_accepts_matched_attached_and_elemental_hydrogen() -> None:
-	"""A normal cap-height H preserves count, side, and baseline evidence."""
-	report = measure_stack.animation_hydrogen.hydrogen_tallies(_svg(), _frame())
+@pytest.mark.parametrize(("side", "hydrogen_path"), (
+	("left", "M-20 -9.8 L-10 -9.8 L-10 10 L-20 10 Z"),
+	("above", "M0 -40 L10 -40 L10 -20 L0 -20 Z"),
+	("below", "M0 20 L10 20 L10 40 L0 40 Z"),
+))
+def test_hydrogen_tallies_accepts_matched_attached_and_elemental_hydrogen(
+		side: str, hydrogen_path: str) -> None:
+	"""Recognize full-size labels across baseline and stacked positions."""
+	report = measure_stack.animation_hydrogen.hydrogen_tallies(
+		_svg(hydrogen_path), _frame(side),
+	)
 	assert report["violations"] == []
 	assert report["observed_elemental_count"] == 1
 	assert report["observed_attached_label_count"] == 1
 	assert report["observed_attached_hydrogen_count"] == 1
+	assert report["attached_hydrogens"][0]["side"] == side
+
+
+# ============================================
+def test_hydrogen_tallies_rejects_vertical_hydrogen_without_clear_gap() -> None:
+	"""An above H must remain visibly separate from its core glyph."""
+	report = measure_stack.animation_hydrogen.hydrogen_tallies(
+		_svg("M0 -30 L10 -30 L10 -10 L0 -10 Z"), _frame("above"),
+	)
+	assert any("vertical gap is not clear" in violation for violation in report["violations"])
 
 
 # ============================================

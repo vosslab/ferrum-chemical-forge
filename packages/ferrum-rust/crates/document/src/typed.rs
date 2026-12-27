@@ -628,8 +628,8 @@ fn find_record_at_path<'a>(record: &'a TypedRecord, path: &[u32]) -> Option<&'a 
 fn validate_canonical_values(root: &TypedRecord) -> Result<(), TypedDocumentError> {
     validate_record_values(root)?;
     validate_presentation_faces(root)?;
-    for child in root.children_of(TypedClass::Molecule) {
-        let molecule = child;
+    for molecule in root.children_of(TypedClass::Molecule) {
+        super::SugarProjectionStyleV1::from_molecule(molecule)?;
         if molecule.typed_children().iter().any(|child| {
             matches!(
                 child.record().class(),

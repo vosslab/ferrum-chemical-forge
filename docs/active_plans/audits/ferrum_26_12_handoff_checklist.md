@@ -1,8 +1,19 @@
 # Ferrum 26.12 handoff checklist
 
-The [December 27 recheck](ferrum_26_12_handoff.md#december-27-recheck) used
-CLI payload `416fbee48903`. The [handoff](ferrum_26_12_handoff.md#biol-301-acceptance-recheck)
+The [internal hydrogen](ferrum_26_12_handoff.md#internal-hydrogen-recheck)
+and [ring crossing](ferrum_26_12_handoff.md#ring-crossing-recheck) checks
+passed on CLI payload `43521feb5940`. The
+[editable sugar export fix](ferrum_26_12_handoff.md#editable-sugar-exports)
+used `56a6f1b2dbb6` after the independent review of `416fbee48903`.
+The [handoff](ferrum_26_12_handoff.md#biol-301-acceptance-recheck)
 records the original failures. H01-H15 refer to its [execution ledger](ferrum_26_12_handoff.md#execution-ledger).
+
+## Internal hydrogen labels
+
+- [x] Render the [three-atom NH example](ferrum_26_12_handoff.md#internal-hydrogen-labels-can-hide-bonds).
+  Keep both C-N strokes and the nitrogen label legible in ordinary and skeletal views.
+- [x] Exercise internal NH and CH labels in other orientations and independent inputs.
+  Include a ring and a branched chain. Check the visible bonds and the exported graph.
 
 ## Configuration and export
 
@@ -57,7 +68,7 @@ Indices below apply to these fixtures only.
 - [x] **H07, ethanol.** Hiding carbon labels leaves C-C and C-O connected and the
   terminal hydroxyl visible.
 - [x] **H07, morphine.** Both layouts retain 21 atoms, 25 bonds and five directed
-  stereobonds. Only the specific N-containing bridge crossing is allowed.
+  stereobonds. The reordered input must also clear every bond crossing.
 - [x] **H07, alpha-amanitin.** Skeletal rendering retains all 68 bonds and the
   sulfoxide record includes the lone pair.
 
@@ -88,8 +99,8 @@ Use the [projection suite](../../../tests/e2e/e2e_sugar_projections.py) and
 
 - [x] **H09, new sugar cases.** C5 determines aldoheptose anomers. Deoxy ring
   sites are supported. A deoxy position beyond the ring closure fails explicitly.
-- [x] **H13, Rust API.** All 25 domain and API projection tests passed with the
-  installed adapter, including the native cases.
+- [x] **H13, Rust API.** The native adapter projected configured and linked
+  sugars. Fischer drawing hydrogens and chair projections retained their stereochemistry.
 - [x] **H05, glucose.** For `ARLRDM` in pyranose form, C2/C3/C4 OH point down/up/down
   and C5-CH2OH points up. C1 OH points down for alpha and up for beta.
 - [x] **H06, reference data.** [Reference tests](../../../tests/test_biomolecule_reference_data.py)
@@ -109,6 +120,8 @@ Use the [projection suite](../../../tests/e2e/e2e_sugar_projections.py) and
 - [x] **H13, Haworth output.** The [short-code gallery](../../HAWORTH_GALLERY.md)
   and graph/catalog runs passed 336 and 20 drawings respectively, including checks
   for label clearance, ring junctions and crossings.
+- [x] **H13, editable exports.** [SMILES and V2000 readback](ferrum_26_12_handoff.md#editable-sugar-exports)
+  preserves both glucose anomers and both ring forms through the catalog and sugar codes.
 
 ## Regression checks and closure
 

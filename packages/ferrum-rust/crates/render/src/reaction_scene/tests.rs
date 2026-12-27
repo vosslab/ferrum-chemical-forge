@@ -156,12 +156,23 @@ fn native_plan_uses_clipped_bonds_outlined_labels_and_ordered_accents() {
     assert!(paint_index("#f5c88d") < paint_index("#000000"));
     assert!(paint_index("#000000") < paint_index("#983388"));
 
+    let pixels = scene_pixels(&scene, &plan);
+    assert_eq!(&pixels[..4], &[0xfd, 0xf6, 0xf0, 0xff]);
+    assert!(
+        pixels
+            .as_chunks::<4>()
+            .0
+            .contains(&[0x98, 0x33, 0x88, 0xff])
+    );
+}
+
+fn scene_pixels(scene: &ReactionScene, plan: &DocumentRenderPlanV1) -> Vec<u8> {
     let dimensions = PngPixelSizeV1::new(
         NonZeroU32::new(scene.width).expect("positive pixel width"),
         NonZeroU32::new(scene.height).expect("positive pixel height"),
     );
     let png = render_document_plan_to_png_v1(
-        &plan,
+        plan,
         local_png_render_request_v1(
             dimensions,
             PngBackgroundV1::Transparent,
@@ -176,13 +187,48 @@ fn native_plan_uses_clipped_bonds_outlined_labels_and_ordered_accents() {
     let mut pixels = vec![0; image.output_buffer_size().expect("PNG frame size")];
     let frame = image.next_frame(&mut pixels).expect("PNG pixels");
     assert_eq!((frame.width, frame.height), (scene.width, scene.height));
-    assert_eq!(&pixels[..4], &[0xfd, 0xf6, 0xf0, 0xff]);
-    assert!(
-        pixels
-            .as_chunks::<4>()
-            .0
-            .contains(&[0x98, 0x33, 0x88, 0xff])
-    );
+    pixels
+}
+
+#[test]
+fn a_bridge_stays_open_when_the_crossing_bond_breaks() {
+    let mut scene = scene();
+    scene.arrows.clear();
+    scene.highlights.clear();
+    scene.atoms = vec![
+        atom("left", "C", point(140.0, 240.0)),
+        atom("right", "C", point(500.0, 240.0)),
+        atom("top", "O", point(320.0, 100.0)),
+        atom("bottom", "O", point(320.0, 540.0)),
+    ];
+    let bond = |a: &str, b: &str| ReactionSceneBond {
+        first: a.to_owned(),
+        second: b.to_owned(),
+        order: 1,
+        transition: None,
+    };
+    scene.bonds = vec![bond("left", "right"), bond("top", "bottom")];
+    let breaking = ReactionBondTransition {
+        from_order: 1,
+        to_order: 0,
+        progress: 0.15,
+    };
+    for (order, transition) in [(1, None), (2, None), (1, Some(breaking))] {
+        scene.bonds[0].order = order;
+        scene.bonds[1].transition = transition;
+        let plan = render_reaction_scene(&scene).expect("render crossing");
+        let pixels = scene_pixels(&scene, &plan);
+        // Scan down the oxygen bond through the crossing. Its two arms
+        // and each horizontal lane must be separated by background.
+        let column = pixels
+            .chunks_exact(scene.width as usize * 4)
+            .skip(190)
+            .take(100)
+            .map(|row| row[320 * 4] < 128)
+            .collect::<Vec<_>>();
+        let runs = column.chunk_by(|a, b| a == b).filter(|run| run[0]).count();
+        assert_eq!(runs, 2 + usize::from(order));
+    }
 }
 
 #[test]

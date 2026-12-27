@@ -238,6 +238,29 @@ fn coordinate_regeneration_turns_a_wide_depiction_to_preserve_label_clearance() 
 }
 
 #[test]
+fn native_layout_cannot_move_a_haworth_front_to_an_unrelated_face() {
+    use ferrum_domain::haworth::RingForm;
+    use ferrum_domain::sugar_projection::{AnomerV1, sugar_code_graph_v1};
+
+    let xylose = sugar_code_graph_v1("ARLDM", RingForm::Pyranose, AnomerV1::Beta)
+        .expect("beta-D-xylopyranose");
+    let cdml =
+        crate::sugar_projection_graph_cdml_v1(&xylose, crate::SugarProjectionStyleV1::Haworth)
+            .expect("editable Haworth");
+    let session = DocumentSession::load(&cdml).expect("Haworth document");
+    let observation = session.observe(0).expect("Haworth drawing");
+    let molecule = observation.projection().molecules()[0].document_object_id();
+    let engine = engine(&[(0.0, 0.0)]);
+    assert!(matches!(
+        build_molecule_coordinate_update_v1(&engine, &observation, molecule),
+        Err(super::MoleculeCoordinateBuildError::ProjectionLayout {
+            projection: crate::SugarProjectionStyleV1::Haworth,
+            ..
+        })
+    ));
+}
+
+#[test]
 fn coordinate_regeneration_retains_authored_wedge_depiction() {
     let engine = engine(&[(0.0, 0.0), (2.0, 0.0)]);
     let mut session = DocumentSession::load(&source("N", "w1")).expect("source must load");

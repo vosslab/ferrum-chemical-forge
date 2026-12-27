@@ -37,7 +37,7 @@ The V1 operation set is closed:
 | `document.inspect` | `document` CDML text | `report`, `document_fence` |
 | `document.validate` | `document`, `level`: `structural` or `typed` | `level`, `report` |
 | `document.rewrite` | `document` | structural `document`, `report` |
-| `document.render_artifact` | `document`, `format` | `format`, `media_type`, complete base64 `artifact_base64` |
+| `document.render_artifact` | `document`, `format`, optional `presentation` | `format`, `media_type`, complete base64 `artifact_base64` |
 | `chemistry.convert` | `input.format`, `input.text`, `output_format` | `format`, converted `text`, `record_count` |
 | `interchange.inspect_graph.v1` | `input.format`, `input.text` | decoded-semantic graph summary with profile, record facts, counts, coverage, and normalization |
 | `document.generate_coordinates` | `document` | structural `document`, `regenerated_molecule_count` |
@@ -56,10 +56,21 @@ The closed interchange format names are `smiles`, `inchi_standard`, `inchi_fixed
 `molblock_v2000`, `molblock_v3000`, `sdf_v2000`, `sdf_v3000`, and `cdml`. Render formats are `svg`,
 `pdf`, and `png_one_pixel_per_point_transparent`.
 
+The optional render presentation selects a skeletal view and highlights.
+All views require a complete plan. If Ferrum would omit a root or part of
+a molecule, `document.render_artifact` returns `render_unsupported` without
+artifact bytes. The editor can still display the observation for repair.
+See [locating a missing bond](TROUBLESHOOTING.md#a-partial-render-blocks-publication).
+
 `chemistry.convert` and `document.generate_coordinates` need an out-of-band trusted chemistry
 runtime. Their JSON carries only owned text and closed names: never a filesystem path, library
 handle, session, or adapter locator. The default executor returns `chemistry_unavailable` when that
 capability is absent.
+
+`document.generate_coordinates` replaces positions across the document.
+If a molecule declares a [projection](USAGE.md#carbohydrate-projections),
+the operation returns `coordinate_generation_failed` with the projection
+and molecule ID. It publishes no partial document.
 
 `interchange.inspect_graph.v1` accepts owned CML or SDF text and returns one
 bounded decoded-semantic summary without constructing a document. The CML
@@ -105,9 +116,10 @@ For either reaction animation operation, put the entire reaction object in
 `operation.reaction` and set `operation.kind` to `reaction.validate.v2` or
 `reaction.inspect.v2`. Both run the same preparation as `ferrum_api::reaction` and the
 reaction CLI. Validation also checks frame geometry at every animation sample time.
-Reaction JSON references external CDML sources and never contains CDML text. The default
-stateless executor has no resolver for those references. A trusted caller supplies a resolver
-out of band. This preserves the operation protocol's path-free boundary. A successful
+Reaction JSON can reference a CDML file by logical name or supply inline SMILES.
+It never contains CDML text. The default stateless executor has no filesystem
+resolver. A caller supplies a trusted resolver for names and a chemistry engine
+for SMILES. A successful
 inspection includes initial and committed endpoint states, ordered step timing, derived bond
 and charge changes, choreography controls, and authored overlays. The report's duration
 includes the final hold.
@@ -361,8 +373,8 @@ When `catalog.insert.v1` refuses after envelope admission, its error includes
 `category: "stale_snapshot"` and `recovery: "refresh_and_restart"`; it has no success outcome
 or partial document result.
 
-`document.rewrite` provides structural preservation rather than byte identity. A successful render
-contains one complete standard-base64 artifact or no artifact; it never exposes a partial result.
+`document.rewrite` preserves structure. A successful render contains one complete
+standard-base64 artifact in the response envelope. The SVG itself uses vector paths.
 
 ## CLI presentation rules
 

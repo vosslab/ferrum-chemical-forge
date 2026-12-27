@@ -1,17 +1,22 @@
 # News
 
-Ferrum has no published release yet. `26.08` identifies the current
-pre-alpha development line; it is not a consumer release or an upgrade target.
+Ferrum has no published release. The local Rust workspace currently identifies
+development work as `26.12.0`. It is not a consumer release or an upgrade target.
 
-## Unreleased pre-alpha work
+## Unreleased local development work
 
 ### Highlights
 
-- Ferrum is replacing the OASA-backed path with Rust-owned chemistry,
-  document, and rendering contracts.
-- The PySide6 application consumes typed native render observations, including
-  exact label ink and final bond-clipping geometry.
-- Local developers can build the CLI and desktop application with `./build.sh`;
-  this is not an installation or release workflow.
-- Full parity, human accessibility review, remote CI, and release verification
-  remain open. See [active_plans/active/FULL_PARITY_RUST_FIRST.md](active_plans/active/FULL_PARITY_RUST_FIRST.md).
+- Editable Haworth, Fischer, and chair carbohydrate drawings now share Rust
+  graph, layout, CDML, and SVG paths.
+- Mapped coordinates support the PIP2 cleavage example and preserve its
+  revision and stereochemistry checks through local document APIs.
+- Reaction animation now uses the local `ferrum-reaction-v2` contract for
+  validated source references, deterministic sampling, stills, and looping
+  WebP output.
+- Static exports can add typed atom and bond highlights without changing
+  molecular chemistry. Whole-artifact requests refuse incomplete render plans,
+  while the editor keeps partial observations available.
+
+The local wheel passed an isolated CPython 3.12 build and import check. It is
+development evidence, not a distributed consumer artifact.

@@ -73,6 +73,45 @@ fn joint_layout_holds_stable_side_across_moving_frames() {
 }
 
 #[test]
+fn internal_hydrogen_stays_clear_of_both_bonds_and_the_canvas_during_cleavage() {
+    let mut nitrogen = atom("amine", "N", point(120.0, 8.5));
+    nitrogen.explicit_hydrogens = 1;
+    let mut start = blank_scene(vec![
+        nitrogen,
+        atom("left", "C", point(80.0, 8.5)),
+        atom("right", "C", point(160.0, 8.5)),
+    ]);
+    for id in ["left", "right"] {
+        start.bonds.push(ReactionSceneBond {
+            first: "amine".to_owned(),
+            second: id.to_owned(),
+            order: 1,
+            transition: None,
+        });
+    }
+    let mut end = start.clone();
+    end.bonds.pop();
+    end.atoms[0].explicit_hydrogens = 2;
+
+    let mut layout = ReactionHydrogenLayout::default();
+    layout.observe(&start).unwrap();
+    layout.observe(&end).unwrap();
+    let sides = layout.solve().expect("H fits below N in both frames");
+    assert_eq!(sides["amine"], ReactionHydrogenSide::Below);
+    apply_sides(&mut start, &sides);
+    apply_sides(&mut end, &sides);
+    let plan = render_reaction_scene(&start).expect("complete C-NH-C");
+    let pixels = scene_pixels(&start, &plan);
+    for x in [100, 140] {
+        assert!(
+            pixels[(8 * start.width as usize + x) * 4] < 128,
+            "missing C-N stroke"
+        );
+    }
+    render_reaction_scene(&end).expect("C-NH2 remains on the chosen side");
+}
+
+#[test]
 fn joint_layout_reports_infeasible_pinned_sides() {
     let mut left = hydroxyl("left_oh", 170.0, 120.0);
     left.hydrogen_side = Some(ReactionHydrogenSide::Right);
@@ -112,10 +151,15 @@ fn third_party_bond_eliminates_only_the_colliding_hydrogen_side() {
 #[test]
 fn opposing_hard_constraints_in_different_frames_are_infeasible() {
     let mut layout = ReactionHydrogenLayout::default();
-    for x in [157.0, 183.0] {
+    for (x, y) in [
+        (157.0, 120.0),
+        (183.0, 120.0),
+        (170.0, 107.0),
+        (170.0, 133.0),
+    ] {
         let scene = blank_scene(vec![
             hydroxyl("oxygen", 170.0, 120.0),
-            atom("neighbor", "N", point(x, 120.0)),
+            atom("neighbor", "N", point(x, y)),
         ]);
         render_reaction_scene(&scene).expect("individually feasible pose");
         layout.observe(&scene).unwrap();

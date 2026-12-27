@@ -179,13 +179,29 @@ def hydrogen_tallies(
 		hydrogen_height = hydrogen[3] - hydrogen[1]
 		baseline = _baseline(hydrogen)
 		tolerance = max(1.0, core_height / 16.0)
-		side = "left" if (hydrogen[0] + hydrogen[2]) / 2.0 < (core[0] + core[2]) / 2.0 else "right"
+		# Rounded capitals can extend past the flat H caps on the same baseline.
+		if hydrogen[2] <= core[0]:
+			side = "left"
+		elif hydrogen[0] >= core[2]:
+			side = "right"
+		else:
+			side = "above" if hydrogen[1] < core[1] else "below"
 		expected_side = atom.get("hydrogen_side")
 		if expected_side is not None and expected_side != side:
 			violations.append(f"{atom_id}: attached hydrogen side is {side}, expected {expected_side}")
+		elif side in ("above", "below") and expected_side is None:
+			violations.append(f"{atom_id}: attached hydrogen vertical placement is unrequested")
 		if abs(hydrogen_height - core_height) > tolerance:
 			violations.append(f"{atom_id}: attached hydrogen height exceeds cap tolerance")
-		if abs(baseline - core_baseline) > tolerance:
+		if expected_side in ("above", "below"):
+			core_center_x = (core[0] + core[2]) / 2.0
+			hydrogen_center_x = (hydrogen[0] + hydrogen[2]) / 2.0
+			if abs(hydrogen_center_x - core_center_x) > tolerance:
+				violations.append(f"{atom_id}: attached hydrogen is not centered above or below core")
+			gap = core[1] - hydrogen[3] if expected_side == "above" else hydrogen[1] - core[3]
+			if gap <= 0.0:
+				violations.append(f"{atom_id}: attached hydrogen vertical gap is not clear")
+		elif abs(baseline - core_baseline) > tolerance:
 			violations.append(f"{atom_id}: attached hydrogen baseline exceeds cap tolerance")
 		expected_count = _hydrogen_count(atom)
 		observed_count = 1

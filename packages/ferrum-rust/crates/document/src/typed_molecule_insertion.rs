@@ -5,12 +5,12 @@ use std::collections::BTreeSet;
 mod stereo;
 mod xml;
 
-pub(crate) use stereo::validate_document_stereo_semantics;
+pub(crate) use stereo::{append_stereo_semantics, validate_document_stereo_semantics};
 pub(crate) use xml::{InsertionCoordinates, InsertionNames, append_atom, valid_cdml_namespace};
 
 use stereo::{
-    MoleculeStereoReports, append_stereo_depictions, append_stereo_semantics, attribute,
-    decode_molecule_stereo_reports, is_cdml_element, require_ez_depictions,
+    MoleculeStereoReports, append_stereo_depictions, attribute, decode_molecule_stereo_reports,
+    is_cdml_element, require_ez_depictions,
 };
 use xml::{append_interchange_metadata, xml_attribute_safe};
 

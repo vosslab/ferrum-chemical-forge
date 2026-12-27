@@ -30,8 +30,8 @@ ALPHA_AMANITIN_CANONICAL = (
 	"CNC1=O)C(=O)N[C@@H](CC(N)=O)C(=O)N1C[C@H](O)C[C@H]1C(=O)N[C@@H]([C@@H](C)[C@@H](O)"
 	"CO)C(=O)N2"
 )
-# PubChem CID 5288826, aromatic traversal with the complete six-membered alkene ring.
-MORPHINE = "C1N(C)[C@H]2[C@H]3[C@@]4(C1)c1c(ccc(O)c1O[C@H]4[C@@H](O)C=C3)C2"
+# PubChem CID 5288826. This traversal previously crossed bonds 3 and 20.
+MORPHINE = "N1(C)[C@H]2[C@@H]3C=C[C@H](O)[C@@H]4Oc5c(ccc(C2)c5[C@@]43CC1)O"
 EICOSANOIDS = (
 	stereo_cli.Molecule(
 		"prostaglandin_e1", "CCCCC[C@@H](/C=C/[C@H]1[C@@H](CC(=O)[C@@H]1CCCCCCC(=O)O)O)O",
@@ -67,9 +67,8 @@ def main() -> None:
 	amanitin = stereo_cli.Molecule(
 		"alpha_amanitin", ALPHA_AMANITIN, 64, 68, {2, 4, 12, 14, 19, 30, 34, 36, 41, 50, 52}, {},
 	)
-	# The N-containing bridge (6 to 0) passes the aromatic bridge (8 to 20).
 	morphine = stereo_cli.Molecule(
-		"morphine", MORPHINE, 21, 25, {3, 4, 5, 15, 16}, {}, bridges=frozenset({(19, 20)}),
+		"morphine", MORPHINE, 21, 25, {2, 3, 6, 8, 17}, {},
 	)
 	rifampicin = stereo_cli.Molecule(
 		"rifampicin", RIFAMPICIN, 59, 63, {1, 22, *range(27, 34)}, {2: "E", 4: "Z", 25: "E", 49: "E"},

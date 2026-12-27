@@ -404,12 +404,23 @@ def check_catalog_ring(ferrum: Path, directory: Path, ring: str) -> None:
 		# The catalog publishes O-ring, C1-C6, then the five oxygen substituents.
 		# Check the actual authored faces. A mere difference between SVGs misses
 		# a common C3 inversion or swapped alpha/beta keys.
+		ids = [atom.attrib["id"] for atom in catalog.findall(".//{*}atom")]
+		if not any(
+			edge.attrib["type"] == "q1" and {edge.attrib["start"], edge.attrib["end"]} == {ids[2], ids[3]}
+			for edge in edges
+		):
+			raise StereoDepictionE2eError(f"{catalog_id} needs the heavy edge at C2-C3")
 		points = catalog.findall(".//{*}atom/{*}point")
 		ys = [coordinate_points(point.attrib["y"]) for point in points]
 		expected = [(1, 7, name == "alpha"), (2, 8, True), (3, 9, False)]
 		if ring == "glucopyranose":
 			expected.extend([(4, 10, True), (5, 6, False)])
 		else:
+			if not any(
+				edge.attrib["type"] == "h1" and edge.attrib["start"] == ids[5] and edge.attrib["end"] == ids[6]
+				for edge in edges
+			):
+				raise StereoDepictionE2eError(f"{catalog_id} needs a receding C5-C6 bond")
 			expected.extend([(4, 5, False), (5, 6, False), (5, 10, False)])
 		for carbon, ligand, below in expected:
 			if ys[ligand] == ys[carbon] or (ys[ligand] > ys[carbon]) != below:

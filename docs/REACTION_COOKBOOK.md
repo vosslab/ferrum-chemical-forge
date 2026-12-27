@@ -5,6 +5,7 @@ Build the local CLI first. Commands below run from the checkout root.
 ## Render an animation
 
 ```bash
+mkdir -p output
 reaction_output=$(mktemp -d output/reactions.XXXXXX)
 reaction_input=examples/reactions/proton_transfer.json
 
@@ -19,34 +20,34 @@ build/bin/ferrum reaction animate "$reaction_input" -o "$reaction_output/reactio
 The JSON references drawings stored beside it. The CLI resolves a file reference relative to the JSON file. For standard input, pass `--base-dir`.
 
 ```bash
-build/bin/ferrum reaction validate - --base-dir examples/reactions < animation.json
+build/bin/ferrum reaction validate - --base-dir examples/reactions < "$reaction_input"
 ```
 
 Use `inspect --at-ms` to see the sampled frame. It reports positions, active overlays, and partial-bond transition facts. Use `inspect --json` without a time to inspect committed chemical keyframes.
 
 ## Start with a target transition
 
-Create separate source drawings.
-
-```text
-my-reaction/
-  animation.json
-  structures/
-    reactants.cdml
-    products.cdml
-```
-
-Use the target as a step endpoint.
+Start with the [HCl molecule](../examples/reactions/structures/hcl_cleavage.cdml)
+and [separated ions](../examples/reactions/structures/hcl_cleavage_product.cdml).
+Save this JSON as `"$reaction_output/cleavage.json"`. The two drawings stay in
+the examples directory.
 
 ```json
 {
   "schema":"ferrum-reaction-v2",
-  "initial":{"cdml_file":"structures/reactants.cdml"},
+  "initial":{"cdml_file":"structures/hcl_cleavage.cdml"},
   "steps":[{
     "duration_ms":2400,
-    "to":{"cdml_file":"structures/products.cdml"}
+    "to":{"cdml_file":"structures/hcl_cleavage_product.cdml"}
   }]
 }
+```
+
+Read the JSON on standard input so the filenames resolve under `examples/reactions`.
+
+```bash
+build/bin/ferrum reaction animate - --base-dir examples/reactions \
+  -o "$reaction_output/cleavage.webp" < "$reaction_output/cleavage.json"
 ```
 
 Ferrum uses stable CDML atom IDs to derive the chemical difference and movement. Use the same molecule and atom IDs in both drawings when possible. Supply `atom_map` when the target has deliberately different IDs. Keep mapped H atoms explicit for proton transfer.
@@ -59,14 +60,17 @@ breaking bond tense, split, and recoil before the chemical commit. A forming bon
 grows inward from both glyph-aligned tips, connects, and settles. The model retains exact initial
 and final positions.
 
+Replace the single step in `cleavage.json` with this object to bend the
+hydrogen's path. Use a new output name when rendering the second animation.
+
 ```json
 {
   "duration_ms":2400,
-  "to":{"cdml_file":"structures/products.cdml"},
+  "to":{"cdml_file":"structures/hcl_cleavage_product.cdml"},
   "animation":{"style":"energetic","intensity":0.8,"commit_ms":1200},
   "paths":[{
-    "atom":"acid/proton",
-    "waypoints":[{"at_ms":900,"x":620,"y":240}]
+    "atom":"hcl/hydrogen",
+    "waypoints":[{"at_ms":900,"x":538,"y":276}]
   }]
 }
 ```
@@ -78,7 +82,9 @@ mechanisms.
 
 ## Use SMILES for a simple scene
 
-SMILES is convenient for a generated pose. Atom-map numbers carry identity across a SMILES transition. Explicit mapped H remains an atom.
+Atom-map numbers carry identity across a SMILES transition. In this example
+the mapped H remains a separate atom and moves around the oxygen.
+Save the example as `"$reaction_output/pose.json"`.
 
 ```json
 {
@@ -88,10 +94,18 @@ SMILES is convenient for a generated pose. Atom-map numbers carry identity acros
     "duration_ms":1000,
     "paths":[{
       "atom":"smiles/3",
-      "waypoints":[{"at_ms":500,"x":640,"y":280}]
+      "waypoints":[{"at_ms":500,"x":688,"y":294}]
     }]
   }]
 }
+```
+
+Inspect the generated positions before changing a waypoint. The path must
+leave room for the bond throughout the move.
+
+```bash
+build/bin/ferrum reaction inspect "$reaction_output/pose.json" --at-ms 0 --json
+build/bin/ferrum reaction animate "$reaction_output/pose.json" -o "$reaction_output/pose.webp"
 ```
 
 The CLI loads Ferrum's sealed chemistry bundle for SMILES. Rust callers provide their trusted chemistry engine through `ReactionSources::with_chemistry`. Use CDML when a hand-authored drawing, electron-pair marks, or a complex reaction mechanism is required.
@@ -149,9 +163,10 @@ build/bin/ferrum reaction render examples/reactions/association.json --at-ms 108
 The [Rust consumer](../examples/reactions/rust_consumer/Cargo.toml) resolves CDML from a `BTreeMap`, prepares an animation, samples a midpoint, and renders an artifact. The [Python consumer](../examples/reactions/python_consumer.py) drives the CLI using files beside its animation JSON.
 
 ```bash
-cargo run --manifest-path examples/reactions/rust_consumer/Cargo.toml
+cargo run --locked --manifest-path examples/reactions/rust_consumer/Cargo.toml \
+  -- "$reaction_output/rust"
 source source_me.sh && python3 examples/reactions/python_consumer.py \
-  --ferrum build/bin/ferrum --output-dir tests/_temp/reaction_consumer/python
+  --ferrum build/bin/ferrum --output-dir "$reaction_output/python"
 ```
 
 Keep the JSON, source drawings, inspection report, and decoded stills together whenever an animation becomes teaching material.

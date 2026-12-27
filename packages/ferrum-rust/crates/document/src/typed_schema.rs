@@ -41,7 +41,7 @@ pub(crate) fn typed_attribute_names(class: TypedClass) -> &'static [&'static str
             "size_y",
         ],
         C::Viewport => &["viewport", "id"],
-        C::Molecule => &["id", "name"],
+        C::Molecule => &["id", "name", "projection"],
         C::CanvasArrow => &[
             "id", "type", "start", "end", "width", "spline", "shape", "color",
         ],

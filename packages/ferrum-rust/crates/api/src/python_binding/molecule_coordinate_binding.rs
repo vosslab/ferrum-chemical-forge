@@ -265,6 +265,7 @@ fn map_build_error(
         ),
         MoleculeCoordinateBuildError::Position(error) => projection_error(py, error),
         MoleculeCoordinateBuildError::UnknownMolecule { .. }
+        | MoleculeCoordinateBuildError::ProjectionLayout { .. }
         | MoleculeCoordinateBuildError::EmptyMolecule
         | MoleculeCoordinateBuildError::UnsupportedVertex { .. }
         | MoleculeCoordinateBuildError::MissingElement { .. }

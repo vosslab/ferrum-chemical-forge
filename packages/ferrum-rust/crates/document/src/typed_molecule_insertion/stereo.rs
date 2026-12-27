@@ -5,13 +5,12 @@ use std::collections::BTreeMap;
 use xot::{Node, Xot};
 
 use super::super::{
-    CDML_NAMESPACE, DocumentBondOrderV1, DocumentBondPresentationV1,
-    DocumentDirectedBondDepictionV1, DocumentDoubleBondCarrierMarkDepictionV1,
-    DocumentDoubleBondCarrierMarkV1, DocumentDoubleBondConfigurationV1, DocumentDoubleBondStereoV1,
-    DocumentStereoDepictionReportV1, DocumentStereoLigandV1, DocumentStereoSemanticReportV1,
-    DocumentTetrahedralParityV1, DocumentTetrahedralStereoV1, MoleculeInsertionAtomV1,
-    MoleculeInsertionBondV1, MoleculeInsertionRequestV1, MoleculeInsertionV1, Point3V1,
-    TypedDocumentError, element_name,
+    CDML_NAMESPACE, DocumentBondPresentationV1, DocumentDirectedBondDepictionV1,
+    DocumentDoubleBondCarrierMarkDepictionV1, DocumentDoubleBondCarrierMarkV1,
+    DocumentDoubleBondConfigurationV1, DocumentDoubleBondStereoV1, DocumentStereoDepictionReportV1,
+    DocumentStereoLigandV1, DocumentStereoSemanticReportV1, DocumentTetrahedralParityV1,
+    DocumentTetrahedralStereoV1, MoleculeInsertionAtomV1, MoleculeInsertionBondV1,
+    MoleculeInsertionRequestV1, MoleculeInsertionV1, Point3V1, TypedDocumentError, element_name,
 };
 use super::InsertionNames;
 
@@ -19,17 +18,6 @@ use super::InsertionNames;
 pub(crate) struct MoleculeStereoReports {
     pub(crate) semantics: Option<DocumentStereoSemanticReportV1>,
     pub(crate) depictions: Option<DocumentStereoDepictionReportV1>,
-}
-
-struct MoleculeStereoGraph {
-    atoms: Vec<MoleculeInsertionAtomV1>,
-    bonds: Vec<MoleculeStereoGraphBond>,
-}
-
-struct MoleculeStereoGraphBond {
-    start: usize,
-    end: usize,
-    order: DocumentBondOrderV1,
 }
 
 /// Validate every first-class stereo child before a typed document is admitted.
@@ -231,11 +219,11 @@ fn decode_double_bond_carrier_mark(
     ))
 }
 
-fn molecule_stereo_graph_facts(
+fn stereo_validation_molecule(
     tree: &Xot,
     atoms: &[Node],
     bonds: &[Node],
-) -> Result<MoleculeStereoGraph, TypedDocumentError> {
+) -> Result<MoleculeInsertionV1, TypedDocumentError> {
     let mut atom_indices = BTreeMap::new();
     let mut graph_atoms = Vec::with_capacity(atoms.len());
     for (index, atom) in atoms.iter().enumerate() {
@@ -284,36 +272,16 @@ fn molecule_stereo_graph_facts(
         else {
             return Err(TypedDocumentError::InvalidStereoSemantics);
         };
-        let order = match attribute(tree, *bond, "type") {
-            Some("n1" | "w1" | "h1" | "d1") => DocumentBondOrderV1::Single,
-            Some("n2") => DocumentBondOrderV1::Double,
-            Some("n3") => DocumentBondOrderV1::Triple,
-            _ => return Err(TypedDocumentError::InvalidStereoSemantics),
-        };
-        graph_bonds.push(MoleculeStereoGraphBond {
-            start: *start,
-            end: *end,
-            order,
-        });
+        let presentation = attribute(tree, *bond, "type")
+            .and_then(DocumentBondPresentationV1::from_cdml_token)
+            .ok_or(TypedDocumentError::InvalidStereoSemantics)?;
+        graph_bonds.push(MoleculeInsertionBondV1::new_with_presentation(
+            *start,
+            *end,
+            presentation,
+        ));
     }
-    Ok(MoleculeStereoGraph {
-        atoms: graph_atoms,
-        bonds: graph_bonds,
-    })
-}
-
-fn stereo_validation_molecule(
-    tree: &Xot,
-    atoms: &[Node],
-    bonds: &[Node],
-) -> Result<MoleculeInsertionV1, TypedDocumentError> {
-    let graph = molecule_stereo_graph_facts(tree, atoms, bonds)?;
-    let bonds = graph
-        .bonds
-        .into_iter()
-        .map(|bond| MoleculeInsertionBondV1::new(bond.start, bond.end, bond.order))
-        .collect();
-    MoleculeInsertionV1::new(graph.atoms, bonds)
+    MoleculeInsertionV1::new(graph_atoms, graph_bonds)
         .map_err(|_| TypedDocumentError::InvalidStereoSemantics)
 }
 
@@ -491,7 +459,7 @@ pub(super) fn is_cdml_element(tree: &Xot, node: Node, expected: &str) -> bool {
         .is_some_and(|(local, namespace)| local == expected && namespace == CDML_NAMESPACE)
 }
 
-pub(super) fn append_stereo_semantics(
+pub(crate) fn append_stereo_semantics(
     tree: &mut Xot,
     molecule_node: Node,
     names: &InsertionNames,

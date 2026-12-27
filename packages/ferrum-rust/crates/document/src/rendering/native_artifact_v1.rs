@@ -6,6 +6,7 @@
 
 use std::{num::NonZeroU32, path::PathBuf};
 
+use super::complete_plan_v1::require_complete;
 use crate::{
     DocumentRenderObservationErrorV1, SessionDocumentObservationV1,
     artifact_publication_v1::{
@@ -15,15 +16,14 @@ use crate::{
     derive_document_render_observation_with_profile_v2,
 };
 use ferrum_render::{
-    DepictionProfileV1, DocumentRenderOutcomeV1, DocumentRenderPlanCompositionError,
-    DocumentVectorOpV1, DocumentVectorRootV1, LOCAL_PDF_COMPLETED_BYTES_V1,
-    LOCAL_PDF_DRAW_PATH_COMMANDS_V1, LOCAL_PDF_PLAN_ITEMS_V1, LOCAL_PNG_ENCODED_BYTES_V1,
-    LOCAL_PNG_RAW_RGBA_BYTES_V1, LOCAL_SVG_COMPLETED_BYTES_V1, PathCommandV1, PdfRenderError,
-    PngBackgroundV1, PngPixelSizeV1, PngRenderError, PositiveFinite, RenderBatchContentV4,
-    RenderPaintV3, RenderPoint, Rgb24, StrokeV1, SvgOutputBudgetV1, SvgRenderError,
-    compose_document_render_plan_v1, local_pdf_render_request_v1, local_png_render_request_v1,
-    render_document_plan_to_pdf_v1, render_document_plan_to_png_v1,
-    render_document_plan_to_svg_with_budget_v1,
+    DepictionProfileV1, DocumentRenderPlanCompositionError, DocumentVectorOpV1,
+    DocumentVectorRootV1, LOCAL_PDF_COMPLETED_BYTES_V1, LOCAL_PDF_DRAW_PATH_COMMANDS_V1,
+    LOCAL_PDF_PLAN_ITEMS_V1, LOCAL_PNG_ENCODED_BYTES_V1, LOCAL_PNG_RAW_RGBA_BYTES_V1,
+    LOCAL_SVG_COMPLETED_BYTES_V1, PathCommandV1, PdfRenderError, PngBackgroundV1, PngPixelSizeV1,
+    PngRenderError, PositiveFinite, RenderBatchContentV4, RenderPaintV3, RenderPoint, Rgb24,
+    StrokeV1, SvgOutputBudgetV1, SvgRenderError, compose_document_render_plan_v1,
+    local_pdf_render_request_v1, local_png_render_request_v1, render_document_plan_to_pdf_v1,
+    render_document_plan_to_png_v1, render_document_plan_to_svg_with_budget_v1,
 };
 use thiserror::Error;
 
@@ -176,18 +176,12 @@ pub fn prepare_document_native_artifact_with_presentation_v1(
     let render_observation =
         derive_document_render_observation_with_profile_v2(observation, depiction_profile)?;
     let mut plan = compose_document_render_plan_v1(render_observation.resolved())?;
+    require_complete(&plan)?;
     if !highlights.is_empty() {
         plan = plan.with_underlay(static_highlight_underlay(
             render_observation.resolved(),
             highlights,
         )?);
-    }
-    if plan
-        .outcomes()
-        .iter()
-        .any(|outcome| matches!(outcome, DocumentRenderOutcomeV1::Exclusion(_)))
-    {
-        return Err(DocumentNativeArtifactErrorV1::ExcludedRoots);
     }
     let bytes = match profile {
         DocumentNativeArtifactProfileV1::Svg => {
@@ -290,9 +284,9 @@ pub enum DocumentNativeArtifactErrorV1 {
     /// The immutable observation could not compose into one whole-page plan.
     #[error(transparent)]
     Composition(#[from] DocumentRenderPlanCompositionError),
-    /// A normal complete artifact would omit one or more document roots.
-    #[error("the render plan excluded one or more document roots")]
-    ExcludedRoots,
+    /// Publication would omit a document root or part of a molecule.
+    #[error(transparent)]
+    Incomplete(#[from] crate::CompleteDocumentRenderPlanErrorV1),
     /// The page cannot be represented as one-pixel-per-point PNG dimensions.
     #[error("native PNG page {axis} {dimension} cannot become a positive u32 pixel dimension")]
     PageDimension { axis: &'static str, dimension: f64 },

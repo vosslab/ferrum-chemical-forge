@@ -31,32 +31,40 @@ const PAGE_EDGE_MARGIN: f64 = NATIVE_BOND_LENGTH / 2.0;
 /// can support labels. Tiny or off-page imports instead use the native document
 /// scale and the resolved page center. Authored stereobond depiction remains on
 /// the source bonds and is reoriented whenever their ligand order reverses.
+/// A named projection needs its own layout and cannot use this operation.
 pub fn build_molecule_coordinate_update_v1<E: ChemEngine + ?Sized>(
     engine: &E,
     observation: &SessionDocumentObservationV1,
     molecule_id: &DocumentObjectIdV1,
 ) -> Result<MoleculeCoordinateUpdateV1, MoleculeCoordinateBuildError> {
-    prepare_coordinate_update(observation, molecule_id, |graph, current_points, edges| {
-        let generated = super::native_depiction_cleanup_v1::repair_generated_coordinates(
-            graph,
-            engine.generate_2d_coordinates(graph)?,
-        )?;
-        let generated_points = generated
-            .points()
-            .iter()
-            .map(|point| Point2::new(point.x(), point.y()))
-            .collect::<Result<Vec<_>, _>>()?;
-        let page = observation.projection().paper_layout().page();
-        let placement = retained_placement(current_points, edges, page)?;
-        let generated_points =
-            orient_generated_points_to_page(&generated_points, edges, placement, page)?;
-        let placement = fit_placement_to_page(&generated_points, edges, placement, page)?;
-        Ok(place_molecule_depiction_v1(
-            &generated_points,
-            edges,
-            placement,
-        )?)
-    })
+    let document = TypedDocument::parse(observation.snapshot().cdml())?;
+    require_ordinary_layout(&document, molecule_id)?;
+    prepare_coordinate_update(
+        &document,
+        observation,
+        molecule_id,
+        |graph, current_points, edges| {
+            let generated = super::native_depiction_cleanup_v1::repair_generated_coordinates(
+                graph,
+                engine.generate_2d_coordinates(graph)?,
+            )?;
+            let generated_points = generated
+                .points()
+                .iter()
+                .map(|point| Point2::new(point.x(), point.y()))
+                .collect::<Result<Vec<_>, _>>()?;
+            let page = observation.projection().paper_layout().page();
+            let placement = retained_placement(current_points, edges, page)?;
+            let generated_points =
+                orient_generated_points_to_page(&generated_points, edges, placement, page)?;
+            let placement = fit_placement_to_page(&generated_points, edges, placement, page)?;
+            Ok(place_molecule_depiction_v1(
+                &generated_points,
+                edges,
+                placement,
+            )?)
+        },
+    )
 }
 
 /// Prepare an authored XY placement in the selected molecule's atom order.
@@ -69,7 +77,8 @@ pub fn build_explicit_molecule_coordinate_update_v1(
     molecule_id: &DocumentObjectIdV1,
     coordinates: &[(f64, f64)],
 ) -> Result<MoleculeCoordinateUpdateV1, MoleculeCoordinateBuildError> {
-    prepare_coordinate_update(observation, molecule_id, |_, source, _| {
+    let document = TypedDocument::parse(observation.snapshot().cdml())?;
+    prepare_coordinate_update(&document, observation, molecule_id, |_, source, _| {
         if source.len() != coordinates.len() {
             return Err(MoleculeCoordinateBuildError::ExplicitCoordinateCount {
                 expected: source.len(),
@@ -83,8 +92,26 @@ pub fn build_explicit_molecule_coordinate_update_v1(
     })
 }
 
+// Replacing XY loses the faces of a projection even when the new drawing
+// still renders. Explicitly mapped edits keep the author's layout choices.
+pub(super) fn require_ordinary_layout(
+    document: &TypedDocument,
+    molecule_id: &DocumentObjectIdV1,
+) -> Result<(), MoleculeCoordinateBuildError> {
+    if let Some(record) = document.resolve_document_object_id(molecule_id)?
+        && let Some(projection) = crate::SugarProjectionStyleV1::from_molecule(record)?
+    {
+        return Err(MoleculeCoordinateBuildError::ProjectionLayout {
+            object_id: molecule_id.as_str().to_owned(),
+            projection,
+        });
+    }
+    Ok(())
+}
+
 /// Both placement routes share graph admission, stereo projection and revision binding.
 fn prepare_coordinate_update(
+    document: &TypedDocument,
     observation: &SessionDocumentObservationV1,
     molecule_id: &DocumentObjectIdV1,
     place: impl FnOnce(
@@ -93,7 +120,6 @@ fn prepare_coordinate_update(
         &[(usize, usize)],
     ) -> Result<Vec<Point2>, MoleculeCoordinateBuildError>,
 ) -> Result<MoleculeCoordinateUpdateV1, MoleculeCoordinateBuildError> {
-    let document = TypedDocument::parse(observation.snapshot().cdml())?;
     let molecule = document.core_molecule(molecule_id)?.ok_or_else(|| {
         MoleculeCoordinateBuildError::UnknownMolecule {
             object_id: molecule_id.as_str().to_owned(),
@@ -232,6 +258,7 @@ pub(crate) fn refresh_molecule_stereo_depictions(
     source: &[Point2],
     placed: &[Point2],
 ) -> Result<Option<DocumentStereoDepictionReportV1>, MoleculeCoordinateBuildError> {
+    require_ordinary_layout(document, molecule_id)?;
     let molecule = document.core_molecule(molecule_id)?.ok_or_else(|| {
         MoleculeCoordinateBuildError::UnknownMolecule {
             object_id: molecule_id.as_str().to_owned(),
@@ -458,6 +485,16 @@ pub enum MoleculeCoordinateBuildError {
     UnknownMolecule {
         /// Document object ID that failed durable molecule lookup.
         object_id: String,
+    },
+    /// The positions convey an authored projection that generic layout would erase.
+    #[error(
+        "ordinary coordinates would erase the {projection:?} projection of {object_id}. For an ordinary drawing, convert the isomeric SMILES to CDML"
+    )]
+    ProjectionLayout {
+        /// Durable molecule selector.
+        object_id: String,
+        /// Name of the projection that supplies the current coordinates.
+        projection: crate::SugarProjectionStyleV1,
     },
     /// Coordinate generation requires at least one atom.
     #[error("coordinate generation requires a molecule with at least one atom")]

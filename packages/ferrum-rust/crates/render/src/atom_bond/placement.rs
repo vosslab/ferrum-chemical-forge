@@ -1,4 +1,4 @@
-//! Joint horizontal placement of attached hydrogen groups. A candidate is
+//! Joint placement of attached hydrogen groups. A candidate is
 //! fully typeset before scoring. No search move can change a glyph or bond.
 
 use ferrum_core::{RecordId, RecordKind};
@@ -17,13 +17,15 @@ use crate::{
     VerifiedMoleculeLabelGlyphMetrics,
 };
 
-const SIDES: [Side; 2] = [Side::Right, Side::Left];
+const SIDES: [Side; 4] = [Side::Right, Side::Left, Side::Above, Side::Below];
+type Costs = [f64; SIDES.len()];
+type PairCosts = [Costs; SIDES.len()];
 type Selection = BTreeMap<String, Side>;
 
 pub(super) struct AtomChoices<'a> {
     id: &'a str,
     movable: bool,
-    labels: [Option<Label<'a>>; 2],
+    labels: Vec<Option<Label<'a>>>,
 }
 
 pub(super) struct Label<'a> {
@@ -55,15 +57,13 @@ impl<'a> AtomChoices<'a> {
                 }));
             }
         };
-        let mut labels = [None, None];
+        let count = if movable { SIDES.len() } else { 1 };
+        let mut labels = Vec::with_capacity(count);
         let mut endpoint = None;
         let mut failure = None;
-        for (index, slot) in labels.iter_mut().enumerate() {
-            if !movable && index != 0 {
-                break;
-            }
+        for &position in &SIDES[..count] {
             let side = if movable {
-                Some(SIDES[index])
+                Some(position)
             } else {
                 atom.hydrogen_side
             };
@@ -78,6 +78,7 @@ impl<'a> AtomChoices<'a> {
             )? {
                 Ok(built) => built,
                 Err(issue) => {
+                    labels.push(None);
                     failure = Some(issue);
                     continue;
                 }
@@ -97,20 +98,17 @@ impl<'a> AtomChoices<'a> {
             let mut cost = 0.0;
             if movable {
                 // Prefer the side pointing away from the incident bonds.
-                let sign = if index == 0 { 1.0 } else { -1.0 };
-                let approach = corridors
-                    .iter()
-                    .map(|c| c.horizontal_component())
-                    .sum::<f64>();
-                cost = (sign * approach).max(0.0);
-                // Nearly horizontal corridors can push H away from its core.
+                let approach = corridors.iter().map(|c| c.approach(position)).sum::<f64>();
+                cost = approach.max(0.0);
+                // Grazing corridors can push H away from its core.
                 let core = built.attachment.core_element_ink_bounds();
                 let first = usize::from(atom.label.isotope_mass_number().is_some());
                 let last = first + usize::from(atom.label.explicit_hydrogens() > 1);
-                let distance = if index == 0 {
-                    built.non_core[first].min_x() - core.max_x()
-                } else {
-                    core.min_x() - built.non_core[last].max_x()
+                let distance = match position {
+                    Side::Right => built.non_core[first].min_x() - core.max_x(),
+                    Side::Left => core.min_x() - built.non_core[last].max_x(),
+                    Side::Above => core.min_y() - built.non_core[last].max_y(),
+                    Side::Below => built.non_core[first].min_y() - core.max_y(),
                 };
                 let natural_gap = layout.non_core_run_ink_bounds()[first].min_x() - core.max_x();
                 // A ring's reading direction is worth one natural inter-letter
@@ -124,7 +122,13 @@ impl<'a> AtomChoices<'a> {
                     cost += excess;
                 }
             }
-            *slot = Some(Label::new(atom, built, clearance, font.size().get(), cost)?);
+            labels.push(Some(Label::new(
+                atom,
+                built,
+                clearance,
+                font.size().get(),
+                cost,
+            )?));
         }
         let Some(endpoint) = endpoint else {
             return Ok(Err(failure.expect("at least one layout was attempted")));
@@ -149,7 +153,15 @@ impl<'a> AtomChoices<'a> {
     }
 
     pub(super) fn select(mut self, selection: &Selection) -> Label<'a> {
-        let selected = usize::from(self.movable && selection[self.id] == Side::Left);
+        let selected = if self.movable {
+            let side = selection[self.id];
+            SIDES
+                .iter()
+                .position(|candidate| *candidate == side)
+                .expect("known side")
+        } else {
+            0
+        };
         self.labels[selected]
             .take()
             .expect("solver only selects admitted labels")
@@ -262,8 +274,8 @@ impl<'a> Label<'a> {
 #[derive(Default)]
 pub(crate) struct HydrogenLayout {
     ids: BTreeMap<String, usize>,
-    costs: Vec<[f64; 2]>,
-    pairs: BTreeMap<(usize, usize), [[f64; 2]; 2]>,
+    costs: Vec<Costs>,
+    pairs: BTreeMap<(usize, usize), PairCosts>,
     frames: usize,
 }
 
@@ -273,7 +285,7 @@ impl HydrogenLayout {
             return *index;
         }
         let index = self.costs.len();
-        self.costs.push([0.0; 2]);
+        self.costs.push(Costs::default());
         self.ids.insert(id.to_owned(), index);
         index
     }
@@ -344,7 +356,7 @@ impl HydrogenLayout {
                 if other.movable && atom.id >= other.id {
                     continue;
                 }
-                let mut matrix = [[0.0; 2]; 2];
+                let mut matrix = PairCosts::default();
                 for (side, candidate) in atom.labels.iter().enumerate() {
                     let Some(label) = candidate else { continue };
                     for (j, neighbor) in other.labels.iter().enumerate() {
@@ -357,7 +369,7 @@ impl HydrogenLayout {
                     for (cost, row) in self.costs[index].iter_mut().zip(matrix) {
                         *cost += row[0];
                     }
-                } else if matrix != [[0.0; 2]; 2] {
+                } else if matrix != PairCosts::default() {
                     let second = self.index(other.id);
                     let pair = self.pairs.entry((index, second)).or_default();
                     for (value, add) in pair.iter_mut().flatten().zip(matrix.into_iter().flatten())
@@ -372,21 +384,39 @@ impl HydrogenLayout {
 
     pub(crate) fn solve(&self) -> Option<Selection> {
         let count = self.frames.max(1) as f64;
+        // Preserve a shared baseline wherever both the bonds and the
+        // surrounding ink allow it throughout playback. Only a blocked
+        // baseline needs the two stacked placements.
+        let axes = self
+            .costs
+            .iter()
+            .map(|row| {
+                if row[0].is_finite() || row[1].is_finite() {
+                    [0, 1]
+                } else {
+                    [2, 3]
+                }
+            })
+            .collect::<Vec<_>>();
         let costs = self
             .costs
             .iter()
-            .map(|row| row.map(|v| v / count))
+            .zip(&axes)
+            .map(|(row, axis)| axis.map(|i| row[i] / count))
             .collect::<Vec<_>>();
         let pairs = self
             .pairs
             .iter()
-            .map(|(&(a, b), matrix)| (a, b, matrix.map(|row| row.map(|v| v / count))))
+            .filter_map(|(&(a, b), matrix)| {
+                let pair = axes[a].map(|i| axes[b].map(|j| matrix[i][j] / count));
+                (pair != [[0.0; 2]; 2]).then_some((a, b, pair))
+            })
             .collect::<Vec<_>>();
         let picked = anneal::solve(&costs, &pairs)?;
         Some(
             self.ids
                 .iter()
-                .map(|(id, &i)| (id.clone(), SIDES[picked[i]]))
+                .map(|(id, &i)| (id.clone(), SIDES[axes[i][picked[i]]]))
                 .collect(),
         )
     }

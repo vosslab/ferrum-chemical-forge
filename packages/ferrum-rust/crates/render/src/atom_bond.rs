@@ -6,6 +6,7 @@
 mod anneal;
 mod atom;
 pub(crate) mod bond;
+mod crossing;
 mod final_ink_collision;
 pub(crate) mod placement;
 
@@ -233,7 +234,8 @@ pub(crate) struct PreparedMolecule<'a> {
     request: &'a AtomBondRenderRequest,
     metrics: &'a VerifiedMoleculeLabelGlyphMetrics,
     atoms: Vec<AtomChoices<'a>>,
-    bonds: Vec<(&'a BondRenderTarget, RenderBatchV4)>,
+    // Reactions shorten the clipped strokes before final ink placement.
+    pub(crate) bonds: Vec<(&'a BondRenderTarget, RenderBatchV4)>,
     issues: Vec<RenderIssue>,
 }
 
@@ -327,12 +329,13 @@ impl PreparedMolecule<'_> {
     }
 
     pub(crate) fn finish(
-        self,
+        mut self,
         canvas: Option<(u32, u32)>,
     ) -> Result<MoleculeRenderPlanV4, RenderError> {
         let mut layout = HydrogenLayout::default();
         layout.observe(&self, canvas)?;
         let selection = layout.solve();
+        crossing::separate_crossings(&mut self.bonds)?;
         let mut batches = Vec::new();
         let mut issues = self.issues;
         let labels = self

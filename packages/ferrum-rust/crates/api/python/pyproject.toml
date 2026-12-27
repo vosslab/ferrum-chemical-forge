@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "ferrum-chem"
-version = "26.09"
+dynamic = ["version"]
 description = "Ferrum-Chem CDML document services"
 requires-python = ">=3.12,<3.13"
 license = "LGPL-3.0-only"

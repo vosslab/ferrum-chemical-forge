@@ -52,10 +52,8 @@ def _opposite_sides(a: tuple, b: tuple, c: tuple, d: tuple) -> bool:
 
 
 #============================================
-def require_clear_chains(
-		root: lxml.etree._Element, label: str, bridges: frozenset[tuple[int, int]] = frozenset(),
-		) -> None:
-	"""Reject crossings outside the exact bridge pairs identified for a reference molecule."""
+def require_clear_chains(root: lxml.etree._Element, label: str) -> None:
+	"""These reference structures all have a clear layout."""
 	points = document_atoms(root)
 	bonds = document_bonds(root)
 	for index, (a, b) in enumerate(bonds):
@@ -64,8 +62,7 @@ def require_clear_chains(
 				continue
 			if not _opposite_sides(points[c], points[d], points[a], points[b]):
 				continue
-			if (other, index) not in bridges:
-				raise ValueError(f"{label} crossing at bonds {other} and {index}")
+			raise ValueError(f"{label} crossing at bonds {other} and {index}")
 
 
 #============================================

@@ -40,6 +40,17 @@ pub const fn ring_template(ring_form: RingForm) -> &'static [[f64; 2]] {
     }
 }
 
+/// Front-face role of an edge in an oxygen-first cycle. All other edges are at the back.
+#[must_use]
+pub const fn ring_edge_role(index: usize) -> Option<WedgeEdgeRole> {
+    match index {
+        1 => Some(WedgeEdgeRole::LeftShoulder),
+        2 => Some(WedgeEdgeRole::Center),
+        3 => Some(WedgeEdgeRole::RightShoulder),
+        _ => None,
+    }
+}
+
 /// Create a deterministic planar depiction from a validated, explicit cycle.
 ///
 /// # Errors
@@ -69,20 +80,12 @@ pub fn layout_single_ring(
     }
     let mut bonds = BTreeMap::new();
     for (index, bond_id) in request.topology.bond_ids().iter().enumerate() {
-        let depiction = match index {
-            1 => BondDepiction::HaworthFront {
-                edge_role: WedgeEdgeRole::LeftShoulder,
+        let depiction = match ring_edge_role(index) {
+            Some(edge_role) => BondDepiction::HaworthFront {
+                edge_role,
                 face: Face::Front,
             },
-            2 => BondDepiction::HaworthFront {
-                edge_role: WedgeEdgeRole::Center,
-                face: Face::Front,
-            },
-            3 => BondDepiction::HaworthFront {
-                edge_role: WedgeEdgeRole::RightShoulder,
-                face: Face::Front,
-            },
-            _ => BondDepiction::Back { face: Face::Back },
+            None => BondDepiction::Back { face: Face::Back },
         };
         bonds.insert(bond_id.clone(), depiction);
     }

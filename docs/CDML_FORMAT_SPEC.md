@@ -418,6 +418,12 @@ A molecular graph containing atoms (vertices) and bonds (edges).
 |-----------|------|----------|-------|
 | `id` | ID | No | Unique identifier |
 | `name` | string | No | Molecule name |
+| `projection` | enum | No | `haworth`, `fischer` or `chair` when the coordinates carry a drawing convention |
+
+`projection` identifies the layout. Chemical configuration comes from
+`stereoSemantics`. Generic coordinate regeneration and Clean Geometry
+refuse a named projection because moving the points can reverse the
+apparent faces. Authors can still [map points explicitly](USAGE.md#carbohydrate-projections).
 
 ### `<molecule>` children
 
@@ -715,6 +721,13 @@ from C4 to C3. All three carry `haworth_position="front"`. Other cycle bonds use
 depicts depth and does not assign a tetrahedral configuration. Ring carbons use
 `show="no"` and their incident strokes join at the carbon position.
 
+For a sugar code with a ring and anomer, configured SMILES or catalog glucose,
+Ferrum writes the graph's tetrahedral centers to `<stereoSemantics>`. A hidden
+CH retains its hydrogen ligand. The anomeric carbon of a 2-ketose has four
+heavy ligands, including C1. Export uses these records independently of ring
+depth and the chosen label orientation. Older drawings without these records
+need the configured source to recover the assignments.
+
 In the generated pyranose projection, the front corners sit directly below
 the rear corners. Both tips share the horizontal midline between those rows.
 An inward CHOH-CH2OH branch enlarges the entire ring uniformly. Its two
@@ -740,9 +753,10 @@ halves of a condensed label scale together. The ring oxygen and exterior
 groups stay full size. Explicit atom fonts take precedence. The label solver
 can switch between OH and HO for clearance.
 
-In an extended side chain, a skeletal CHOH carbon connects to its hydroxyl
-by a directed `w1` or `h1` without `haworth_position`. Place the narrow end
-at carbon. This bond carries stereochemistry, unlike the perspective shoulders.
+In an extended side chain, a directed `w1` or `h1` without `haworth_position`
+shows the orientation of a substituent. Place the narrow end at the CHOH
+carbon. The graph projection points the wedge toward its hydroxyl. Catalog
+D-glucofuranose uses a receding `h1` from C5 to C6.
 
 ### Direct-glycosidic Haworth profile
 

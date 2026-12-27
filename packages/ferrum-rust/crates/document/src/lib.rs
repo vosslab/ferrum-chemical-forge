@@ -113,7 +113,6 @@ mod session;
 mod session_observation;
 mod session_operation;
 mod session_state;
-mod standalone_haworth_insertion_v1;
 mod straighten_depiction_update_v1;
 mod text_placement_gesture_v1;
 mod text_properties_patch_v1;

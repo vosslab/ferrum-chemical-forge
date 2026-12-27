@@ -12,7 +12,7 @@ There are two independent outcomes:
 - A green measurement instrument means the manifest contract, pixel metrics,
   diagnostic images, and known-bad synthetic cases work correctly.
 - Green alignment means every real Rust and Qt fixture satisfies the strict
-  policy. Ferrum's 2026-08-31 V2 evidence is green in both real lanes.
+  policy. The 2026-12-27 recheck passed all 14 fixtures in Rust and in Qt.
 
 Rust owns the geometry to correct. Qt only replays the issued render plan and
 is captured as a real consumer; it must not add a visual correction.
@@ -98,8 +98,11 @@ Both placement and the final ink check reserve half the normal bond gap
 around decorations. In the [angled bond tests](../packages/ferrum-rust/crates/render/src/tests/atom_label_attachment_corridors.rs),
 the minus stays above oxygen on the open side of a nitro or phosphate bond.
 Ferrum optimizes attached hydrogen placement jointly. The H and its count
-move together. Mirroring the natural font gap preserves the spacing between
-H and its element.
+move together. The same natural font gap separates H from its element on
+either side. Where both baseline positions are blocked, the H itself
+centers above or below the element. A count keeps its subscript offset.
+An incident bond occupies a forward ray. Its extension behind the element
+cannot push a label farther away.
 
 The [ATP fixture](../examples/structures/atp_neutral_acid.cdml) exercises
 two vertical bonds whose hydroxyls can face either way. The document test
@@ -122,9 +125,11 @@ and atom outline in the same local frame at six samples per point. It measures
 the approach to the element glyph, clearance from the entire label, cap
 heights, line weight, lane count and continuity through unlabeled carbons.
 It also checks that the native strokes have round ends. The shared
-[hydrogen checks](../measure_stack/animation_hydrogen.py) measure the size
-and baseline of explicit amide H and attached hydrogens, including the
-subscript on the terminal amino group.
+[hydrogen checks](../measure_stack/animation_hydrogen.py) measure cap height,
+baseline and the subscript on the terminal amino group. For a stacked H
+they check the reported direction, horizontal center and visible separation
+from its element. The [cleavage test](../packages/ferrum-rust/crates/render/src/reaction_scene/tests/hydrogen.rs)
+samples both painted C-N strokes and holds the H in place across the change.
 
 The [sheet capture](../devel/beta_sheet_gallery.py) checks every H-to-O
 contact against the intended strand directions and counts the separated
@@ -153,7 +158,12 @@ unlabeled vertex. The glyph clearance policy still governs labeled atoms.
 For a configured double bond, the two painted lanes determine the visible axis.
 The neighboring strokes must leave it on the correct sides. The check also
 rejects missing strokes, a clipped viewport and unexpected bond crossings.
-The morphine fixture identifies its one projected bridge crossing explicitly.
+The reordered morphine fixture must clear every bond crossing. For ring
+systems where a crossing remains, the [bridge test](../packages/ferrum-rust/crates/render/src/reaction_scene/tests.rs)
+checks the visible gap in the lower stroke against a single or double bond
+and during cleavage. The [renderer](../packages/ferrum-rust/crates/render/src/atom_bond/crossing.rs)
+leaves 1.5 mean stroke widths of air perpendicular to the upper bond, allowing
+for the rounded ends. Both tips of the lower bond must still fit.
 The checks isolate complete labels, including H and charges, and reject
 shared pixels with any molecular stroke. A POPC control reflects the outgoing
 stroke across the double bond with the original CDML intact. If that drawing
@@ -174,6 +184,11 @@ The command writes plain SVGs and a `measurements.json` report under
 `output/haworth/`. It returns a nonzero status for missing source bonds,
 crossed strokes, incomplete labels or failed endpoint measurements. CDML supplies
 atom identities, connectivity and ring roles. The published SVG supplies the ink.
+
+The same command exports the four catalog glucose drawings and their
+sugar-code equivalents to SMILES and V2000. It compares each reimported
+structure with the configured reference by standard InChI. This catches
+lost stereo even when a drawing still looks correct.
 
 For each ring the audit checks one heavy center and two tapered shoulders
 directed toward it. It checks continuity where strokes meet at unlabeled

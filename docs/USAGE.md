@@ -37,11 +37,19 @@ the adjacent ribose hydroxyl groups face outward as HO and OH.
 build/bin/ferrum render examples/structures/atp_neutral_acid.cdml --output atp.svg
 ```
 
-In a static CDML drawing, set `explicit_hydrogens="1" hydrogens="on"` on an oxygen.
-Ferrum chooses the side automatically. The oxygen stays on its authored point and owns
-the bond attachment. The same placement rule applies to groups such as NH2.
-The example shows the neutral acid with all six OH groups visible and omits stereochemistry.
-Use a separate H atom with its own ID and bond for a hydrogen that moves between atoms.
+Set `explicit_hydrogens="1" hydrogens="on"` on an oxygen or nitrogen in CDML.
+Ferrum keeps the element centered on its authored point. It prefers the
+usual left or right position for H. When both bonds in a horizontal C-NH-C
+chain occupy those positions, Ferrum centers H above or below N. Both
+bonds still end at the nitrogen. A count travels with its H as a subscript.
+Use a separate H atom with its own ID and bond for a hydrogen that moves
+between atoms.
+
+`validate` checks the document. To check whether its layout can be drawn,
+run `render`. SVG, PDF, and transparent PNG export require a complete render
+plan. If Ferrum omits a molecule member or cannot render a target, it refuses
+the whole artifact and reports the affected member or target. The editor keeps
+the diagnostic observation for repair.
 
 ## Glyph-bond measurement evidence
 
@@ -122,7 +130,7 @@ molecule can turn a quarter turn to fit the portrait page. Ferrum enlarges
 the page if needed to leave room for labels. For separate ions with no bonds,
 the closest pair sets the drawing scale.
 
-`coords` regenerates the molecule within the existing page. It checks the
+`coords` regenerates ordinary drawings within the existing page. It checks the
 relative sides of the named ligands on every configured double bond. A wedge
 and a hash can switch when the new layout reverses the order of ligands on
 the page. The chemical configuration stays the same.
@@ -133,6 +141,10 @@ bends. A move can lengthen the end-to-end span without stretching the bonds.
 The search spends fewer trials on larger graphs and skips these optional
 moves above 999 atoms or bonds. Stereo validation still applies. A branch
 attached to a bridged ring can still cross a ring bond in the projection.
+At a crossing between unrelated straight bonds, Ferrum can cut a short gap in
+one single-bond stroke to show a bridge rather than a junction. The gap is a
+depiction treatment, not a chemical break. Both bond ends and both atoms stay
+in place. Multiple bonds keep their continuous lanes.
 For a specific arrangement, supply [mapped coordinates](#matched-and-slide-scale-structures).
 
 ```bash
@@ -228,6 +240,8 @@ is beta-L-xylofuranose.
 ```bash
 build/bin/ferrum haworth --sugar-code ALRLM --ring furanose --anomer beta -o xylose.svg
 build/bin/ferrum haworth --sugar-code ALRLM --ring furanose --anomer beta --cdml -o xylose.cdml
+build/bin/ferrum convert xylose.cdml --to smiles -o -
+build/bin/ferrum convert xylose.cdml --to molblock_v2000 -o xylose.mol
 ```
 
 Each code character describes one backbone carbon. Start with `A` for an aldose
@@ -279,8 +293,25 @@ The [glycogen example](../examples/structures/glycogen_branch.smi) joins two
 alpha(1-4) glucose trimers. The upper trimer donates its C1 to C6 of the
 middle residue below. The free reducing end is alpha.
 
-Use `haworth --cdml` to inspect or edit the graph projection. Its bond records
-identify the heavy center, directed shoulders and back edges. Terminal CH2OH
+Use `haworth --cdml` to inspect or edit the graph projection. Ferrum writes
+the configured centers to [stereoSemantics](CDML_FORMAT_SPEC.md#haworth-sugar-drawings)
+so SMILES and molfile exports distinguish the two anomers. Catalog glucose uses
+the same writer. Recreate older drawings that lack these records from the
+sugar code, ring and anomer or the original isomeric SMILES.
+
+The molecule's `projection` attribute records `haworth`, `fischer` or `chair`.
+Generic layout can flip the ring while leaving its original front edge marked.
+For this reason, `coords` and Clean Geometry decline named projections.
+Use the [mapped coordinate API](../examples/structures/phosphoinositide/README.md#mapped-coordinate-api)
+to supply your own positions. To make a separate ordinary drawing from the
+configured xylose example, run
+
+```bash
+build/bin/ferrum convert xylose.cdml --to smiles -o - | \
+  build/bin/ferrum convert - --from smiles --to cdml -o xylose_ordinary.cdml
+```
+
+The bond records identify the heavy front edge, directed shoulders and back edges. Terminal CH2OH
 groups retain both atoms and the C-O bond. The SVG uses a fitted viewport and
 draws that group as one abbreviation. Ferrum needs the reducing end configured
 when the projection would otherwise have to choose an anomer.
@@ -294,11 +325,15 @@ structure into a different projection.
 
 Rust callers can use `sugar_code_graph_v1("ALRLM", RingForm::Furanose, AnomerV1::Beta)`
 from `ferrum_api::sugar_projection` to build a graph without a chemistry engine.
+Atom 0 is the ring oxygen. Carbon indices match the Fischer numbering, so
+the anomeric carbon is 1 in an aldose and 2 in a ketose. The remaining
+oxygens follow in carbon order.
 For SMILES, use `ferrum_api::sugar_projection::render_sugar_projection_svg_v1`
 with `SugarProjectionStyleV1::{Haworth, Fischer, Chair}` and their existing
 `ChemEngine`. For a decoded `MolGraph`, pass the graph and style to
 `sugar_projection_graph_cdml_v1` or `render_sugar_projection_graph_svg_v1` in
-the same module. Both return text or a typed `SugarProjectionErrorV1`.
+the same module. The CDML function returns text or `SugarProjectionCdmlErrorV1`.
+SVG functions return text or `SugarProjectionErrorV1`.
 
 ### Refresh the Haworth gallery
 
@@ -449,5 +484,5 @@ paths. The generated schema and closed request and response contracts are in
 
 ## Known gaps
 
-- Verify a release-grade desktop workflow with human visual and accessibility review.
-- Verify format-specific examples against the current `formats --json` catalog before adding names.
+- Native desktop visual and accessibility acceptance remains outside the current
+  automated verification scope.

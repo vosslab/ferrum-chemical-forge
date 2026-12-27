@@ -81,12 +81,14 @@ fn an_unavoidable_hydrogen_collision_is_reported_instead_of_painted() {
         <atom id="left" name="O"><point x="90" y="100"/></atom>
         <atom id="middle" name="O" explicit_hydrogens="1" hydrogens="on"><point x="100" y="100"/></atom>
         <atom id="right" name="O"><point x="110" y="100"/></atom>
+        <atom id="above" name="O"><point x="100" y="90"/></atom>
+        <atom id="below" name="O"><point x="100" y="110"/></atom>
     </molecule></cdml>"#;
     let result = DocumentSession::load(document)
         .unwrap()
         .observe_render_v2(0);
     assert!(
         result.is_err(),
-        "both H positions intersect neighboring oxygen ink"
+        "every H position intersects neighboring oxygen ink"
     );
 }

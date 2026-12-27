@@ -30,6 +30,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -417,6 +418,50 @@ bool encode_coordinate_response(uint32_t status, std::string_view detail,
 	}
 }
 
+// renumberAtoms preserves the input bond order. RDDepictor also walks
+// those bonds when building fused rings. Visit the peripheral edges first
+// so a different SMILES traversal cannot fold a junction over its ring.
+RDKit::RWMol layout_graph(const RDKit::ROMol &molecule, const std::vector<unsigned int> &order) {
+	std::unique_ptr<RDKit::ROMol> ranked(RDKit::MolOps::renumberAtoms(molecule, order));
+	std::vector<RDKit::Bond *> bonds;
+	for (auto *bond : ranked->bonds()) {
+		bonds.push_back(bond);
+	}
+	const auto endpoints = [](const RDKit::Bond *bond) {
+		const auto a = bond->getBeginAtomIdx();
+		const auto b = bond->getEndAtomIdx();
+		return std::pair{std::min(a, b), std::max(a, b)};
+	};
+	std::sort(bonds.begin(), bonds.end(), [&](const auto *a, const auto *b) {
+		return endpoints(a) > endpoints(b);
+	});
+
+	RDKit::RWMol graph;
+	for (auto *atom : ranked->atoms()) {
+		graph.addAtom(atom, false);
+	}
+	for (auto *bond : bonds) {
+		graph.addBond(bond);
+	}
+	// Tetrahedral parity is relative to the incident bond order. E/Z
+	// references are atom indices and already follow the ranked atoms.
+	for (auto *atom : graph.atoms()) {
+		if (atom->getChiralTag() != RDKit::Atom::CHI_TETRAHEDRAL_CW &&
+			atom->getChiralTag() != RDKit::Atom::CHI_TETRAHEDRAL_CCW) {
+			continue;
+		}
+		RDKit::INT_LIST original_indices;
+		for (const auto *bond : graph.atomBonds(atom)) {
+			original_indices.push_back(bonds[bond->getIdx()]->getIdx());
+		}
+		if (ranked->getAtomWithIdx(atom->getIdx())->getPerturbationOrder(original_indices) % 2) {
+			atom->invertChirality();
+		}
+	}
+	graph.updatePropertyCache(false);
+	return graph;
+}
+
 const RDKit::Conformer &compute_2d(RDKit::ROMol &molecule) {
 	// RDDepictor breaks ties by atom index. Start at junctions, using
 	// canonical ranks within each degree so SMILES order cannot bury a
@@ -430,8 +475,7 @@ const RDKit::Conformer &compute_2d(RDKit::ROMol &molecule) {
 	std::stable_sort(order.begin(), order.end(), [&](unsigned int a, unsigned int b) {
 		return molecule.getAtomWithIdx(a)->getDegree() > molecule.getAtomWithIdx(b)->getDegree();
 	});
-	std::unique_ptr<RDKit::ROMol> copy(RDKit::MolOps::renumberAtoms(molecule, order));
-	copy->getRingInfo()->reset();
+	auto copy = layout_graph(molecule, order);
 
 	RDDepict::Compute2DCoordParameters parameters;
 	parameters.canonOrient = true;
@@ -440,7 +484,7 @@ const RDKit::Conformer &compute_2d(RDKit::ROMol &molecule) {
 	parameters.nFlipsPerSample = 0;
 	parameters.nSamples = 0;
 	parameters.useRingTemplates = false;
-	const auto &layout = copy->getConformer(RDDepict::compute2DCoords(*copy, parameters));
+	const auto &layout = copy.getConformer(RDDepict::compute2DCoords(copy, parameters));
 	auto output = std::make_unique<RDKit::Conformer>(molecule.getNumAtoms());
 	output->set3D(false);
 	for (unsigned int i = 0; i < order.size(); ++i) {

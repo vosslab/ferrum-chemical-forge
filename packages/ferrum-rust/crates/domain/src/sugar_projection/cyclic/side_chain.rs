@@ -151,7 +151,7 @@ pub(super) fn place(
                 )?;
                 wedges.push(SideChainWedge {
                     center: branch.center,
-                    oxygen: branch.oxygen,
+                    ligand: branch.oxygen,
                     toward: stereo == clockwise_on_page,
                 });
                 previous = center;

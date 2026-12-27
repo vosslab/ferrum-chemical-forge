@@ -1,237 +1,180 @@
 # Ferrum file formats
 
-This page defines the implemented file and stream boundaries for Ferrum. The
-formats are Rust-owned, versioned contracts; they are not a promise of general
-chemical-format conversion. [FERRUM_API_CONTRACT.md](FERRUM_API_CONTRACT.md)
-defines the JSON protocol. [USAGE.md](USAGE.md) contains task-oriented commands.
+Ferrum owns the format registry, decoders, CDML writer, and artifact renderers.
+This page states the implemented boundaries. Query `ferrum formats --json` when
+software needs the current molecular-interchange catalog. See
+[CDML_FORMAT_SPEC.md](CDML_FORMAT_SPEC.md) for CDML grammar,
+[REACTION_API.md](REACTION_API.md) for reaction JSON, and
+[USAGE.md](USAGE.md) for commands.
 
-## Format authority
+## Documents and imports
 
-The Rust registries are the authoritative source for accepted names, suffixes,
-operations, resource limits, and runtime requirements. The desktop File/Open
-catalog joins its native routes with the same interchange descriptors used by
-the CLI. The human-readable and JSON forms of `ferrum formats` expose the
-current conversion capability snapshot; scripts should query it instead of
-maintaining their own format table.
+Native CDML is UTF-8 XML in the Ferrum CDML namespace. A successful CDML
+rewrite preserves document facts, namespace URIs and local names, ordered
+children, comments, processing instructions, mixed content, and opaque XML
+content. It does not promise byte-for-byte output.
 
-### Implemented ownership boundary
+The desktop File/Open catalog accepts the following regular, uncompressed
+local files.
 
-Every route documented on this page is implemented. A format mentioned only in
-an active plan or read-only reference tree is not a Ferrum capability. In
-particular, `OTHER_REPOS/` is migration evidence only: it is neither packaged
-nor consulted while Ferrum opens, converts, saves, imports, or renders a
-document.
+| Source | Accepted profile | Result |
+| --- | --- | --- |
+| `.cdml` | Native CDML | Ferrum document |
+| `.svg` | CD-SVG with one canonical embedded CDML payload | Ferrum document |
+| `.cml` | CML or CML2 simple molecule | New CDML document |
+| `.cdxml` | CDXML simple molecule | New CDML document |
+| `.sdf`, `.sd` | SDF | New CDML document |
 
-Rust owns the closed format descriptors, decoder choice, resource admission,
-candidate-document transaction, CDML serialization, and complete SVG, PDF, or
-PNG artifact construction. PyO3 transports Rust-issued descriptors, prepared
-sessions, observations, and artifact receipts; it is not a second decoder,
-format registry, or serializer. Qt chooses a user path and a Rust-issued
-descriptor, then owns tab and destination lifetime. It does not infer a
-format, reconstruct a route from a suffix, parse interchange text, or export
-its scene as a document artifact. The exact Python/Qt lifecycle contract is in
-[QT_CONTRACT.md](QT_CONTRACT.md).
+The first Save or Save As after CML, CDXML, SDF, or CD-SVG import writes
+CDML. Import does not preserve the original source as a save target.
 
-Every admitted local source is a regular, uncompressed file. Ferrum does not
-sniff suffixes, fetch external resources, or implicitly decompress input. A
-successful route produces a complete result or a typed refusal; it does not
-retain partial document state.
+CD-SVG is a narrow input route. Ferrum selects and decodes the CDML payload,
+then discards SVG geometry, scripts, styles, images, references, metadata,
+and presentation. It does not import general SVG, read compressed SVG, export
+CD-SVG, or round-trip wrapper bytes.
 
-## Desktop document input
+The CML and CDXML profiles accept at most 1 MiB and 1,024 records, each
+with up to 10,000 atoms and 20,000 bonds. SDF accepts at most 40,000,000
+source bytes and 100,000 records. Use `ferrum formats --json` for the
+registered names, byte limits and runtime requirements.
 
-The native desktop File/Open catalog has these closed routes:
+### CML simple-molecule profile
 
-| Source | Accepted profile | Result | Current-tab policy |
+Use a `cml` root with the default namespace `http://www.xml-cml.org/schema`
+for CML1 or `http://www.xml-cml.org/schema/cml2/core` for CML2. Each
+`molecule` has an `atomArray` and may have a `bondArray`. CML1 uses
+ordered `builtin` fields. The CML2 writer uses the following form.
+
+- Each atom has `id`, `elementType`, `x2` and `y2` attributes. Optional
+  `formalCharge` and `isotopeNumber` describe charge and mass number.
+- Each bond names two distinct atoms in `atomRefs2`. Accepted orders are
+  `1`, `2`, `3` or `S`, `D`, `T`. A single bond may carry a `stereo` child
+  with `W` for a wedge or `H` for a hash at the first atom.
+- For graph inspection without creating a drawing, use
+  `ferrum inspect-graph molecule.cml --from cml --json`.
+
+### CDXML simple-molecule profile
+
+`ferrum open molecule.cdxml --format cdxml --output molecule.cdml` and Desktop
+File/Open use the same input-only CDXML route. `ferrum convert` refuses CDXML
+and directs the caller to `ferrum open`.
+
+Each `fragment` under `CDXML/page` needs a unique `id`. The
+[styled CDXML example](COOKBOOK.md#open-styled-cdxml-in-the-desktop-application)
+shows the accepted structure.
+
+- An `n` node needs an `id` and a 2D point `p`. Use `Element` for the atomic
+  number and optional `Charge` and `Isotope` for chemistry. A text label
+  must agree with the element. With neither, the atom is carbon.
+- A `b` bond refers to its nodes by `B` and `E`. `Order` defaults to `1`
+  and also accepts `2` and `3`. Ordinary bonds may omit `Display` or use `Solid`.
+- On a single bond, `Wavy`, `Bold` and `Dash` become CDML presentation
+  tokens `s1`, `b1` and `d1`. `WedgeBegin` and `WedgedHashBegin` carry
+  stereo direction. End-directed wedges and styled multiple bonds fail import.
+
+The route reports `lexical_syntax` before `document_view_metadata` when
+both losses apply. It does not preserve the CDXML source or write CDXML.
+
+## Molecular interchange
+
+`ferrum convert` reads a named source or standard input and writes one named
+target or standard output. `--from` selects an input profile when suffix
+inference is unsuitable. `--to` always selects the target profile.
+
+| Format | Input suffixes | Output suffix | Availability |
 | --- | --- | --- | --- |
-| `.cdml` | Native CDML | Complete Ferrum document | Replace a pristine tab or open a new tab |
-| `.svg` | Decoded CD-SVG only | Embedded CDML document | Replace a pristine tab or open a new tab |
-| `.cml` | CML/CML2 simple molecule | Clean new CDML document | New tab only |
-| `.cdxml` | CDXML simple molecule | Clean new CDML document | New tab only |
-| `.sdf`, `.sd` | SDF | Clean new CDML document | New tab only |
+| CML or CML2 | `.cml` | `.cml` | Runtime-free |
+| CDXML simple molecule | `.cdxml` | None | `open` and Desktop File/Open |
+| SDF V2000 | `.sdf`, `.sd` | `.sdf` | Trusted runtime |
+| SMILES | `.smi`, `.smiles` | `.smi` | Trusted runtime |
+| Standard InChI | `.inchi` | `.inchi` | Trusted runtime |
+| Fixed-H InChI | Explicit `--from` | `.inchi` | Trusted runtime |
+| MDL molfile V2000 | `.mol`, `.molblock` | `.mol` | Trusted runtime |
+| MDL molfile V3000 | Explicit `--from` | `.mol` | Trusted runtime |
+| SDF V3000 | Explicit `--from` | `.sdf` | Trusted runtime |
+| CDML | `.cdml` | `.cdml` | Conversion input requires the runtime. CDML output is runtime-free. |
 
-The CML and CDXML profiles accept at most 1 MiB of source bytes. The SDF
-profile requires the installed trusted chemistry runtime. Each interchange
-profile rejects source facts that it cannot represent, rather than silently
-dropping them. CDXML additionally reports its declared conversion losses in
-the stable order `lexical_syntax`, then `document_view_metadata`.
+The registry is authoritative for accepted aliases and combinations. Desktop
+File/Open remains limited to the document-import table. `ferrum document
+export-sdf` is a separate selected-document export. It atomically writes
+direct CDML molecules as a multi-record SDF V2000 or V3000 artifact. It does
+not make every input format an SDF conversion source or target.
 
-### CDXML simple-molecule depiction profile
+## Editable chemistry and stereochemistry
 
-The CDXML profile is deliberately narrow. For a nondirected single CDXML bond,
-the only nonstereochemical `Display` values admitted as durable bond
-presentation are `Wavy`, `Bold`, and `Dash`. The CDXML decoder keeps those
-facts in its source-specific, bond-order-aligned carrier; the document adapter
-then maps them exactly to the closed CDML presentation tokens `s1`, `b1`, and
-`d1`, respectively. The carrier is not a general interchange presentation
-field and is not exposed as a second document schema.
+CDML is the editable document format. Its `<stereoSemantics>` records durable
+tetrahedral and alkene configuration. `<stereoDepictions>` records durable
+wedge, hash, and alkene drawing facts. These records are separate because
+drawing marks do not determine chemical configuration.
 
-| CDXML `Display` | Preconditions | Durable Ferrum presentation | CDML token |
-| --- | --- | --- | --- |
-| `Wavy` | Single order and no bond direction | Wavy | `s1` |
-| `Bold` | Single order and no bond direction | Bold | `b1` |
-| `Dash` | Single order and no bond direction | Dashed | `d1` |
+Isomeric SMILES, accepted molfile and SDF records, and configured sugar
+projections retain admitted stereochemistry through CDML and supported
+molecular export. A conversion refuses required chemistry facts that its
+target cannot represent.
 
-`Display` omitted or `Solid` is ordinary presentation. `WedgeBegin` and
-`WedgedHashBegin` remain stereochemical directions, not entries in this
-presentation table. A selected presentation on a double or triple bond, on a
-directed bond, or any other unsupported CDXML semantic fact is a typed refusal;
-Ferrum never guesses a substitute style or discards the fact.
+Haworth, Fischer, and chair CDML molecules carry a `projection` attribute and
+their configured centers in `<stereoSemantics>`. Generic coordinate
+regeneration and Clean Geometry refuse a named projection. Explicit mapped
+coordinate edits remain available. `haworth --cdml` produces editable CDML
+from a sugar code or configured carbohydrate SMILES. Its CDML supports SMILES
+and molfile export that distinguishes anomers. See
+[Carbohydrate projections](USAGE.md#carbohydrate-projections) and
+[Haworth sugar drawings](CDML_FORMAT_SPEC.md#haworth-sugar-drawings).
 
-The resulting CDML uses the closed authoring vocabulary documented in
-[CDML_FORMAT_SPEC.md](CDML_FORMAT_SPEC.md): `n1`, `n2`, `n3`, `w1`, `h1`,
-`q1`, `b1`, `d1`, and `s1`. In particular, this profile does not establish
-generic compatibility spellings or multi-order Bold, Dashed, or Wavy bonds.
+## Static artifacts
 
-### Interchange publication transaction
+`ferrum render` and the desktop export commands publish a complete current
+CDML document as one artifact.
 
-All interchange formats use one detached candidate-document transaction. The
-candidate is committed privately, then Ferrum requires an issue-free,
-unsuppressed Rust render observation at that candidate's exact current
-revision. Only then can a CLI response or desktop prepared tab receive the
-session. A decode, insertion, or render refusal drops the candidate: there is
-no partial tab, partial document, or retained current-tab mutation.
-
-The first Save or Save As for every interchange-imported document publishes
-CDML. Import does not establish the original interchange source as a future
-save destination. `ferrum open` follows the same new-document policy and
-requires an explicit named CDML output, for example:
-
-```bash
-build/bin/ferrum open molecule.cdxml --format cdxml --output result.cdml
-```
-
-Rust owns the desktop catalog, CML/CDXML/SDF decoder selection, and output
-ownership. The public protocol summary remains in
-[FERRUM_API_CONTRACT.md](FERRUM_API_CONTRACT.md).
-
-## Conversion is not desktop File/Open
-
-`ferrum formats` describes the Rust conversion-capability registry. Its
-conversion inputs and targets are not an additional desktop File/Open list.
-For example, the CLI can declare molecular record formats such as SMILES,
-InChI, and MDL molfile for `ferrum convert`, but the desktop opens only the
-five suffix routes in the preceding table.
-
-The three interchange descriptors deliberately have different roles:
-
-| Interchange source | New-document import | `ferrum convert` | Conversion output |
-| --- | --- | --- | --- |
-| CML/CML2 | Yes | Yes | Canonical CML2 |
-| CDXML simple molecule | Yes | No | None |
-| SDF | Yes | Yes | SDF V2000 or V3000 |
-
-`ferrum open` selects only a `document_import_new` descriptor and always
-publishes a new CDML document. `ferrum convert` selects an input and an output
-from its separate registries; named input suffixes may select an input format,
-and `--from` declares one explicitly. Neither command turns a general
-interchange format into a desktop current-tab import route.
-
-## Native CDML and CD-SVG
-
-Native CDML is UTF-8 XML in Ferrum's CDML namespace. The local V1 profile
-admits at most 16 MiB of UTF-8 source, 262,144 elements, depth 64, 1,048,576
-attributes, and 8 MiB of combined text or CDATA bytes. Ferrum parses CDML into
-a typed document while retaining the XML structure. A successful rewrite
-preserves document facts, namespace URIs and local names, ordered children,
-comments, processing instructions, mixed content, and opaque XML content. It
-does not promise byte-for-byte serialization identity.
-
-### CDML font-family resolution
-
-CDML retains the authored `standard@font_family` and object `font@family`
-attributes as document source. For direct-root Text and Plus presentation that
-Ferrum renders, the only supported family spelling is
-`Atkinson Hyperlegible Next`. An absent family resolves to the same
-Rust-owned molecule-label role. The role uses Ferrum's verified bundled
-Atkinson Hyperlegible Next Regular resource; Qt receives the issued layout and
-does not select a system font or substitute another family. A present,
-unsupported family remains source content but produces an
-`unsupported_text_face` presentation diagnostic rather than a substituted
-family.
-
-The CDML grammar and preservation rules, including the standard and per-object
-font attributes, are defined in [CDML_FORMAT_SPEC.md](CDML_FORMAT_SPEC.md).
-This file records the current renderer admission boundary rather than creating
-a second font schema.
-
-A local `.svg` route is CD-SVG only when a UTF-8 SVG-namespace wrapper contains
-exactly one canonical embedded CDML descendant. The wrapper and selected,
-normalized payload each receive the full native CDML resource envelope. Ferrum
-discards the wrapper after selecting its CDML payload. SVG geometry, scripts,
-styles, images, references, metadata, and presentation do not become editable
-document facts and are never preserved for a later save.
-
-A CD-SVG tab is clean but initially has no CDML publication destination, so its
-first Save opens CDML Save As. Ferrum retains the source descriptor only to
-avoid publishing CDML or an artifact over the opened wrapper or a detected
-hard-link alias. It does not expose that descriptor to Python or round-trip
-wrapper bytes.
-
-`.cdsvg`, `.svgz`, compressed input, multiple payloads, missing payloads, and
-general SVG import are outside this V1 boundary. The profile fixes separate
-wrapper and payload limits so that a wrapper cannot spend the payload budget.
-
-## Rendered document artifacts
-
-The desktop File menu and `ferrum render` publish a complete current CDML
-document as one of these artifact formats:
-
-| Artifact | Representation |
+| Suffix or `--to` value | Artifact |
 | --- | --- |
-| SVG | Complete vector document artifact |
-| PDF | Complete vector document artifact |
-| PNG | Transparent raster artifact with one output pixel per Rust page point |
+| `svg` | Complete vector SVG |
+| `pdf` | Complete vector PDF |
+| `png` | Transparent raster PNG with one pixel per Rust page point |
 
-Artifacts come from Rust's complete document render plan, not from a Qt scene
-or an imported SVG wrapper. Unsupported complete roots refuse the requested
-artifact rather than emitting a partial file. Artifact SVG is not CD-SVG export
-and does not become general SVG import.
+Artifacts come from Rust's complete document render plan. They do not come
+from the Qt scene or an imported SVG wrapper. Ferrum refuses the whole artifact
+when a molecule member is omitted or a target cannot render. Artifact SVG is
+not editable CD-SVG.
 
-`ferrum render` infers `svg`, `pdf`, or `png` from a named output suffix, or
-requires the corresponding `--to` value when suffix inference is unavailable.
-The `document.render_artifact` protocol outcome carries the complete artifact
-as standard base64 JSON data; it does not accept an output path in the request.
+## Reaction JSON and animation artifacts
 
-## CLI conversion and export
+Reaction commands accept UTF-8 `ferrum-reaction-v2` JSON. Each endpoint names
+exactly one source. A source is either a relative `.cdml` filename or an inline
+SMILES string. Reaction JSON never embeds CDML text. The initial source field
+in [mapped_proton_transfer.json](../examples/reactions/mapped_proton_transfer.json)
+is `"initial": {"cdml_file": "structures/proton_transfer.cdml"}`. The
+[smiles_pose.json](../examples/reactions/smiles_pose.json) example instead
+uses `"initial": {"smiles": "[CH3:1][OH:2]"}`.
 
-`ferrum convert` is a molecular-interchange route, separate from desktop
-document import. Its accepted source and target combinations are the current
-Rust capability catalog reported by `ferrum formats`; conversion never uses a
-Qt document or an imported SVG wrapper. CDXML is document-import-only, so
-`ferrum convert --from cdxml` refuses before reading the source and directs the
-caller to `ferrum open`.
+CDML names are nonblank relative `.cdml` paths. The resolver rejects absolute
+paths, parent traversal, raw XML, unsupported file kinds, and nonregular
+sources. The CLI resolves names beside the reaction JSON or below `--base-dir`
+when JSON arrives on standard input. Inline SMILES needs the trusted chemistry
+runtime and does not provide file access.
 
-`ferrum inspect-graph` accepts the declared CML or SDF inspection profile and
-returns a bounded decoded-semantic graph summary without constructing a
-document. CML inspection is runtime-free; SDF inspection requires the trusted
-native runtime and reports native normalization rather than source-byte
-fidelity.
+| Command | Output |
+| --- | --- |
+| `ferrum reaction render` | One SVG or PNG frame |
+| `ferrum reaction animate` | One lossless looping WebP animation |
 
-`ferrum document export-sdf` writes a complete, atomically published multi-root
-SDF artifact from selected direct CDML molecules. It requires a named output
-and explicit `v2000` or `v3000` record syntax. This is a selected-document
-export, not evidence that every desktop input format has a matching exporter.
+Named output extensions select the format. Standard output and unrecognized
+extensions require `--to`. SVG, PNG, and WebP share the prepared reaction and
+native renderer. Use the generated reaction schema for the complete JSON
+shape and limits.
 
-## JSON streams
+## Shared safety contract
 
-`ferrum protocol schema` prints the generated V1 JSON schema. `ferrum protocol
-run` reads one UTF-8 request JSON object from a named file or standard input and
-writes one complete success or typed-error envelope. Its fixed transport bound
-applies before JSON parsing; CDML, interchange, artifact, and response bounds
-apply independently afterward.
+For named inputs, `open` and `convert` infer the format from a registered
+suffix. Standard input needs `--format` for `open` or `--from` for `convert`.
+Ferrum does not fetch resources or decompress input automatically.
+It uses a detached candidate document for
+interchange admission and commits it only after an issue-free render
+observation at the candidate revision. A refusal leaves no partial tab or
+current-document mutation.
 
-Protocol requests contain owned text and closed format names. They never carry
-filesystem paths, library handles, live sessions, Qt objects, retained source
-descriptors, or adapter locators. The protocol's operation set is closed but
-evolves independently of this file guide; use the generated schema and
-[FERRUM_API_CONTRACT.md](FERRUM_API_CONTRACT.md) for exact request and response
-members.
-
-## Refused format families
-
-Ferrum is not a general image converter, general SVG editor, compressed-SVG
-reader, CD-SVG exporter, or wrapper round-trip tool. CDX binary input, `.cdsvg`,
-`.svgz`, compressed containers, and CDXML outside the simple-molecule profile
-are refused without changing the current document. The current migration scope
-and its remaining work are tracked in
-[FULL_PARITY_RUST_FIRST.md](active_plans/active/FULL_PARITY_RUST_FIRST.md).
+The JSON operation protocol carries owned text and closed format names. It
+does not carry filesystem paths, library handles, live sessions, Qt objects,
+or retained source descriptors. See
+[FERRUM_API_CONTRACT.md](FERRUM_API_CONTRACT.md) for protocol envelopes and
+[REACTION_API.md](REACTION_API.md) for reaction-specific limits.

@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::complete_plan_v1::require_complete;
 use crate::{
     DocumentRenderObservationErrorV1, SessionDocumentObservationV1,
     derive_document_render_observation_from_accepted_operation_v2,
@@ -139,6 +140,7 @@ pub fn render_document_selection_to_svg_v1(
         derive_document_render_observation_from_accepted_operation_v2(observation)?;
     let complete_plan = compose_document_render_plan_v1(render_observation.resolved())?;
     let selected_plan = select_plan_roots(&complete_plan, &selected.root_targets)?;
+    require_complete(&selected_plan)?;
     let fitted_plan = fit_document_render_plan_to_content_v1(&selected_plan)?;
     let artifact = render_document_plan_to_svg_with_budget_v1(&fitted_plan, output_budget)?;
     let selected_roots = selected_plan
@@ -186,6 +188,9 @@ pub enum DocumentSelectionSvgErrorV1 {
     /// Exact observation depiction failed.
     #[error(transparent)]
     Observation(#[from] DocumentRenderObservationErrorV1),
+    /// A selected root would omit molecular content from its artifact.
+    #[error(transparent)]
+    CompletePlan(#[from] crate::CompleteDocumentRenderPlanErrorV1),
     /// The authenticated roots could not form one renderer-neutral plan.
     #[error(transparent)]
     Composition(#[from] DocumentRenderPlanCompositionError),

@@ -21,32 +21,31 @@ those lower-level assertions.
 
 ## Running Ferrum E2Es
 
-Build the local product before running the staged E2E runner:
+Install the [Python 3.12 dependencies](INSTALL.md#install-dependencies),
+including PySide6 for offscreen Qt. Build and run the suite from the checkout root.
 
 ```bash
 ./build.sh
 tests/e2e/run_all.sh
 ```
 
-[tests/e2e/run_all.sh](../tests/e2e/run_all.sh) is the registration point for
-supported local E2Es. Add a new permanent Ferrum E2E there with a descriptive
-phase label. The runner validates the staged local runtime, sets Qt to offscreen
-operation, and invokes the registered CLI and Qt workflows.
+Register a workflow in [checks.tsv](../tests/e2e/checks.tsv) with three
+tab-separated fields. Give it a descriptive label, a script filename and
+the mode `cli` or `qt`. The [runner](../devel/run_e2e_checks.sh) passes
+`--ferrum` to CLI scripts and runs Qt scripts without arguments.
 
-Use the project Python environment for authoring, focused runs, and helper
-commands:
+To run one workflow of each kind from the checkout root, use
 
 ```bash
-source source_me.sh && python3 -B tests/e2e/NAME.py
+source source_me.sh
+python3 tests/e2e/e2e_lipid_strokes.py --ferrum build/bin/ferrum
+python3 tests/e2e/e2e_sdf_import.py
 ```
 
-Every direct Qt E2E selects the test-owned `offscreen` platform before it
-imports PySide6. This keeps the same command safe on macOS and headless hosts;
-the runner retains its process-level `QT_QPA_PLATFORM=offscreen` export as a
-second launch boundary. Product launchers and [source_me.sh](../source_me.sh)
-retain native desktop Qt behavior. Verify a real desktop GUI launch manually as
-one-time product validation, not as a permanent E2E timing or image-equivalence
-gate.
+Qt scripts select `offscreen` before importing PySide6. The runner also
+exports `QT_QPA_PLATFORM=offscreen`. Product launchers and
+[source_me.sh](../source_me.sh) retain native desktop behavior. Offscreen
+checks leave native focus and accessibility unverified.
 
 `./all_test.sh` is the broader repository validation command. Use the focused
 runner while developing an E2E, then use `./all_test.sh` to detect integration,
@@ -64,14 +63,21 @@ FERRUM_CHEM_TEST_ADAPTER="$PWD/build/runtime/python/.dylibs/libferrum_chem.dylib
 
 ## Suite ownership
 
-The registered entries in [tests/e2e/run_all.sh](../tests/e2e/run_all.sh) are
-the permanent local E2E suite. `./all_test.sh` invokes that runner after it
-validates the staged local runtime and launchers.
+`./all_test.sh` validates the staged runtime and launchers, then invokes
+[run_all.sh](../tests/e2e/run_all.sh). That script checks runtime provenance
+and build cleanup, runs the manifest, then exercises the keyboard workflow
+with a temporary document.
 
 [tests/e2e/ferrum_qt_e2e.py](../tests/e2e/ferrum_qt_e2e.py) owns shared Qt E2E
 launch and interaction support. Keep workflow-specific behavior in its
 `e2e_*.py` script; keep the shared module focused on cross-workflow process and
 UI boundaries. It is support code, not a fixture catalog or a separate test.
+
+SDF and peptide imports publish a document installation before the worker
+has necessarily released the tab. Both tests use `run_import_action` to
+collect one receipt and wait for the visible import action to become
+available again. A refusal fails the test with its message. Only a successful
+window close permits a success report.
 
 A script under `tests/e2e/` is not permanent merely because of its location.
 Treat an unregistered script as focused implementation evidence until its
@@ -117,8 +123,6 @@ A permanent Ferrum E2E has all of these properties:
 - Its setup and assertions are minimal and behavioral.
 - It has a clear failure mode that a lower-level Rust, PyO3, or Qt test would
   not cover alone.
-- Its registration in [tests/e2e/run_all.sh](../tests/e2e/run_all.sh) is justified by recurring product
-  value rather than implementation proof.
 
 Use one-time checks for fresh-build investigation, manual visual inspection,
 and documentation screenshots. They can establish confidence during a change,
@@ -126,30 +130,19 @@ but they do not become permanent E2Es unless they meet the checklist above.
 
 ## Screenshot automation
 
-The GUI tour is automated documentation evidence, separate from the permanent
-E2E suite. Build Ferrum, list the available scenes, and capture the tour with:
+The [GUI tour](GUI_TOUR.md) records the visible results of 14 editor tasks.
+Capture it independently of the permanent behavior tests.
 
 ```bash
 ./build.sh
 source source_me.sh && python3 devel/capture_gui_screenshots.py --list
-source source_me.sh && python3 devel/capture_gui_screenshots.py
+source source_me.sh && QT_QPA_PLATFORM=offscreen python3 devel/capture_gui_screenshots.py --backend qt
 ```
 
-The capture script drives the locally built Qt application and publishes
-verified PNG files under `docs/screenshots/`. Use `--scene NAME` for one scene
-or `--backend qt` when a deterministic Qt capture is preferable. See
-[GUI_TOUR.md](GUI_TOUR.md) for the scene catalog and review workflow.
-
-Each screenshot targets a 16:10, 1440 by 900 complete `QMainWindow` surface.
-The visible authoring ribbon and status bar are part of that surface; the canvas
-is content within it, not the screenshot aspect boundary. The capture harness
-measures each PNG and rejects a backend result that crops Ferrum or includes
-extra window geometry.
-
-Review the resulting images for visible correctness and documentation quality.
-Do not turn those images into pixel-equivalence tests. Permanent E2Es assert
-the user-visible behavior that creates the scene; the screenshot tour records
-what that behavior looks like for readers.
+The harness checks each scene and its complete 16:10 application window,
+including the ribbon and status bar. It verifies all quality-90 WebP images
+before copying them into `docs/screenshots/`. Use `--scene NAME` for a single
+task and `--output-directory tests/_temp/tour` for diagnostic captures.
 
 ## Example: free methyl placement
 
@@ -159,8 +152,8 @@ then verifies the placed durable group through supported UI behavior. Its
 Molecule Report assertion reads `Authored graph: 1 atoms, 0 bonds`, followed by
 `Formula: CH4`; together these distinguish the explicit authored representation
 from the compact-group chemistry. It proves the public authoring path without
-imposing a fixture catalog or asserting a private representation. See its registered entry in
-[tests/e2e/run_all.sh](../tests/e2e/run_all.sh) for the current executable name.
+imposing a fixture catalog or asserting a private representation. See the
+[free-Me workflow](../tests/e2e/e2e_free_compact_group_placement.py).
 
 ## Example: reviewed NO2 attachment
 

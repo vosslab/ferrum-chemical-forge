@@ -183,6 +183,42 @@ def select_offscreen_qt_platform() -> None:
 
 
 #============================================
+def run_import_action(window: object, action: object) -> object:
+	"""Collect one installation and wait until File > Import is available again."""
+	import PySide6.QtCore
+	import PySide6.QtWidgets
+
+	if not action.isEnabled():
+		raise RuntimeError(f"Import unavailable: {action.text()}")
+	receipts: list[object] = []
+	warnings: list[str] = []
+
+	def record_warning(dialog: PySide6.QtWidgets.QMessageBox) -> int:
+		"""Report a refused import without waiting for offscreen acknowledgment."""
+		warnings.append(dialog.detailedText() or dialog.text())
+		return PySide6.QtWidgets.QMessageBox.StandardButton.Ok
+
+	original_exec = PySide6.QtWidgets.QMessageBox.exec
+	connection = window.document_installation_completed.connect(receipts.append)
+	PySide6.QtWidgets.QMessageBox.exec = record_warning
+	try:
+		action.trigger()
+		# Installation can precede the queued worker-finished event that permits close.
+		if not action.isEnabled():
+			loop = PySide6.QtCore.QEventLoop()
+			action.enabledChanged.connect(loop.quit)
+			loop.exec()
+	finally:
+		PySide6.QtWidgets.QMessageBox.exec = original_exec
+		window.document_installation_completed.disconnect(connection)
+	if warnings:
+		raise RuntimeError(f"{action.text()} failed: {' '.join(warnings)}")
+	if len(receipts) != 1:
+		raise RuntimeError(f"{action.text()} published {len(receipts)} installations")
+	return receipts[0]
+
+
+#============================================
 def close_e2e_main_window(window: object, app: object) -> None:
 	"""Discard E2E-owned native tabs before ordinary Qt window teardown."""
 	from PySide6.QtCore import QCoreApplication, QEvent

@@ -5,9 +5,17 @@ This handoff holds the reproduction steps, evidence and execution ledger.
 
 ## BIOL 301 acceptance recheck
 
-The [December 27 recheck](#december-27-recheck) used CLI payload `416fbee48903`.
-The [first repair](#repaired-build) used `4829548c4890` and the original
-report used `71be019b4529`. All three print `26.12.0`.
+The local rebuild after the CLI help correction uses payload `c53cd977d38f`
+and adapter `ea0cec5a306c`. It passed the 14 strict alignment fixtures in
+both Rust and Qt. The three [cookbook](../../REACTION_COOKBOOK.md) examples
+for HCl cleavage, a curved path and mapped H motion passed 152 frame checks.
+
+The [internal hydrogen recheck](#internal-hydrogen-recheck) and
+[ring crossing recheck](#ring-crossing-recheck) used CLI payload `43521feb5940`.
+The [editable sugar export fix](#editable-sugar-exports) used `56a6f1b2dbb6`,
+the [independent slide checks](#independent-slide-checks) used `416fbee48903`,
+the [first repair](#repaired-build) used `4829548c4890` and the original
+report used `71be019b4529`. These builds all print `26.12.0`.
 
 To recheck the local installation, run these from the Ferrum root. The
 commands verify the selected binary and use the same public workflows
@@ -20,6 +28,7 @@ shasum -a 256 build/bin/ferrum.program build/runtime/python/.dylibs/libferrum_ch
 python3 tests/e2e/e2e_lipid_strokes.py --ferrum build/bin/ferrum
 python3 tests/e2e/e2e_complex_depictions.py --ferrum build/bin/ferrum
 python3 tests/e2e/e2e_phosphoinositide.py --ferrum build/bin/ferrum
+python3 tests/e2e/e2e_measure_haworth.py --ferrum build/bin/ferrum
 ```
 
 ### Earlier failures
@@ -126,7 +135,7 @@ aromatic ranks on regeneration. The original drawings had ten and five
 crossings respectively. Both now draw without crossings.
 
 The CLI payload was `416fbee48903384c69b79e1ac0b900d83a1cdbddc4030995f7937a03cfecb054`.
-The final local ABI 7 adapter was `6e91c66cdf8738eb7b8867eb026c50b4e4cf3135797fe2856cc69be5d896ea9d`.
+The local ABI 7 adapter was `6e91c66cdf8738eb7b8867eb026c50b4e4cf3135797fe2856cc69be5d896ea9d`.
 Both values are SHA-256 digests.
 
 - All 24 lecture molecules passed direct conversion and coordinate regeneration.
@@ -179,7 +188,7 @@ positions first kept each charge with its atom. The
 covers both approaches to oxygen. All 476 drawings from 120 charged inputs
 and 1,440 rotations of 20 small charged structures rendered successfully.
 
-Crossings were counted separately. In 42 drawings of 11 CIDs the projection
+On `416fbee48903`, 42 drawings of 11 CIDs
 retained crossings at ring systems. CID 75104672 showed a crossing only
 with the reversed traversal. In CID 85154828 the butyl bond from a bridging
 nitrogen crosses the ring. Rotating the tail alone did not clear it. The
@@ -198,6 +207,158 @@ The rebuild passed 1,473 Rust tests and all ten opt-in tests, 10,408
 repository checks, 293 binding tests, 442 Qt tests and the CLI and Qt
 workflows. The measurement suite passed 64 tests, seven instrument
 controls and all 14 fixtures in both the Rust and Qt captures.
+
+### Independent slide checks
+
+On the same December 27 build, all 84 drawings of 21 test structures passed
+with two atom orders, both directly and after `coords`. A fresh PubChem sample
+covered 128 CIDs and 22 alternate atom orders. All 300 drawings passed the
+page, crossing and stereo checks. RDKit recovered the input configuration
+from both SMILES and V2000 exports. Python seed 3012712 selected 64 CIDs
+from 1 through 100,000, then 64 from 100,001 through 100,000,000.
+
+Use the [gallery code, ring and anomer](../../HAWORTH_GALLERY.md#allo-2-heptulopyranose)
+to reproduce a Haworth drawing. The six course projections and all four
+allo-2-heptulopyranoses passed the substituent and bond clearance checks.
+For the lower left panel, run
+
+```bash
+build/bin/ferrum haworth --sugar-code MKLLLLM --ring pyranose --anomer alpha -o alpha.svg
+```
+
+On `416fbee48903`, a separate export check found
+that `haworth --cdml` followed by `convert --to smiles` left the centers
+unassigned for all six course projections. For `ARLRDM` pyranose, both
+anomers gave `OCC1OC(O)C(O)C(O)C1O`. V2000 also left all five centers
+unassigned. Ordinary isomeric SMILES conversion preserved them.
+
+### Editable sugar exports
+
+The old projection writers retained positions and drawing styles but omitted
+the tetrahedral records. RDKit found zero assigned centers in all 336 gallery
+structures exported to SMILES and V2000. Catalog glucose had the same defect.
+
+The [shared writer](../../../packages/ferrum-rust/crates/document/src/chemistry/sugar_projection_cdml.rs)
+now saves the configured graph's tetrahedral centers. Ring perspective remains
+a drawing choice. The four catalog recipes kept their coordinates, label
+settings and directed bond styles. Regenerate older CDML without
+`stereoSemantics` from its original code, ring and anomer or isomeric SMILES.
+
+The [Haworth check](../../../tests/e2e/e2e_measure_haworth.py) compares SMILES
+and V2000 readback with configured reference glucose for both ring forms and
+both anomers, through the catalog and the sugar-code command. It rejected
+all four original catalog documents. To try one of the original failures, run
+
+```bash
+build/bin/ferrum haworth --sugar-code ARLRDM --ring pyranose --anomer beta --cdml -o beta.cdml
+build/bin/ferrum convert beta.cdml --to smiles -o -
+```
+
+With CLI payload `56a6f1b2dbb6` and ABI 7 adapter `d63b76c67b6c`, a one-time
+RDKit comparison covered 336 gallery projections, 16 configured SMILES inputs,
+four catalog drawings and a Rust client's five Fischer projections and two
+glucose chairs. All 1,089 SMILES, V2000 and V3000 exports matched the
+corresponding isomeric references.
+
+Each format retained all 1,712 configured centers in the gallery. Inverting
+only the anomeric carbon reproduced the other anomer in all 168 pairs.
+Compare by connectivity because canonical SMILES can traverse L-xylose
+and L-arabinose in different orders between anomers.
+
+On `c2141f7672c0`, `coords` flipped a beta-D-xylopyranose ring while keeping
+the old front edge. New drawings [name their projection](../../CDML_FORMAT_SPEC.md#molecule-attributes).
+Rust and Python clients confirmed that generic layout and Clean Geometry
+declined eight Haworth, Fischer and chair drawings. All eight accepted
+explicit translations, reopened at the mapped positions and retained their
+configuration in all three exports. The Python client also checked the four
+catalog drawings. A mixed document produced no partial output.
+
+## Internal hydrogen labels can hide bonds
+
+The December 27 BIOL 301 rebuild used payload `56a6f1b2dbb6`. All seven
+configured single rings and seven linked sugars recovered their input
+stereochemistry from editable CDML through both SMILES and V2000 exports.
+The linked cases included maltose, lactose, sucrose, maltotriose, two
+branched glucans and cellotetraose with a specified beta reducing end.
+
+On `56a6f1b2dbb6` a separate ordinary CDML render lost the central nitrogen
+and both bonds in this dimethylamine example. Save the XML as `nh.cdml`.
+
+```xml
+<cdml xmlns="urn:ferrum:cdml"><molecule id="m">
+<atom id="a" name="C" show="yes"><point x="80" y="100" z="0"/></atom>
+<atom id="b" name="N" show="yes" hydrogens="on" explicit_hydrogens="1"><point x="120" y="100" z="0"/></atom>
+<atom id="c" name="C" show="yes"><point x="160" y="100" z="0"/></atom>
+<bond id="ab" start="a" end="b" type="n1"/>
+<bond id="bc" start="b" end="c" type="n1"/>
+</molecule></cdml>
+```
+
+```bash
+build/bin/ferrum validate nh.cdml
+build/bin/ferrum render nh.cdml --to svg -o nh.svg
+build/bin/ferrum render nh.cdml --skeletal --to svg -o nh-skeletal.svg
+```
+
+Validation reported zero diagnostics. The original SVG contained only
+the terminal carbon labels. Expected ink includes the central NH and both
+C-N bonds. Check atom visibility and incident strokes independently.
+A successful process exit and a nonempty image both miss this failure.
+
+The course saw missing bonds at internal NH sites in arginine, guanine,
+N2-methylguanine, uracil, X-gal, alpha-amanitin, an Ala-Ser-Val peptide
+and the Gly76-Lys48 model in both normal and skeletal views. A newly
+added A-G-C strand reproduced it at guanine. Representing those H atoms
+as bonded neighbors retained connectivity. RDKit recovered the same
+isomeric graph. The slide helper also checks ordinary renders for
+unpainted bonds.
+
+### Internal hydrogen recheck
+
+The SHA-256 digests for the recheck are
+`43521feb594078e853203052bd5147f49cb82ebcc4f452d1638bb5747e1e6e1b` for the CLI
+and `117e1bc46895306132248b6bea76e585b1d9c641bf2f9e97c8d176b276cf7848` for
+the native chemistry adapter.
+
+Ferrum now keeps N on the bond axis and centers full-size H above or below
+it when both baseline positions are blocked. The example above keeps both
+C-N strokes in each view. Attached H can stay in the CDML label. The
+[reaction test](../../../packages/ferrum-rust/crates/render/src/reaction_scene/tests/hydrogen.rs)
+checks the same placement across cleavage and a change in the H count.
+
+- Eight small NH, CH and CH2 structures at five-degree intervals produced
+  576 graphs and 1,152 ordinary and skeletal drawings. All 3,888 labeled
+  bond ends passed. SMILES and V2000 readback preserved all eight identities.
+- Guanine, uracil, Ala-Ser-Val and alpha-amanitin passed another 275
+  labeled ends in both views, including 56 at internal NH groups.
+- The CLI published all nine combinations of SVG, PDF and PNG with
+  ordinary, skeletal and highlighted output. Moving an O to one point
+  from N made the bond impossible to draw. All nine attempts then failed
+  without an output file. The [recovery steps](../../TROUBLESHOOTING.md#a-partial-render-blocks-publication)
+  identify the omitted bond in an editable working copy.
+
+### Ring crossing recheck
+
+RDKit now receives a layout copy with consistent bond order and the same
+tetrahedral assignments. All 2,030 direct and regenerated drawings across
+eight challenging structures passed chemical readback, visible stereo and
+page checks. None had crossings. This includes 256 morphine drawings and
+256 of CID 75104672. All 32,910 labeled ends passed.
+
+The [broader trial](#december-27-recheck) again passed 4,148 drawings of
+1,041 CIDs and all 46,896 labeled ends. The largest perpendicular error
+was 2.95% of core height. Of these drawings, 40 still had geometric
+crossings in 10 ring systems. At all 52 intersections the final SVG left
+visible space between the unrelated strokes in both skeletal and ordinary
+views. The ring graph stays intact.
+The [crossing rule](../../GLYPH_BOND_MEASUREMENT.md#stereochemistry-in-the-published-svg)
+needs enough room on a single bond to preserve both tips.
+
+An additional pass kept the ordinary carbon labels visible for each
+original SMILES input and its regenerated layout. All 2,082 drawings
+passed, including all 102,092 labeled ends. The median gap was 13.56%
+of core height. The largest perpendicular error was 3.12%. No bond
+ink touched a label in either view.
 
 ## Repaired build
 
@@ -396,7 +557,7 @@ bonds. The catalog and graph set measured 391, including the six-ring branch.
 | H10 | `cyclic` | Generate graph-driven Haworth layouts for configured sugars and linked rings. | H09 | CLI and native-adapter tests cover glucose, ribose, deoxyribose, sucrose, lactose, maltose, and alpha(1-6) isomaltose. Tests also cover maltotriose, three- and six-residue glycogen branches and beta-cellotetraose. Only a marked terminal CH2OH can imply its C-O stroke. The sucrose fructofuranose rotates as a complete unit, retaining the same molecular front face even though its bold edges appear above the rotated ring on the page. | Complete |
 | H11 | `fischer` | Generate open-chain Fischer projections from configured graphs. | H09 | CLI checks require CHO-to-CH2OH placement and D-glucose OH sides right, left, right, right. They check C2 ketones, including fructose and dihydroxyacetone. | Complete |
 | H12 | `chair` | Generate the beta-D-glucopyranose 4C1 chair. | H09, H10 | Domain and CLI checks render both anomers with a nonplanar contour, distinct output, and all 12 source bonds. | Complete |
-| H13 | `sugar_api` | Publish Haworth, Fischer, and chair CLI and Rust routes. | H09-H12 | Public CLI and Rust API routes accept configured SMILES, refuse unsupported topology, and publish complete SVGs. Haworth also accepts short codes and uses the same projection for SVG and editable CDML. | Complete |
+| H13 | `sugar_api` | Publish Haworth, Fischer, and chair CLI and Rust routes. | H09-H12 | The CLI and Rust API accept configured SMILES, reject unsupported topology and publish complete SVGs. Haworth also accepts short codes. [Editable projections](#editable-sugar-exports) retain tetrahedral assignments through SMILES and molfile export. | Complete |
 | H14 | `mixed` | Admit mixed alkene and tetrahedral stereo for the verified eicosanoids. | H01 | Python binding tests compare source-derived configured tetrahedral centers and E/Z maps for prostaglandin E1, thromboxane A2, and prostacyclin. | Complete |
 | H15 | `handoff_e2e` | Add permanent public CLI regression coverage for this handoff. | H01-H14 | Registered CLI checks cover stereo, selected-root and batch V2000 export, skeletal bonds, ATP highlights, Haworth measurements, Fischer and chair projections, POPC strokes, morphine, alpha-amanitin and rifampicin. The complex cases compare stereo on reimport with the source. | Complete |
 

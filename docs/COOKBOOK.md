@@ -4,7 +4,9 @@ These end-to-end recipes use the repository-local build. Build first with
 `./build.sh`; the runnable programs are `build/bin/ferrum` and
 `build/bin/ferrum-qt`. They complement the command reference in
 [USAGE.md](USAGE.md) and the admitted-file contract in
-[FILE_FORMATS.md](FILE_FORMATS.md).
+[FILE_FORMATS.md](FILE_FORMATS.md). Use [REACTION_COOKBOOK.md](REACTION_COOKBOOK.md)
+for reaction animation and [USAGE.md](USAGE.md#place-attached-hydrogen-labels)
+for attached hydrogen placement.
 
 ## Review and render CDML
 

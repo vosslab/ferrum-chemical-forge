@@ -15,6 +15,11 @@ source source_me.sh && python3 -B -m pytest
 the repository's unbuffered-output and no-bytecode defaults. Use the
 repository's Python 3.12 environment. It must be sourced, not executed.
 
+If an offscreen test reports `No module named 'PySide6'`, check the
+[Python dependencies](INSTALL.md#install-dependencies). Offscreen Qt still
+loads PySide6. If you used `pip install --target`, put that target directory
+on `PYTHONPATH` before sourcing `source_me.sh`.
+
 ### `source_me.sh` says that the local runtime is unavailable
 
 The development shell requires the extension staged in this checkout and
@@ -150,78 +155,37 @@ desktop session for a one-time visual and accessibility review.
 
 ## Capture documentation screenshots
 
-### Screenshot capture cannot start or cannot find the staged extension
+### The tour cannot find the staged extension
 
-The documentation tour captures the locally built application; it is not part
-of `all_test.sh` and it needs an active macOS desktop session. Rebuild the
-sealed local program, confirm the available scene names, then capture the full
-tour:
+Run `./build.sh` from the repository root, then list the registered scenes
+with `source source_me.sh && python3 devel/capture_gui_screenshots.py --list`.
+The [GUI tour](GUI_TOUR.md) uses the same local extension as the editor.
 
-```bash
-./build.sh
-source source_me.sh && python3 devel/capture_gui_screenshots.py --list
-source source_me.sh && python3 devel/capture_gui_screenshots.py
-```
+### The capture backend cannot see the window or crops it
 
-The capture command uses the same staged runtime that `source_me.sh` validates.
-Use that repository-owned runtime and an on-screen Qt platform so the tour
-documents real visible windows. A complete run stages every
-scene before it replaces the stable PNG files in `docs/screenshots/`.
-
-### The screen-capture backend fails or crops Ferrum
-
-The default backend first tries the optional macOS `easy-screenshot` command,
-then falls back to a Qt capture of the visible Ferrum window. If the explicit
-`--backend easy-screenshot` route fails, grant the required macOS screen-capture
-permission or use the deterministic Qt route:
+Use Qt's offscreen platform to capture the application window without
+macOS screen recording permission.
 
 ```bash
-source source_me.sh && python3 devel/capture_gui_screenshots.py --backend qt
+source source_me.sh && QT_QPA_PLATFORM=offscreen python3 devel/capture_gui_screenshots.py --backend qt
 ```
 
-The capture harness requires a 1440 by 900 logical Ferrum window, confirms that
-the named authoring ribbon and status bar are visible widgets, and rejects a PNG
-whose dimensions are not a 16:10 full-window surface. It verifies those window
-and widget conditions, not every rendered pixel. For a backend geometry refusal,
-use `--backend qt` or configure the window-capture tool to capture only Ferrum's
-application surface, then rerun the full tour. Review the regenerated images
-manually; screenshot capture is documentation evidence, not a permanent
-pixel-equivalence test.
+The harness checks the 1440 by 900 logical window, visible ribbon and status
+bar, and 16:10 capture. Each WebP must decode at the same size as its staged
+image. A failed scene or encoding check leaves the previous tour intact.
 
-### A screenshot scene or surface check is refused
+### A scene fails a check
 
-The capture tour verifies more than PNG creation. A refusal such as `Ferrum
-capture requires the visible authoring ribbon`, `Ferrum capture requires the
-visible status bar`, or `capture output is not a usable window PNG` means that
-the requested scene is not documentation-ready. A full run stages all scenes
-before publishing, so a failed full tour leaves the existing published tour in
-place.
-
-Use the named-scene route to isolate the reported workflow without replacing the
-other images:
+Run the single scene into a scratch directory to keep the published tour intact.
 
 ```bash
-source source_me.sh && python3 devel/capture_gui_screenshots.py --scene template_catalog --backend qt
+source source_me.sh && QT_QPA_PLATFORM=offscreen python3 devel/capture_gui_screenshots.py \
+  --backend qt --scene template_catalog --output-directory tests/_temp/tour
 ```
 
-After the focused capture succeeds, rerun the same command without
-`--scene template_catalog` to refresh the complete tour from one local build.
-If the focused scene still reports a missing command, control,
-or completed document state, preserve the last complete published tour and
-record the scene as a failed GUI capability.
-
-### Refresh one screenshot while diagnosing a scene
-
-Use a named scene only for a focused diagnostic update:
-
-```bash
-source source_me.sh && python3 devel/capture_gui_screenshots.py --scene template_catalog
-```
-
-It publishes that one verified PNG and leaves the other tour images intact.
-After a documentation refresh, run the complete tour so the full set represents
-one current build and review the resulting images as described in
-[GUI_TOUR.md](GUI_TOUR.md).
+Check the command, visible control or document state named in the error.
+After correcting the problem, run the full tour so every image uses the
+same build.
 
 ## Run the operation protocol
 
@@ -234,6 +198,33 @@ JSON error envelope; malformed JSON, an over-budget request, unreadable input,
 or a confirmed output-publication failure has no envelope and exits 1.
 `--output -` is a usage error. The protocol intentionally does not accept direct
 SMILES, SDF, molblock, InChI, CD-SVG, adapter, or path-bearing operation inputs.
+
+## Publish complete artifacts
+
+### A partial render blocks publication
+
+An editor observation can retain render diagnostics while displaying the parts
+that render. Whole-document SVG, PDF, and PNG publication uses one stricter
+plan. It refuses publication when a document root or molecule member would be
+omitted.
+
+When Ferrum reports `the render plan omitted molecular content`, it gives the
+durable object ID and the reason. Find the matching `ferrum-object:id` in the
+CDML. The short `id` used by a bond's `start` and `end` serves a different purpose.
+
+If the source lacks durable IDs, each open assigns fresh ones. Save a working
+copy with those IDs first, then render that copy.
+
+```bash
+build/bin/ferrum rewrite drawing.cdml --output working.cdml
+build/bin/ferrum render working.cdml --output drawing.svg
+```
+
+Search `working.cdml` for the ID from this second command. For example, an
+O-N bond with its atoms one point apart reports that clipping leaves no
+visible segment. Follow the bond's `start` and `end` to the atoms and move them
+far enough apart to fit both labels and a stroke. Render again after each
+correction. Ferrum reports the first remaining omission.
 
 ## Start Ferrum
 

@@ -399,9 +399,8 @@ pub(super) fn build_atom_batch(
     metrics: &VerifiedMoleculeLabelGlyphMetrics,
     original: &LaidOutAtomLabel,
 ) -> Result<Result<BuiltAtomBatch, RenderIssueKind>, RenderError> {
-    let has_left_hydrogen =
-        atom.label.explicit_hydrogens() > 0 && side == Some(HydrogenLabelSide::Left);
-    let layout = if attachment_corridors.is_empty() && !has_left_hydrogen {
+    let natural = side.is_none_or(|side| side == HydrogenLabelSide::Right);
+    let layout = if attachment_corridors.is_empty() && natural {
         original.clone()
     } else {
         match original

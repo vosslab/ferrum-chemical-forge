@@ -68,31 +68,9 @@ def _trigger_sequence_import(
 		dialog.accept()
 
 	PySide6.QtCore.QTimer.singleShot(0, enter_sequence)
-	_peptide_import_action(window).trigger()
+	receipt = ferrum_qt_e2e.run_import_action(window, _peptide_import_action(window))
 	if dialog_delivery["error"] is not None:
 		raise PeptideSequenceImportE2eError(dialog_delivery["error"])
-
-
-#============================================
-def _await_installation(window: PySide6.QtWidgets.QMainWindow, sequence: str) -> None:
-	"""Run one accepted public import through the queued worker lifecycle."""
-	receipt: object | None = None
-	completion_loop = PySide6.QtCore.QEventLoop()
-
-	def receive_installation(value: object) -> None:
-		"""Finish after the product reports the installed document."""
-		nonlocal receipt
-		receipt = value
-		completion_loop.quit()
-
-	window.document_installation_completed.connect(receive_installation)
-	try:
-		_trigger_sequence_import(window, sequence)
-		completion_loop.exec()
-	finally:
-		window.document_installation_completed.disconnect(receive_installation)
-	if receipt is None:
-		raise PeptideSequenceImportE2eError("peptide import did not publish an installation")
 	if type(receipt) is not ferrum_qt.ferrum.document_installation.FerrumDocumentInstallationV1:
 		raise PeptideSequenceImportE2eError("peptide import did not publish its typed installation")
 	if receipt.installation_kind != "peptide_sequence_import":
@@ -108,11 +86,11 @@ def main() -> int:
 	try:
 		window.show()
 		app.processEvents()
-		_await_installation(window, "AC")
-		print(json.dumps({"schema": "ferrum-peptide-sequence-import-e2e-v1", "status": "ok"}))
-		return 0
+		_trigger_sequence_import(window, "AC")
 	finally:
 		ferrum_qt_e2e.close_e2e_main_window(window, app)
+	print(json.dumps({"schema": "ferrum-peptide-sequence-import-e2e-v1", "status": "ok"}))
+	return 0
 
 
 if __name__ == "__main__":

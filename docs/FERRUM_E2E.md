@@ -24,16 +24,11 @@ route refuses CDXML without replacing or mutating the active tab; new-document
 File/Open owns CDXML publication. Its input is an inline temporary file; it
 does not assert pixels, delays, or whole error strings.
 
-`tests/e2e/run_all.sh` registers both gates after validating the staged local
-runtime. `./all_test.sh` owns that registration lane after `./build.sh` has
-sealed the local CLI and Python runtime. The focused Rust import tests also
-prove the shared exact-revision clean-render publication gate for CML and SDF,
-so clean renderer admission is a generic interchange contract rather than a
-CDXML-only check.
+Both workflows appear in [checks.tsv](../tests/e2e/checks.tsv).
+[The runner](../tests/e2e/run_all.sh) validates the staged runtime and runs
+them as part of `./all_test.sh`. Rust import tests also cover the shared
+requirement that CML and SDF render completely before publication.
 
-The release evidence is separate. Capture a real macOS screenshot of File/Open
-and the resulting document in a 16:10 outer application window, including the
-ribbon and status bar. Pair it with a keyboard/accessibility walkthrough. This
-human evidence demonstrates integrated usability; it is not a permanent
-pixel-equivalence or timing test. Remote CI, release approval, and human visual
-and accessibility acceptance remain unclaimed by these automated gates.
+The [CDXML screenshot](screenshots/cdxml_open.webp) shows the imported
+chain, ribbon and status bar. The [GUI tour](GUI_TOUR.md) explains how to
+reproduce the capture. It leaves native macOS focus and accessibility unverified.

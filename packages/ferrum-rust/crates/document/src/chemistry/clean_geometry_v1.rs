@@ -12,7 +12,7 @@ use ferrum_geometry::{GeometryError, MoleculePlacementV1, Point2, place_molecule
 use thiserror::Error;
 
 use super::molecule_coordinate_generation_v1::{
-    MoleculeCoordinateBuildError, regeneration_coordinate_graph,
+    MoleculeCoordinateBuildError, regeneration_coordinate_graph, require_ordinary_layout,
 };
 
 /// Prepare one atomic selected-molecule clean-geometry update.
@@ -43,12 +43,12 @@ pub fn build_clean_geometry_update_v1<E: ChemEngine>(
             })?;
             let semantics = document.molecule_stereo_semantics_v1(molecule_id)?;
             let (graph, current_points, edges, _z_values) =
-                regeneration_coordinate_graph(&molecule, semantics.as_ref()).map_err(|source| {
-                    CleanGeometryBuildError::Target {
+                require_ordinary_layout(&document, molecule_id)
+                    .and_then(|()| regeneration_coordinate_graph(&molecule, semantics.as_ref()))
+                    .map_err(|source| CleanGeometryBuildError::Target {
                         object_id: molecule_id.as_str().to_owned(),
                         source,
-                    }
-                })?;
+                    })?;
             if edges.is_empty() {
                 return Err(CleanGeometryBuildError::UnbondedMolecule {
                     object_id: molecule_id.as_str().to_owned(),

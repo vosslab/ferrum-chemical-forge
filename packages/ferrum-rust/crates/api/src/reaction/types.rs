@@ -416,6 +416,10 @@ pub enum HydrogenSide {
     Left,
     /// Place the label to the right of the element symbol.
     Right,
+    /// Place the label above the element symbol.
+    Above,
+    /// Place the label below the element symbol.
+    Below,
 }
 
 /// An electron-pair mark attached to an atom.

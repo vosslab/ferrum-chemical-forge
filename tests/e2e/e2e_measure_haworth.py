@@ -22,6 +22,9 @@ import e2e_sugar_projections as sugar
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+
+from e2e import stereo_cli
 
 import measure_stack.contracts as contracts
 import measure_stack.measure as measure
@@ -703,6 +706,27 @@ def inspect_ink(svg: pathlib.Path, document: pathlib.Path) -> dict:
 
 
 #============================================
+def check_glucose_exports(ferrum: pathlib.Path, catalog: pathlib.Path, temp: pathlib.Path) -> None:
+	"""Both editable routes must retain each anomer on chemical export."""
+	for ring, anomer, source in (
+		("pyranose", "alpha", sugar.ALPHA_GLUCOSE),
+		("pyranose", "beta", sugar.BETA_GLUCOSE),
+		("furanose", "alpha", "O[C@@H]1[C@H](O)[C@@H](O)[C@H](O1)[C@H](O)CO"),
+		("furanose", "beta", "O[C@H]1[C@H](O)[C@@H](O)[C@H](O1)[C@H](O)CO"),
+	):
+		expected = stereo_cli.run(
+			ferrum, "convert", "-", "--from", "smiles", "--to", "inchi_standard", "-o", "-", source=source,
+		).strip()
+		document = temp / f"{anomer}_{ring}_code.cdml"
+		stereo_cli.run(
+			ferrum, "haworth", "--sugar-code", "ARLRDM", "--ring", ring,
+			"--anomer", anomer, "--cdml", "-o", str(document),
+		)
+		stereo_cli.check_exports(ferrum, document, expected)
+		stereo_cli.check_exports(ferrum, catalog / f"{anomer}_d_gluco{ring}.cdml", expected)
+
+
+#============================================
 def main() -> int:
 	"""Run public CLI workflows and keep SVGs and measurement receipts in output."""
 	ferrum = sugar.parse_args().ferrum.resolve()
@@ -727,6 +751,7 @@ def main() -> int:
 			svg = catalog / f"{anomer}_d_{ring}.svg"
 			results.append(inspect_ink(svg, svg.with_suffix(".cdml")))
 	with tempfile.TemporaryDirectory() as temporary:
+		check_glucose_exports(ferrum, catalog, pathlib.Path(temporary).resolve())
 		for name, smiles, _, _ in sugar.haworth_cases():
 			document = haworth_cdml(
 				ferrum, smiles, pathlib.Path(temporary).resolve() / f"{name}.cdml",

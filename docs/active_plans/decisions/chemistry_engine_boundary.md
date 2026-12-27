@@ -64,9 +64,14 @@ SMILES and InChI import share layout and wedge assignment. CDML stores
 alternating bond orders. When a coordinate request has no aromatic flags,
 RDKit perceives aromatic rings on the temporary graph before ranking atoms.
 This keeps a Kekule drawing of the same ring from changing the layout ranks.
-The adapter orders a copy by degree and canonical rank, computes the layout,
-then returns each finite point in source atom order. The following settings
-control RDKit depiction.
+The adapter orders a copy by degree and canonical rank. Renumbering atoms
+alone preserves the input bond order, which RDKit uses to walk fused rings.
+The layout copy visits peripheral bonds first, in descending order of
+their sorted endpoint indices. An odd permutation of a tetrahedral atom's
+incident bonds reverses its local tag to preserve its configuration. E/Z
+references follow the ranked atom indices. The adapter returns the finite
+points in source order and leaves the original graph untouched. The following
+settings control RDKit depiction.
 
 | Option | Value |
 | --- | --- |

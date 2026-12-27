@@ -10,7 +10,8 @@ See [REACTION_COOKBOOK.md](REACTION_COOKBOOK.md) for runnable examples.
 
 The Rust API receives an owned document plus a caller-owned source resolver. This keeps filesystem
 policy at the application boundary and lets an application resolve drawings from a package,
-database, or memory.
+database, or memory. This example reads [HCl cleavage](../examples/reactions/hcl_cleavage.json)
+from a checkout next to your Rust project. Run it from your project's root.
 
 ```toml
 [dependencies]
@@ -19,7 +20,7 @@ serde_json = "1"
 ```
 
 ```rust
-use std::{collections::BTreeMap, error::Error, fs};
+use std::{collections::BTreeMap, error::Error, fs, path::Path};
 
 use ferrum_api::reaction::{
     ReactionDocument, ReactionSources, inspect_reaction, prepare_reaction,
@@ -27,14 +28,17 @@ use ferrum_api::reaction::{
 };
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let input: ReactionDocument = serde_json::from_slice(&fs::read("animation.json")?)?;
-    let sources = BTreeMap::from([(
-        "structures/reactants.cdml".to_owned(),
-        fs::read_to_string("structures/reactants.cdml")?,
-    )]);
+    let examples = Path::new("../ferrum-chemical-forge/examples/reactions");
+    let json = fs::read(examples.join("hcl_cleavage.json"))?;
+    let input: ReactionDocument = serde_json::from_slice(&json)?;
+    let mut sources = BTreeMap::new();
+    for name in ["structures/hcl_cleavage.cdml", "structures/hcl_cleavage_product.cdml"] {
+        sources.insert(name.to_owned(), fs::read_to_string(examples.join(name))?);
+    }
     let prepared = prepare_reaction(input, &ReactionSources::new(&sources))?;
     println!("{} ms", inspect_reaction(&prepared).duration_ms);
-    fs::write("frame.svg", render_reaction_svg(&sample_reaction(&prepared, 0)?)?)?;
+    let split = sample_reaction(&prepared, 360)?;
+    fs::write("frame.svg", render_reaction_svg(&split)?)?;
     Ok(())
 }
 ```
@@ -60,7 +64,7 @@ Pass `.with_chemistry(&engine)` to `ReactionSources` when a script uses SMILES. 
 Each endpoint has exactly one source.
 
 ```json
-{"cdml_file":"structures/reactants.cdml"}
+{"cdml_file":"structures/hcl_cleavage.cdml"}
 ```
 
 ```json
@@ -78,18 +82,22 @@ Ferrum rejects ambiguous, incomplete, duplicate, or chemically incompatible corr
 
 ## Authoring a transition
 
+This variation uses the same two HCl drawings with a longer step and a
+waypoint for the hydrogen. The [cookbook](REACTION_COOKBOOK.md#start-with-a-target-transition)
+shows how to resolve the files from the CLI.
+
 ```json
 {
   "schema":"ferrum-reaction-v2",
-  "initial":{"cdml_file":"structures/reactants.cdml"},
+  "initial":{"cdml_file":"structures/hcl_cleavage.cdml"},
   "steps":[
     {
       "duration_ms":2400,
-      "to":{"cdml_file":"structures/products.cdml"},
+      "to":{"cdml_file":"structures/hcl_cleavage_product.cdml"},
       "animation":{"style":"energetic","intensity":0.8,"commit_ms":1200},
       "paths":[{
-        "atom":"acid/proton",
-        "waypoints":[{"at_ms":900,"x":620,"y":240}]
+        "atom":"hcl/hydrogen",
+        "waypoints":[{"at_ms":900,"x":538,"y":276}]
       }]
     }
   ]
@@ -127,12 +135,18 @@ atom ID, so two moving groups can resolve a conflict together. If no single assi
 works throughout playback, preparation reports a rendering error. Change the positions
 or waypoints to make space. No placement settings are required in the animation JSON.
 
+The sampled frame's `hydrogen_side` is `left` or `right` when a common baseline
+position is available. If both sides are blocked across the sequence, Ferrum
+tries `above` and `below`. A C-NH-C group can keep H below N through cleavage
+even when the final drawing has room beside N. The H stays at full size and
+the element remains the bond anchor.
+
 For direct Rust scene rendering, call `ferrum_render::ReactionHydrogenLayout::default()`,
 call `observe(&scene)` on each sample, then call `solve()` once. Copy the resulting
 side for each ID to `ReactionSceneAtom::hydrogen_side` before rendering. A side supplied
 at observation time constrains that ID across the sequence. The single-scene helper
-`reaction_hydrogen_sides` reports the selected side first and tests alternatives with
-the other groups held still.
+`reaction_hydrogen_sides` reports the selected side first and tests the opposite
+side on that axis with the other groups held still.
 
 Every visible bond terminal comes from Ferrum's native glyph-clipping calculation. A partial
 breaking or forming stroke may open only at its center. Its terminal remains clipped to the same

@@ -5,8 +5,64 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ## 2026-12-27
 
+### Behavior or Interface Changes
+
+- Complete SVG, PDF and PNG exports now report omitted molecule members and
+  unrenderable targets. The editor still exposes partial observations.
+  `DocumentNativeArtifactErrorV1::Incomplete` covers root and member failures.
+  This shared check also replaces the sugar-specific `IncompleteRender` error.
+- [Reaction frames](REACTION_API.md#strict-bond-glyph-alignment) can report
+  `above` or `below` for `hydrogen_side` when neither baseline position fits
+  throughout playback. Updated the Rust types, operation schema and ink checks.
+
 ### Fixes and Maintenance
 
+- Fixed a [Qt import test race](FERRUM_E2E_TESTS.md#suite-ownership).
+  SDF and peptide checks wait for the Import action to become available
+  before closing the tab. A refusal now fails the check without a modal wait.
+  Updated the [E2E guide](FERRUM_E2E_TESTS.md#running-ferrum-e2es) and
+  [CDXML checks](FERRUM_E2E.md) to point to the workflow manifest.
+- Corrected `ferrum convert --help` to direct CDXML inputs to `ferrum open`.
+  CLI usage now names the public launcher. The [reaction cookbook](REACTION_COOKBOOK.md)
+  uses the shipped HCl drawings and a mapped H path that leaves room for the O-H bond.
+  The [Rust quick start](REACTION_API.md#rust-quick-start) loads both structures.
+- Derived the Python wheel version from the Rust workspace through Maturin.
+  The Qt client now requires `ferrum-chem>=26.12`.
+- Refreshed the [README](../README.md), [architecture](CODE_ARCHITECTURE.md),
+  file map, [format guide](FILE_FORMATS.md), API and usage references,
+  developer guides, project status, news and related projects. Added
+  [steps to locate an omitted bond](TROUBLESHOOTING.md#a-partial-render-blocks-publication)
+  in a working copy with stable IDs.
+- Regenerated all 14 [GUI tour](GUI_TOUR.md) scenes as quality-90 WebP.
+  The capture command now checks all encoded images before replacing any.
+- Kept both bonds visible at [internal NH and CH groups](USAGE.md#place-attached-hydrogen-labels).
+  Centered full-size H on the element when both sides are blocked and removed
+  false collisions with the backward extension of a bond.
+- Ordered the bonds of the [RDKit layout copy](active_plans/decisions/chemistry_engine_boundary.md)
+  consistently across SMILES traversals while retaining tetrahedral configuration.
+  Reordered morphine now passes without a crossing exception. At remaining
+  [ring crossings](GLYPH_BOND_MEASUREMENT.md#stereochemistry-in-the-published-svg),
+  Ferrum separates the strokes where a single bond has room for a bridge.
+- Recorded the [three-atom NH reproduction](active_plans/audits/ferrum_26_12_handoff.md#internal-hydrogen-labels-can-hide-bonds),
+  its [rotation and publication checks](active_plans/audits/ferrum_26_12_handoff.md#internal-hydrogen-recheck),
+  the BIOL 301 editable sugar results and the ring crossing recheck.
+- Protected [Haworth, Fischer and chair layouts](USAGE.md#carbohydrate-projections)
+  during coordinate editing. CDML records the projection once per molecule.
+  `coords` and Clean Geometry explain why a generic layout would lose it.
+  Explicitly mapped edits remain available. This prevents a xylose ring
+  from flipping while the original front edge stays marked.
+- Fixed stereo loss in [editable carbohydrate projections](USAGE.md#carbohydrate-projections).
+  Sugar codes, configured SMILES and catalog glucose share one CDML writer.
+  The catalog retains its authored geometry. The [Haworth checks](../tests/e2e/e2e_measure_haworth.py)
+  compare SMILES and V2000 exports for both glucose anomers in both ring forms.
+  See the [export results](active_plans/audits/ferrum_26_12_handoff.md#editable-sugar-exports).
+- Simplified the Rust sugar API. `StandaloneDGlucoseHaworthRecipeV1::projection()`
+  returns a graph and layout in place of the separate glucose receipt types.
+  Sugar-code indices now follow Fischer carbon numbers. A side-chain wedge's
+  `ligand` replaces `oxygen` because the wide end can also be a carbon.
+  `sugar_projection_graph_cdml_v1` returns `SugarProjectionCdmlErrorV1` on failure.
+- Recorded [independent slide checks](active_plans/audits/ferrum_26_12_handoff.md#independent-slide-checks)
+  on 128 additional PubChem CIDs and the limits of exporting Haworth drawings.
 - Restored aligned rows and columns in the [Haworth pyranoses](HAWORTH_GALLERY.md).
   Inward two-carbon arms use staggered OH and CH2OH bonds and 75% interior
   labels. The ring oxygen stays full size. Refreshed all 84 plates and

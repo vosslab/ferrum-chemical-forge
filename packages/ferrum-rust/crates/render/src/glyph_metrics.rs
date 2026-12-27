@@ -9,13 +9,17 @@ use crate::{
     TextScript, VerifiedMoleculeLabelGlyphMetrics,
 };
 
-/// Horizontal side occupied by attached hydrogen ink.
+/// Position occupied by hydrogen ink relative to the structural element.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum HydrogenLabelSide {
-    /// Put hydrogen ink to the left of the structural element.
-    Left,
     /// Put hydrogen ink to the right of the structural element.
     Right,
+    /// Put hydrogen ink to the left of the structural element.
+    Left,
+    /// Center the hydrogen above the structural element.
+    Above,
+    /// Center the hydrogen below the structural element.
+    Below,
 }
 
 /// Finite visible-ink extents relative to a label-local origin.
@@ -169,8 +173,13 @@ impl AtomLabelAttachmentCorridor {
         })
     }
 
-    pub(crate) fn horizontal_component(self) -> f64 {
-        self.direction.x()
+    pub(crate) fn approach(self, side: HydrogenLabelSide) -> f64 {
+        match side {
+            HydrogenLabelSide::Right => self.direction.x(),
+            HydrogenLabelSide::Left => -self.direction.x(),
+            HydrogenLabelSide::Above => -self.direction.y(),
+            HydrogenLabelSide::Below => self.direction.y(),
+        }
     }
 
     fn intersects(self, bounds: GlyphBounds, core_outline_support: &GlyphOutlineSupport) -> bool {
@@ -193,6 +202,15 @@ impl AtomLabelAttachmentCorridor {
         movement: Vector2,
         separation: PositiveFinite,
     ) -> Option<f64> {
+        // A bond occupies a ray. Ink already behind the atom that moves
+        // farther away cannot collide with that ray's forward stroke.
+        if movement.dot(self.direction) <= 0.0 {
+            let (_, far) =
+                project_bounds_with_clearance(bounds, self.direction, self.decoration_clearance);
+            if far <= 0.0 {
+                return None;
+            }
+        }
         let perpendicular = self.direction.perpendicular_left();
         let coefficient = movement.dot(perpendicular);
         if coefficient.abs() <= 1.0e-12 {
@@ -359,8 +377,8 @@ impl LaidOutAtomLabel {
     /// Choose the first conventional decoration layout that clears every bond corridor.
     ///
     /// The structural element stays invariant. Isotope placement remains in
-    /// the upper-left semantic register, explicit hydrogen may occupy either
-    /// baseline side, and formal charge prefers the upper-right before the
+    /// the upper-left semantic register, explicit hydrogen prefers the
+    /// baseline, and formal charge prefers the upper-right before the
     /// open space above, upper-left, or below the core. These are semantic
     /// placements, not molecule-specific pixel offsets.
     pub(crate) fn place_decorations_around_attachment_corridors(
@@ -541,20 +559,14 @@ fn hydrogen_translations(
     let Some((start, end)) = group else {
         return Ok(vec![RunTranslation::default()]);
     };
-    let group_bounds = run_bounds[start..=end]
-        .iter()
-        .copied()
-        .try_fold(None, |combined, bounds| {
-            Ok::<_, RenderError>(Some(match combined {
-                Some(combined) => union_bounds(combined, bounds)?,
-                None => bounds,
-            }))
-        })?
-        .expect("explicit hydrogen group has at least one run");
+    let h = run_bounds[start];
+    let group_bounds = union_bounds(h, run_bounds[end])?;
     // Mirror the font's natural element-to-H whitespace. Translating
     // the whole group preserves the count's baseline and reading order.
     let natural_gap = group_bounds.min_x() - core_bounds.max_x();
-    let candidates = [
+    // Center the H itself on the core, leaving its count in subscript.
+    let center_x = -(h.min_x() + h.max_x()) / 2.0;
+    let baseline = [
         (RunTranslation::default(), movement(1.0, 0.0)?),
         (
             RunTranslation {
@@ -565,18 +577,34 @@ fn hydrogen_translations(
         ),
     ];
     let candidates = match side {
-        Some(HydrogenLabelSide::Right) => &candidates[..1],
-        Some(HydrogenLabelSide::Left) => &candidates[1..],
-        None => &candidates[..],
+        Some(HydrogenLabelSide::Right) => &baseline[..1],
+        Some(HydrogenLabelSide::Left) => &baseline[1..],
+        Some(HydrogenLabelSide::Above) => &[(
+            RunTranslation {
+                x: center_x,
+                y: core_bounds.min_y() - natural_gap - group_bounds.max_y(),
+            },
+            movement(0.0, -1.0)?,
+        )],
+        Some(HydrogenLabelSide::Below) => &[(
+            RunTranslation {
+                x: center_x,
+                y: core_bounds.max_y() + natural_gap - group_bounds.min_y(),
+            },
+            movement(0.0, 1.0)?,
+        )],
+        None => &baseline[..],
     };
     let mut translations = semantic_translations(group_bounds, candidates, corridors, spacing)?;
     // At a grazing angle the transverse correction tends toward infinity.
     // An empty space large enough for another H breaks the label apart.
-    let h_width = run_bounds[start].max_x() - run_bounds[start].min_x();
+    let h_width = h.max_x() - h.min_x();
     translations.retain(|translation| {
         let right_gap = group_bounds.min_x() + translation.x - core_bounds.max_x();
         let left_gap = core_bounds.min_x() - group_bounds.max_x() - translation.x;
-        right_gap.max(left_gap) < h_width
+        let below_gap = group_bounds.min_y() + translation.y - core_bounds.max_y();
+        let above_gap = core_bounds.min_y() - group_bounds.max_y() - translation.y;
+        right_gap.max(left_gap).max(above_gap).max(below_gap) < h_width
     });
     Ok(translations)
 }

@@ -184,6 +184,8 @@ pub(super) fn assign_hydrogen_sides(plan: &mut PreparedReaction) -> Result<(), R
             atom.hydrogen_side = selected.get(atom.id.as_str()).map(|side| match side {
                 ReactionHydrogenSide::Left => HydrogenSide::Left,
                 ReactionHydrogenSide::Right => HydrogenSide::Right,
+                ReactionHydrogenSide::Above => HydrogenSide::Above,
+                ReactionHydrogenSide::Below => HydrogenSide::Below,
             });
         }
     }

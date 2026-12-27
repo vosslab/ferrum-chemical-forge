@@ -15,7 +15,7 @@ dependencies = [
     "PySide6>=6.7",
     "shiboken6>=6.7",
     "pyyaml",
-    "ferrum-chem>=26.9",
+    "ferrum-chem>=26.12",
 ]
 
 [project.urls]

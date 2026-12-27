@@ -9,7 +9,12 @@ use crate::protocol::ProtocolOperationKindV1;
 
 /// Ferrum command-line arguments.
 #[derive(Debug, Parser)]
-#[command(name = "ferrum", version, about = "Ferrum chemical document tools")]
+#[command(
+    name = "ferrum",
+    bin_name = "ferrum",
+    version,
+    about = "Ferrum chemical document tools"
+)]
 pub struct Cli {
     #[command(subcommand)]
     pub(super) command: Command,
@@ -111,10 +116,10 @@ pub(crate) enum Command {
         /// Output path, or `-` for standard output.
         #[arg(short, long, conflicts_with = "json")]
         output: Option<PathBuf>,
-        /// Source syntax; otherwise inferred from .smi, .inchi, .mol, .sdf, .cdml, .cml, or .cdxml.
+        /// Input format. Inferred from the filename when possible. Use ferrum open for CDXML.
         #[arg(long = "from", value_parser = parse_interchange_input_format)]
         input_format: Option<InterchangeInputFormat>,
-        /// Target syntax resolved by Ferrum's conversion-output registry.
+        /// Output format, such as sdf_v2000. Run ferrum formats for the full list.
         #[arg(long = "to")]
         output_format: String,
         /// Emit the complete operation-protocol envelope.

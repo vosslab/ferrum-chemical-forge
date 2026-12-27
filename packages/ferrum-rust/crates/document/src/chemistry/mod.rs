@@ -24,6 +24,7 @@ mod peptide_structure_plan_document_adapter_v1;
 mod sdf_source_v1;
 mod smiles_molecule_insertion_v1;
 mod stereo_placement;
+mod sugar_projection_cdml;
 
 #[cfg(test)]
 mod document_bond_capacity_v1_tests;
@@ -114,4 +115,7 @@ pub use sdf_source_v1::{SdfSourceErrorV1, read_sdf_file_v1};
 pub use smiles_molecule_insertion_v1::{
     SmilesMoleculeBuildError, SmilesMoleculeInsertionError,
     prepare_smiles_molecule_for_document_v2, prepare_smiles_molecule_v1,
+};
+pub use sugar_projection_cdml::{
+    SugarProjectionCdmlErrorV1, SugarProjectionStyleV1, sugar_projection_graph_cdml_v1,
 };

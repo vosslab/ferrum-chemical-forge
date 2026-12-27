@@ -325,7 +325,7 @@ pub(crate) fn admit_document(source: &str) -> Result<DocumentSession, ExecutionF
 
 pub(super) fn map_render_error(error: DocumentNativeArtifactErrorV1) -> ExecutionFailureV1 {
     match error {
-        DocumentNativeArtifactErrorV1::ExcludedRoots
+        DocumentNativeArtifactErrorV1::Incomplete(_)
         | DocumentNativeArtifactErrorV1::PageDimension { .. } => {
             ExecutionFailureV1::render_unsupported(error.to_string())
         }

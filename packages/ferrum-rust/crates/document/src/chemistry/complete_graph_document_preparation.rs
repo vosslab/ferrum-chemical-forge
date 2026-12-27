@@ -46,8 +46,6 @@ pub fn prepare_complete_graph_for_document_v2<E: ChemEngine + ?Sized>(
     let resolved = repair_crowded_native_depiction_v1(engine, resolved)
         .map_err(|_| DocumentMoleculePreparationErrorV2::CoordinateRegenerationFailed)?;
     validate_resolved_aromaticity_v2(&resolved)?;
-    validate_document_atom_facts_v2(&resolved)?;
-
     let tetrahedral = admit_tetrahedral_stereo_v2(&resolved)?;
     let mut directed_depictions = admit_directed_bond_depictions_v2(&resolved)?;
     let (double_bonds, double_bond_carrier_marks) = admit_double_bond_stereo_v2(&resolved)?;
@@ -109,9 +107,10 @@ fn unsupported_document_atom_fact_v2(
     }
 }
 
-fn admit_tetrahedral_stereo_v2(
+pub(super) fn admit_tetrahedral_stereo_v2(
     graph: &MolGraph,
 ) -> Result<Vec<DocumentTetrahedralStereoV1>, DocumentMoleculePreparationErrorV2> {
+    validate_document_atom_facts_v2(graph)?;
     let mut tetrahedral = Vec::new();
     for (center, atom) in graph.atoms().iter().enumerate() {
         let parity = match atom.chirality() {
@@ -510,7 +509,7 @@ fn build_document_insertion_v2(
     MoleculeInsertionV1::new(atoms, bonds).map_err(DocumentMoleculePreparationErrorV2::from)
 }
 
-fn persistable_bond_order_v2(
+pub(super) fn persistable_bond_order_v2(
     order: BondOrder,
     start: usize,
     end: usize,

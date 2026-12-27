@@ -123,7 +123,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 	)
 	parser.add_argument(
 		"--scene", choices=SCENE_NAMES,
-		help="capture and publish one named scene without replacing the other tour PNGs",
+		help="capture and publish one named scene without replacing the other tour WebPs",
 	)
 	parser.add_argument(
 		"--theme", choices=("dark", "light"), default="light",
@@ -136,7 +136,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 	parser.add_argument("--list", action="store_true", help="print scene names without launching Ferrum")
 	parser.add_argument(
 		"--output-directory", type=pathlib.Path,
-		help="destination for captured PNGs; defaults to docs/screenshots",
+		help="destination for captured WebPs; defaults to docs/screenshots",
 	)
 	return parser.parse_args(argv)
 
@@ -193,7 +193,7 @@ def main(
 				gui_capture_support._close_window(window, application)
 			print(f"=== Ferrum GUI scene: {scene.name} (staged) ===", flush=True)
 		gui_capture_support._publish(staged, tuple(scene.name for scene in scenes), destination)
-	print(f"Captured {len(scenes)} Ferrum GUI tour PNGs with {', '.join(sorted(backends))}.")
+	print(f"Captured {len(scenes)} Ferrum GUI tour WebPs with {', '.join(sorted(backends))}.")
 	return 0
 
 

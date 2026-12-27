@@ -86,34 +86,23 @@ impl DocumentSession {
                 )
             }
             CreateHaworthMoleculeV1::StandaloneDGlucose { recipe, anchor } => {
-                let receipt =
-                    ferrum_domain::haworth::standalone_d_glucose_haworth_recipe_v1(recipe)
-                        .map_err(|error| {
-                            DocumentSessionError::Operation(
-                                SessionOperationError::InvalidStandaloneHaworthInsertion(
-                                    error.to_string(),
-                                ),
-                            )
-                        })?;
-                let insertion = crate::standalone_haworth_insertion_v1::StandaloneHaworthInsertionV1::from_receipt(&receipt, anchor)
-                    .map_err(DocumentSessionError::Operation)?;
+                let (graph, layout) = recipe.projection().map_err(|error| {
+                    DocumentSessionError::Operation(
+                        SessionOperationError::InvalidStandaloneHaworthInsertion(error.to_string()),
+                    )
+                })?;
                 let (identities, effects) =
                     self.reserve_generated_ids_for_transition_v1(|sequences, indexed| {
                         sequences.reserve_molecule(
                             indexed,
-                            insertion.atom_count(),
-                            insertion.bond_count(),
+                            graph.atoms().len(),
+                            graph.bonds().len(),
                         )
                     })?;
                 let candidate = self
                     .current_document_v1()
-                    .with_insert_standalone_haworth(
-                        &identities.molecule,
-                        &identities.atoms,
-                        &identities.bonds,
-                        &insertion,
-                    )
-                    .map_err(SessionOperationError::Candidate)?;
+                    .with_insert_standalone_haworth(&identities, &graph, &layout, anchor)
+                    .map_err(DocumentSessionError::Operation)?;
                 (
                     candidate,
                     identities.molecule,

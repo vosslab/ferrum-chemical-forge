@@ -3015,6 +3015,16 @@
           "const": "right",
           "description": "Place the label to the right of the element symbol.",
           "type": "string"
+        },
+        {
+          "const": "above",
+          "description": "Place the label above the element symbol.",
+          "type": "string"
+        },
+        {
+          "const": "below",
+          "description": "Place the label below the element symbol.",
+          "type": "string"
         }
       ]
     },

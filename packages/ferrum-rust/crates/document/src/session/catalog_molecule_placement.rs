@@ -4,9 +4,7 @@ use super::{
     DocumentSession, DocumentSessionError, PersistentId, Point3V1, RevisionState,
     SessionOperationError,
 };
-use crate::standalone_haworth_insertion_v1::StandaloneHaworthInsertionV1;
 use crate::{CatalogMoleculePlacementContentV1, CatalogMoleculePlacementV1, CatalogPlacementKeyV1};
-use ferrum_domain::haworth::standalone_d_glucose_haworth_recipe_v1;
 
 /// Private facts staged with one generic catalog transition until it commits.
 #[derive(Debug)]
@@ -60,37 +58,28 @@ impl DocumentSession {
                 )
             }
             CatalogMoleculePlacementContentV1::StandaloneHaworth(recipe) => {
-                let receipt = standalone_d_glucose_haworth_recipe_v1(*recipe).map_err(|error| {
+                let (graph, layout) = recipe.projection().map_err(|error| {
                     DocumentSessionError::Operation(SessionOperationError::InvalidCatalogPlacement(
                         error.to_string(),
                     ))
                 })?;
-                let insertion = StandaloneHaworthInsertionV1::from_receipt(
-                    &receipt,
-                    Point3V1::new(anchor.x(), anchor.y(), 0.0).map_err(|error| {
-                        DocumentSessionError::Operation(
-                            SessionOperationError::InvalidCatalogPlacement(error.to_string()),
-                        )
-                    })?,
-                )
-                .map_err(DocumentSessionError::Operation)?;
+                let point = Point3V1::new(anchor.x(), anchor.y(), 0.0).map_err(|error| {
+                    DocumentSessionError::Operation(SessionOperationError::InvalidCatalogPlacement(
+                        error.to_string(),
+                    ))
+                })?;
                 let (identities, effects) =
                     self.reserve_generated_ids_for_transition_v1(|sequences, indexed| {
                         sequences.reserve_molecule(
                             indexed,
-                            insertion.atom_count(),
-                            insertion.bond_count(),
+                            graph.atoms().len(),
+                            graph.bonds().len(),
                         )
                     })?;
                 let candidate = self
                     .current_document_v1()
-                    .with_insert_standalone_haworth(
-                        &identities.molecule,
-                        &identities.atoms,
-                        &identities.bonds,
-                        &insertion,
-                    )
-                    .map_err(SessionOperationError::Candidate)?;
+                    .with_insert_standalone_haworth(&identities, &graph, &layout, point)
+                    .map_err(DocumentSessionError::Operation)?;
                 let state = catalog_revision_state(self, candidate)?;
                 let token_effect = self.issue_transition_provisional_token_effect_v1()?;
                 let effects =

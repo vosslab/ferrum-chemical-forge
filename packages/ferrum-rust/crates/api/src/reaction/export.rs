@@ -276,6 +276,8 @@ fn scene_atom(atom: &FrameAtom) -> Result<ReactionSceneAtom, ReactionError> {
         hydrogen_side: atom.hydrogen_side.map(|side| match side {
             HydrogenSide::Left => ReactionHydrogenSide::Left,
             HydrogenSide::Right => ReactionHydrogenSide::Right,
+            HydrogenSide::Above => ReactionHydrogenSide::Above,
+            HydrogenSide::Below => ReactionHydrogenSide::Below,
         }),
     })
 }

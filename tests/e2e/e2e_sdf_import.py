@@ -14,7 +14,6 @@ import ferrum_qt_e2e
 ferrum_qt_e2e.select_offscreen_qt_platform()
 
 # PIP3 modules
-import PySide6.QtCore
 import PySide6.QtGui
 import PySide6.QtWidgets
 
@@ -85,14 +84,6 @@ def main() -> int:
 	app = PySide6.QtWidgets.QApplication.instance() or PySide6.QtWidgets.QApplication([])
 	theme_manager = ferrum_qt.themes.theme_manager.ThemeManager(app)
 	window = ferrum_qt.main_window.MainWindow(theme_manager)
-	receipts: list[object] = []
-	completion_loop = PySide6.QtCore.QEventLoop()
-
-	def receive_installation(receipt: object) -> None:
-		receipts.append(receipt)
-		completion_loop.quit()
-
-	window.document_installation_completed.connect(receive_installation)
 	try:
 		with tempfile.TemporaryDirectory(prefix="ferrum-sdf-import-") as temporary:
 			path = pathlib.Path(temporary) / "records.sdf"
@@ -106,13 +97,10 @@ def main() -> int:
 				str(path), "Structure Data File (*.sdf *.sd)",
 			)
 			try:
-				_visible_action(window, "Import SDF Records into Current Drawing...").trigger()
-				completion_loop.exec()
+				action = _visible_action(window, "Import SDF Records into Current Drawing...")
+				receipt = ferrum_qt_e2e.run_import_action(window, action)
 			finally:
 				PySide6.QtWidgets.QFileDialog.getOpenFileName = original_chooser
-			if len(receipts) != 1:
-				raise SdfImportE2eError("SDF import did not publish one installation receipt")
-			receipt = receipts[0]
 			if type(receipt) is not ferrum_qt.ferrum.document_installation.FerrumDocumentInstallationV1:
 				raise SdfImportE2eError("SDF import did not publish its typed installation receipt")
 			if (
@@ -126,10 +114,10 @@ def main() -> int:
 				raise SdfImportE2eError("SDF import did not preserve source record order and names")
 			if _active_canvas_tab(window) is not tab:
 				raise SdfImportE2eError("File Import SDF did not retain its current document tab")
-			print(json.dumps({"schema": "ferrum-sdf-import-e2e-v1", "status": "ok"}))
-			return 0
 	finally:
 		ferrum_qt_e2e.close_e2e_main_window(window, app)
+	print(json.dumps({"schema": "ferrum-sdf-import-e2e-v1", "status": "ok"}))
+	return 0
 
 
 if __name__ == "__main__":

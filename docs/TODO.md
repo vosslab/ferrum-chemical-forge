@@ -1,73 +1,32 @@
 # TODO
 
-This is Ferrum's short dispatch queue. The authoritative capability ledger and
-acceptance criteria remain
-[FULL_PARITY_RUST_FIRST.md](active_plans/active/FULL_PARITY_RUST_FIRST.md);
-[ROADMAP.md](ROADMAP.md) gives the delivery order. Completed Local Document
-Open stabilization and the completed Atkinson molecule-label/glyph-bond
-acceptance gate are recorded there and are not TODO work. This queue names only
-the next evidence gates and contract selections. Each entry identifies its
-decision owner, terminal success condition, and validation record; it does not
-duplicate roadmap detail.
+This queue contains only the next autonomous parity selection work. The
+authoritative milestone ledger is
+[FULL_PARITY_RUST_FIRST.md](active_plans/active/FULL_PARITY_RUST_FIRST.md), and
+[ROADMAP.md](ROADMAP.md) gives the delivery order.
 
-## Obtain human and release acceptance
+## Select one next slice
 
-- **Owner: Ferrum maintainer with the Qt interaction/accessibility owner.**
-  Complete the `PARITY-M5.A` [Template Catalog](active_plans/decisions/m5_template_catalog_v1.md)
-  native walkthrough. Success means a current real dialog has accepted keyboard
-  focus, visible focus, accessible names/roles/states, contrast, and recovery
-  wording. Validate with a fresh real-dialog capture and a signed maintainer
-  decision; automated catalog receipts remain supporting evidence only.
-- **Owner: maintainer.** Obtain native visual and accessibility acceptance for
-  the current full Ferrum surface, including keyboard-only authoring, focus
-  recovery, readable Atkinson labels, and assistive-technology output. Record
-  the signed result in
-  [native_visual_accessibility_acceptance.md](active_plans/reports/native_visual_accessibility_acceptance.md).
-  Success means the clean rebuilt application completes the 13-scene tour with
-  accepted contrast, focus, names, roles, states, and recovery behavior. The
-  tour and automated/agent review support this decision but do not replace it;
-  fixed-corpus glyph/bond geometry is already accepted by its pixel gates.
-- **Owner: release maintainer.** Before release readiness, obtain a remote-CI
-  receipt for the candidate revision, a release-artifact inventory/installation
-  receipt, and a handoff record of repository and process quiescence. Success
-  means every named remote gate and produced artifact is accepted for that same
-  revision with no unexplained active process or worktree change. Validate from
-  immutable CI run and artifact links plus the handoff record; keep local build
-  and test results distinct from these external records.
+- Select one M1 direct-editing or M2 interchange profile from a named corpus.
+  Record the accepted grammar, Rust owner, typed loss or refusal behavior, and
+  API, CLI, and Qt routes before implementation.
+- Select one M4 chemistry operation, M5 catalog or reaction capability, or M6
+  usability workflow as an independently accepted contract. Name the Rust
+  semantics, durable mutation behavior where needed, and client evidence.
 
-## Advance parity through bounded contracts
+## Preserve completed work
 
-- **Owner: parity maintainer and Rust interchange owner.** Select the next
-  corpus-backed M1/M2 editing or interchange profile. Success means its decision
-  defines the accepted grammar, Rust ownership, typed loss/refusal behavior,
-  CLI and Qt routes, and semantic import/export/reimport evidence before code
-  is admitted. Validate the decision against the authoritative ledger and its
-  named corpus. CDX binary, reaction/page-layout CDXML, namespace variants,
-  end-directed wedges, and wider chemistry forms remain separate decisions.
-- **Owner: Rust render owner with the Qt presentation owner.** Design the next
-  bond-presentation slice renderer-first. Success means finite sink-neutral
-  Rust geometry and a closed durable presentation exist before one
-  corpus-backed Adder or Dotted import/editor route is admitted. Validate the
-  decision with Rust semantic/refusal evidence, a CLI/Qt client plan, and CDML
-  persistence plus history/reopen acceptance criteria. Delivered CDXML Wavy,
-  Bold, and Dash are not generic presentation-import fallbacks.
-- **Owner: parity maintainer with the named Rust and Qt slice owners.** Select
-  each next M4, M5, or M6 slice as one independently accepted contract. Success
-  means Rust semantics and typed outcomes, the required CLI and Qt client,
-  durable mutation proof where applicable, and explicit accessibility evidence
-  are named before implementation. Validate each selection by its approved
-  decision, corpus, and acceptance record. Keep unselected catalog, reaction,
-  peptide, carbohydrate, help, clipboard, output, and exchange scope out of
-  the dispatch queue until its boundary is chosen.
+- Keep `ferrum-reaction-v2`, `ferrum_api::reaction`, and `ferrum reaction` on
+  their shared Rust contract. The completed choreography ledger is
+  [ferrum_reaction_choreography_progress.md](active_plans/active/ferrum_reaction_choreography_progress.md).
+- Preserve configured stereochemistry, editable Haworth, Fischer, and chair
+  projections, and final-ink renderer behavior through their existing focused
+  checks. The current evidence is in
+  [ferrum_26_12_handoff.md](active_plans/audits/ferrum_26_12_handoff.md).
+- Keep Rust as the chemistry and durable-document owner. PyO3 transports issued
+  facts and Qt owns interaction and accessibility.
 
-## Preserve the architecture boundary
+## Keep external work separate
 
-- **Owner: parity maintainer.** Keep historical reference material as read-only
-  provenance. Success means every newly admitted workflow has a Ferrum-owned
-  Rust semantic contract, PyO3 carries frozen facts, and Qt owns interaction
-  and accessibility without a second chemistry or durable-document model.
-  Validate this in each slice's design and architecture review.
-- **Owner: security/product decision owner.** Start M7 only after separate
-  plugin and compound-service decisions define authority, isolation,
-  permissions, provenance, failure containment, and offline behavior. Validate
-  the approved decisions before implementation.
+Maintainer review, remote CI, packaging, and release records remain outside this
+autonomous queue. M7 begins only after a separate product and security decision.

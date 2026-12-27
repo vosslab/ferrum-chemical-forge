@@ -212,7 +212,7 @@ impl RenderBatchV4 {
     ) -> Result<Self, RenderError> {
         if !matches!(self.content, RenderBatchContentV4::Bond(_)) {
             return Err(RenderError::InvalidRequest(
-                "only a bond batch can receive reaction bond content".to_owned(),
+                "only a bond batch can receive bond content".to_owned(),
             ));
         }
         Ok(Self {

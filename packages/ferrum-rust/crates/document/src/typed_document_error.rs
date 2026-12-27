@@ -66,6 +66,9 @@ pub enum TypedDocumentError {
         /// Exact rejected authored family spelling.
         family: String,
     },
+    /// An authored molecule projection is outside the supported drawing conventions.
+    #[error("unknown molecule projection {0:?}, expected haworth, fischer or chair")]
+    UnsupportedProjection(String),
     /// A typed atom's authored multiplicity is not a positive 16-bit integer.
     #[error(
         "typed atom {atom_id} has invalid multiplicity {value:?}; expected a positive 16-bit integer"

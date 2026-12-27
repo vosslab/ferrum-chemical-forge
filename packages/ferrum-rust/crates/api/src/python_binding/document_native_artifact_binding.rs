@@ -233,7 +233,7 @@ fn category_for_preparation_error(error: &DocumentNativeArtifactErrorV1) -> &'st
     match error {
         DocumentNativeArtifactErrorV1::HighlightTarget(_) => CATEGORY_PREPARATION_FAILED,
         DocumentNativeArtifactErrorV1::ProvenanceMismatch => CATEGORY_PROVENANCE_MISMATCH,
-        DocumentNativeArtifactErrorV1::ExcludedRoots => CATEGORY_UNSUPPORTED_COMPLETE_DOCUMENT,
+        DocumentNativeArtifactErrorV1::Incomplete(_) => CATEGORY_UNSUPPORTED_COMPLETE_DOCUMENT,
         DocumentNativeArtifactErrorV1::Observation(_)
         | DocumentNativeArtifactErrorV1::Composition(_)
         | DocumentNativeArtifactErrorV1::PageDimension { .. }

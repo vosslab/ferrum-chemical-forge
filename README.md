@@ -1,28 +1,31 @@
 # Ferrum Chemical Forge
 
-A pre-alpha chemical-document workspace for chemists and developers that unifies a
-Rust-owned document model with a PySide6 drawing editor and local CLI.
+A pre-alpha chemistry-drawing application for chemists and developers that combines a
+Rust-owned document and chemistry core with a PySide6 editor, CLI, and reaction animation.
 
 > Status: Ferrum currently runs only from a macOS arm64 checkout. Its bounded Rust,
 > PyO3, and Qt workflows have local automated evidence, but it is not release-ready,
 > does not claim complete historical-feature parity, and still needs native-window
 > visual and accessibility acceptance before broader adoption.
 
-## One document, two routes
+## One document, several routes
 
 Ferrum makes the chemical document, rather than either interface, the source of truth.
 Rust owns CDML records, validation, document history, chemistry boundaries, and render
-plans. The `ferrum` CLI and `ferrum-qt` desktop editor consume those same issued facts,
-so a drawing can move between scripted inspection and interactive authoring without a
-second chemistry implementation.
+plans. Its public Rust API, `ferrum` CLI, and `ferrum-qt` desktop editor consume those
+same issued facts, so a drawing can move between scripted inspection and interactive
+authoring without a second chemistry implementation.
 
-That is Ferrum's signature promise: the editor and command line are two ways to work
-with one Rust-governed chemical document. The currently implemented slice lets you:
+The editor and command line are two ways to work with one Rust-governed chemical
+document. The current implementation lets you:
 
 - Inspect, validate, rewrite, render, convert, and run versioned document operations
   through the local CLI.
 - Author supported CDML drawings in the PySide6 editor, with save, Undo/Redo, and
   Rust-produced SVG, PDF, and transparent PNG artifacts.
+- Generate graph-derived Haworth, Fischer, and chair carbohydrate projections as editable
+  CDML or rendered artifacts.
+- Validate, inspect, render, and animate reaction scenes from a versioned JSON contract.
 - Preserve admitted CDML structure and persistent identity during structural rewrite;
   rewrites deliberately do not promise byte-for-byte preservation.
 - Receive typed refusals for unsupported files and document features instead of silent
@@ -71,11 +74,11 @@ the last double bond in each [omega-3 chain](docs/FATTY_ACID_GALLERY.md#omega-3-
 The editor opens CDML drawings and displays the same Rust-rendered structures.
 See [docs/GUI_TOUR.md](docs/GUI_TOUR.md) for all 14 scenes and the capture workflow.
 
-![Editable stereochemical sucrose drawing in the Ferrum workspace](docs/screenshots/workspace.png)
-![Native ANKLE pentapeptide import with one 40-atom molecular graph](docs/screenshots/pentapeptide_import.png)
-![Distearoylphosphatidylcholine with eight oxygen SMARTS matches](docs/screenshots/smarts_result.png)
-![Adenine-thymine base pair with two noncovalent Watson-Crick hydrogen-bond guides](docs/screenshots/presentation_vector.png)
-![Template Catalog showing the selected alpha-D-glucofuranose before placement](docs/screenshots/template_catalog.png)
+![Editable stereochemical sucrose drawing in the Ferrum workspace](docs/screenshots/workspace.webp)
+![Native ANKLE pentapeptide import with one 40-atom molecular graph](docs/screenshots/pentapeptide_import.webp)
+![Distearoylphosphatidylcholine with eight oxygen SMARTS matches](docs/screenshots/smarts_result.webp)
+![Adenine-thymine base pair with two noncovalent Watson-Crick hydrogen-bond guides](docs/screenshots/presentation_vector.webp)
+![Template Catalog showing the selected alpha-D-glucofuranose before placement](docs/screenshots/template_catalog.webp)
 <!-- screenshots:end -->
 
 ## Quick start
@@ -115,6 +118,15 @@ publish it as a new file. Use [docs/USAGE.md](docs/USAGE.md) before applying
 interchange routes in a workflow: CML/CML2, CDXML, CD-SVG, and document artifacts have
 deliberately bounded admission and publication rules.
 
+## Chemistry and reactions
+
+Ferrum creates Haworth, Fischer, and chair projections from configured carbohydrate
+SMILES and writes SVG. The Haworth CLI also accepts sugar codes and can write editable
+CDML. Ferrum prepares reaction scenes from CDML or trusted SMILES, derives chemical
+changes, and produces SVG, PNG, or looping WebP output. Start with
+[docs/USAGE.md](docs/USAGE.md) for projection commands and
+[docs/REACTION_COOKBOOK.md](docs/REACTION_COOKBOOK.md) for a runnable reaction sequence.
+
 ## What is supported today
 
 CDML is Ferrum's sole editable document, session, history, and Qt-local format. Desktop
@@ -139,10 +151,16 @@ Start with the route that matches your task:
   and artifact publication rules.
 - [docs/GUI_TOUR.md](docs/GUI_TOUR.md) - desktop workflow and reproducible screenshot
   capture.
+- [docs/REACTION_API.md](docs/REACTION_API.md) - Rust reaction API, versioned JSON, and
+  output contracts.
+- [docs/REACTION_COOKBOOK.md](docs/REACTION_COOKBOOK.md) - progressive CLI reaction
+  examples.
 - [docs/FERRUM_API_CONTRACT.md](docs/FERRUM_API_CONTRACT.md) - versioned operation
   envelopes, results, and typed failures.
 - [docs/CODE_ARCHITECTURE.md](docs/CODE_ARCHITECTURE.md) - Rust, PyO3, and Qt ownership
   boundaries and render data flow.
+- [docs/FILE_STRUCTURE.md](docs/FILE_STRUCTURE.md) - repository layout, crate roles, and
+  code locations.
 - [docs/SECURITY_DECISIONS.md](docs/SECURITY_DECISIONS.md) - restrictive parser and
   security-boundary decisions.
 - [docs/ROADMAP.md](docs/ROADMAP.md) - pre-alpha milestones, evidence, and remaining

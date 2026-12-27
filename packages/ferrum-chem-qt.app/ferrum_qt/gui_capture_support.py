@@ -361,8 +361,15 @@ def _close_window(window: PySide6.QtWidgets.QMainWindow,
 def _publish(
 		staged_directory: pathlib.Path, scene_names: tuple[str, ...], output_directory: pathlib.Path,
 		) -> None:
-	"""Publish verified screenshot names to the caller-owned destination."""
+	"""Verify all quality-90 WebP captures before replacing any tour image."""
+	for name in scene_names:
+		image = PySide6.QtGui.QImage(str(staged_directory / f"{name}.png"))
+		encoded = staged_directory / f"{name}.webp"
+		if image.isNull() or not image.save(str(encoded), "WEBP", 90):
+			raise CaptureError(f"Ferrum GUI WebP encoding failed: {name}")
+		if PySide6.QtGui.QImage(str(encoded)).size() != image.size():
+			raise CaptureError(f"Ferrum GUI WebP verification failed: {name}")
 	output_directory.mkdir(parents=True, exist_ok=True)
 	for name in scene_names:
-		staged = staged_directory / f"{name}.png"
-		shutil.copyfile(staged, output_directory / staged.name)
+		encoded = staged_directory / f"{name}.webp"
+		shutil.copyfile(encoded, output_directory / encoded.name)

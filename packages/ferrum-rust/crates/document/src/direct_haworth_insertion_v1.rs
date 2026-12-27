@@ -151,6 +151,12 @@ impl TypedDocument {
             .xml
             .tree
             .set_attribute(molecule, names.id, molecule_id.as_str());
+        let projection = indexed.xml.tree.add_name("projection");
+        indexed.xml.tree.set_attribute(
+            molecule,
+            projection,
+            crate::SugarProjectionStyleV1::Haworth.cdml_token(),
+        );
         for (id, atom) in atom_ids.iter().zip(&insertion.atoms) {
             append_atom(
                 &mut indexed.xml.tree,

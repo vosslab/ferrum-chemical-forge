@@ -24,7 +24,6 @@ class Molecule:
 	bonds: int
 	centers: set[int]
 	double_bonds: dict[int, str]
-	bridges: frozenset[tuple[int, int]] = frozenset()
 
 
 #============================================
@@ -51,8 +50,8 @@ def run(ferrum: pathlib.Path, *arguments: str, source: str | None = None) -> str
 
 
 #============================================
-def _check_exports(
-		ferrum: pathlib.Path, document: pathlib.Path, expected: str, molecule_id: str | None,
+def check_exports(
+		ferrum: pathlib.Path, document: pathlib.Path, expected: str, molecule_id: str | None = None,
 		) -> None:
 	"""Reparse each exported graph. Canonical atom order and slash spelling may change."""
 	for kind in ("smiles", "sdf_v2000"):
@@ -84,7 +83,7 @@ def _check_scene(
 	if (atoms, bonds) != (case.atoms, case.bonds):
 		raise ValueError(f"{label} changed topology to {atoms} atoms and {bonds} bonds")
 	stereo_geometry.require_page_fit(root, label)
-	stereo_geometry.require_clear_chains(root, label, case.bridges)
+	stereo_geometry.require_clear_chains(root, label)
 	stereo_geometry.require_double_bond_geometry(root, case.double_bonds, label)
 	stereo_geometry.require_tetrahedral_page_parity(root, case.centers, label)
 	svg = run(ferrum, "render", str(document), "--skeletal", "--to", "svg", "-o", "-")
@@ -93,7 +92,7 @@ def _check_scene(
 	if mapped:
 		molecule, = root.findall("{*}molecule")
 		molecule_id = molecule.attrib["{urn:ferrum:document-object:v1}id"]
-	_check_exports(ferrum, document, expected, molecule_id)
+	check_exports(ferrum, document, expected, molecule_id)
 	return root
 
 

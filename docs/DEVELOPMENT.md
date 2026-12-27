@@ -83,12 +83,18 @@ others.
 
 Run `./check_rust.sh` after Rust workspace changes. It verifies the sole workspace,
 including the `crates/api-python/` PyO3 crate, with lockfiles and a disposable
-`build/.cargo-check-target/` directory; it removes that work area when complete.
+`build/.cargo-check-target.XXXXXX` directory that it removes when complete.
 Use an explicit Cargo target only when qualifying a platform or changing
 target-sensitive native code. Rust and boundary rules are in
 [RUST_STYLE.md](RUST_STYLE.md) and [RUST_PYO3_STYLE.md](RUST_PYO3_STYLE.md).
 
 ### Permanent automated tests
+
+Keep Rust unit tests in a `#[cfg(test)] mod tests` beside the code they protect.
+Put durable Rust integration tests in the owning crate's `tests/` directory. Use
+the repository-root `tests/_temp/` workspace for temporary verification, then
+promote or remove the check before handoff. Name permanent tests for the
+behavior or public contract they preserve.
 
 `tests/test_*.py` is the fast, deterministic pytest lane. It covers durable
 unit, integration, and repository-hygiene contracts; it has no network,
@@ -96,11 +102,9 @@ sleeps, real subprocess round trips, or file I/O outside `tmp_path`. Run it
 with the sourced Python environment after a build.
 
 `tests/e2e/` is a separate permanent E2E lane, excluded from `pytest tests/`.
-Only registered scripts in [tests/e2e/run_all.sh](../tests/e2e/run_all.sh) are
-part of the normal local product suite. They may cross the staged CLI, PyO3,
-and offscreen Qt boundaries when they protect a supported, recurring,
-deterministic, offline user workflow. Run the focused E2E runner while changing
-that workflow, then `./all_test.sh` for its aggregate integration lane.
+Register recurring offline CLI and Qt workflows in
+[checks.tsv](../tests/e2e/checks.tsv). Run [the suite](../tests/e2e/run_all.sh)
+while changing a workflow, then `./all_test.sh` for the full local checks.
 
 Reserve permanent pytest and E2E coverage for stable behavioral contracts. Use
 [PYTEST_STYLE.md](PYTEST_STYLE.md) and
@@ -154,10 +158,11 @@ Maturin configuration:
 bash devel/verify_python_wheel.sh
 ```
 
-The gate builds the checked-in Maturin project with its lockfile, installs the
-wheel in a disposable CPython 3.12 environment, clears the developer
-`PYTHONPATH`, imports the installed native module, and creates a Rust-owned
-empty document. It proves packaging independently of the staged local runtime.
+Maturin takes the wheel version from the `ferrum-api-python` crate, which
+inherits the Rust workspace version. The gate builds with the lockfile,
+installs the wheel in a disposable CPython 3.12 environment, clears the
+developer `PYTHONPATH`, imports the installed module and creates an empty
+document. This checks the package independently of the staged local runtime.
 
 The optional `tests/e2e/reference/` environment contains Python RDKit only for
 one-time maintainer measurements. Keep it out of product and routine developer
@@ -221,17 +226,14 @@ git diff --check
 Run [MARKDOWN_STYLE.md](MARKDOWN_STYLE.md)'s link and encoding rules before
 handoff.
 
-When a user-visible Qt change needs fresh documentation evidence, rebuild the
-local program and capture the complete GUI tour from an active desktop session:
+After a user-visible Qt change, rebuild the local program and capture the
+complete [GUI tour](GUI_TOUR.md). The Qt backend can run offscreen.
 
 ```bash
 ./build.sh
-source source_me.sh && python3 devel/capture_gui_screenshots.py
+source source_me.sh && QT_QPA_PLATFORM=offscreen python3 devel/capture_gui_screenshots.py --backend qt
 ```
 
-The capture harness validates its staged scene postconditions and full-window
-PNG framing before it publishes the tour. Screenshots remain one-time
-documentation evidence, not permanent visual-regression tests, proof of native
-accessibility or focus behavior, human visual acceptance, or release readiness.
-Use [GUI_TOUR.md](GUI_TOUR.md) for the storyboard, capture backends, and review
-boundary.
+The harness verifies the visible task result, window framing and decoded
+WebP dimensions before publishing the tour. Native focus and accessibility
+checks require a desktop session.

@@ -2,14 +2,11 @@
 
 ## What is Ferrum?
 
-Ferrum is a pre-alpha chemical-document application. Rust is the sole owner of
-chemistry, document state, history, rendering, admission, file-format
-decisions, and typed refusals. PyO3 carries frozen Rust-issued facts across the
-native boundary; it is not a second chemistry, document, renderer, or format
-implementation. Ferrum Qt is the PySide6 desktop client: it owns interaction,
-presentation, and accessibility while sending bounded user intent and never
-maintaining a shadow document model. See
-[CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md) for the ownership boundary.
+Ferrum is a pre-production chemical-document platform. The Rust engine owns
+chemistry, document state, file formats, and rendering. Ferrum Qt is the
+PySide6 desktop client. It presents Rust-issued render data and sends bounded
+user actions to the engine. See [QT_CONTRACT.md](QT_CONTRACT.md) for the
+current ownership boundary.
 
 ## How does Ferrum use historical migration evidence?
 
@@ -30,8 +27,8 @@ Build the checkout with `./build.sh`, then use the launchers in `build/bin/`.
 
 ## Which file formats can I use?
 
-Use `build/bin/ferrum formats` as the current machine-readable and
-human-readable capability source. CDML is Ferrum's editable/save format. The
+Use `build/bin/ferrum formats` for the current list and [FILE_FORMATS.md](FILE_FORMATS.md)
+for the limits of each format. CDML is Ferrum's editable format. The
 desktop additionally has bounded File/Open profiles for CD-SVG, CML/CML2,
 SDF, and input-only CDXML simple molecules. The conversion registry is a
 separate, declared capability; Ferrum is not a general chemical file converter.
@@ -40,9 +37,18 @@ An accepted interchange import becomes a new clean CDML document only after
 the complete Rust render observation has no suppression, plan issues, or member
 issues. A refusal therefore publishes neither a new desktop tab nor a CLI
 output artifact. CDX, compressed input, arbitrary SVG, and CDXML outside the
-declared simple-molecule profile are refused. See
-[FILE_FORMATS.md](FILE_FORMATS.md) for exact profiles, limits, losses, and
-publication rules.
+declared simple-molecule profile are refused. [USAGE.md](USAGE.md) lists the
+current commands and format workflows.
+
+## Why can a drawing be wrong if Ferrum uses RDKit?
+
+RDKit supplies Ferrum with chemistry results and 2D coordinates through a
+private adapter. Ferrum prepares the stereo graph, fits the coordinates to
+the page, places labels, clips bonds and draws the final image. Each step
+can affect the result. For example, a correct C-N-C graph once lost both
+bonds when the attached H blocked their paths. Ferrum now places H above
+or below N in that case. The [measurement guide](GLYPH_BOND_MEASUREMENT.md)
+explains how to check both the exported graph and the visible bond ends.
 
 ## Why does the repository include Atkinson Hyperlegible Mono?
 

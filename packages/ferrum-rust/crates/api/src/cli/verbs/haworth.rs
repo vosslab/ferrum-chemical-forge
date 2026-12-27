@@ -37,7 +37,7 @@ pub(crate) fn publish_graph(
 ) -> Result<(), VerbCliError> {
     let style = SugarProjectionStyleV1::Haworth;
     let source = if cdml {
-        sugar_projection_graph_cdml_v1(graph, style)
+        sugar_projection_graph_cdml_v1(graph, style).map_err(Into::into)
     } else {
         render_sugar_projection_graph_svg_v1(graph, style)
     }
