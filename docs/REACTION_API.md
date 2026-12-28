@@ -89,6 +89,47 @@ element, isotope, and explicit individually mapped hydrogen identity. Formal cha
 when the complete step conserves total formal charge and the resulting valences are supported.
 Ferrum rejects ambiguous, incomplete, duplicate, or chemically incompatible correspondence.
 
+### Labeled entities
+
+Use the optional top-level `entities` array to draw a bold abbreviation at a
+persistent atom. In [GAPDH](../examples/reactions/glycolysis/06_gapdh.json),
+the label replaces a methyl cap. The nicotinamide ring, amide and transferred
+hydrogen stay visible.
+
+```json
+{"entities": [{"label": "NAD", "anchor": "reaction/methyl"}]}
+```
+
+To abbreviate a connected group, list its other atoms in `members`.
+[Hexokinase](../examples/reactions/glycolysis/01_hexokinase.json) includes
+the alpha phosphate in **AMP** and draws the two remaining phosphates of ATP.
+
+```json
+{
+  "entities": [
+    {
+      "label": "AMP",
+      "anchor": "atp/p_alpha",
+      "members": [
+        "atp/o_alpha_double", "atp/o_alpha_acid", "atp/o5_prime", "atp/methyl_cap"
+      ]
+    }
+  ]
+}
+```
+
+The label follows the anchor. External bonds must attach there and end at
+the edge of the lettering. Every group must stay connected and disjoint from
+other groups. Keep arrow and highlight targets visible. Use 1 to 12 ASCII
+letters, digits or hyphens, beginning with a letter. Ferrum adds the group's
+net formal charge as a superscript and hides internal bonds, isotope numbers
+and attached hydrogen counts.
+
+The sampled graph retains the source atoms for mapping, motion and chemistry
+checks. These teaching examples keep methyl caps in the CDML. A label does
+not expand a cap into a full cofactor. In Rust, use `ReactionEntity` for
+each entry or `entities: Vec::new()` to show all atoms.
+
 ## Authoring a transition
 
 This variation uses the same two HCl drawings with a longer step and a

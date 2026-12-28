@@ -14,9 +14,15 @@ These cues show which atoms change partners. They carry no information about rea
 
 The first four loops use Haworth projections. The heavy edge faces you.
 Steps 2 and 4 cut to the open chain so you can see the carbonyl chemistry.
-The equations name the complete reactants. To keep the transfer sites large, a methyl group caps
-the phosphate chain in place of adenosine and the nicotinamide ring in place
-of the rest of NAD. The paths of hydrogen atoms illustrate the net exchange.
+
+**AMP** includes the phosphate closest to adenosine. Count two more
+phosphates in ATP and one more in ADP. The superscript minus on **AMP**
+shows the charge of the abbreviated group in this drawing.
+In step 6, **NAD** stands for the rest of the cofactor attached to the
+nicotinamide nitrogen. Watch the ring gain a hydrogen and the nitrogen lose
+its positive charge.
+
+The paths of hydrogen atoms illustrate the net exchange.
 Enzymes, solvent relays and short-lived intermediates are omitted.
 
 <!-- screenshots:begin (managed by screenshot-docs) -->

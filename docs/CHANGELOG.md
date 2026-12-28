@@ -7,6 +7,10 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Additions and New Features
 
+- Added [bold labels for reaction entities](REACTION_API.md#labeled-entities).
+  In the [glycolysis gallery](GLYCOLYSIS_GALLERY.md), **AMP** leaves the
+  transferring phosphate visible and **NAD** leaves the nicotinamide ring
+  and its changing bonds in view.
 - Added [animated bond accents](REACTION_COOKBOOK.md#inspect-a-split-and-join).
   A breaking bond bursts outward. A forming bond draws blue rays inward and
   glints once at contact. The cues follow the visible strokes, including
@@ -14,6 +18,10 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
+- Reaction scripts and sampled frames accept an optional `entities` array.
+  Existing JSON keeps its original drawing. Rust struct literals for
+  `ReactionDocument` and `ReactionFrame` need `entities: Vec::new()` for an
+  unabridged drawing. Use `entity: None` on ordinary `ReactionSceneAtom` values.
 - Energetic formation now closes early enough for the connected bond to settle.
   [Sampled frames](REACTION_API.md#bond-accents) report optional `accents`
   separately from the chemical graph. The existing `intensity` controls their
@@ -21,6 +29,8 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Developer Tests and Notes
 
+- Extended the playback checks to measure all letters in a bold label together,
+  excluding the superscript charge from the bond attachment calculation.
 - Updated the reaction gallery proof frames and the
   [ten glycolysis loops](GLYCOLYSIS_GALLERY.md). Added checks for impact
   timing at low frame rates and for rays clearing neighboring atom labels.

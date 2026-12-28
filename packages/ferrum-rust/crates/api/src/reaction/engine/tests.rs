@@ -98,7 +98,7 @@ fn entity_sums_member_charge_and_rejects_hidden_annotations() {
     assert_eq!(group.isotope_mass_number, None);
     frame.highlights.push(Highlight::Atom {
         atom: atom("ammonia/n"),
-        color: "ff0000".into(),
+        color: "#ffd580".into(),
     });
     assert!(
         scene::scene_from_frame(&frame)

@@ -34,6 +34,11 @@ ferrum reaction animate examples/reactions/carbonyl_hydration.json -o hydration.
 
 ## Glycolysis examples
 
+Compare the [AMP group in hexokinase](glycolysis/01_hexokinase.json) with
+the [NAD label in GAPDH](glycolysis/06_gapdh.json). Both use
+[labeled entities](../../docs/REACTION_API.md#labeled-entities) to keep
+the reacting groups visible.
+
 Watch [all ten steps](../../docs/GLYCOLYSIS_GALLERY.md). Each script in
 `glycolysis/` references separate CDML drawings. The
 [gallery command](../../docs/USAGE.md#refresh-the-biochemistry-galleries)
