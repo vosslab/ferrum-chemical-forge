@@ -6,6 +6,11 @@ Start at the left of cholesterol and count three six-membered rings, then
 one five-membered ring. These are rings **A, B, C and D**. Ferrum keeps them
 in the same orientation and at the same scale across all 20 structures.
 
+Follow the ring outlines from lower left to upper right. The wedges show
+which groups project toward you (solid) or away from you (hatched). In
+cholesterol, look for the **H** at each end of the bond shared by rings B
+and C. The solid and hatched wedges place those hydrogens on opposite faces.
+
 Two positions are marked throughout the gallery. **Orange** picks out the
 oxygen attached to C11 on ring C. **Teal** marks the oxygen attached to C17
 on ring D. Try finding a pair that differs by just two hydrogens in each
@@ -61,8 +66,8 @@ a hydroxymethylene group at C2.
 ## Structure index
 
 Each name links to the PubChem structure used for the comparison. Ferrum
-imports its isomeric SMILES and checks that the standard InChI stays the
-same after alignment.
+imports its isomeric SMILES. The gallery checks the standard InChI of both
+the aligned drawing and the structure read back from its 2D wedges.
 
 <!-- steroids:index:begin -->
 

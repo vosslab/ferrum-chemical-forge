@@ -10,7 +10,54 @@ import tempfile
 import subprocess
 
 # Third-party modules
+import cv2
+import numpy
 import rdkit.Chem
+
+
+PADDING_PX = 12
+
+
+#============================================
+def crop_loop(source: pathlib.Path, target: pathlib.Path) -> None:
+	"""Use one padded rectangle for every displayed frame, including transient accents."""
+	ok, animation = cv2.imreadanimation(str(source))
+	if not ok or not animation.frames:
+		raise ValueError(f"Cannot decode {source.name}")
+	frames = animation.frames
+	background = animation.bgcolor
+	# Work on composited frames, since WebP can encode only the changed pixels.
+	used = numpy.zeros(frames[0].shape[:2], dtype=numpy.uint8)
+	for frame in frames:
+		used |= cv2.bitwise_not(cv2.inRange(frame, background, background))
+	x, y, width, height = cv2.boundingRect(used)
+	if not width or not height:
+		raise ValueError(f"Empty glycolysis animation: {source.name}")
+
+	def padded(frame: numpy.ndarray) -> numpy.ndarray:
+		"""Keep the same margin even where the source has less room."""
+		region = frame[y:y + height, x:x + width]
+		return cv2.copyMakeBorder(region, PADDING_PX, PADDING_PX, PADDING_PX, PADDING_PX,
+			cv2.BORDER_CONSTANT, value=background)
+
+	command = ["img2webp", "-loop", str(animation.loop_count), "-lossless"]
+	with tempfile.TemporaryDirectory(dir=source.parent) as folder:
+		for index, (frame, duration) in enumerate(zip(frames, animation.durations, strict=True)):
+			path = pathlib.Path(folder) / f"{index}.png"
+			if not cv2.imwrite(str(path), padded(frame)):
+				raise ValueError(f"Cannot stage {path}")
+			command.extend(["-d", str(duration), str(path)])
+		subprocess.run([*command, "-o", str(target)], check=True)
+
+	# Carry the playback audit through to the published file, pixel for pixel.
+	ok, cropped = cv2.imreadanimation(str(target))
+	if not ok or cropped.loop_count != animation.loop_count or not numpy.array_equal(
+		cropped.durations, animation.durations,
+	):
+		raise ValueError(f"Crop changed playback timing for {source.name}")
+	for index, (original, actual) in enumerate(zip(frames, cropped.frames, strict=True)):
+		if not numpy.array_equal(padded(original), actual):
+			raise ValueError(f"Crop changed {source.name} at frame {index}")
 
 
 #============================================
@@ -100,11 +147,14 @@ def capture(root: pathlib.Path, work: pathlib.Path) -> None:
 	if report.exists():
 		shutil.copyfile(report, root / "output/glycolysis_playback.json")
 	result.check_returncode()
+	cropped = work / "cropped"
+	cropped.mkdir()
+	for path in inputs:
+		crop_loop(work / f"{path.stem}.webp", cropped / f"glycolysis_{path.stem}.webp")
 	destination = root / "docs/screenshots/glycolysis"
 	destination.mkdir(parents=True, exist_ok=True)
-	for path in inputs:
-		target = destination / f"glycolysis_{path.stem}.webp"
-		shutil.copyfile(work / f"{path.stem}.webp", target)
+	for path in cropped.glob("*.webp"):
+		shutil.copyfile(path, destination / path.name)
 
 
 #============================================

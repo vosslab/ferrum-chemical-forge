@@ -3,15 +3,18 @@
 # Standard Library
 import re
 import html
+import math
 import pathlib
 import dataclasses
 
 # Third-party modules
+import ferrum_chem
 import lxml.etree
 import rdkit.Chem
 
 # Local modules
 import gallery_artwork as art
+import gallery_ink
 
 
 WIDTH = 1920
@@ -115,11 +118,17 @@ def _steroid(record: dict) -> Steroid:
 	for atom in document.findall(".//{*}atom"):
 		if atom.attrib.get("name") == "N" and atom.attrib.get("explicit_hydrogens") == "1":
 			atom.set("hydrogens", "on")
-	_orient_core(document)
+	_orient_core(document, record["SMILES"])
 	before = art.convert(record["SMILES"].encode("ascii"), "smiles", "inchi_standard")
-	after = art.convert(lxml.etree.tostring(document), "cdml", "inchi_standard")
+	cdml = lxml.etree.tostring(document)
+	after = art.convert(cdml, "cdml", "inchi_standard")
 	if before != after:
 		raise ValueError(f"CDML import changed PubChem CID {record['CID']}")
+	# Read the 2D wedges independently of the stored CDML tetrahedral parities.
+	block = art.convert(cdml, "cdml", "molblock_v2000").decode("ascii")
+	drawn = rdkit.Chem.MolFromMolBlock(block)
+	if drawn is None or rdkit.Chem.MolToInchi(drawn) != before.decode("ascii").strip():
+		raise ValueError(f"Drawn stereochemistry changed PubChem CID {record['CID']}")
 	svg = art.render(document)
 	left, right, top, bottom = _bounds(document)
 	name = "17-Hydroxyprogesterone" if record["CID"] == 6238 else record["Full name"].capitalize()
@@ -187,45 +196,136 @@ def _plate(path: pathlib.Path, rows: list[Steroid]) -> None:
 
 
 #============================================
-def _orient_core(document: lxml.etree._Element) -> None:
-	"""Set the C10-C13 axis horizontal, with the five-membered ring at the right."""
-	atoms = document.findall(".//{*}atom")
-	bonds = document.findall(".//{*}bond")
-	# Match the fused skeleton by connectivity alone. This includes aromatic
-	# A rings and the oxygen at position 2 in oxandrolone.
-	graph = rdkit.Chem.RWMol()
-	indices = {a.get("id"): graph.AddAtom(rdkit.Chem.Atom(6)) for a in atoms}
-	for bond in bonds:
-		graph.AddBond(indices[bond.get("start")], indices[bond.get("end")], rdkit.Chem.BondType.SINGLE)
-	# Traversal order is 1-8, 14-17, 13, 12, 11, 9, 10.
-	core, = graph.GetSubstructMatches(rdkit.Chem.MolFromSmiles("C1CCCC2CCC3C4CCCC4CCC3C12"))
-	# Trace oxygen substituents at C11 and C17 throughout the series.
-	for site, color in ((core[14], "#b13913"), (core[11], art.TEAL)):
-		for bond in bonds:
-			ends = [indices[bond.get(key)] for key in ("start", "end")]
-			if site in ends:
-				other = atoms[ends[1 - ends.index(site)]]
-				if other.get("name") == "O":
+def _junction_hydrogens(molecule: lxml.etree._Element, graph: rdkit.Chem.Mol) -> rdkit.Chem.Mol:
+	"""Give a configured junction with three ring bonds a visible fourth ligand."""
+	centers = {}
+	for stereo in molecule.findall(".//{*}tetrahedral"):
+		index = int(stereo.attrib["center"])
+		atom = graph.GetAtomWithIdx(index)
+		if "H" in stereo.attrib["ligands"].split(",") and all(b.IsInRing() for b in atom.GetBonds()):
+			centers[index] = stereo
+	if not centers:
+		return graph
+	atoms = molecule.findall("{*}atom")
+	graph = rdkit.Chem.AddHs(graph, onlyOnAtoms=list(centers))
+	for index in range(len(atoms), graph.GetNumAtoms()):
+		parent, = graph.GetAtomWithIdx(index).GetNeighbors()
+		center = parent.GetIdx()
+		# Replace the implicit ligand in place to preserve tetrahedral parity.
+		stereo = centers[center]
+		stereo.set("ligands", stereo.attrib["ligands"].replace("H", str(index)))
+		del atoms[center].attrib["explicit_hydrogens"]
+		hydrogen = lxml.etree.Element(art.CDML + "atom", id=f"junction-h-{center}", name="H")
+		lxml.etree.SubElement(hydrogen, art.CDML + "point", z="0")
+		molecule.find("{*}bond").addprevious(hydrogen)
+		bond = lxml.etree.Element(
+			art.CDML + "bond", id=f"junction-bond-{center}", type="n1",
+			start=atoms[center].attrib["id"], end=hydrogen.attrib["id"],
+		)
+		molecule.findall("{*}bond")[-1].addnext(bond)
+	return graph
+
+
+#============================================
+def _sterol_chain(graph: rdkit.Chem.Mol, positions: list[complex], c17: int) -> None:
+	"""Extend the eight-carbon sterol tail to the right above the D ring."""
+	chain = rdkit.Chem.MolFromSmarts("[C;R]-[CH;!R](-[CH3])-[CH2]-[CH2]-[CH2]-[CH](-[CH3])-[CH3]")
+	for start, c20, c21, c22, c23, c24, c25, c26, c27 in graph.GetSubstructMatches(chain):
+		if start != c17:
+			continue
+		length = ferrum_chem.BOND_LENGTH_PT
+		up = complex(math.sqrt(3) / 2, -0.5) * length
+		down = up.conjugate()
+		positions[c20] = positions[c17] - 1j * length
+		positions[c21] = positions[c20] - down
+		positions[c22] = positions[c20] + up
+		positions[c23] = positions[c22] + down
+		positions[c24] = positions[c23] + up
+		positions[c25] = positions[c24] + down
+		positions[c26] = positions[c25] + up
+		positions[c27] = positions[c25] + 1j * length
+
+
+#============================================
+def _place_atoms(molecule: lxml.etree._Element, graph: rdkit.Chem.Mol, core: dict[int, int]) -> None:
+	"""Place the A/B junction vertically with D at upper right."""
+	atoms = molecule.findall("{*}atom")
+	coords = [complex(*gallery_ink.atom_point_pt(a)) for a in atoms if a.get("name") != "H"]
+	origin = coords[core[10]]
+	axis = coords[core[5]] - origin
+	positions = [(point - origin) * 1j * abs(axis) / axis for point in coords]
+	if positions[core[13]].real < 0:
+		positions = [-point.conjugate() for point in positions]
+	positions.extend([0j] * (graph.GetNumAtoms() - len(positions)))
+	# Project angular methyls, junction hydrogens and the C9 fluorine vertically.
+	for site in (5, 8, 9, 10, 13, 14):
+		center = core[site]
+		for neighbor in graph.GetAtomWithIdx(center).GetNeighbors():
+			if neighbor.GetIdx() in core.values():
+				continue
+			length = ferrum_chem.BOND_LENGTH_PT
+			if neighbor.GetAtomicNum() == 1:
+				length = ferrum_chem.COVALENT_H_BOND_LENGTH_PT
+			direction = -1j if site in (8, 10, 13) else 1j
+			positions[neighbor.GetIdx()] = positions[center] + direction * length
+	_sterol_chain(graph, positions, core[17])
+	conformer = rdkit.Chem.Conformer(len(atoms))
+	conformer.Set3D(False)
+	for index, (atom, position) in enumerate(zip(atoms, positions, strict=True)):
+		if atom.attrib["name"] != graph.GetAtomWithIdx(index).GetSymbol():
+			raise ValueError("Ferrum and RDKit disagree on steroid atom order")
+		point = atom.find("{*}point")
+		point.set("x", str(origin.real + position.real))
+		point.set("y", str(origin.imag + position.imag))
+		# CDML has a downward y axis. RDKit computes wedge directions with y up.
+		conformer.SetAtomPosition(index, (position.real, -position.imag, 0.0))
+	graph.AddConformer(conformer)
+
+
+#============================================
+def _orient_core(document: lxml.etree._Element, smiles: str) -> None:
+	"""Match the steroid nucleus, place the junctions and label C11 and C17 oxygens."""
+	molecule = document.find("{*}molecule")
+	graph = rdkit.Chem.MolFromSmiles(smiles)
+	# Connectivity alone covers aromatic A rings and the O at position 2 in oxandrolone.
+	query = rdkit.Chem.MolFromSmarts("*1~*~*~*~*2~*~*~*3~*4~*~*~*~*~4~*~*~*~3~*~1~2")
+	match, = graph.GetSubstructMatches(query)
+	core = dict(zip((1, 2, 3, 4, 5, 6, 7, 8, 14, 15, 16, 17, 13, 12, 11, 9, 10), match, strict=True))
+	graph = _junction_hydrogens(molecule, graph)
+	_place_atoms(molecule, graph, core)
+	atoms = molecule.findall("{*}atom")
+	bonds = molecule.findall("{*}bond")
+	indices = {a.attrib["id"]: i for i, a in enumerate(atoms)}
+	lookup = {}
+	for index, bond in enumerate(bonds):
+		start, end = (indices[bond.attrib[key]] for key in ("start", "end"))
+		lookup[start, end] = lookup[end, start] = index
+		if graph.GetBondBetweenAtoms(start, end) is None:
+			raise ValueError("Ferrum and RDKit disagree on steroid connectivity")
+		for site, color in ((core[11], "#b13913"), (core[17], art.TEAL)):
+			if site in (start, end):
+				other = atoms[end if start == site else start]
+				if other.attrib["name"] == "O":
 					bond.set("color", color)
 					lxml.etree.SubElement(other, art.CDML + "font", color=color)
-	points = [atom.find("{*}point") for atom in atoms]
-	coords = [complex(float(p.get("x")), float(p.get("y"))) for p in points]
-	c10, c13, c14 = (coords[core[i]] for i in (16, 12, 8))
-	rotation = abs(c13 - c10) / (c13 - c10)
-	reflect = ((c14 - c13) * rotation).imag < 0
-	for point, coord in zip(points, coords, strict=True):
-		position = (coord - c10) * rotation
-		if reflect:
-			position = position.conjugate()
-		point.set("x", str(c10.real + position.real))
-		point.set("y", str(c10.imag + position.imag))
-	# Reflection reverses the viewer's side. Swap the depiction, keeping the
-	# configured tetrahedral parities intact for the InChI round trip.
-	if reflect:
-		for mark in document.findall(".//{*}tetrahedralDirectedBond"):
-			style = {"w1": "h1", "h1": "w1"}[mark.get("presentation")]
-			mark.set("presentation", style)
-			bonds[int(mark.get("bondIndex"))].set("type", style)
+	# Keep the perimeter continuous. Transfer ring wedges to the fourth ligand,
+	# recomputing the sense from the final projection even for unchanged endpoints.
+	directions = rdkit.Chem.BondDir
+	styles = {directions.BEGINWEDGE: "w1", directions.BEGINDASH: "h1"}
+	for mark in molecule.findall(".//{*}tetrahedralDirectedBond"):
+		center, end = (int(mark.attrib[key]) for key in ("start", "end"))
+		arm = graph.GetBondBetweenAtoms(center, end)
+		if arm.IsInRing():
+			bonds[int(mark.attrib["bondIndex"])].set("type", "n1")
+			arm, = [b for b in graph.GetAtomWithIdx(center).GetBonds() if not b.IsInRing()]
+			end = arm.GetOtherAtomIdx(center)
+		rdkit.Chem.WedgeBond(arm, center, graph.GetConformer())
+		style = styles[arm.GetBondDir()]
+		index = lookup[center, end]
+		bonds[index].attrib.update({
+			"start": atoms[center].attrib["id"], "end": atoms[end].attrib["id"], "type": style,
+		})
+		mark.attrib.update({"bondIndex": str(index), "end": str(end), "presentation": style})
 
 
 #============================================

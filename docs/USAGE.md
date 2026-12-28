@@ -398,14 +398,20 @@ source source_me.sh && python3 devel/capture_glycolysis_gallery.py
 ```
 
 The steroid command also accepts `--check`. It uses Python RDKit to find the
-same ring junctions in each drawing, aligns C10 and C13 horizontally, and
-compares the standard InChI before and after placement. The glycolysis command
-uses RDKit to check hydrogen counts and compare the stereochemistry and
-connectivity of each intermediate across adjacent steps. It uses Cargo,
-WebP tools and ImageMagick to compare decoded animations with the public Rust
-API's SVG samples. It writes `output/glycolysis_playback.json` and updates the
-ten WebPs under `docs/screenshots/glycolysis/` after the audit passes. Both commands run
-from local structure records.
+same ring junctions in each drawing and places ring D at the upper right.
+Wedges point to substituents and explicit junction hydrogens. The command
+checks the standard InChI against the source after alignment and again
+after reading the wedges from a 2D molfile.
+
+The glycolysis command uses RDKit to check hydrogen counts and compare the
+stereochemistry and connectivity of each intermediate across adjacent steps.
+It uses Cargo, WebP tools and ImageMagick to compare decoded animations with
+the public Rust API's SVG samples and writes `output/glycolysis_playback.json`.
+OpenCV finds the area used across all frames of each loop, including brief
+bond accents. The script adds 12 pixels of padding on each side and uses
+`img2webp` to encode the cropped loop losslessly. It checks every frame and
+its duration before updating the ten WebPs under `docs/screenshots/glycolysis/`.
+The source reaction scripts keep their full canvases.
 
 For the [split and join demonstration](REACTION_COOKBOOK.md#inspect-a-split-and-join),
 run the following command with OpenCV's `imreadanimation` function and Homebrew's WebP tools.

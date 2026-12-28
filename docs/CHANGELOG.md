@@ -26,6 +26,11 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
+- Trimmed all ten [glycolysis loops](galleries/GLYCOLYSIS_GALLERY.md) to the
+  area used across each reaction, with a fixed 12-pixel margin on every side.
+- Redrew the 20 [steroids](galleries/STEROID_GALLERY.md) with continuous ring
+  outlines, ring D at the upper right and wedges on substituents and junction
+  hydrogens. The gallery now checks stereochemistry from the drawn wedges.
 - Made skeletal carbon vertices the default for [Ferrum Qt](GUI_TOUR.md#show-carbon-labels),
   its figure exports, and all 14 GUI screenshots. Use `--explicit-carbons`
   to show ordinary carbon labels. Unlabeled carbons remain selectable and
