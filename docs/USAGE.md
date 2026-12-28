@@ -405,10 +405,14 @@ after reading the wedges from a 2D molfile.
 
 The glycolysis command uses RDKit to check hydrogen counts and compare the
 stereochemistry and connectivity of each intermediate across adjacent steps.
+After checking the ring forms in step 2, it renders just the open-chain
+transfer for the gallery so the carbon skeleton stays fixed.
 It uses Cargo, WebP tools and ImageMagick to compare decoded animations with
 the public Rust API's SVG samples and writes `output/glycolysis_playback.json`.
 OpenCV finds the area used across all frames of each loop, including brief
-bond accents. The script adds 12 pixels of padding on each side and uses
+bond accents. The script adds molecule names below the drawing and switches
+them on the first frame with a new set of bonds or bond orders.
+It adds 12 pixels of padding on each side and uses
 `img2webp` to encode the cropped loop losslessly. It checks every frame and
 its duration before updating the ten WebPs under `docs/screenshots/glycolysis/`.
 The source reaction scripts keep their full canvases.

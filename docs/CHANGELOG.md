@@ -7,6 +7,8 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Additions and New Features
 
+- Added molecule names to all ten [glycolysis animations](galleries/GLYCOLYSIS_GALLERY.md).
+  Names change with the bonds, including the ring opening and subsequent split in aldolase.
 - Started [aldolase](galleries/GLYCOLYSIS_GALLERY.md#4-aldolase) in the Haworth view.
   The ring opens smoothly, returning the surviving ring edges to ordinary
   strokes. An orange burst marks the later C3-C4 cleavage.
@@ -26,6 +28,9 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
+- Kept [phosphoglucose isomerase](galleries/GLYCOLYSIS_GALLERY.md#2-phosphoglucose-isomerase)
+  in a single open-chain view and slowed the carbonyl shift from C1 to C2.
+  The full example still shows both rings.
 - Trimmed all ten [glycolysis loops](galleries/GLYCOLYSIS_GALLERY.md) to the
   area used across each reaction, with a fixed 12-pixel margin on every side.
 - Redrew the 20 [steroids](galleries/STEROID_GALLERY.md) with continuous ring

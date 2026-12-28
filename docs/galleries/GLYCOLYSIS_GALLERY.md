@@ -5,6 +5,7 @@
 Start with six carbons in one glucose. Follow the bond that breaks between
 carbons 3 and 4, then see why **one glucose gives two pyruvates**. Each loop
 pauses on the reactants and products. Watch the highlighted atoms through the change.
+The names below the molecules switch when their bonds change.
 In steps with bond accents, an orange burst marks a broken bond and a blue
 helix tightens into a new bond.
 These cues show which atoms change partners. They carry no information about reaction energy.
@@ -15,8 +16,8 @@ These cues show which atoms change partners. They carry no information about rea
 | Split | [4](#4-aldolase) &middot; [5](#5-triose-phosphate-isomerase) | Obtain 2 glyceraldehyde 3-phosphates |
 | Collect | [6](#6-glyceraldehyde-3-phosphate-dehydrogenase) &middot; [7](#7-phosphoglycerate-kinase) &middot; [8](#8-phosphoglycerate-mutase) &middot; [9](#9-enolase) &middot; [10](#10-pyruvate-kinase) | Make 4 ATP and 2 NADH |
 
-The first four loops use Haworth projections. The heavy edge faces you.
-Step 2 cuts to the open chain. In step 4 the ring opens in place.
+In steps 1, 3 and 4 the heavy edge of a Haworth ring faces you.
+Step 2 stays on the open chain. In step 4 the ring opens in place.
 
 **AMP** includes the phosphate closest to adenosine. Count two more
 phosphates in ATP and one more in ADP. The superscript minus on **AMP**
@@ -44,11 +45,17 @@ In both kinase reactions, follow the teal phosphorus and the departing hydrogen 
 
 **Glucose 6-phosphate &rarr; fructose 6-phosphate**
 
-When the ring opens, watch the C=O double bond shift from C1 (gold) to C2
-(teal). C1 becomes an alcohol, ready for the next phosphate. The sugar
-closes into a five-membered ring along the teal bond. The phosphate stays attached at C6.
+Watch the two carbons at the left. The C=O double bond shifts from C1
+(gold) to C2 (teal). C1 becomes an alcohol, ready for the next phosphate.
+The phosphate at C6 stays on the right.
 
 ![The carbonyl changes from an aldehyde on C1 to a ketone on C2.](../screenshots/glycolysis/glycolysis_02_isomerase.webp)
+
+The loop starts after the six-membered ring opens and ends before the
+five-membered ring forms. Compare the ring drawings in [step 1](#1-hexokinase)
+and [step 3](#3-phosphofructokinase-1), or render the
+[full reaction script](../../examples/reactions/glycolysis/02_isomerase.json)
+to see both changes of view.
 
 ## 3. Phosphofructokinase-1
 

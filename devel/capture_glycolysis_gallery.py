@@ -14,12 +14,15 @@ import cv2
 import numpy
 import rdkit.Chem
 
+# Local modules
+import glycolysis_labels
+
 
 PADDING_PX = 12
 
 
 #============================================
-def crop_loop(source: pathlib.Path, target: pathlib.Path) -> None:
+def crop_loop(source: pathlib.Path, target: pathlib.Path, capture: pathlib.Path) -> None:
 	"""Use one padded rectangle for every displayed frame, including transient accents."""
 	ok, animation = cv2.imreadanimation(str(source))
 	if not ok or not animation.frames:
@@ -34,17 +37,21 @@ def crop_loop(source: pathlib.Path, target: pathlib.Path) -> None:
 	if not width or not height:
 		raise ValueError(f"Empty glycolysis animation: {source.name}")
 
-	def padded(frame: numpy.ndarray) -> numpy.ndarray:
+	captions = glycolysis_labels.captions(capture, width, animation.durations)
+
+	def labeled(frame: numpy.ndarray, index: int) -> numpy.ndarray:
 		"""Keep the same margin even where the source has less room."""
 		region = frame[y:y + height, x:x + width]
-		return cv2.copyMakeBorder(region, PADDING_PX, PADDING_PX, PADDING_PX, PADDING_PX,
-			cv2.BORDER_CONSTANT, value=background)
+		content = cv2.vconcat([region, captions[index]])
+		return cv2.copyMakeBorder(
+			content, PADDING_PX, PADDING_PX, PADDING_PX, PADDING_PX, cv2.BORDER_CONSTANT, value=background,
+		)
 
 	command = ["img2webp", "-loop", str(animation.loop_count), "-lossless"]
 	with tempfile.TemporaryDirectory(dir=source.parent) as folder:
 		for index, (frame, duration) in enumerate(zip(frames, animation.durations, strict=True)):
 			path = pathlib.Path(folder) / f"{index}.png"
-			if not cv2.imwrite(str(path), padded(frame)):
+			if not cv2.imwrite(str(path), labeled(frame, index)):
 				raise ValueError(f"Cannot stage {path}")
 			command.extend(["-d", str(duration), str(path)])
 		subprocess.run([*command, "-o", str(target)], check=True)
@@ -56,7 +63,7 @@ def crop_loop(source: pathlib.Path, target: pathlib.Path) -> None:
 	):
 		raise ValueError(f"Crop changed playback timing for {source.name}")
 	for index, (original, actual) in enumerate(zip(frames, cropped.frames, strict=True)):
-		if not numpy.array_equal(padded(original), actual):
+		if not numpy.array_equal(labeled(original, index), actual):
 			raise ValueError(f"Crop changed {source.name} at frame {index}")
 
 
@@ -107,6 +114,18 @@ def prepare_scripts(examples: pathlib.Path, scripts: pathlib.Path) -> None:
 
 
 #============================================
+def focus_isomerase(path: pathlib.Path) -> None:
+	"""Keep the gallery camera on C1 and C2 between ring opening and closure."""
+	script = json.loads(path.read_text(encoding="utf-8"))
+	opening, transfer, _ = [step for step in script["steps"] if "to" in step]
+	script["initial"] = opening["to"]
+	transfer["duration_ms"] = 2800
+	transfer["animation"]["commit_ms"] = 1400
+	script["steps"] = [{"duration_ms": 1600}, transfer, {"duration_ms": 600}]
+	path.write_text(json.dumps(script), encoding="utf-8")
+
+
+#============================================
 def render(cli: pathlib.Path, inputs: list[pathlib.Path], work: pathlib.Path) -> None:
 	"""Follow the main substrate through all ten steps, including both branches at aldolase."""
 	if [path.stem[:2] for path in inputs] != [f"{step:02}" for step in range(1, 11)]:
@@ -121,6 +140,9 @@ def render(cli: pathlib.Path, inputs: list[pathlib.Path], work: pathlib.Path) ->
 		products = intermediates(state["steps"][-1]["state"])
 		if remaining and remaining != products:
 			raise ValueError("Isomerase must yield the same GAP as aldolase")
+		# Check the cyclic endpoints above before focusing the staged copy.
+		if path.stem == "02_isomerase":
+			focus_isomerase(path)
 		print(f"Rendering {path.stem}")
 		subprocess.run([
 			cli, "reaction", "animate", path, "-o", work / f"{path.stem}.webp",
@@ -150,7 +172,7 @@ def capture(root: pathlib.Path, work: pathlib.Path) -> None:
 	cropped = work / "cropped"
 	cropped.mkdir()
 	for path in inputs:
-		crop_loop(work / f"{path.stem}.webp", cropped / f"glycolysis_{path.stem}.webp")
+		crop_loop(work / f"{path.stem}.webp", cropped / f"glycolysis_{path.stem}.webp", frames / path.stem)
 	destination = root / "docs/screenshots/glycolysis"
 	destination.mkdir(parents=True, exist_ok=True)
 	for path in cropped.glob("*.webp"):
