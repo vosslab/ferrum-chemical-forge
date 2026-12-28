@@ -328,6 +328,56 @@ mod tests {
     }
 
     #[test]
+    fn materialization_preserves_the_authored_scale_of_ethane() {
+        let mut session = DocumentSession::load(
+            r#"<cdml xmlns="urn:ferrum:cdml">
+                <standard font_size="24"/>
+                <molecule id="ethane">
+                    <atom id="c1" name="C"><point x="100" y="100"/></atom>
+                    <atom id="c2" name="C"><point x="148" y="100"/></atom>
+                    <bond id="cc" type="n1" start="c1" end="c2"/>
+                </molecule>
+            </cdml>"#,
+        )
+        .expect("scaled ethane loads");
+        let request = materialization_request(&session);
+        let result = session
+            .materialize_molecule_hydrogens_v1(request.expected_revision(), request)
+            .expect("scaled hydrogens clear the authored labels");
+        let SessionOperationOutcomeV1::MoleculeHydrogensMaterializedV1(outcome) = result.outcome()
+        else {
+            panic!("expected hydrogen materialization");
+        };
+        assert_eq!(outcome.added_hydrogen_count(), 6);
+
+        let molecule = &result.observation().projection().molecules()[0];
+        let atom = |id| {
+            molecule
+                .atoms()
+                .iter()
+                .find(|atom| atom.source_id() == id)
+                .expect("bond endpoint atom")
+        };
+        for (id, x) in [("c1", 100.0), ("c2", 148.0)] {
+            assert_eq!(
+                atom(Some(id)).position(),
+                Point3V1::new(x, 100.0, 0.0).expect("authored carbon position")
+            );
+        }
+        for bond in molecule.bonds() {
+            let start = atom(bond.start().source_id()).position();
+            let end = atom(bond.end().source_id()).position();
+            let length = (end.x() - start.x()).hypot(end.y() - start.y());
+            let expected = if bond.source_id() == Some("cc") {
+                48.0
+            } else {
+                36.0
+            };
+            assert!((length - expected).abs() < 1e-9, "{length} vs {expected}");
+        }
+    }
+
+    #[test]
     fn already_materialized_root_returns_validated_no_op() {
         let mut session = session_with_one_atom("O", None);
         let request = materialization_request(&session);

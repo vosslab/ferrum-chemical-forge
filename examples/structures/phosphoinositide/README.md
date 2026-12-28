@@ -10,12 +10,14 @@ build/bin/ferrum render /private/tmp/ferrum-phosphoinositide/pip2_18_0_20_4.cdml
   --output /private/tmp/ferrum-phosphoinositide/pip2.svg
 ```
 
-The generator uses a shared anchor, 36-point bond scale, and a 600 by 400 mm
-page so the lecture-scale lipids do not crowd or clip. It confirms the
-expected atom, bond, and tetrahedral-center counts, then copies every mapped
-PIP2 coordinate into DAG or IP3. That includes the full DAG glycerol and acyl
-arms, and the complete retained inositol-phosphate head group. The full map
-determines every final product position.
+The generator uses a shared anchor, Ferrum's standard 24-point bonds and
+12-point labels, and a 600 by 400 mm page. It confirms the expected atom, bond,
+and tetrahedral-center counts, then copies every mapped PIP2 coordinate into
+DAG or IP3. That includes the full DAG glycerol and acyl arms, and the complete
+retained inositol-phosphate head group. The full map determines every final
+product position.
+
+Set `placement.bond_length` in [source.yaml](source.yaml) to override the default bond length in points.
 
 The generator compares the full standard InChIKey with the PubChem record
 for each participant. PubChem identifies the neutral PIP2 acid. The example

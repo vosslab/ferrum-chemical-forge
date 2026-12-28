@@ -13,6 +13,8 @@ const MAX_END_HOLD_MS: u32 = 60_000;
 const MAX_STEPS: usize = 512;
 pub(in crate::reaction) const MAX_FRAMES: u64 = 3600;
 const MAX_RENDER_PIXELS: u64 = 512_000_000;
+// Chromium displays WebP frames of 10 ms or less for 100 ms.
+const MIN_PLAYBACK_INTERVAL_MS: u32 = 11;
 const MAX_ATOMS: usize = 1024;
 const MAX_BONDS: usize = 3 * MAX_ATOMS;
 const MAX_ANNOTATIONS: usize = 256;
@@ -237,36 +239,133 @@ fn endpoint_size(frame: &ReactionFrame) -> Result<usize, ReactionError> {
 
 pub(in crate::reaction) fn animation_timestamps(prepared: &PreparedReaction) -> Vec<u32> {
     let fps = prepared.input.timing.fps;
-    let endpoint_times = prepared.endpoints.iter().map(|frame| frame.at_ms);
     let end = prepared.endpoints.last().map_or(0, |frame| frame.at_ms);
-    let step_starts = prepared.endpoints.iter().map(|frame| frame.at_ms);
-    let landmarks = prepared
-        .input
-        .steps
-        .iter()
-        .zip(&prepared.steps)
-        .zip(step_starts)
-        .flat_map(|((step, prepared), start)| {
-            super::super::choreography::landmarks(step)
-                .into_iter()
-                .chain(super::super::choreography::accent_landmarks(step, prepared))
-                .chain(
-                    step.paths
-                        .iter()
-                        .flat_map(|path| path.waypoints.iter().map(|waypoint| waypoint.at_ms)),
-                )
-                .filter_map(move |relative| start.checked_add(relative))
-        });
-    let regular_times =
-        (0..regular_count(end, fps)).map(|index| (index * 1000 / u64::from(fps)) as u32);
-    regular_times
-        .chain(endpoint_times)
-        .chain(landmarks)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect()
+    let steps = prepared.input.steps.iter().zip(&prepared.endpoints);
+    let mut times: BTreeSet<_> = prepared.endpoints.iter().map(|frame| frame.at_ms).collect();
+
+    // Step boundaries, chemistry commits, and authored waypoints are exact.
+    for (step, start) in steps.clone() {
+        if step.animation.style != AnimationStyle::Instant
+            && (step.animation.commit_ms.is_some() || step.to.is_some() || !step.edits.is_empty())
+        {
+            times.insert(start.at_ms + step.commit_ms());
+        }
+        times.extend(step.paths.iter().flat_map(|path| {
+            path.waypoints
+                .iter()
+                .map(|waypoint| start.at_ms + waypoint.at_ms)
+        }));
+    }
+
+    for index in 0..regular_count(end, fps) {
+        let at_ms = (index * 1000 / u64::from(fps)) as u32;
+        insert_spaced_sample(&mut times, at_ms);
+    }
+
+    for ((step, start), prepared_step) in steps.zip(&prepared.steps) {
+        let landmarks = super::super::choreography::landmarks(step)
+            .into_iter()
+            .chain(super::super::choreography::accent_landmarks(
+                step,
+                prepared_step,
+            ));
+        for relative_ms in landmarks {
+            insert_spaced_sample(&mut times, start.at_ms + relative_ms);
+        }
+    }
+    times.into_iter().collect()
+}
+
+fn insert_spaced_sample(times: &mut BTreeSet<u32>, at_ms: u32) {
+    let margin = MIN_PLAYBACK_INTERVAL_MS - 1;
+    let nearby = at_ms.saturating_sub(margin)..=at_ms.saturating_add(margin);
+    if times.range(nearby).next().is_none() {
+        times.insert(at_ms);
+    }
 }
 
 fn regular_count(end: u32, fps: u32) -> u64 {
     (u64::from(end) * u64::from(fps)).div_ceil(1000)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::reaction::{ReactionSources, prepare_reaction};
+
+    fn prepare(json: &str) -> PreparedReaction {
+        let input = serde_json::from_str(json).expect("reaction document");
+        let read = |name: &str| {
+            let cdml = match name {
+                "structures/hcl_cleavage.cdml" => include_str!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../../../examples/reactions/structures/hcl_cleavage.cdml"
+                )),
+                "structures/hcl_cleavage_product.cdml" => include_str!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../../../examples/reactions/structures/hcl_cleavage_product.cdml"
+                )),
+                _ => return Err(ReactionError::Invalid(format!("unexpected source {name}"))),
+            };
+            Ok(cdml.to_owned())
+        };
+        prepare_reaction(input, &ReactionSources::new(&read)).expect("prepared reaction")
+    }
+
+    #[test]
+    fn clean_sixty_fps_grid_keeps_its_ticks() {
+        let plan = prepare(
+            r#"{"schema":"ferrum-reaction-v2",
+                "initial":{"cdml_file":"structures/hcl_cleavage.cdml"},
+                "timing":{"fps":60,"end_hold_ms":20},
+                "steps":[{"duration_ms":100}]}"#,
+        );
+        assert_eq!(plan.sample_times_ms(), [0, 16, 33, 50, 66, 83, 100]);
+        assert_eq!(plan.duration_ms(), 120);
+    }
+
+    #[test]
+    fn authored_events_can_be_closer_than_automatic_samples() {
+        let plan = prepare(
+            r#"{"schema":"ferrum-reaction-v2",
+                "initial":{"cdml_file":"structures/hcl_cleavage.cdml"},
+                "timing":{"fps":60,"end_hold_ms":7},
+                "steps":[
+                    {"duration_ms":100,"animation":{"commit_ms":35},
+                     "paths":[{"atom":"hcl/hydrogen","waypoints":[
+                         {"at_ms":17,"x":559,"y":320},
+                         {"at_ms":24,"x":561,"y":320}
+                     ]}]},
+                    {"duration_ms":5}
+                ]}"#,
+        );
+        assert_eq!(
+            plan.sample_times_ms(),
+            [0, 17, 24, 35, 50, 66, 83, 100, 105]
+        );
+        assert_eq!(plan.duration_ms(), 112);
+    }
+
+    #[test]
+    fn slow_cadence_keeps_a_chemical_commit_and_energetic_peak() {
+        let plan = prepare(
+            r#"{"schema":"ferrum-reaction-v2",
+                "initial":{"cdml_file":"structures/hcl_cleavage.cdml"},
+                "timing":{"fps":1,"end_hold_ms":120},
+                "steps":[{"duration_ms":1500,
+                          "to":{"cdml_file":"structures/hcl_cleavage_product.cdml"},
+                          "animation":{"style":"energetic","intensity":0.8}}]}"#,
+        );
+        let times = plan.sample_times_ms();
+        for required in [0, 750, 825, 1000, 1500] {
+            assert!(
+                times.contains(&required),
+                "missing {required} ms in {times:?}"
+            );
+        }
+        assert!(
+            times.windows(2).all(|times| times[1] - times[0] >= 11),
+            "{times:?}"
+        );
+    }
 }

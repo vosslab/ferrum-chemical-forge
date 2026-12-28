@@ -26,6 +26,14 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
+- Recorded that the bond-to-label ratio is a goal state for only static images.
+- Prioritized exact step boundaries, chemistry commits, and authored waypoints
+  in reaction schedules. Explicitly authored short intervals and holds remain
+  intact. Regular cadence and generated cues are added only when at least
+  11 ms from selected samples, addressing Chromium's expansion of intervals at
+  or below 10 ms during animated image decoding.
+- Refreshed all ten glycolysis clips, retimed the two-row bond accent demo, and
+  updated the HCl and association proof timestamps.
 - Rendered reaction atom highlights as rounded rectangles throughout playback.
 - Made US Letter portrait (612 by 792 points) the default for new Ferrum Qt
   documents at startup and through **File > New**. Existing CDML uses saved
@@ -64,6 +72,20 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
+- Generated matched PIP2, DAG, and IP3 views at the shared 24-point bond scale
+  by default. An explicit placement length still takes precedence.
+- Rescaled the neutral ATP example to a 24-point median heavy-atom bond length
+  while preserving its bond types and stereochemistry.
+- Snapped new bond endpoints to a 24-point hex grid anchored at the fixed
+  endpoint when grid snapping is enabled. An explicit angle sets the bearing,
+  and an explicit fixed distance sets the length. The compact-group recovery test now selects the
+  snapped bond endpoint.
+- Made Qt Atom Properties show inherited label size and color, including
+  fractional font sizes. Label settings become atom overrides when edited.
+- Used the document label size and line width when placing and rendering
+  attached compact groups.
+- Placed newly materialized hydrogen atoms at 75 percent of the retained
+  drawing bond scale, with an 18-point bond length at the default scale.
 - Normalized solid-wedge endpoint gaps against the median pixel-derived width
   of distinct, topology-valid incident normal bonds. Reports retain the raw
   wedge footprint width and add the reference width and its source. The same

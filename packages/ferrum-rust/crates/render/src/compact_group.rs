@@ -141,11 +141,29 @@ impl CompactGroupBondEndpointV1 {
 }
 
 impl CompactGroupRenderPrimitiveV1 {
-    /// Lower one typed compact-group projection using Ferrum-owned geometry.
+    /// Lower one typed compact-group projection using Ferrum's default drawing standard.
     pub fn from_projection(
         group: &CompactGroupProjectionV1,
         owner_molecule_object_id: &DocumentObjectIdV1,
         metrics: &VerifiedMoleculeLabelGlyphMetrics,
+        paint: RenderPaintV3,
+    ) -> Result<Self, RenderError> {
+        Self::from_styled_projection(
+            group,
+            owner_molecule_object_id,
+            metrics,
+            PositiveFinite::new(LABEL_SIZE_PT)?,
+            PositiveFinite::new(BOND_STROKE_PT)?,
+            paint,
+        )
+    }
+
+    pub(crate) fn from_styled_projection(
+        group: &CompactGroupProjectionV1,
+        owner_molecule_object_id: &DocumentObjectIdV1,
+        metrics: &VerifiedMoleculeLabelGlyphMetrics,
+        label_size: PositiveFinite,
+        line_width: PositiveFinite,
         paint: RenderPaintV3,
     ) -> Result<Self, RenderError> {
         let identifier = group.id().as_str().to_owned();
@@ -165,22 +183,15 @@ impl CompactGroupRenderPrimitiveV1 {
             Some(owner_molecule_object_id.clone()),
         );
         let anchor = RenderPoint::new(group.anchor().x(), group.anchor().y())?;
-        let size = PositiveFinite::new(LABEL_SIZE_PT)?;
         let layout = metrics.layout_centered_compact_group_label(
             group.catalog_key(),
-            size,
+            label_size,
             paint.clone(),
         )?;
         let release_ray = normalized_attachment_ray(group.orientation_degrees())?;
         let connection_ray = negated_render_point(release_ray)?;
         let (marker_start, marker_end) = label_attachment_marker(layout.bounds(), connection_ray)?;
-        let glyph = LineOp::new(
-            marker_start,
-            marker_end,
-            PositiveFinite::new(BOND_STROKE_PT)?,
-            paint,
-            10,
-        )?;
+        let glyph = LineOp::new(marker_start, marker_end, line_width, paint, 10)?;
         let batch = RenderBatchV4::compact_group(
             context.clone(),
             CompactGroupRenderBatchV1::new(
@@ -191,7 +202,7 @@ impl CompactGroupRenderPrimitiveV1 {
                 ],
             )?,
         )?;
-        let bounds = union_bounds(layout.bounds(), marker_start, marker_end)?;
+        let bounds = union_bounds(layout.bounds(), marker_start, marker_end, line_width)?;
         let attachment =
             RenderPoint::new(anchor.x() + marker_end.x(), anchor.y() + marker_end.y())?;
         Ok(Self {
@@ -335,8 +346,9 @@ fn union_bounds(
     label: GlyphBounds,
     marker_start: RenderPoint,
     marker_end: RenderPoint,
+    line_width: PositiveFinite,
 ) -> Result<GlyphBounds, RenderError> {
-    let half = BOND_STROKE_PT / 2.0;
+    let half = line_width.get() / 2.0;
     GlyphBounds::new(
         label
             .min_x()
@@ -442,7 +454,7 @@ mod tests {
             anchor,
             AtomLabelFacts::new("C", None, 0, 0).expect("atom label facts"),
             AtomLabelFontProfile::new(FontFace::molecule_label(), positive(10.0), paint()),
-            paint(),
+            AtomLabelFontProfile::new(FontFace::molecule_label(), positive(LABEL_SIZE_PT), paint()),
             NormalBondEndpointClipPolicy::from_test_facts(
                 positive(1.0),
                 BondInkClearance::new(positive(1.25)),

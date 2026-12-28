@@ -79,7 +79,7 @@ impl AccentTiming {
     }
 }
 
-/// Keep the impact and its follow-through visible even between slow frame ticks.
+/// Offer optional sample-time candidates around an accent's impact and follow-through.
 pub(super) fn accent_landmarks<'a>(
     step: &'a ReactionStep,
     prepared: &'a PreparedStep,
@@ -104,12 +104,12 @@ pub(super) fn accent_landmarks<'a>(
             let lead = timing.impact - timing.start;
             let tail = timing.end - timing.impact;
             [
+                timing.impact,
                 timing.start,
                 timing.start + lead / 4,
                 timing.start + lead / 2,
                 timing.start + lead * 3 / 4,
                 timing.start + lead * 9 / 10,
-                timing.impact,
                 timing.impact + tail / 4,
                 timing.impact + tail * 2 / 3,
                 timing.end,
@@ -146,11 +146,11 @@ impl BreakTiming {
 
     fn add_samples(self, times: &mut Vec<u32>, commit: u32) {
         times.extend([
+            self.peak,
             self.compressed,
             self.release,
             Self::split_start(commit),
             Self::split_start(commit) + (commit - Self::split_start(commit)) / 2,
-            self.peak,
             self.settled,
         ]);
     }
@@ -171,28 +171,27 @@ pub(super) fn transfer_window(step: &ReactionStep) -> (u32, u32) {
     )
 }
 
-/// Return every transition landmark that must survive regular frame sampling.
-///
-/// The sequence includes the chemical commit, the energetic tension peak, and
-/// the settling point. Endpoints are included so callers can union this result
-/// with the ordinary frame grid without special cases.
+/// Return optional transition samples, offering energetic peaks first.
 #[must_use]
 pub(super) fn landmarks(step: &ReactionStep) -> Vec<u32> {
+    if (step.to.is_none() && step.edits.is_empty())
+        || step.animation.style == AnimationStyle::Instant
+    {
+        return Vec::new();
+    }
     let duration = step.duration_ms;
-    if step.to.is_none() && step.edits.is_empty() {
-        return vec![0, duration];
-    }
-    if step.animation.style == AnimationStyle::Instant {
-        return vec![0, duration];
-    }
     let commit = step.commit_ms();
-    let tail = duration.saturating_sub(commit);
-    let mut times = vec![0, commit, duration];
+    let mut times = Vec::new();
+    if step.animation.style == AnimationStyle::Energetic {
+        BreakTiming::new(commit, duration).add_samples(&mut times, commit);
+        if step.to.is_some() {
+            let (release, _) = transfer_window(step);
+            BreakTiming::new(release, duration).add_samples(&mut times, release);
+        }
+    }
 
-    // Both stroke halves need an observable partial state even when the frame
-    // cadence skips the middle of either side of the commit. These landmarks
-    // are independent of rendering resolution and keep the fact timeline and
-    // its encoded WebP in agreement.
+    // Offer partial states on both sides of the commit at low frame rates.
+    let tail = duration - commit;
     add_interior_landmark(&mut times, commit / 2, duration);
     add_interior_landmark(&mut times, commit + tail / 2, duration);
     if step.to.is_some() {
@@ -201,15 +200,6 @@ pub(super) fn landmarks(step: &ReactionStep) -> Vec<u32> {
         add_interior_landmark(&mut times, arrival + (duration - arrival) / 2, duration);
     }
 
-    if step.animation.style == AnimationStyle::Energetic {
-        BreakTiming::new(commit, duration).add_samples(&mut times, commit);
-        if step.to.is_some() {
-            let (release, _) = transfer_window(step);
-            BreakTiming::new(release, duration).add_samples(&mut times, release);
-        }
-    }
-    times.sort_unstable();
-    times.dedup();
     times
 }
 
@@ -389,7 +379,7 @@ mod tests {
     #[test]
     fn pose_only_step_uses_the_regular_sampling_cadence() {
         let reaction_step = step(AnimationStyle::Energetic, 1000, None);
-        assert_eq!(landmarks(&reaction_step), [0, 1000]);
+        assert!(landmarks(&reaction_step).is_empty());
     }
 
     #[test]
@@ -399,17 +389,7 @@ mod tests {
             atom: AtomId("a".to_owned()),
             charge: 1,
         });
-        assert_eq!(landmarks(&reaction_step), [0, 10, 20, 60, 100]);
-    }
-
-    #[test]
-    fn tiny_intervals_keep_only_distinct_interior_landmarks() {
-        let mut reaction_step = step(AnimationStyle::Energetic, 2, Some(1));
-        reaction_step.edits.push(Edit::SetCharge {
-            atom: AtomId("a".to_owned()),
-            charge: 1,
-        });
-        assert_eq!(landmarks(&reaction_step), [0, 1, 2]);
+        assert_eq!(landmarks(&reaction_step), [10, 60]);
     }
 
     #[test]
@@ -419,6 +399,6 @@ mod tests {
             atom: AtomId("a".to_owned()),
             charge: 1,
         });
-        assert_eq!(landmarks(&reaction_step), [0, 1000]);
+        assert!(landmarks(&reaction_step).is_empty());
     }
 }

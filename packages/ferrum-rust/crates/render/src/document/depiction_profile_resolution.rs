@@ -249,9 +249,13 @@ pub(crate) fn resolve_attached_compact_group_anchor_render_facts(
                 .and_then(|standard| standard.area_color())
         }),
     )?;
+    let compact_group_font = resolved_font(projection, profile, None, None)?;
     let line_width = resolved_line_width(projection, profile)?;
-    let normal_single_clip_policy =
-        resolve_normal_single_clip_policy(line_width, font.size(), atom.projection_key().as_str())?;
+    let normal_single_clip_policy = resolve_normal_single_clip_policy(
+        line_width,
+        compact_group_font.size(),
+        atom.projection_key().as_str(),
+    )?;
     Ok(
         crate::attached_compact_group_pose::AttachedCompactGroupAnchorRenderFacts::new(
             RenderPoint::new(atom.position().x(), atom.position().y()).map_err(|error| {
@@ -263,7 +267,7 @@ pub(crate) fn resolve_attached_compact_group_anchor_render_facts(
             })?,
             resolved_atom_label(atom, &[], projection, profile)?,
             font,
-            resolved_line_paint(projection, profile)?,
+            compact_group_font,
             normal_single_clip_policy,
         ),
     )

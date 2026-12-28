@@ -701,7 +701,8 @@ impl PreparedReaction {
         last_endpoint_ms + self.input.timing.end_hold_ms
     }
 
-    /// Return all required animation sampling times, including event landmarks.
+    /// Return animation sample times with exact step boundaries, chemistry commits,
+    /// and authored waypoints plus optional generated choreography and accent landmarks.
     #[must_use]
     pub fn sample_times_ms(&self) -> Vec<u32> {
         super::engine::animation_timestamps(self)

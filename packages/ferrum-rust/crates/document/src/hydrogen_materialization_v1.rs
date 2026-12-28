@@ -3,13 +3,13 @@
 use std::collections::HashMap;
 
 use ferrum_core::{BondOrder, BondStyle, Position, VertexRef};
-use ferrum_geometry::drawing_standard::COVALENT_H_BOND_LENGTH_PT;
+use ferrum_geometry::drawing_standard::COVALENT_H_BOND_FRACTION;
 use thiserror::Error;
 use xot::Node;
 
 use crate::{
     CDML_NAMESPACE, DocumentObjectIdV1, DocumentSnapshot, PersistentId, TypedClass, TypedDocument,
-    TypedDocumentError, element_name,
+    TypedDocumentError, chemistry::DrawingBondLengths, element_name,
 };
 
 const MAX_ATOMS: usize = 256;
@@ -243,9 +243,10 @@ pub(crate) fn plan_hydrogen_materialization_v1(
             return Err(DocumentMoleculeHydrogenMaterializationRefusalV1::UnsupportedBondOrRadical);
         }
         indices.insert(atom.identity().clone(), index);
-        atoms.push((id, element, atom.position(), 0_u16));
+        atoms.push((id, element, atom.position()));
     }
     let mut neighbors = vec![Vec::<(usize, u16)>::new(); atoms.len()];
+    let mut lengths = DrawingBondLengths::default();
     for bond in core.bonds() {
         if bond
             .style()
@@ -278,10 +279,19 @@ pub(crate) fn plan_hydrogen_materialization_v1(
             .ok_or(DocumentMoleculeHydrogenMaterializationRefusalV1::UnsupportedDocument)?;
         neighbors[start].push((end, order));
         neighbors[end].push((start, order));
+        let (_, start_element, start_position) = &atoms[start];
+        let (_, end_element, end_position) = &atoms[end];
+        let length =
+            (end_position.x() - start_position.x()).hypot(end_position.y() - start_position.y());
+        lengths.add(length, *start_element == "H" || *end_element == "H");
     }
+    let positions = atoms
+        .iter()
+        .map(|(_, _, position)| (position.x(), position.y()));
+    let hydrogen_length = lengths.retained_length(positions) * COVALENT_H_BOND_FRACTION;
     let mut additions = Vec::new();
     for index in 0..atoms.len() {
-        let (_, element, position, _) = &atoms[index];
+        let (_, element, position) = &atoms[index];
         let total: u16 = neighbors[index].iter().map(|(_, order)| *order).sum();
         if *element == "H" {
             if neighbors[index].len() != 1 || total != 1 {
@@ -302,7 +312,13 @@ pub(crate) fn plan_hydrogen_materialization_v1(
         }
         let mut planned_positions = Vec::new();
         for _ in 0..usize::from(target - total) {
-            let position = free_bearing(*position, &neighbors[index], &atoms, &planned_positions);
+            let position = free_bearing(
+                *position,
+                &neighbors[index],
+                &atoms,
+                &planned_positions,
+                hydrogen_length,
+            )?;
             planned_positions.push(position);
             additions.push(HydrogenAdditionV1 {
                 parent: atoms[index].0.clone(),
@@ -331,9 +347,10 @@ pub(crate) fn plan_hydrogen_materialization_v1(
 fn free_bearing(
     parent: Position,
     neighbors: &[(usize, u16)],
-    atoms: &[(PersistentId, &str, Position, u16)],
+    atoms: &[(PersistentId, &str, Position)],
     planned_positions: &[Position],
-) -> Position {
+    hydrogen_length: f64,
+) -> Result<Position, DocumentMoleculeHydrogenMaterializationRefusalV1> {
     let mut occupied = neighbors
         .iter()
         .map(|(index, _)| {
@@ -348,11 +365,11 @@ fn free_bearing(
     );
     let angle = free_angle(&occupied);
     Position::new(
-        parent.x() + COVALENT_H_BOND_LENGTH_PT * angle.cos(),
-        parent.y() + COVALENT_H_BOND_LENGTH_PT * angle.sin(),
+        parent.x() + hydrogen_length * angle.cos(),
+        parent.y() + hydrogen_length * angle.sin(),
         parent.z(),
     )
-    .expect("finite parent and bounded trigonometry produce finite coordinates")
+    .map_err(|_| DocumentMoleculeHydrogenMaterializationRefusalV1::UnrenderableCandidate)
 }
 
 /// Choose a free direction in radians for a hydrogen or an automatic mark.

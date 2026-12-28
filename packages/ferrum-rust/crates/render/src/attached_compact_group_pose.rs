@@ -2,15 +2,11 @@
 
 use ferrum_document_model::CompactGroupCatalogKeyV1;
 use ferrum_geometry::Vector2;
-use ferrum_geometry::drawing_standard::LABEL_SIZE_PT;
 
 use crate::atom_bond::bond::NormalBondEndpointClipPolicy;
 use crate::compact_group::compact_group_marker_back_distance;
 use crate::glyph_metrics::GlyphMetrics;
-use crate::{
-    AtomLabelFacts, AtomLabelFontProfile, PositiveFinite, RenderPaintV3, RenderPoint,
-    VerifiedMoleculeLabelGlyphMetrics,
-};
+use crate::{AtomLabelFacts, AtomLabelFontProfile, RenderPoint, VerifiedMoleculeLabelGlyphMetrics};
 
 /// Renderer facts resolved from one projection/profile pair.
 #[derive(Clone, Debug, PartialEq)]
@@ -18,7 +14,7 @@ pub(crate) struct AttachedCompactGroupAnchorRenderFacts {
     anchor: RenderPoint,
     atom_label: AtomLabelFacts,
     atom_label_font: AtomLabelFontProfile,
-    compact_group_paint: RenderPaintV3,
+    compact_group_font: AtomLabelFontProfile,
     normal_single_clip_policy: NormalBondEndpointClipPolicy,
 }
 
@@ -27,14 +23,14 @@ impl AttachedCompactGroupAnchorRenderFacts {
         anchor: RenderPoint,
         atom_label: AtomLabelFacts,
         atom_label_font: AtomLabelFontProfile,
-        compact_group_paint: RenderPaintV3,
+        compact_group_font: AtomLabelFontProfile,
         normal_single_clip_policy: NormalBondEndpointClipPolicy,
     ) -> Self {
         Self {
             anchor,
             atom_label,
             atom_label_font,
-            compact_group_paint,
+            compact_group_font,
             normal_single_clip_policy,
         }
     }
@@ -65,9 +61,8 @@ pub(crate) fn resolve_attached_compact_group_pose(
     let compact_bounds = metrics
         .layout_centered_compact_group_label(
             catalog_key,
-            PositiveFinite::new(LABEL_SIZE_PT)
-                .expect("built-in compact-group label size is positive"),
-            facts.compact_group_paint.clone(),
+            facts.compact_group_font.size(),
+            facts.compact_group_font.paint().clone(),
         )
         .map_err(|error| AttachedCompactGroupPoseErrorV2::RenderGeometry(error.to_string()))?
         .bounds();
@@ -227,7 +222,7 @@ fn minimum_distinct_scene_radius(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{FerrumFontEnvironment, FontFace};
+    use crate::{FerrumFontEnvironment, FontFace, PositiveFinite, RenderPaintV3};
 
     fn metrics() -> VerifiedMoleculeLabelGlyphMetrics {
         let environment =
@@ -237,15 +232,16 @@ mod tests {
     }
 
     fn facts(anchor: RenderPoint) -> AttachedCompactGroupAnchorRenderFacts {
+        let font = AtomLabelFontProfile::new(
+            FontFace::molecule_label(),
+            PositiveFinite::new(12.0).expect("positive font size"),
+            RenderPaintV3::document_foreground(),
+        );
         AttachedCompactGroupAnchorRenderFacts::new(
             anchor,
             AtomLabelFacts::new("Cl", None, 0, 0).expect("valid atom label"),
-            AtomLabelFontProfile::new(
-                FontFace::molecule_label(),
-                PositiveFinite::new(12.0).expect("positive font size"),
-                RenderPaintV3::document_foreground(),
-            ),
-            RenderPaintV3::document_foreground(),
+            font.clone(),
+            font,
             NormalBondEndpointClipPolicy::from_depiction(
                 PositiveFinite::new(1.0).expect("positive normal-single width"),
                 PositiveFinite::new(12.0).expect("positive font size"),

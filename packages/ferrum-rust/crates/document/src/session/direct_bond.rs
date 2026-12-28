@@ -1,5 +1,7 @@
 //! Document-owned renderer-admitted direct-bond transaction.
 
+use ferrum_geometry::{HexGrid, Point2, drawing_standard::BOND_LENGTH_PT};
+
 use super::*;
 use crate::AuthoringCapabilityClaimV1;
 use crate::direct_bond_mutation::DirectBondEndpointIntent;
@@ -629,10 +631,7 @@ fn snapped_endpoints(
     end_intent: &DirectBondEndpointIntent,
     policy: DirectBondSnapPolicyV1,
 ) -> Result<(DirectBondPoint2V1, DirectBondPoint2V1), DirectBondAdmissionRefusalV1> {
-    let snap = |origin, raw| {
-        snap_point(origin, raw, policy)
-            .map_err(|_| DirectBondAdmissionRefusalV1::InvalidEndpointInput)
-    };
+    let snap = |origin, raw| snap_point(origin, raw, policy);
     match (start_intent, end_intent) {
         (
             DirectBondEndpointIntent::ExistingAtom { .. },
@@ -653,33 +652,48 @@ fn snap_point(
     start: DirectBondPoint2V1,
     raw: DirectBondPoint2V1,
     policy: DirectBondSnapPolicyV1,
-) -> Result<DirectBondPoint2V1, DirectBondGestureErrorV1> {
-    let mut dx = raw.x() - start.x();
-    let mut dy = raw.y() - start.y();
-    let mut length = dx.hypot(dy);
-    if let Some(increment) = policy.angle_increment_degrees()
-        && length > 0.0
-    {
+) -> Result<DirectBondPoint2V1, DirectBondAdmissionRefusalV1> {
+    let angle_increment = policy.angle_increment_degrees();
+    let fixed_length = policy.fixed_length_pt();
+    // An explicit angle supplies the bearing. Otherwise the grid supplies it
+    // whenever the pointer leaves the origin cell, and an explicit length
+    // controls the distance along that bearing.
+    let mut endpoint = raw;
+    if policy.hex_grid() && angle_increment.is_none() {
+        let invalid_geometry = |_| DirectBondAdmissionRefusalV1::InvalidEndpointInput;
+        let origin = Point2::new(start.x(), start.y()).map_err(invalid_geometry)?;
+        let pointer = Point2::new(raw.x(), raw.y()).map_err(invalid_geometry)?;
+        let grid = HexGrid::new(BOND_LENGTH_PT, origin).map_err(invalid_geometry)?;
+        let snapped = grid.snap(pointer).map_err(invalid_geometry)?;
+        let snapped = DirectBondPoint2V1::new(snapped.x(), snapped.y())
+            .map_err(|_| DirectBondAdmissionRefusalV1::InvalidEndpointInput)?;
+        if fixed_length.is_none() || snapped != start {
+            endpoint = snapped;
+        }
+    }
+    if angle_increment.is_none() && fixed_length.is_none() {
+        return Ok(endpoint);
+    }
+
+    let dx = endpoint.x() - start.x();
+    let dy = endpoint.y() - start.y();
+    let length = dx.hypot(dy);
+    if length == 0.0 {
+        return Err(DirectBondAdmissionRefusalV1::CollapsedEndpoint);
+    }
+    if !length.is_finite() {
+        return Err(DirectBondAdmissionRefusalV1::InvalidEndpointInput);
+    }
+    let target_length = fixed_length.unwrap_or(length);
+    let (dx, dy) = if let Some(increment) = angle_increment {
         let step = f64::from(increment).to_radians();
         let angle = (dy.atan2(dx) / step).round() * step;
-        dx = length * angle.cos();
-        dy = length * angle.sin();
-    }
-    if let Some(fixed) = policy.fixed_length_pt() {
-        if length == 0.0 {
-            return Err(DirectBondGestureErrorV1::CollapsedEndpoint);
-        }
-        length = fixed;
-        let scale = length / dx.hypot(dy);
-        dx *= scale;
-        dy *= scale;
-    }
-    if policy.hex_grid() {
-        const GRID: f64 = 10.0;
-        dx = (dx / GRID).round() * GRID;
-        dy = (dy / GRID).round() * GRID;
-    }
+        (target_length * angle.cos(), target_length * angle.sin())
+    } else {
+        (target_length * (dx / length), target_length * (dy / length))
+    };
     DirectBondPoint2V1::new(start.x() + dx, start.y() + dy)
+        .map_err(|_| DirectBondAdmissionRefusalV1::InvalidEndpointInput)
 }
 fn map_gesture_refusal(error: DirectBondGestureErrorV1) -> DirectBondAdmissionRefusalV1 {
     match error {

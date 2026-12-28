@@ -5,6 +5,9 @@ import PySide6.QtGui
 import PySide6.QtWidgets
 from ferrum_qt.dialogs.accessibility import FerrumAccessibleDialog
 
+# local repo modules
+import ferrum_qt.ferrum.drawing_standard
+
 
 # -- multiplicity labels indexed by value --
 _MULTIPLICITY_LABELS = {
@@ -13,6 +16,8 @@ _MULTIPLICITY_LABELS = {
 	3: "Triplet",
 }
 _MULTIPLICITY_VALUES = {v: k for k, v in _MULTIPLICITY_LABELS.items()}
+_MIN_FONT_SIZE_PT = 4
+_MAX_FONT_SIZE_PT = 72
 
 
 #============================================
@@ -95,8 +100,10 @@ class AtomDialog(FerrumAccessibleDialog):
 		form.addRow("Show hydrogens:", self._hydrogens_check)
 
 		# font size
-		self._font_spin = PySide6.QtWidgets.QSpinBox()
-		self._font_spin.setRange(4, 72)
+		self._font_spin = ferrum_qt.ferrum.drawing_standard.drawing_point_editor(
+			"Font size", self._initial_values["font_size"],
+			minimum=_MIN_FONT_SIZE_PT, maximum=_MAX_FONT_SIZE_PT, step=1,
+		)
 		form.addRow("Font size:", self._font_spin)
 
 		# color button
@@ -106,6 +113,10 @@ class AtomDialog(FerrumAccessibleDialog):
 		form.addRow("Color:", self._color_button)
 
 		layout.addLayout(form)
+		self._error = PySide6.QtWidgets.QLabel()
+		self._error.setWordWrap(True)
+		self._error.setStyleSheet("color: #b00020;")
+		layout.addWidget(self._error)
 
 		# ok / cancel buttons
 		button_box = PySide6.QtWidgets.QDialogButtonBox(
@@ -115,6 +126,19 @@ class AtomDialog(FerrumAccessibleDialog):
 		button_box.accepted.connect(self.accept)
 		button_box.rejected.connect(self.reject)
 		layout.addWidget(button_box)
+
+	#============================================
+	def accept(self) -> None:
+		"""Allow the exact initial size and keep new edits within the authoring range."""
+		size = self._font_spin.value()
+		in_range = _MIN_FONT_SIZE_PT <= size <= _MAX_FONT_SIZE_PT
+		if size != self._initial_values["font_size"] and not in_range:
+			self._error.setText(
+				f"Font size must be between {_MIN_FONT_SIZE_PT} and {_MAX_FONT_SIZE_PT} pt.",
+			)
+			self._font_spin.setFocus()
+			return
+		super().accept()
 
 	#============================================
 	def _populate_from_model(self) -> None:
@@ -134,7 +158,6 @@ class AtomDialog(FerrumAccessibleDialog):
 			self._multiplicity_combo.setCurrentIndex(idx)
 		self._show_check.setChecked(self._initial_values["show"])
 		self._hydrogens_check.setChecked(self._initial_values["show_hydrogens"])
-		self._font_spin.setValue(self._initial_values["font_size"])
 		self._color = self._initial_values["line_color"]
 		self._update_color_button()
 

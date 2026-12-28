@@ -8,20 +8,17 @@ use crate::{
 };
 use ferrum_chemistry::{ChemEngine, ChemistryError, MolGraph, MolGraphError};
 use ferrum_core::Molecule;
-use ferrum_geometry::{
-    GeometryError, MoleculePlacementV1, Point2, drawing_standard::BOND_LENGTH_PT,
-};
+use ferrum_geometry::{GeometryError, MoleculePlacementV1, Point2};
 use thiserror::Error;
 
 use super::document_molecule_graph_v1::{
     DocumentMoleculeGraphError, document_molecule_regeneration_stereo_graph_v1,
 };
-use super::hydrogen_placement::{mean_drawing_bond_length, place_molecule_with_terminal_hydrogens};
+use super::hydrogen_placement::{
+    place_molecule_with_terminal_hydrogens, retained_drawing_bond_length,
+};
 use super::stereo_placement::{StereoPlacementError, orientation, validate_alkenes};
 use crate::page_growth_v1::{PageGrowthV1, keep_placement_on_page};
-
-/// Smallest retained bond length that leaves room for the standard atom labels.
-const MINIMUM_RETAINED_BOND_LENGTH_PT: f64 = 18.0;
 
 /// Regenerate one molecule while retaining usable on-page placement.
 ///
@@ -302,17 +299,7 @@ fn retained_placement(
         points.iter().map(|point| point.x()).sum::<f64>() / count,
         points.iter().map(|point| point.y()).sum::<f64>() / count,
     )?;
-    let bond_length = match mean_drawing_bond_length(graph, points) {
-        Some(length) if length.is_finite() && length >= MINIMUM_RETAINED_BOND_LENGTH_PT => length,
-        Some(length)
-            if (MINIMUM_RETAINED_BOND_LENGTH_PT - bond_length_roundoff(points)
-                ..MINIMUM_RETAINED_BOND_LENGTH_PT)
-                .contains(&length) =>
-        {
-            MINIMUM_RETAINED_BOND_LENGTH_PT
-        }
-        _ => BOND_LENGTH_PT,
-    };
+    let bond_length = retained_drawing_bond_length(graph, points);
     let anchor = if page_contains(page, anchor) {
         anchor
     } else {
@@ -322,16 +309,6 @@ fn retained_placement(
         )?
     };
     MoleculePlacementV1::new(bond_length, anchor).map_err(Into::into)
-}
-
-fn bond_length_roundoff(points: &[Point2]) -> f64 {
-    let coordinate_scale = points
-        .iter()
-        .map(|point| point.x().abs().max(point.y().abs()))
-        .fold(MINIMUM_RETAINED_BOND_LENGTH_PT, f64::max);
-    // Allow for rounding at both endpoints and in the length calculation.
-    // Cap the slack so coarse coordinates cannot make short bonds eligible.
-    (8.0 * f64::EPSILON * coordinate_scale).min(1.0e-6)
 }
 
 fn page_contains(page: ferrum_document_projection::PaperPageV1, point: Point2) -> bool {

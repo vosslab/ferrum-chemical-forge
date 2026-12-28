@@ -166,15 +166,41 @@ fn compact_group_render_primitive_is_visible_and_selectable_without_changing_ato
 }
 
 #[test]
-fn typed_compact_group_exterior_bond_reaches_the_complete_document_render_plan() {
+fn attached_compact_group_uses_the_document_drawing_standard() {
+    use ferrum_document::{
+        AttachCompactGroupV1, AttachedCompactGroupReleaseV1, AttachedCompactGroupTargetV1,
+        CompactGroupCatalogKeyV1,
+    };
+    use ferrum_render::{RenderBatchContentV4, RenderOp};
+
     let source = concat!(
-        "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"molecule\">",
+        "<cdml xmlns=\"urn:ferrum:cdml\"><standard font_size=\"20\" line_width=\"3\"/><molecule id=\"molecule\">",
         "<atom id=\"anchor\" name=\"C\"><point x=\"0\" y=\"0\"/></atom>",
-        "<compact-group id=\"group\" version=\"1\" catalog-key=\"methyl\" attachment-index=\"0\" orientation-degrees=\"0\"><point x=\"36\" y=\"0\"/></compact-group>",
-        "<bond id=\"attachment\" start=\"anchor\" end=\"group\" type=\"n1\"/>",
         "</molecule></cdml>",
     );
-    let session = RenderInteractionSessionV1::new(DocumentSession::load(source).expect("load"));
+    let mut document = DocumentSession::load(source).expect("load");
+    let snapshot = document.snapshot().expect("snapshot");
+    let observation = document.observe(snapshot.revision()).expect("observe");
+    let molecule = &observation.projection().molecules()[0];
+    let target = AttachedCompactGroupTargetV1::new(
+        molecule.document_object_id().clone(),
+        molecule.atoms()[0].document_object_id().clone(),
+    );
+    let request = AttachCompactGroupV1::new(
+        CompactGroupCatalogKeyV1::Methyl,
+        AttachedCompactGroupReleaseV1::new(1.0, 0.0).expect("short release"),
+    );
+    let mut pending = document
+        .prepare_attach_compact_group_v1(
+            DocumentFenceV1::new(snapshot.revision(), *snapshot.digest()),
+            target,
+            request,
+        )
+        .expect("the group snaps far enough away to attach");
+    document
+        .commit_attach_compact_group_v1(&mut pending)
+        .expect("commit");
+    let session = RenderInteractionSessionV1::new(document);
     let snapshot = session.snapshot().expect("snapshot");
     let rendered = session
         .observe_render_v2(snapshot.revision())
@@ -188,28 +214,28 @@ fn typed_compact_group_exterior_bond_reaches_the_complete_document_render_plan()
         .compact_group_primitives()
         .first()
         .expect("visible compact-group primitive");
+    let operations = group.batch().operations();
+    let [RenderOp::Line(marker), RenderOp::Text(label)] = operations.as_slice() else {
+        panic!("expected the compact-group marker and label");
+    };
+    assert_eq!(label.size().get(), 20.0);
+    assert_eq!(marker.width().get(), 3.0);
+    assert_eq!(group.bounds().min_x(), marker.end().x() - 1.5);
+
     let endpoint = group.bond_endpoint().expect("compact-group endpoint");
     let line = molecule
         .batches()
         .iter()
+        .filter(|batch| matches!(batch.content(), RenderBatchContentV4::Bond(_)))
         .flat_map(|batch| batch.operations())
         .find_map(|operation| match operation {
-            ferrum_render::RenderOp::Line(line) => Some(line),
+            RenderOp::Line(line) => Some(line),
             _ => None,
         })
         .expect("normal exterior line");
-    assert!(
-        [
-            endpoint.connection_point().x(),
-            endpoint.connection_point().y(),
-            line.start().x(),
-            line.start().y(),
-            line.end().x(),
-            line.end().y(),
-        ]
-        .into_iter()
-        .all(f64::is_finite)
-    );
+    assert_eq!(line.width(), marker.width());
+    assert_eq!(line.end(), endpoint.connection_point());
+    assert!(line.start().x() < line.end().x());
     let observation = session
         .observe_structure_interaction_v1(fence(&session))
         .expect("interaction observation");

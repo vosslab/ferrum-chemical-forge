@@ -2,12 +2,16 @@
 
 # Standard Library
 import dataclasses
+import math
+
+# local repo modules
+import ferrum_qt.ferrum.drawing_standard
 
 
 #============================================
 @dataclasses.dataclass(frozen=True, slots=True)
 class FerrumNativeAtomDialogModel:
-	"""Scalar AtomDialog inputs copied from one frozen Rust atom projection."""
+	"""AtomDialog inputs resolved from the atom and drawing standard projections."""
 
 	symbol: str
 	charge: int
@@ -16,18 +20,18 @@ class FerrumNativeAtomDialogModel:
 	multiplicity: int
 	show: bool
 	show_hydrogens: bool
-	font_size: int
+	font_size: float
 	line_color: str
 
 
 #============================================
-def dialog_model_from_projection(atom: object) -> FerrumNativeAtomDialogModel:
-	"""Copy one exact Rust atom DTO into values representable by AtomDialog.
+def dialog_model_from_projection(
+		atom: object, standard: object | None,
+		) -> FerrumNativeAtomDialogModel:
+	"""Resolve atom properties into values representable by AtomDialog.
 
-	Absent optional CDML facts are shown as ordinary presentation values.  The
-	dialog's ``changes()`` comparison means they remain absent unless the user
-	actually changes that field.  Facts the existing visual form cannot display
-	faithfully are rejected instead of being silently clamped or remapped.
+	The dialog compares edits against the effective initial values, so untouched
+	inherited properties keep following the drawing standard.
 	"""
 	import ferrum_qt.ferrum.engine as engine
 	if type(atom) is not engine.AtomProjectionV1:
@@ -39,7 +43,7 @@ def dialog_model_from_projection(atom: object) -> FerrumNativeAtomDialogModel:
 	multiplicity = 1 if atom.multiplicity is None else atom.multiplicity
 	show = True if atom.show is None else atom.show
 	show_hydrogens = False if atom.show_hydrogens is None else atom.show_hydrogens
-	font_size, line_color = _dialog_font_values(atom.label_font, engine)
+	font_size, line_color = _dialog_font_values(atom.label_font, standard, engine)
 	_require_int_in_range(charge, -9, 9, "formal charge")
 	_require_int_in_range(valency, 0, 10, "valence")
 	if atom.isotope is not None:
@@ -70,21 +74,20 @@ def property_changes_from_dialog(changes: tuple[tuple[str, object], ...]) -> tup
 
 
 #============================================
-def _dialog_font_values(font: object, extension: object) -> tuple[int, str]:
-	"""Return the exact label-font values that the integer visual control can show."""
-	if font is None:
-		return int(extension.LABEL_SIZE_PT), "#000000"
-	if type(font) is not extension.FontFactsV1:
+def _dialog_font_values(
+		font: object | None, standard: object | None, extension: object,
+		) -> tuple[float, str]:
+	"""Resolve each label font value from its local or inherited source."""
+	if font is not None and type(font) is not extension.FontFactsV1:
 		raise TypeError("selected Rust atom label font must be exact Ferrum font facts")
-	size = extension.LABEL_SIZE_PT if font.size is None else font.size
-	color = "#000000" if font.color is None else font.color
-	if type(size) is not float or not size.is_integer():
+	defaults = ferrum_qt.ferrum.drawing_standard.resolved_drawing_standard_values(standard)
+	size = defaults["font_size"] if font is None or font.size is None else font.size
+	color = defaults["line_color"] if font is None or font.color is None else font.color
+	if type(size) is not float or not math.isfinite(size) or size <= 0.0:
 		raise ValueError("selected Rust atom font size is not representable by AtomDialog")
-	font_size = int(size)
-	_require_int_in_range(font_size, 4, 72, "font size")
 	if type(color) is not str:
 		raise TypeError("selected Rust atom label color must be a string")
-	return font_size, color
+	return size, color
 
 
 #============================================
@@ -112,8 +115,8 @@ def _property_change(field: object, value: object, extension: object) -> object:
 		return extension.DocumentAtomPropertyChangeV1.show(value)
 	if field == "show_hydrogens" and type(value) is bool:
 		return extension.DocumentAtomPropertyChangeV1.show_hydrogens(value)
-	if field == "font_size" and type(value) is int:
-		return extension.DocumentAtomPropertyChangeV1.font_size(float(value))
+	if field == "font_size" and type(value) is float:
+		return extension.DocumentAtomPropertyChangeV1.font_size(value)
 	if field == "line_color" and type(value) is str:
 		return extension.DocumentAtomPropertyChangeV1.label_color(value)
 	raise ValueError("Ferrum AtomDialog supplied an unsupported property change")

@@ -39,6 +39,7 @@ origin belongs there too. Rules: [REPO_STYLE.md](REPO_STYLE.md).
   crazy tests for OASA to perfect this.
 - Keep bond ends rounded for all molecules. Hold bond-to-glyph alignment to a strict
   standard in every frame. Small misalignments and wrongly sized H labels stand out.
+- The bond-to-label ratio is a goal state for only static images.
 - Keep the custom Haworth ring shapes and dark red ring oxygen. Rerender every
   sugar and measure the results after changing the drawing rules.
 - Use short sugar codes to recreate Haworth drawings. The gallery shows what Ferrum

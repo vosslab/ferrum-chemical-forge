@@ -2,6 +2,7 @@
 
 # Standard Library
 import math
+import statistics
 
 # PIP3 modules
 import cv2
@@ -15,6 +16,35 @@ import ferrum_chem
 SAMPLE_SCALE = 4.0
 PAGE_WIDTH = 210.0 * ferrum_chem.POINTS_PER_MILLIMETRE
 PAGE_HEIGHT = 297.0 * ferrum_chem.POINTS_PER_MILLIMETRE
+
+
+#============================================
+def require_static_bond_to_label_ratio(root: lxml.etree._Element, label: str) -> None:
+	"""Keep selected single-molecule static views near the shared 2:1 standard."""
+	positions = document_atoms(root)
+	bond_lengths = [
+		math.dist(positions[start], positions[end])
+		for start, end in document_bonds(root)
+	]
+	if not bond_lengths:
+		raise ValueError(f"{label} has no bonds to measure")
+	standard = root.find("{*}standard")
+	label_size = ferrum_chem.LABEL_SIZE_PT
+	if standard is not None and "font_size" in standard.attrib:
+		parsed_size = ferrum_chem.parse_length_pt(standard.attrib["font_size"])
+		if parsed_size is None:
+			raise ValueError(f"{label} has an invalid standard font size")
+		label_size = parsed_size
+	ratio_range = ferrum_chem.bond_to_label_ratio_range(False)
+	ratios = [length / label_size for length in bond_lengths]
+	median = statistics.median(ratios)
+	if not all(ratio_range[0] <= ratio <= ratio_range[1] for ratio in ratios):
+		raise ValueError(f"{label} has a bond-to-label ratio outside {ratio_range}: {ratios}")
+	if not math.isclose(median, ferrum_chem.BOND_TO_LABEL_RATIO, rel_tol=0.0, abs_tol=1e-6):
+		raise ValueError(
+			f"{label} median bond-to-label ratio {median} is not near "
+			f"the shared {ferrum_chem.BOND_TO_LABEL_RATIO}:1 standard"
+		)
 
 
 #============================================

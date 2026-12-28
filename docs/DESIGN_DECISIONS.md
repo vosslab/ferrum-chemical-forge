@@ -313,11 +313,12 @@ defines the file boundary.
 divided by the atom-label font size. The drawing standard uses 24-point
 bonds and 12-point labels for a ratio of 2.0. Single, double and triple
 bonds between non-hydrogen atoms have the same target length. Generated
-terminal covalent bonds to H use 18 points, or 0.75 times the ordinary
-length. A drawn hydrogen-bond contact targets 36 points from H to the
-acceptor. The default line width is 1 point and the wedge width is 5 points.
-The built-in lane spacing is four times the resolved stroke width. Triple
-bonds use 70 percent of that spacing between adjacent lanes.
+terminal covalent bonds to H use 75 percent of the ordinary bond length.
+A drawn hydrogen-bond contact targets 36 points from H to the acceptor.
+The default line width is 1 point and the wedge width is 5 points. The built-in
+lane spacing is four times the effective document line width, which uses an
+explicit `<standard line_width>` value when present and defaults to 1 point.
+Triple bonds use 70 percent of that spacing between adjacent lanes.
 
 **Why.** The accepted gallery drawings clustered between 1.78 and 2.00.
 Before the change, the native sweep rendered all 402 inputs and the 399
@@ -340,8 +341,13 @@ scale and preserves authored CDML coordinates and explicit `<standard>`
 overrides on open. Import and coordinate regeneration grow the page for an
 oversized drawing at the selected scale. Coordinate regeneration retains a
 usable existing bond scale of at least 18 points and otherwise uses 24 points.
+Hydrogen materialization uses the same scale rule for newly placed H atoms.
+It infers the scale from covalent H bonds when those are the only bonds.
+At the default scale, new covalent H bonds are 18 points long.
 The Qt authoring grid uses 24 points. Bond Properties displays effective widths,
 including inherited defaults, and writes only the values the user changes.
+Atom Properties displays an atom's label size and color overrides and uses
+the document standard for any inherited settings.
 Bundled recipes use the standard where they normalize geometry. Saved user
 templates keep their authored scale on insertion. Haworth ring edges follow
 the projection silhouette and are excluded from bond-to-label ratio

@@ -305,11 +305,22 @@ def drawing_width_editor(
 		accessible_name: str, value: float, *, step: float = 0.25,
 		) -> PySide6.QtWidgets.QDoubleSpinBox:
 	"""Display a projected width exactly, including values outside the authoring range."""
+	editor = drawing_point_editor(
+		accessible_name, value, minimum=_MIN_WIDTH_PT, maximum=_MAX_WIDTH_PT, step=step,
+	)
+	return editor
+
+
+#============================================
+def drawing_point_editor(
+		accessible_name: str, value: float, *, minimum: float, maximum: float, step: float,
+		) -> PySide6.QtWidgets.QDoubleSpinBox:
+	"""Display a projected point length exactly, even outside its authoring range."""
 	editor = PySide6.QtWidgets.QDoubleSpinBox()
 	editor.setAccessibleName(accessible_name)
 	decimals = -decimal.Decimal(str(value)).as_tuple().exponent
 	editor.setDecimals(max(2, decimals))
-	editor.setRange(min(_MIN_WIDTH_PT, value), max(_MAX_WIDTH_PT, value))
+	editor.setRange(min(minimum, value), max(maximum, value))
 	editor.setSingleStep(step)
 	editor.setSuffix(" pt")
 	editor.setValue(value)

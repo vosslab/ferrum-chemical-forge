@@ -492,12 +492,62 @@ fn real_examples_keep_two_clipped_strokes_visible_adjacent_to_the_commit() {
     assert_visible_clipped_halves(&breaking, EXAMPLE_CANVAS, "H-Cl split at 720 ms");
 
     let association = association_plan();
-    assert!(
-        association.sample_times_ms().contains(&760),
-        "the retained 25 fps playback frame must sample the post-commit growth"
+    let commit_ms = association.input().steps[0].commit_ms();
+    let first_after_commit = association
+        .sample_times_ms()
+        .into_iter()
+        .find(|&at_ms| at_ms > commit_ms)
+        .expect("playback samples the post-commit growth");
+    for at_ms in [760, first_after_commit] {
+        let forming = reaction::sample_reaction(&association, at_ms).expect("sample N-H growth");
+        assert_visible_clipped_halves(
+            &forming,
+            EXAMPLE_CANVAS,
+            &format!("N-H growth at {at_ms} ms"),
+        );
+    }
+}
+
+#[test]
+fn decoded_webp_avoids_short_frames_around_an_off_grid_cleavage_commit() {
+    const COMMIT_MS: u32 = 980;
+    const STEP_MS: u32 = 1960;
+    let plan = external_example_plan(
+        "hcl_cleavage.cdml",
+        [
+            ("hcl_cleavage.cdml", HCL_REACTANT),
+            ("hcl_cleavage_product.cdml", HCL_PRODUCT),
+        ],
+        json!({
+            "duration_ms": STEP_MS,
+            "to": {"cdml_file": "hcl_cleavage_product.cdml"},
+            "animation": {"style": "energetic", "intensity": 0.7, "commit_ms": COMMIT_MS}
+        }),
     );
-    let forming = reaction::sample_reaction(&association, 760).expect("sample N-H growth");
-    assert_visible_clipped_halves(&forming, EXAMPLE_CANVAS, "N-H growth at 760 ms");
+    let committed = reaction::sample_reaction(&plan, COMMIT_MS).expect("sample cleavage commit");
+    let committed_pixels =
+        reaction::render_reaction_rgba(&committed).expect("render cleavage commit");
+    let webp = reaction::encode_reaction_webp(&plan).expect("encode H-Cl cleavage");
+    let decoder = Decoder::new(&webp).expect("decode H-Cl cleavage");
+
+    // At 25 fps the split midpoint (919 ms) and recoil peak (1078 ms) nearly
+    // coincide with grid samples. Some viewers clamp durations of 10 ms or less.
+    let mut starts_at = 0;
+    let mut saw_commit = false;
+    for frame in decoder {
+        let ends_at = frame.timestamp();
+        assert!(
+            ends_at - starts_at > 10,
+            "decoded frame at {starts_at} ms ends at {ends_at} ms"
+        );
+        if starts_at == COMMIT_MS as i32 {
+            assert!(frame.data() == committed_pixels, "lossless commit pixels");
+            saw_commit = true;
+        }
+        starts_at = ends_at;
+    }
+    assert!(saw_commit, "decoded playback must commit at {COMMIT_MS} ms");
+    assert_eq!(starts_at as u32, STEP_MS + 900, "step plus final hold");
 }
 
 fn association_plan() -> PreparedReaction {

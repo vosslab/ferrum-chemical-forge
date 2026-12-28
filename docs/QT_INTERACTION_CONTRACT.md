@@ -65,16 +65,18 @@ the authoritative replacement installs or a typed refusal with recovery
 guidance; it does not announce success for cancellation or a refused request.
 
 `Edit Atom Properties...` is the visible property action for exactly one current
-durable selected atom. Its modal dialog exposes the atom's `Charge:` control.
-Qt captures the durable atom ID and observation revision, then submits the
-requested charge only through the revision-bound Rust property mutation; Qt
-does not alter a scene item, cache, or serialized document itself. Cancellation,
-Escape, invalid charge input, stale/busy/closed/tab-switched state, or a changed
-selection preserve the document and make no success announcement. On acceptance,
-Qt installs Rust's authoritative replacement observation before presenting the
-new charge. The accepted mutation participates in Rust-owned history and save
-state, and a normal Save followed by reopen retains the edited charge. The
-canonical Qt menu helper is permanent visible-dialog evidence for this route.
+durable selected atom. Its modal dialog edits the element, charge, valence,
+isotope, multiplicity, visibility, hydrogen visibility, label size, and label
+color. Size and color each use the atom's override when present or inherit the
+effective document `<standard>`. The size control supports fractional point
+values.
+Qt submits only edited fields in one Rust property mutation using the selected
+atom's durable ID and current observation revision and digest. An untouched
+inherited field continues to follow the document standard. Cancel, Escape, and
+accepting an untouched form leave the document intact. On an accepted mutation,
+Qt installs Rust's authoritative replacement observation and reports the
+update. The edit participates in Rust-owned history and survives Save and
+reopen.
 
 The native vector-properties action is available only for one selected durable
 rectangle, square, oval, circle, polygon, or ordinary polyline issued by the
@@ -161,6 +163,9 @@ validation, duplicate detection, candidate atomicity, provenance, history,
 selection, and accepted render facts; Qt owns only disposable feedback and
 preview objects. Personal preferences never enter CDML, `<standard>`, document
 state, history, dirty/save state, or selection.
+When grid snapping is enabled, new endpoints snap to a 24-point hex grid
+anchored at the fixed endpoint. An explicit angle controls the bearing and an
+explicit fixed distance controls the length.
 
 Directed direct-bond authoring uses the sole current unversioned in-process
 Rust/PyO3 pointer capability: begin a direct-bond gesture, resolve its endpoint,
@@ -347,6 +352,12 @@ public evidence accepted endpoint closure/source order, duplicate labels, blank 
 containment, retained notice, View lifecycle, undo/redo, and save/reopen. Compact semantic
 Rust/binding/Qt tests are permanent evidence; local-runtime, screenshots, keyboard/accessibility,
 visual, corpus, and timing observations remain disposable.
+
+## Compact group attachment
+
+Attached compact groups use the document's label size and line width during
+placement and redraw. Rust measures the label and bond attachment together and
+passes the resulting geometry to Qt.
 
 ## Bond presentation editing
 

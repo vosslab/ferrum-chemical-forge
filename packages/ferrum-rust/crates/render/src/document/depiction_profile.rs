@@ -543,10 +543,12 @@ fn render_with_verified_molecule_label_metrics(
             .try_reserve(molecule.compact_groups().len())
             .map_err(|_| crate::RenderError::ResourceExhausted)?;
         for group in molecule.compact_groups() {
-            match CompactGroupRenderPrimitiveV1::from_projection(
+            match CompactGroupRenderPrimitiveV1::from_styled_projection(
                 group,
                 owner_molecule_object_id,
                 metrics,
+                font.size(),
+                line_width,
                 line_paint.clone(),
             ) {
                 Ok(primitive) => compact_group_primitives.push(primitive),

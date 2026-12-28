@@ -1,10 +1,13 @@
 //! Generated molecule placement with shorter covalent bonds to terminal hydrogen.
 
 use ferrum_chemistry::MolGraph;
-use ferrum_geometry::drawing_standard::COVALENT_H_BOND_FRACTION;
+use ferrum_geometry::drawing_standard::{BOND_LENGTH_PT, COVALENT_H_BOND_FRACTION};
 use ferrum_geometry::{
     GeometryError, MoleculePlacementV1, Point2, Vector2, place_molecule_depiction_v1,
 };
+
+/// Smallest retained bond length that leaves room for the standard atom labels.
+const MINIMUM_RETAINED_BOND_LENGTH_PT: f64 = 18.0;
 
 /// Place a generated drawing at the requested centroid and non-hydrogen bond scale.
 pub(super) fn place_molecule_with_terminal_hydrogens(
@@ -77,29 +80,66 @@ pub(super) fn place_molecule_with_terminal_hydrogens(
     Ok(placed)
 }
 
-/// Measure the non-hydrogen drawing scale, inferring it from H bonds only when necessary.
-pub(super) fn mean_drawing_bond_length(graph: &MolGraph, points: &[Point2]) -> Option<f64> {
-    let mut heavy_total = 0.0;
-    let mut heavy_count = 0;
-    let mut hydrogen_total = 0.0;
-    let mut hydrogen_count = 0;
+/// Retain the usable non-hydrogen drawing scale, or the standard scale as a fallback.
+pub(super) fn retained_drawing_bond_length(graph: &MolGraph, points: &[Point2]) -> f64 {
+    let mut lengths = DrawingBondLengths::default();
     for bond in graph.bonds() {
         let (start, end) = (bond.start(), bond.end());
-        let length = points.get(start)?.distance_to(*points.get(end)?);
-        if is_hydrogen(graph, start) || is_hydrogen(graph, end) {
-            hydrogen_total += length;
-            hydrogen_count += 1;
+        let (Some(start_point), Some(end_point)) = (points.get(start), points.get(end)) else {
+            return BOND_LENGTH_PT;
+        };
+        lengths.add(
+            start_point.distance_to(*end_point),
+            is_hydrogen(graph, start) || is_hydrogen(graph, end),
+        );
+    }
+    lengths.retained_length(points.iter().map(|point| (point.x(), point.y())))
+}
+
+/// Measure the bond scale of an existing two-dimensional drawing.
+#[derive(Default)]
+pub(crate) struct DrawingBondLengths {
+    heavy_total: f64,
+    heavy_count: u32,
+    hydrogen_total: f64,
+    hydrogen_count: u32,
+}
+
+impl DrawingBondLengths {
+    pub(crate) fn add(&mut self, length: f64, has_hydrogen: bool) {
+        if has_hydrogen {
+            self.hydrogen_total += length;
+            self.hydrogen_count += 1;
         } else {
-            heavy_total += length;
-            heavy_count += 1;
+            self.heavy_total += length;
+            self.heavy_count += 1;
         }
     }
-    if heavy_count > 0 {
-        Some(heavy_total / f64::from(heavy_count))
-    } else if hydrogen_count > 0 {
-        Some((hydrogen_total / f64::from(hydrogen_count)) / COVALENT_H_BOND_FRACTION)
-    } else {
-        None
+
+    /// Infer the heavy-bond scale from covalent H bonds when those are the only bonds.
+    pub(crate) fn retained_length(&self, positions: impl Iterator<Item = (f64, f64)>) -> f64 {
+        let length = if self.heavy_count > 0 {
+            self.heavy_total / f64::from(self.heavy_count)
+        } else if self.hydrogen_count > 0 {
+            self.hydrogen_total / f64::from(self.hydrogen_count) / COVALENT_H_BOND_FRACTION
+        } else {
+            return BOND_LENGTH_PT;
+        };
+        if length.is_finite() && length >= MINIMUM_RETAINED_BOND_LENGTH_PT {
+            return length;
+        }
+        let coordinate_scale = positions
+            .map(|(x, y)| x.abs().max(y.abs()))
+            .fold(MINIMUM_RETAINED_BOND_LENGTH_PT, f64::max);
+        // Allow for rounding at both endpoints and in the length calculation.
+        // Cap the slack so coarse coordinates cannot make short bonds eligible.
+        let roundoff = (8.0 * f64::EPSILON * coordinate_scale).min(1.0e-6);
+        if (MINIMUM_RETAINED_BOND_LENGTH_PT - roundoff..MINIMUM_RETAINED_BOND_LENGTH_PT)
+            .contains(&length)
+        {
+            return MINIMUM_RETAINED_BOND_LENGTH_PT;
+        }
+        BOND_LENGTH_PT
     }
 }
 

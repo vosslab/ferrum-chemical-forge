@@ -13,6 +13,7 @@ import tempfile
 import lxml.etree
 
 import ferrum_chem
+import stereo_geometry
 
 
 ALPHA = "OC[C@H]1O[C@H](O)[C@H](O)[C@@H](O)[C@@H]1O"
@@ -488,6 +489,8 @@ def check_static_highlights(ferrum: Path, document: Path) -> None:
 	if not document.is_file():
 		raise StereoDepictionE2eError("configured ATP highlight fixture is missing")
 	root = xml(document.read_text(encoding="utf-8"), "highlighted ATP")
+	if document == ATP_FIXTURE:
+		stereo_geometry.require_static_bond_to_label_ratio(root, "static ATP fixture")
 	phosphorus = root.xpath("//*[local-name()='atom'][@name='P']")
 	if len(phosphorus) != 3:
 		raise StereoDepictionE2eError("ATP CDML did not expose three phosphorus atoms")

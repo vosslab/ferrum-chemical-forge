@@ -11,6 +11,7 @@ ferrum_qt_e2e.select_offscreen_qt_platform()
 
 
 # PIP3 modules
+import ferrum_chem
 import PySide6.QtCore
 import PySide6.QtGui
 import PySide6.QtTest
@@ -497,7 +498,10 @@ def main() -> int:
 		_trigger_exposed_menu_action(window, app, ("File",), "New")
 		canvas = _canvas(window)
 		methane_center = PySide6.QtCore.QPointF(90.0, 90.0)
-		temporary_carbon = PySide6.QtCore.QPointF(155.0, 90.0)
+		# Two vertical hex-grid steps keep this endpoint under the later selection click.
+		temporary_carbon = methane_center - PySide6.QtCore.QPointF(
+			0.0, 2.0 * ferrum_chem.BOND_LENGTH_PT,
+		)
 		hydrogen_points = (
 			PySide6.QtCore.QPointF(90.0, 35.0),
 			PySide6.QtCore.QPointF(35.0, 90.0),

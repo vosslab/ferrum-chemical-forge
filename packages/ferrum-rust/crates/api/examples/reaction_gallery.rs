@@ -116,16 +116,16 @@ const EXAMPLES: &[Example] = &[
     },
     Example {
         name: "hcl_cleavage",
-        svg_ms: 805,
+        svg_ms: 800,
         duration_ms: 2400,
-        proof_ms: &[0, 360, 720, 760, 805, 1500],
+        proof_ms: &[0, 360, 720, 750, 800, 1500],
         verify: check_target_transition,
     },
     Example {
         name: "association",
         svg_ms: 1000,
         duration_ms: 2400,
-        proof_ms: &[0, 500, 720, 760, 1000, 1080, 1200, 1250, 1500],
+        proof_ms: &[0, 500, 720, 800, 1000, 1080, 1200, 1280, 1500],
         verify: check_target_transition,
     },
     Example {

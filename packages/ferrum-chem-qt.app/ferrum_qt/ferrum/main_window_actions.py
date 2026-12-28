@@ -41,20 +41,24 @@ class FerrumNativeMainWindowActionsMixin:
 			return
 		try:
 			atom = tab.selected_atom_projection()
-			model = ferrum_qt.ferrum.atom_properties.dialog_model_from_projection(atom)
+			model = ferrum_qt.ferrum.atom_properties.dialog_model_from_projection(
+				atom, tab.drawing_standard_projection(),
+			)
+			dialog = ferrum_qt.dialogs.atom_dialog.AtomDialog(model, self)
 		except Exception as exc:
 			self._refresh_actions()
 			self._show_edit_refusal(self._typed_refusal(
 				"edit_document", "unavailable_operation", str(exc),
 			))
 			return
-		dialog = ferrum_qt.dialogs.atom_dialog.AtomDialog(model, self)
 		if dialog.exec() != PySide6.QtWidgets.QDialog.DialogCode.Accepted:
 			return
 		try:
 			changes = ferrum_qt.ferrum.atom_properties.property_changes_from_dialog(
 				dialog.changes(),
 			)
+			if not changes:
+				return
 			tab.apply_selected_atom_properties(changes)
 		except Exception as exc:
 			self._refresh_actions()

@@ -27,8 +27,11 @@ Use `inspect --at-ms` to see the sampled frame. It reports positions, active ove
 
 Author CDML positions, canvas dimensions and waypoints in points. Raster
 output uses one pixel per point. Read `label_size` in a sampled frame to
-check the label size used throughout the animation. A median 24-point bond
-between non-hydrogen atoms gives 12-point labels. See
+check the steady label size used throughout the animation. A median
+24-point bond between non-hydrogen atoms gives 12-point labels. The
+bond-to-label ratio is a goal for static images. Authored CDML pose audits
+check the initial and target drawings, while motion lengths may vary freely.
+Playback audits measure ink alignment and stroke clearance. See
 [Bond-to-label ratio](REACTION_API.md#bond-to-label-ratio).
 
 ## Start with a target transition

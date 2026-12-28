@@ -14,6 +14,7 @@ import pytest
 import ferrum_qt.themes.theme_loader
 import ferrum_qt.actions.context_menu
 import ferrum_qt.declarative_resources
+import ferrum_qt.dialogs.atom_dialog
 import ferrum_qt.dialogs.bond_dialog
 import ferrum_qt.ferrum.document_tab
 import ferrum_qt.ferrum.close_decision
@@ -25,11 +26,12 @@ import ferrum_qt.ferrum.keyboard_canvas
 #============================================
 def _selected_atom_tab(
 		qapp: PySide6.QtWidgets.QApplication, window: object, name: str,
+		standard: str = "", font: str = "",
 		) -> ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab:
 	"""Return one active tab with its visible atom selected through canvas input."""
 	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
-		"<cdml xmlns='urn:ferrum:cdml'><molecule id='mol-1'><atom id='a1' "
-		"name='C'><point x='10' y='10'/></atom></molecule></cdml>", name,
+		f"<cdml xmlns='urn:ferrum:cdml'>{standard}<molecule id='mol-1'><atom id='a1' "
+		f"name='C'>{font}<point x='10' y='10'/></atom></molecule></cdml>", name,
 	ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
 	window._register_native_tab(tab, activate=True)
 	window.show()
@@ -210,6 +212,61 @@ def test_rust_bond_selection_bridge_enables_bond_properties(
 	tab = _selected_bond_tab(qapp, main_window, "selection-bond-bridge.cdml")
 	assert tab.has_one_selected_bond()
 	assert main_window._action_registry.get_qt_action("edit.bond.properties").isEnabled()
+
+
+#============================================
+@pytest.mark.parametrize(("default_size", "font", "expected_size", "local_color"), (
+	(16.0, "", 16.0, None),
+	(16.125, "<font color='#abcdef'/>", 16.125, "#abcdef"),
+	(80.5, "", 80.5, None),
+	(16.0, "<font size='14'/>", 14.0, None),
+))
+def test_atom_properties_displays_inherited_size_and_accepts_an_explicit_default_size(
+		qapp: PySide6.QtWidgets.QApplication, main_window: object,
+		monkeypatch: pytest.MonkeyPatch, default_size: float, font: str,
+		expected_size: float, local_color: str | None,
+		) -> None:
+	"""Unedited styles retain their source and the built-in size is an available override."""
+	tab = _selected_atom_tab(
+		qapp, main_window, "atom-defaults.cdml",
+		f"<standard font_size='{default_size}' line_color='#123456'/>", font,
+	)
+	action = main_window._action_registry.get_qt_action("edit.atom.properties")
+	displayed = []
+	refusals = []
+	requested_size = None
+
+	def accept_form() -> None:
+		"""Capture the starting label style and optionally edit its size."""
+		dialog = qapp.activeModalWidget()
+		if not isinstance(dialog, ferrum_qt.dialogs.atom_dialog.AtomDialog):
+			return
+		values = dialog.get_values()
+		displayed.append((values["font_size"], values["line_color"]))
+		if requested_size is not None:
+			dialog._font_spin.setValue(requested_size)
+		buttons = dialog.findChild(PySide6.QtWidgets.QDialogButtonBox)
+		buttons.button(PySide6.QtWidgets.QDialogButtonBox.StandardButton.Ok).click()
+
+	monkeypatch.setattr(main_window, "_show_edit_refusal", refusals.append)
+	before = tab.current_snapshot
+	PySide6.QtCore.QTimer.singleShot(0, accept_form)
+	action.trigger()
+	assert refusals == []
+	assert displayed == [(expected_size, local_color or "#123456")]
+	assert tab.current_snapshot.revision == before.revision
+	assert tab.current_snapshot.cdml == before.cdml
+
+	requested_size = 12
+	PySide6.QtCore.QTimer.singleShot(0, accept_form)
+	action.trigger()
+	assert refusals == []
+	assert tab.current_snapshot.revision > before.revision
+	projection = tab.current_document_observation().projection
+	label_font = projection.molecules[0].atoms[0].label_font
+	assert label_font.size == 12.0
+	assert label_font.color == local_color
+	assert projection.drawing_standard.font_size == default_size
 
 
 #============================================

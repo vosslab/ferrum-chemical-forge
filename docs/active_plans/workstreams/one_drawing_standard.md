@@ -95,6 +95,32 @@ their results.
 
 `./build.sh` and `./check_rust.sh` passed. `./all_test.sh` exited 0 with 10,550 repository tests, all CLI and Qt E2E checks, 298 PyO3 tests, and 454 Qt tests. `letter_integration` approved after the full gate passed. The related changelog entry is in place.
 
+## Static-standard audit follow-up (2026-12-28)
+
+The static audit checks ordinary drawings against the 2:1 bond-to-label
+standard. Special projections and explicit overrides retain their authored
+proportions.
+
+| Work item | Evidence | Status |
+| --- | --- | --- |
+| `matched_views` | Pytest measured a median bond-to-label ratio of 2.0 in each of PIP2, DAG, and IP3. E2E checks verified rendering and stereochemistry. The generator uses the shared default and honors an explicit source placement length. | Passed. |
+| `static_atp` | Neutral ATP coordinates changed to give a 24-pt heavy-bond median. The 33 measured distances ranged from 20.91 to 25.74 pt. Bond records, bond types, and stereochemistry were preserved. Native stereo E2E and hydrogen-placement checks passed. | Passed. |
+| `native_bond_snap` | Six targeted tests verified the optional 24-pt hex grid anchored at the fixed endpoint and the priority of explicit angles and fixed distances. | Passed. |
+| `qt_inherited_ratio` | Atom Properties displays inherited size and color from the effective drawing standard and gives priority to an atom's explicit size or color. All 458 Qt tests passed on the dev build. | Passed. |
+| `compact_label_ratio` | A short drag passed attachment preparation, commit, and redraw with a 20-pt compact-group label and a 3-pt stroke. | Passed. |
+| `materialized_scale` | Newly materialized H uses 75 percent of the retained drawing bond scale. A 48-pt ethane drawing with 24-pt labels produced six 36-pt H bonds. The 24-pt standard yields 18-pt H bonds when no usable scale can be retained. | Passed. |
+| `ratio_sweep` | The native CLI rendered all 402 cases with 8,108 atoms and 8,215 bonds. Each of the 399 bonded cases had a 24 pt heavy-bond mean. The other three were single atoms. All 23 H controls passed with 71 terminal H bonds at 18 pt. | Passed. |
+| Repository gates | The build and `./check_rust.sh` passed. Strict Rust and Qt measurements each passed all 14 fixtures. All 71 `measure_stack` tests and 10,553 hygiene tests passed. The aggregate `./all_test.sh` stopped during compact-group recovery after the selection missed the old endpoint. After the fixture used two shared vertical hex steps, the original E2E passed. The remaining manifest and keyboard cases, 298 PyO3 tests, and 458 Qt tests passed in split runs. | Passed across split runs. |
+
+- The two heavy bonds shorter than 18 pt were a C-C and a C-O bond, both 17.797 pt, in
+  crowded chondroitin 4'-sulfate (CID 70678540). The native projected shape was retained.
+- Three SVG comparisons matched the explicit 12 pt label setting and differed from 13 pt.
+  Six additional ethane, hydrogen peroxide, and methane renders confirmed that new H bonds were
+  18 pt at 24 pt scale and 36 pt at 48 pt scale, including a control with a pre-existing C-H bond.
+- `spec_static_native`, `static_examples_spec`, `quality_native_static`, and
+  `static_examples_quality` accepted the changes. `static_ratio_integration` approved them
+  contingent on the remaining gates; those gates passed across split runs as recorded above.
+
 ## Plan archive
 
 The remaining action is the human-owned archive move. Repository instructions reserve staging for

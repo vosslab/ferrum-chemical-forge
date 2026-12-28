@@ -1,36 +1,36 @@
 <cdml xmlns="urn:ferrum:cdml" version="26.07">
   <molecule id="adenosine_triphosphoric_acid">
-    <atom id="n9" name="N" explicit_hydrogens="0"><point x="146" y="142"/></atom>
-    <atom id="c8" name="C" explicit_hydrogens="1"><point x="164" y="118"/></atom>
-    <atom id="n7" name="N" explicit_hydrogens="0"><point x="146" y="94"/></atom>
-    <atom id="c5" name="C" explicit_hydrogens="0"><point x="117" y="103"/></atom>
-    <atom id="c6" name="C" explicit_hydrogens="0"><point x="90" y="87"/></atom>
-    <atom id="n6_amino" name="N" explicit_hydrogens="2" hydrogens="on"><point x="90" y="56"/></atom>
-    <atom id="n1" name="N" explicit_hydrogens="0"><point x="63" y="103"/></atom>
-    <atom id="c2" name="C" explicit_hydrogens="1"><point x="63" y="133"/></atom>
-    <atom id="n3" name="N" explicit_hydrogens="0"><point x="90" y="149"/></atom>
-    <atom id="c4" name="C" explicit_hydrogens="0"><point x="117" y="133"/></atom>
-    <atom id="o4_prime" name="O" explicit_hydrogens="0"><point x="191" y="148"/></atom>
-    <atom id="c1_prime" name="C" explicit_hydrogens="1"><point x="170" y="165"/></atom>
-    <atom id="c2_prime" name="C" explicit_hydrogens="1"><point x="180" y="194"/></atom>
-    <atom id="o2_hydroxyl" name="O" explicit_hydrogens="1" hydrogens="on"><point x="180" y="225"/></atom>
-    <atom id="c3_prime" name="C" explicit_hydrogens="1"><point x="200" y="194"/></atom>
-    <atom id="o3_hydroxyl" name="O" explicit_hydrogens="1" hydrogens="on"><point x="200" y="225"/></atom>
-    <atom id="c4_prime" name="C" explicit_hydrogens="1"><point x="212" y="165"/></atom>
-    <atom id="c5_prime" name="C" explicit_hydrogens="2"><point x="234" y="144"/></atom>
-    <atom id="o5_bridge" name="O" explicit_hydrogens="0"><point x="256" y="123"/></atom>
-    <atom id="p_alpha" name="P" explicit_hydrogens="0"><point x="287" y="123"/></atom>
-    <atom id="o_alpha_double" name="O" explicit_hydrogens="0"><point x="287" y="92"/></atom>
-    <atom id="o_alpha_acid" name="O" explicit_hydrogens="1" hydrogens="on"><point x="287" y="154"/></atom>
-    <atom id="o_alpha_beta" name="O" explicit_hydrogens="0"><point x="318" y="123"/></atom>
-    <atom id="p_beta" name="P" explicit_hydrogens="0"><point x="349" y="123"/></atom>
-    <atom id="o_beta_double" name="O" explicit_hydrogens="0"><point x="349" y="92"/></atom>
-    <atom id="o_beta_acid" name="O" explicit_hydrogens="1" hydrogens="on"><point x="349" y="154"/></atom>
-    <atom id="o_beta_gamma" name="O" explicit_hydrogens="0"><point x="380" y="123"/></atom>
-    <atom id="p_gamma" name="P" explicit_hydrogens="0"><point x="411" y="123"/></atom>
-    <atom id="o_gamma_double" name="O" explicit_hydrogens="0"><point x="411" y="92"/></atom>
-    <atom id="o_gamma_acid_upper" name="O" explicit_hydrogens="1" hydrogens="on"><point x="438" y="107"/></atom>
-    <atom id="o_gamma_acid_lower" name="O" explicit_hydrogens="1" hydrogens="on"><point x="438" y="139"/></atom>
+    <atom id="n9" name="N" explicit_hydrogens="0"><point x="127.26" y="122.58"/></atom>
+    <atom id="c8" name="C" explicit_hydrogens="1"><point x="141.19" y="104"/></atom>
+    <atom id="n7" name="N" explicit_hydrogens="0"><point x="127.26" y="85.42"/></atom>
+    <atom id="c5" name="C" explicit_hydrogens="0"><point x="104.81" y="92.39"/></atom>
+    <atom id="c6" name="C" explicit_hydrogens="0"><point x="83.9" y="80"/></atom>
+    <atom id="n6_amino" name="N" explicit_hydrogens="2" hydrogens="on"><point x="83.9" y="56"/></atom>
+    <atom id="n1" name="N" explicit_hydrogens="0"><point x="63" y="92.39"/></atom>
+    <atom id="c2" name="C" explicit_hydrogens="1"><point x="63" y="115.61"/></atom>
+    <atom id="n3" name="N" explicit_hydrogens="0"><point x="83.9" y="128"/></atom>
+    <atom id="c4" name="C" explicit_hydrogens="0"><point x="104.81" y="115.61"/></atom>
+    <atom id="o4_prime" name="O" explicit_hydrogens="0"><point x="162.1" y="127.23"/></atom>
+    <atom id="c1_prime" name="C" explicit_hydrogens="1"><point x="145.84" y="140.39"/></atom>
+    <atom id="c2_prime" name="C" explicit_hydrogens="1"><point x="150.48" y="162.84"/></atom>
+    <atom id="o2_hydroxyl" name="O" explicit_hydrogens="1" hydrogens="on"><point x="150.48" y="186.84"/></atom>
+    <atom id="c3_prime" name="C" explicit_hydrogens="1"><point x="172.16" y="162.84"/></atom>
+    <atom id="o3_hydroxyl" name="O" explicit_hydrogens="1" hydrogens="on"><point x="172.16" y="186.84"/></atom>
+    <atom id="c4_prime" name="C" explicit_hydrogens="1"><point x="178.35" y="140.39"/></atom>
+    <atom id="c5_prime" name="C" explicit_hydrogens="2"><point x="195.39" y="124.13"/></atom>
+    <atom id="o5_bridge" name="O" explicit_hydrogens="0"><point x="212.42" y="107.87"/></atom>
+    <atom id="p_alpha" name="P" explicit_hydrogens="0"><point x="236.42" y="107.87"/></atom>
+    <atom id="o_alpha_double" name="O" explicit_hydrogens="0"><point x="236.42" y="83.87"/></atom>
+    <atom id="o_alpha_acid" name="O" explicit_hydrogens="1" hydrogens="on"><point x="236.42" y="131.87"/></atom>
+    <atom id="o_alpha_beta" name="O" explicit_hydrogens="0"><point x="260.42" y="107.87"/></atom>
+    <atom id="p_beta" name="P" explicit_hydrogens="0"><point x="284.42" y="107.87"/></atom>
+    <atom id="o_beta_double" name="O" explicit_hydrogens="0"><point x="284.42" y="83.87"/></atom>
+    <atom id="o_beta_acid" name="O" explicit_hydrogens="1" hydrogens="on"><point x="284.42" y="131.87"/></atom>
+    <atom id="o_beta_gamma" name="O" explicit_hydrogens="0"><point x="308.42" y="107.87"/></atom>
+    <atom id="p_gamma" name="P" explicit_hydrogens="0"><point x="332.42" y="107.87"/></atom>
+    <atom id="o_gamma_double" name="O" explicit_hydrogens="0"><point x="332.42" y="83.87"/></atom>
+    <atom id="o_gamma_acid_upper" name="O" explicit_hydrogens="1" hydrogens="on"><point x="353.32" y="95.48"/></atom>
+    <atom id="o_gamma_acid_lower" name="O" explicit_hydrogens="1" hydrogens="on"><point x="353.32" y="120.26"/></atom>
     <bond id="b_n9_c8" start="n9" end="c8" type="n1"/>
     <bond id="b_c8_n7" start="c8" end="n7" type="n2"/>
     <bond id="b_n7_c5" start="n7" end="c5" type="n1"/>

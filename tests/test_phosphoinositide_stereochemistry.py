@@ -28,7 +28,7 @@ def test_sources_match_their_full_pubchem_identities() -> None:
 
 #============================================
 def test_cleavage_views_preserve_mapped_configuration_and_charge() -> None:
-	"""Read all directed marks, cis bonds and the shared oxygen from the matched views."""
+	"""Read the bond scale, directed marks, cis bonds and shared oxygen from the matched views."""
 	data = generator.source_data()
 	ip3 = data["structures"]["ip3_145"]
 	pairs = generator.expand_pairs(data["correspondences"]["ip3_145"]["pairs"])
@@ -36,6 +36,8 @@ def test_cleavage_views_preserve_mapped_configuration_and_charge() -> None:
 	documents = generator.generate_documents(data)
 	roots = {key: lxml.etree.fromstring(value.encode()) for key, value in documents.items()}
 	points = {key: stereo_geometry.document_atoms(root) for key, root in roots.items()}
+	for key, root in roots.items():
+		stereo_geometry.require_static_bond_to_label_ratio(root, key)
 	for key, mapping in data["correspondences"].items():
 		for child, parent in generator.expand_pairs(mapping["pairs"]):
 			assert points[key][child] == pytest.approx(points["pip2_18_0_20_4"][parent], abs=1e-6)

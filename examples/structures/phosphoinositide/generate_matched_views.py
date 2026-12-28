@@ -184,7 +184,7 @@ def check_layout(
 def generate_documents(data: dict) -> dict[str, str]:
 	"""Generate matched views with Ferrum in charge of chemistry, placement and stereobond ink."""
 	placement = data["placement"]
-	bond_length = float(placement["bond_length"])
+	bond_length = float(placement.get("bond_length", ferrum_chem.BOND_LENGTH_PT))
 	x, y = (float(value) for value in placement["anchor"])
 	page_mm = tuple(float(value) for value in data["page_mm"])
 	if len(page_mm) != 2 or any(value <= 0 for value in page_mm):

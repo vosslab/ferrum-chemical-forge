@@ -63,12 +63,14 @@ non-hydrogen atoms and 1.2 to 1.8 for covalent bonds to H. Both ranges come
 from `ferrum_geometry::drawing_standard::bond_to_label_ratio_range`,
 also exposed by PyO3 as `ferrum_chem.bond_to_label_ratio_range(to_hydrogen)`.
 
-The gallery audit checks the median for each bond type present in a drawing.
-An H-only drawing also reports its equivalent non-hydrogen ratio, computed
-by dividing its H-bond ratio by 0.75. The Rust `reaction_audit` checks every
-eligible bond in each authored CDML endpoint against the animation's fixed
-label size. The ink checks below measure painted glyphs and clipped strokes
-throughout playback. See [Bond-to-label ratio](REACTION_API.md#bond-to-label-ratio).
+The gallery audit checks the median for each bond type present in a static
+drawing. An H-only drawing also reports its equivalent non-hydrogen ratio,
+computed by dividing its H-bond ratio by 0.75. The Rust `reaction_audit`
+checks every eligible bond in each authored CDML pose as a static drawing
+against the animation's fixed label size. The ratio is a static-image goal.
+Motion lengths may vary freely. Playback keeps a steady label scale and uses
+the ink checks below to measure painted glyphs and clipped strokes throughout
+the sequence. See [Bond-to-label ratio](REACTION_API.md#bond-to-label-ratio).
 
 The ordinary gap is one tenth of the label size and the default stroke is
 one twelfth. With the bundled Atkinson capitals these are roughly 15 and 12

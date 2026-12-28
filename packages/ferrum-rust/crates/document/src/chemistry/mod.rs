@@ -91,6 +91,7 @@ pub(crate) use document_stereo_semantics_v1::{
     canonical_tetrahedral_stereo_v1, canonicalize_stereo_reports_for_molecule,
     reorient_tetrahedral_parity_v1,
 };
+pub(crate) use hydrogen_placement::DrawingBondLengths;
 pub use inchi_molecule_insertion_v1::{
     InchiMoleculePreparationErrorV2, prepare_inchi_molecule_for_document_v2,
 };

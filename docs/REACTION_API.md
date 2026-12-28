@@ -118,12 +118,14 @@ SMILES drawings are placed. For a reaction with no eligible bonds, the
 label size is the smaller of canvas width divided by 32 and canvas height
 divided by 16.
 
-For scripts that use only CDML sources, `reaction_audit` checks each eligible
-bond in the authored initial and explicit target poses against the shared
-drawing standard. Bonds between non-hydrogen atoms must have ratios from 1.6
-to 2.4 and covalent bonds to H from 1.2 to 1.8. Playback checks use the
-sampled frames to measure ink and stroke clearance. The CLI supplies the
-chemistry runtime for auditing playback in scripts with inline SMILES. See
+The ratio is a goal for static drawings. For scripts that use only CDML
+sources, `reaction_audit` checks each eligible bond in the authored initial
+and explicit target poses as static drawings. Bonds between non-hydrogen atoms
+have a goal range of 1.6 to 2.4 and covalent bonds to H have a goal range of
+1.2 to 1.8. Motion lengths are free to vary. Throughout playback, the label
+size stays fixed while alignment checks measure painted ink and stroke
+clearance. The CLI supplies the chemistry runtime for
+auditing playback in scripts with inline SMILES. See
 [the audit recipe](REACTION_COOKBOOK.md#check-a-full-animation).
 
 ## Structure sources and identity
@@ -286,8 +288,11 @@ the start of stroke growth to the step endpoint.
 contact. `intensity` controls the size and color strength of the helix.
 The renderer fits the rotating strands inside the canvas and away from
 labels. The cue follows the atom positions and leaves the authored path,
-chemical commit and step duration intact. Use `sample_times_ms()` to
-capture the rotation and contact between regular frame ticks.
+chemical commit and step duration intact. Use `sample_reaction()` to inspect
+the scene at the exact millisecond of interest, including a generated impact
+instant that may not appear in the export timeline. Use `sample_times_ms()`
+to iterate over the playback samples available to an export or caller's
+timeline.
 
 ### Move a fragment
 
@@ -481,7 +486,17 @@ Coordinates are in points, with x increasing rightward and y downward. Raster
 output uses one pixel per point. Default playback is 25 fps followed by a
 1,000 ms final hold.
 
-The export schedule contains regular frame-grid times, every step boundary, every authored waypoint, and each choreography landmark. This preserves a short split, connection, or settling event. WebP loops continuously. SVG, PNG, RGBA, and WebP all use the same sampled frame and native renderer.
+The schedule prioritizes exact step boundaries, chemistry commit times, and
+authored waypoints. Explicitly authored short intervals and holds remain
+intact. It then adds regular frame-cadence times and generated choreography
+cues only when they are at least 11 ms from selected samples. This avoids
+accidental 1-10 ms intervals caused by combining the regular cadence with
+every generated landmark. Chromium expands intervals at or below 10 ms to
+100 ms during animated image decoding
+([decoder source](https://chromium.googlesource.com/chromium/src/+/HEAD/third_party/blink/renderer/platform/graphics/deferred_image_decoder.cc)).
+Arbitrary millisecond inspection and rendering remain available through
+`--at-ms` and the sampling API. WebP loops continuously. SVG, PNG, RGBA, and
+WebP all use the same sampled frame and native renderer.
 
 The current limits include 4,096 points per canvas axis, 60 fps, 60,000 ms final hold, 512 steps, 1,024 atoms, 3,072 bonds, 3,600 unique sample times, 512 million total sampled pixels, and 64 MiB output artifacts. The generated schema and validation diagnostic are authoritative when a limit changes.
 

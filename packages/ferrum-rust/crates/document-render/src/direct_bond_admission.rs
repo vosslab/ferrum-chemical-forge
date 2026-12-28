@@ -248,7 +248,7 @@ mod tests {
     }
 
     #[test]
-    fn pointer_probe_uses_native_nearest_tie_transform_and_grid_policy() {
+    fn pointer_probe_uses_native_nearest_tie_and_transform() {
         let mut session = DocumentSession::load(SOURCE).expect("session");
         let near = no_hit(43.0, 0.0);
         let gesture = begin_direct_bond_gesture(
@@ -335,73 +335,85 @@ mod tests {
             preview_primitives(&zoom_admission),
             preview_primitives(&identity_admission)
         );
+    }
 
-        let mut grid_session =
-            DocumentSession::load("<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.08\"/>")
-                .expect("empty session");
-        let short_grid_gesture = begin_direct_bond_gesture(
-            &grid_session,
-            fence(&grid_session),
-            no_hit(0.0, 0.0),
-            DocumentBondPresentationV1::Normal(DocumentBondOrderV1::Single),
-            "C".to_owned(),
-            DirectBondSnapPolicyV1::new(true, None, None).expect("grid policy"),
-        )
-        .expect("short grid begin");
-        let short_grid_admission =
-            resolve_and_prepare(&mut grid_session, short_grid_gesture, no_hit(14.0, 6.0))
-                .expect("short grid candidate");
-        let exact_short_grid_gesture = begin_direct_bond_gesture(
-            &grid_session,
-            fence(&grid_session),
-            no_hit(0.0, 0.0),
-            DocumentBondPresentationV1::Normal(DocumentBondOrderV1::Single),
-            "C".to_owned(),
-            DirectBondSnapPolicyV1::free(),
-        )
-        .expect("exact short grid point begins");
-        let exact_short_grid_admission = resolve_and_prepare(
-            &mut grid_session,
-            exact_short_grid_gesture,
-            no_hit(10.0, 10.0),
-        )
-        .expect("exact short grid candidate");
-        assert_eq!(
-            preview_primitives(&short_grid_admission),
-            preview_primitives(&exact_short_grid_admission)
-        );
+    #[test]
+    fn pointer_probe_snaps_new_endpoints_about_the_fixed_endpoint() {
+        const EMPTY_SOURCE: &str = r#"<cdml xmlns="urn:ferrum:cdml" version="26.08"/>"#;
+        let origin = (7.0, 5.0);
+        let diagonal_x = 12.0 * 3.0_f64.sqrt();
+        let angle_offset = 30.0 * std::f64::consts::FRAC_1_SQRT_2;
+        for (name, raw, expected, angle, fixed_length) in [
+            (
+                "neighbor",
+                (27.0, 17.0),
+                (7.0 + diagonal_x, 17.0),
+                None,
+                None,
+            ),
+            ("multi-cell", (9.0, 56.0), (7.0, 53.0), None, None),
+            (
+                "explicit length",
+                (9.0, 25.0),
+                (7.0, 22.0),
+                None,
+                Some(17.0),
+            ),
+            (
+                "short fixed drag",
+                (10.0, 5.0),
+                (24.0, 5.0),
+                None,
+                Some(17.0),
+            ),
+            (
+                "explicit angle",
+                (31.0, 23.0),
+                (7.0 + angle_offset, 5.0 + angle_offset),
+                Some(45),
+                None,
+            ),
+        ] {
+            let mut session = DocumentSession::load(EMPTY_SOURCE).expect("empty session");
+            let policy =
+                DirectBondSnapPolicyV1::new(true, angle, fixed_length).expect("valid grid policy");
+            let gesture = begin_direct_bond_gesture(
+                &session,
+                fence(&session),
+                no_hit(origin.0, origin.1),
+                DocumentBondPresentationV1::Normal(DocumentBondOrderV1::Single),
+                "C".to_owned(),
+                policy,
+            )
+            .unwrap_or_else(|error| panic!("{name} begins: {error}"));
+            let mut transition = resolve_and_prepare(&mut session, gesture, no_hit(raw.0, raw.1))
+                .unwrap_or_else(|error| panic!("{name} prepares: {error}"));
+            let preview = preview_primitives(&transition);
 
-        let grid_gesture = begin_direct_bond_gesture(
-            &grid_session,
-            fence(&grid_session),
-            no_hit(0.0, 0.0),
-            DocumentBondPresentationV1::Normal(DocumentBondOrderV1::Single),
-            "C".to_owned(),
-            DirectBondSnapPolicyV1::new(true, None, None).expect("grid policy"),
-        )
-        .expect("grid begin");
-        let mut grid_transition =
-            resolve_and_prepare(&mut grid_session, grid_gesture, no_hit(54.0, 6.0))
-                .expect("grid admission");
-        let exact_grid_gesture = begin_direct_bond_gesture(
-            &grid_session,
-            fence(&grid_session),
-            no_hit(0.0, 0.0),
-            DocumentBondPresentationV1::Normal(DocumentBondOrderV1::Single),
-            "C".to_owned(),
-            DirectBondSnapPolicyV1::free(),
-        )
-        .expect("exact grid point begins");
-        let exact_grid_admission =
-            resolve_and_prepare(&mut grid_session, exact_grid_gesture, no_hit(50.0, 10.0))
-                .expect("exact grid candidate");
-        assert_eq!(
-            preview_primitives(&grid_transition),
-            preview_primitives(&exact_grid_admission)
-        );
-        grid_session
-            .commit_session_operation_transition_v1(&mut grid_transition)
-            .expect("grid commit");
+            let committed = session
+                .commit_session_operation_transition_v1(&mut transition)
+                .unwrap_or_else(|error| panic!("{name} commits: {error:?}"));
+            let atoms = committed.observation().projection().molecules()[0].atoms();
+            let start = atoms[0].position();
+            let end = atoms[1].position();
+            assert_eq!((start.x(), start.y()), origin, "{name}");
+            assert!(
+                (end.x() - expected.0).hypot(end.y() - expected.1) < 0.01,
+                "{name}: expected {expected:?}, got {end:?}",
+            );
+            for atom in [start, end] {
+                assert!(
+                    preview.iter().any(|primitive| {
+                        matches!(
+                            primitive.coordinate_space(),
+                            ferrum_render::BatchSpace::AtomLocal { anchor }
+                                if (anchor.x(), anchor.y()) == (atom.x(), atom.y())
+                        )
+                    }),
+                    "{name}: preview has a label at the committed center {atom:?}",
+                );
+            }
+        }
     }
 
     #[test]

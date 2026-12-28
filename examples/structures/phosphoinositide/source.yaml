@@ -4,7 +4,6 @@
 # either graph or stereochemistry.
 schema: ferrum-matched-phosphoinositide-v1
 placement:
-  bond_length: 36.0
   anchor: [760.0, 520.0]
 page_mm: [600.0, 400.0]
 structures:
