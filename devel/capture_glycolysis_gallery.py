@@ -52,26 +52,11 @@ def intermediates(state: dict) -> set[str]:
 
 #============================================
 def prepare_scripts(examples: pathlib.Path, scripts: pathlib.Path) -> None:
-	"""Reuse the aldolase segment and enolase example alongside the eight single-step scripts."""
+	"""Include the standalone enolase example alongside the nine gallery scripts."""
 	shutil.copytree(examples / "glycolysis", scripts)
 	(scripts / "structures").mkdir()
-	for name in ("fructose_1_6_bisphosphate.cdml", "enolase.cdml"):
-		shutil.copyfile(examples / "structures" / name, scripts / "structures" / name)
+	shutil.copyfile(examples / "structures/enolase.cdml", scripts / "structures/enolase.cdml")
 	shutil.copyfile(examples / "enolase.json", scripts / "09_enolase.json")
-
-	# Stop at the first target drawing, where triose phosphate isomerase takes over.
-	aldolase = json.loads((examples / "glycolysis.json").read_text(encoding="utf-8"))
-	steps = aldolase["steps"]
-	aldolase["initial"] = {"cdml_file": "04_fbp_ring.cdml"}
-	aldolase["steps"] = [
-		{
-			"duration_ms": 940,
-			"to": {"cdml_file": "structures/fructose_1_6_bisphosphate.cdml"},
-			"animation": {"style": "instant"},
-		},
-	] + steps[:next(i for i, step in enumerate(steps) if "to" in step)]
-	aldolase["timing"]["end_hold_ms"] = 1800
-	(scripts / "04_aldolase.json").write_text(json.dumps(aldolase), encoding="utf-8")
 
 
 #============================================

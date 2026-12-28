@@ -257,7 +257,7 @@ fn validate_step_highlights(
 ) -> Result<(), ReactionError> {
     for highlight in &step.highlights {
         match highlight {
-            Highlight::Atom { atom, .. } => {
+            Highlight::Atom { atom, .. } | Highlight::Region { atom, .. } => {
                 before_graph.atom_index(atom)?;
             }
             Highlight::Bond { bond, .. } => {
@@ -296,6 +296,14 @@ fn canonicalize_highlight_color(
     label: &str,
 ) -> Result<(), ReactionError> {
     let color = match highlight {
+        Highlight::Region { offsets, color, .. } => {
+            if !(3..=32).contains(&offsets.len()) {
+                return Err(ReactionError::Invalid(
+                    "highlight region needs 3 to 32 vertices".into(),
+                ));
+            }
+            color
+        }
         Highlight::Atom { color, .. } | Highlight::Bond { color, .. } => color,
     };
     canonicalize_color(color, label)
@@ -345,7 +353,7 @@ fn validate_global_highlights(
 
     for highlight in highlights {
         match highlight {
-            Highlight::Atom { atom, .. } => {
+            Highlight::Atom { atom, .. } | Highlight::Region { atom, .. } => {
                 initial.atom_index(atom)?;
             }
             Highlight::Bond { bond, .. } => {

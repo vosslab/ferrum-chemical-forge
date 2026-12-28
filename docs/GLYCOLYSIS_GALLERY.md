@@ -13,7 +13,7 @@ These cues show which atoms change partners. They carry no information about rea
 | Collect | [6](#6-glyceraldehyde-3-phosphate-dehydrogenase) &middot; [7](#7-phosphoglycerate-kinase) &middot; [8](#8-phosphoglycerate-mutase) &middot; [9](#9-enolase) &middot; [10](#10-pyruvate-kinase) | Make 4 ATP and 2 NADH |
 
 The first four loops use Haworth projections. The heavy edge faces you.
-Steps 2 and 4 cut to the open chain so you can see the carbonyl chemistry.
+Step 2 cuts to the open chain. In step 4 the ring opens in place.
 
 **AMP** includes the phosphate closest to adenosine. Count two more
 phosphates in ATP and one more in ADP. The superscript minus on **AMP**
@@ -61,18 +61,26 @@ on the other side of the bond that will break.
 
 **Fructose 1,6-bisphosphate &rarr; dihydroxyacetone phosphate (DHAP) + glyceraldehyde 3-phosphate (GAP)**
 
-Follow the ring into the open chain. The red bond joins C3 and C4.
-Watch it shorten, then split at the center. The gold half
-becomes DHAP, with a carbonyl on its middle carbon. The teal half becomes
-GAP, with a carbonyl at the end. Each half keeps one phosphate.
+Find the two bonds that cross the color boundary. First the ring opens
+at the top right, between C2 and the ring oxygen. The six carbons are
+still connected. Then the thick front bond between C3 and C4 splits.
+The cyan half on the left (C4-C6) becomes GAP. The pink half on the right
+(C1-C3) becomes DHAP. Each half keeps one phosphate.
 
-![A six-carbon chain splits into gold DHAP at left and teal GAP at right.](screenshots/glycolysis_04_aldolase.webp)
+![The ring opens in place, then the thick front edge splits into cyan GAP on the left and pink DHAP on the right.](screenshots/glycolysis_04_aldolase.webp)
+
+Why open the ring first? Fructose 1,6-bisphosphate is mostly cyclic in
+solution. [Kinetic measurements](https://pubmed.ncbi.nlm.nih.gov/15025449/)
+support a role for aldolase in opening the ring. The
+[rabbit muscle aldolase structure](https://www.rcsb.org/structure/1ZAI)
+shows an open-chain intermediate attached to the enzyme before cleavage.
+The animation keeps the Haworth viewing angle so you can trace the carbons.
 
 ## 5. Triose phosphate isomerase
 
 **DHAP &rarr; GAP**
 
-Here is the DHAP half alone, turned so the phosphate sits on the right.
+Here is the pink half from step 4, redrawn with its phosphate still on the right.
 Follow the C=O bond from the gold middle carbon to the teal end carbon.
 The product now matches the GAP made directly by aldolase.
 

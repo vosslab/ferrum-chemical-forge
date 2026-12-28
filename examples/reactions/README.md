@@ -40,13 +40,14 @@ the [NAD label in GAPDH](glycolysis/06_gapdh.json). Both use
 the reacting groups visible.
 
 Watch [all ten steps](../../docs/GLYCOLYSIS_GALLERY.md). Each script in
-`glycolysis/` references separate CDML drawings. The
-[gallery command](../../docs/USAGE.md#refresh-the-biochemistry-galleries)
-opens [the Haworth ring](glycolysis/04_fbp_ring.cdml) before playing the
-aldolase part of `glycolysis.json` in step 4. Step 9 uses `enolase.json`.
-To render the triose isomerase close-up alone, run
+`glycolysis/` references separate CDML drawings. In
+[step 4](glycolysis/04_aldolase.json), the [Haworth ring](glycolysis/04_fbp_ring.cdml)
+opens in place. Two colored regions follow the fragments as the front
+edge splits. The [gallery command](../../docs/USAGE.md#refresh-the-biochemistry-galleries)
+uses `enolase.json` for step 9. To render steps 4 and 5 separately, run
 
 ```bash
+build/bin/ferrum reaction animate examples/reactions/glycolysis/04_aldolase.json -o aldolase.webp
 build/bin/ferrum reaction animate examples/reactions/glycolysis/05_triose_isomerase.json -o triose.webp
 ```
 

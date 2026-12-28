@@ -299,7 +299,10 @@ fn check_overlay_pixels(frame: &ReactionFrame, pixels: &[[u8; 4]]) {
         ("#f5c88d", [245, 200, 141, 255]),
     ] {
         let expected = frame.highlights.iter().any(|highlight| match highlight {
-            Highlight::Atom {
+            Highlight::Region {
+                color: authored, ..
+            }
+            | Highlight::Atom {
                 color: authored, ..
             }
             | Highlight::Bond {

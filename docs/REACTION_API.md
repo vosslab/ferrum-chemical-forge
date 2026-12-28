@@ -6,6 +6,15 @@ Reaction JSON uses `ferrum-reaction-v2`. It references CDML drawings by filename
 
 See [REACTION_COOKBOOK.md](REACTION_COOKBOOK.md) for runnable examples.
 
+## Choosing a visual cue
+
+| Goal | Where to author it | What a sampled frame contains |
+| --- | --- | --- |
+| [Show AMP or NAD](#labeled-entities) | Document `entities` | `entities` alongside the original atoms and bonds |
+| [Emphasize a break or join](#bond-accents) | Step `animation.style` and `animation.intensity` | Generated `accents` and separate stroke `transitions` |
+| [Track a colored fragment](#moving-color-regions) | Document or step `highlights` with `kind: "region"` | Anchor ID and relative vertices in `highlights` |
+| [Split a ring in place](#haworth-ring-transitions) | CDML ring edges and a step with `edits` or `to` | Depth on `bonds[].haworth` and stroke progress in `transitions` |
+
 ## Rust quick start
 
 The Rust API receives an owned document plus a caller-owned source resolver. This keeps filesystem
@@ -68,6 +77,27 @@ in a caller's own renderer. Each `sample_reaction` result exposes moving atoms,
 stereo assignments, overlays and bond transitions. Reuse the prepared reaction
 until the input or its sources change.
 
+### Reading a sampled frame
+
+`inspect_reaction` and `reaction inspect --json` return a timeline. Read
+`initial` and `steps[i].state` for endpoint graphs. Read `highlights` and
+`steps[i].highlights` for the two sets of authored overlays. The report's
+`steps[i].commit_ms` is measured from the start of the animation. The input
+`steps[i].animation.commit_ms` is measured from the start of that step.
+
+Use `sample_reaction(&prepared, at_ms)` or `reaction inspect --at-ms` for the
+pose at an absolute time. Read `atoms` and `bonds` for chemical identity,
+charge and connectivity. Use `transitions` for partial strokes and `accents`
+for emphasis. A transition uses order zero on the absent side of a break or
+join. Its `progress` measures the change from `from_order` to `to_order`.
+An accent has its own phase clock. Frame JSON omits empty `entities`,
+`transitions` and `accents` arrays. Treat missing arrays as empty.
+
+For Rust struct literals, initialize `ReactionDocument::entities`,
+`ReactionFrame::entities` and `ReactionFrame::accents` with `Vec::new()` when
+unused. Exhaustive matches on `Highlight` must handle `Highlight::Region`.
+Existing V2 scripts can omit all presentation settings.
+
 ## Structure sources and identity
 
 Each endpoint has exactly one source.
@@ -118,17 +148,29 @@ the alpha phosphate in **AMP** and draws the two remaining phosphates of ATP.
 }
 ```
 
-The label follows the anchor. External bonds must attach there and end at
-the edge of the lettering. Every group must stay connected and disjoint from
-other groups. Keep arrow and highlight targets visible. Use 1 to 12 ASCII
-letters, digits or hyphens, beginning with a letter. Ferrum adds the group's
-net formal charge as a superscript and hides internal bonds, isotope numbers
-and attached hydrogen counts.
+Each `ReactionEntity` applies to the entire document. Use the persistent IDs
+from the initial drawing, including when a target uses an `atom_map`.
+
+| Field | Rule |
+| --- | --- |
+| `label` | Required. Start with an ASCII letter. Use up to 12 ASCII letters, digits or hyphens in total. |
+| `anchor` | Required. This visible atom positions the label and carries every external bond. |
+| `members` | Optional. List additional atoms once each. Omit the anchor. The default is an empty list. |
+
+At each endpoint the group must be connected. Each atom can belong to only
+one group. Keep the reacting atoms outside the group if students need to
+see them. Attach arrows, halos and regions to visible atoms or bonds.
+Rendering rejects references to hidden members and hides accents on internal bonds.
+
+The renderer clips external bonds to the lettering, hides internal bonds,
+isotope numbers and attached hydrogen counts, and adds the group's total
+formal charge as a superscript. For example, keep the positive charge on
+the visible nicotinamide nitrogen in GAPDH and use the plain label `NAD`.
 
 The sampled graph retains the source atoms for mapping, motion and chemistry
-checks. These teaching examples keep methyl caps in the CDML. A label does
-not expand a cap into a full cofactor. In Rust, use `ReactionEntity` for
-each entry or `entities: Vec::new()` to show all atoms.
+checks. These teaching examples keep methyl caps in the CDML. Formula and
+charge calculations use those source atoms. Ferrum does not infer a full
+cofactor from its abbreviation. See the [cofactor recipe](REACTION_COOKBOOK.md#label-a-cofactor).
 
 ## Authoring a transition
 
@@ -158,7 +200,7 @@ A target structure supplies both the product chemistry and its intended endpoint
 
 `style` accepts `auto`, `energetic`, `smooth`, and `instant`. `auto` is the default. Preparation
 resolves it to `energetic` when the step changes chemistry and to `smooth` for position-only
-motion. `intensity` is finite from 0 through 1. The default commit is the transition midpoint.
+motion. `intensity` is finite from 0 through 1 and defaults to 1. The default commit is the transition midpoint.
 `instant` keeps the exact initial frame until the endpoint, commits there, and refuses paths,
 motions, or an earlier `commit_ms`. A non-instant chemical transition needs a commit strictly
 inside its interval.
@@ -179,20 +221,37 @@ Double-to-triple changes grow or retract the center lane. Chemistry stays discre
 
 ### Bond accents
 
-An energetic break sends a brief burst outward when the stroke disappears.
-For formation, blue strokes draw inward as the gap closes. The bond connects
-about two thirds of the way from the start of growth to the step endpoint,
-leaving time for a single glint to fade. A routed hydrogen follows its own
-stroke timing. The chemical commit and the final hold stay at their authored times.
-
-During these effects, a sampled frame includes `accents`. Each entry identifies
-the two atoms in `bond`, the `phase` (`burst`, `gather` or `snap`), the fraction
-of that phase elapsed in `progress`, and the step's `intensity`. A burst can
-outlast the bond it marks. Use `bonds` for connectivity. The renderer draws
-accents behind highlights and molecular ink. It scales them down near labels
-and canvas edges. A bond order change alone has no accent.
+Set `animation` on the step. Ferrum generates `BondAccent` entries for energetic
+breaks and joins, including chemical changes with the default `auto` style.
+The input schema has no `accents` field. A bond order change alone has no accent.
 Use `smooth` for unaccented interpolation or set `intensity` to zero to keep
 energetic stroke easing without accents or automatic fragment offsets.
+
+| JSON phase | Rust variant | Visible event |
+| --- | --- | --- |
+| `burst` | `AccentPhase::Burst` | Orange rays move outward as the old stroke disappears. |
+| `gather` | `AccentPhase::Gather` | Blue strokes move inward as the new bond closes. |
+| `snap` | `AccentPhase::Snap` | A single glint marks contact on the connected stroke. |
+
+For example, this is the `accents` array in the [HCl frame at 805 ms](REACTION_COOKBOOK.md#inspect-a-split-and-join).
+The graph already has zero bonds. Resolve the two IDs against `atoms`.
+
+```json
+[
+  {
+    "bond": {"a": "hcl/chlorine", "b": "hcl/hydrogen"},
+    "phase": "burst", "progress": 0.25, "intensity": 1.0
+  }
+]
+```
+
+`progress` is the elapsed fraction of the current phase. It resets at
+contact. `intensity` comes from the step. The renderer can shrink the cue
+near labels or canvas edges. Formation usually reaches contact about two
+thirds of the way from the start of stroke growth to the step endpoint.
+A routed hydrogen follows its own stroke timing. Neither cue changes the
+chemical commit or extends the step. Use `sample_times_ms()` to capture short
+phases between regular frame ticks.
 
 ### Move a fragment
 
@@ -232,22 +291,66 @@ bond-order sum at every atom. Unsupported drawing styles, compact groups,
 disconnected drawing labels, radicals and unsupported reactive valences
 produce errors.
 
-For Haworth rings, use expanded CDML with `projection="haworth"`, explicit
-stereo semantics and the usual `haworth_position` on ring edges. The frame's
-optional bond field `haworth` records `back`, `front_wedge` or `front_stroke`.
-The renderer uses the ring depth cues instead of adding a tetrahedral wedge
-at each ring carbon. Use an `instant` target for a change between projections,
-then animate the chemistry in the open chain, as in
-[phosphoglucose isomerase](../examples/reactions/glycolysis/02_isomerase.json).
-
 Explicit edits keep total formal charge and persistent atom identity. A proton transfer needs an individually identified H atom. Attached-hydrogen counts describe a label and do not create a transferable atom.
 
 Electron arrows use the moving atom or bond anchors and must account for a step's explicit chemistry. Named electron-pair marks cannot be spent twice. Transient arrows without chemistry still require valid donor capacity.
+
+### Haworth ring transitions
+
+Use expanded CDML with `projection="haworth"` on the molecule and explicit
+stereo semantics. Ring depth and chemical stereochemistry are independent.
+The [aldolase drawing](../examples/reactions/glycolysis/04_fbp_ring.cdml)
+uses three single-bond styles.
+
+| CDML `type` | `haworth_position` | Frame `haworth` | Behavior |
+| --- | --- | --- | --- |
+| `n1` | `back` | `back` | Ordinary stroke that can open in place. |
+| `w1` | `front` | `front_wedge` | Stable shoulder from the narrow end toward the viewer. |
+| `q1` | `front` | `front_stroke` | Thick front edge that can split or join at its center. |
+
+In [aldolase](../examples/reactions/glycolysis/04_aldolase.json), break
+C2-O5 first. The rear bond opens while the carbon positions stay fixed.
+Then break C3-C4 and move the two [fragments](#move-a-fragment) apart.
+The shoulders keep their depth cues and each new carbonyl gains a visible C.
+Use a `to` drawing with a `q1` edge to form a heavy front stroke. An explicit
+`form_bond` edit creates an ordinary bond. To switch projections in a single
+cut, use an `instant` target as in
+[phosphoglucose isomerase](../examples/reactions/glycolysis/02_isomerase.json).
+
+### Highlight scope and color
+
+Document `highlights` stay active through the final hold. Step `highlights`
+add to them for that step only. Use opaque `#rgb` or `#rrggbb` colors with
+at least 5.5:1 contrast against black. The renderer paints regions, accents,
+bond halos, atom halos, molecular ink and electron arrows in that order.
 
 A step can highlight a bond present at either endpoint, whether you supply
 a target structure or explicit edits. The highlight follows the sampled graph.
 At the chemical commit, a breaking bond loses its highlight and a forming
 bond gains it. Step highlights end when the next step or final hold begins.
+
+### Moving color regions
+
+Use a `region` highlight to carry a background color with an atom. Each
+pair in `offsets` gives the horizontal and vertical distance in pixels
+from that atom. Positive values point right and down.
+
+```json
+{
+  "kind": "region", "atom": "sugar/c6", "color": "#bff4ff",
+  "offsets": [[-366,-152], [314,-152], [314,61], [214,116], [214,484], [-366,484]]
+}
+```
+
+Put this object in `highlights`. List 3 to 32 integer pairs in perimeter
+order. Ferrum closes the polygon. At each sample, add each offset to the
+anchor's current position. The polygon translates without rotating or scaling.
+For example, C6 starts at (546, 184), so the first vertex is (180, 32).
+Keep every vertex inside the canvas throughout the motion. Run
+`reaction validate` to catch excursions between endpoints. Frame `bounds`
+cover atom centers only.
+In the [aldolase loop](GLYCOLYSIS_GALLERY.md#4-aldolase), two polygons
+share a boundary until C6 and C1 move apart.
 
 ## Stereochemistry
 

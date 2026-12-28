@@ -87,7 +87,7 @@ fn global_highlights(frame: &ReactionFrame, highlights: &[Highlight]) -> Vec<Hig
     highlights
         .iter()
         .filter(|highlight| match highlight {
-            Highlight::Atom { .. } => true,
+            Highlight::Atom { .. } | Highlight::Region { .. } => true,
             Highlight::Bond { bond, .. } => present_bonds.contains(&bond.key()),
         })
         .cloned()

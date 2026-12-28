@@ -12,7 +12,53 @@ pub(super) fn lower_highlights(
     plan: &MoleculeRenderPlanV4,
     scale: f64,
 ) -> Result<Vec<DocumentVectorOpV1>, ReactionSceneError> {
-    let mut operations = super::accents::lower(scene, plan, scale)?;
+    let mut operations = Vec::new();
+    for highlight in &scene.highlights {
+        let ReactionSceneHighlight::Region {
+            atom_id,
+            offsets,
+            color,
+        } = highlight
+        else {
+            continue;
+        };
+        if !(3..=32).contains(&offsets.len()) {
+            return super::invalid_scene("highlight region needs 3 to 32 vertices".into());
+        }
+        let anchor = scene
+            .atoms
+            .iter()
+            .find(|atom| atom.id == *atom_id)
+            .ok_or_else(|| {
+                ReactionSceneError::InvalidScene(format!("unknown region anchor {atom_id}"))
+            })?;
+        let mut path = Vec::with_capacity(offsets.len() + 1);
+        for &[dx, dy] in offsets {
+            let point = RenderPoint::new(
+                anchor.position.x() + f64::from(dx),
+                anchor.position.y() + f64::from(dy),
+            )?;
+            if !(0.0..=f64::from(scene.width)).contains(&point.x())
+                || !(0.0..=f64::from(scene.height)).contains(&point.y())
+            {
+                return super::invalid_scene(format!(
+                    "highlight region at {atom_id} leaves the canvas"
+                ));
+            }
+            path.push(if path.is_empty() {
+                PathCommandV1::MoveTo(point)
+            } else {
+                PathCommandV1::LineTo(point)
+            });
+        }
+        path.push(PathCommandV1::Close);
+        operations.push(DocumentVectorOpV1::path(
+            path,
+            None,
+            Some(RenderPaintV3::authored_rgb24(color.clone())),
+        )?);
+    }
+    operations.extend(super::accents::lower(scene, plan, scale)?);
     for highlight in &scene.highlights {
         if let ReactionSceneHighlight::Bond {
             first,
@@ -58,7 +104,7 @@ pub(super) fn lower_highlights(
                         )?);
                     }
                     BondRenderOpV1::Path(path) => {
-                        operations.push(highlight_path(path.commands(), paint.clone(), scale)?);
+                        operations.push(highlight_path(path, paint.clone(), scale)?);
                     }
                     BondRenderOpV1::DoubleBondCarrierMark(_) => {}
                 }
@@ -143,11 +189,12 @@ fn highlight_line(
 }
 
 fn highlight_path(
-    commands: &[ScenePathCommandV3],
+    path: &crate::PathOpV3,
     paint: RenderPaintV3,
     scale: f64,
 ) -> Result<DocumentVectorOpV1, RenderError> {
-    let commands = commands
+    let commands = path
+        .commands()
         .iter()
         .map(|command| match command {
             ScenePathCommandV3::MoveTo(point) => PathCommandV1::MoveTo(*point),
@@ -168,8 +215,10 @@ fn highlight_path(
         commands,
         Some(StrokeV1::new(
             paint.clone(),
-            PositiveFinite::new(12.0 * scale)?,
+            PositiveFinite::new(
+                path.stroke().map_or(0.0, |stroke| stroke.width().get()) + 12.0 * scale,
+            )?,
         )),
-        Some(paint),
+        path.fill().map(|_| paint),
     )
 }

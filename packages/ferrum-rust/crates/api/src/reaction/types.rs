@@ -28,7 +28,7 @@ pub struct ReactionDocument {
     pub timing: ReactionTiming,
     /// Successive transitions applied in order.
     pub steps: Vec<ReactionStep>,
-    /// Halos displayed throughout the reaction while their targets exist.
+    /// Regions and halos shown while their targets exist, including the final hold.
     #[serde(default)]
     pub highlights: Vec<Highlight>,
 }
@@ -41,10 +41,15 @@ impl ReactionDocument {
 }
 
 /// A display abbreviation attached to one persistent atom in the chemical graph.
+///
+/// The anchor and members must form a connected group at every endpoint.
+/// Each atom can belong to only one group. The drawing hides members and
+/// internal bonds, while the sampled graph keeps all original atoms and bonds.
 #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReactionEntity {
-    /// Label centered at the anchor. The net charge is typeset separately.
+    /// Bold label of 1 to 12 ASCII letters, digits or hyphens starting with a letter.
+    /// The renderer adds the group's net formal charge as a superscript.
     #[schemars(regex(pattern = r"^[A-Za-z][A-Za-z0-9-]{0,11}$"))]
     pub label: String,
     /// Sole attachment site for bonds outside the group.
@@ -119,7 +124,7 @@ pub struct ReactionStep {
     /// Motion from the previous endpoint to the next.
     #[serde(default)]
     pub motions: Vec<Motion>,
-    /// Additional halos shown while this step is active.
+    /// Additional regions and halos from the start of this step up to its endpoint.
     #[serde(default)]
     pub highlights: Vec<Highlight>,
     /// Curved electron arrows shown while this step is active.
@@ -187,7 +192,8 @@ pub enum AnimationStyle {
     /// Select energetic chemistry or smooth position-only motion during preparation.
     #[default]
     Auto,
-    /// Compression, hold, release, connection and settling.
+    /// Compression and release with an outward burst on cleavage and an inward
+    /// gather and glint on formation. Order changes alone have no accent.
     Energetic,
     /// Smooth endpoint interpolation without reaction effects.
     Smooth,
@@ -201,7 +207,8 @@ pub enum AnimationStyle {
 pub struct Animation {
     /// Generated reaction motion style.
     pub style: AnimationStyle,
-    /// Normalized strength of generated motion and bond accents.
+    /// Strength from 0 to 1, defaulting to 1. Zero suppresses energetic
+    /// fragment offsets and accents while retaining the stroke easing.
     pub intensity: f64,
     /// Optional step-relative chemistry commit time.
     pub commit_ms: Option<u32>,
@@ -381,10 +388,22 @@ impl MotionAtoms {
     }
 }
 
-/// A colored halo on an atom or bond.
+/// A colored region or halo behind the chemical drawing.
 #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Highlight {
+    /// A closed polygon that translates with its anchor without rotating.
+    /// All vertices must stay on the canvas. Regions are drawn behind accents and halos.
+    Region {
+        /// Visible anchor, which can be an entity anchor but cannot be a hidden member.
+        atom: AtomId,
+        /// Ordered list of 3 to 32 integer pixel offsets `[dx, dy]` from the atom.
+        /// Positive values point right and down.
+        #[schemars(length(min = 3, max = 32))]
+        offsets: Vec<[i32; 2]>,
+        /// Opaque `#rgb` or `#rrggbb` fill with at least 5.5:1 contrast against black.
+        color: String,
+    },
     /// Highlight an atom.
     Atom {
         /// Atom to highlight.
@@ -513,7 +532,7 @@ pub enum HaworthEdge {
     Back,
     /// Shoulder directed from its narrow end toward the foreground.
     FrontWedge,
-    /// Heavy edge nearest the viewer.
+    /// Heavy single bond nearest the viewer. It can split or join at the center.
     FrontStroke,
 }
 
@@ -545,6 +564,10 @@ pub struct BondTransition {
 }
 
 /// A brief visual cue at the midpoint of two atoms, even after their bond is gone.
+///
+/// Sampling generates these cues for energetic breaks and joins. The phase
+/// follows the visible stroke, which can lead or lag the chemistry commit
+/// during hydrogen transfer. Look up both IDs in the frame's atoms.
 #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BondAccent {
@@ -604,7 +627,7 @@ pub struct ReactionFrame {
     /// Presentation cues, separate from chemical bonds and authored highlights.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub accents: Vec<BondAccent>,
-    /// Halos visible in the frame.
+    /// Regions and halos active at this timestamp, in document then step order.
     pub highlights: Vec<Highlight>,
     /// Electron arrows visible in the frame.
     pub arrows: Vec<ElectronArrow>,

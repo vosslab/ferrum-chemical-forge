@@ -31,6 +31,65 @@ const WATER_AND_HYDROXIDE: &str = r#"
 </cdml>"#;
 
 #[test]
+fn aldolase_opens_in_place_then_splits_the_front_stroke_and_color_fields() {
+    let script = include_str!("../../../../../../examples/reactions/glycolysis/04_aldolase.json");
+    let sugar = include_str!("../../../../../../examples/reactions/glycolysis/04_fbp_ring.cdml");
+    let sources = BTreeMap::from([("04_fbp_ring.cdml".to_owned(), sugar.to_owned())]);
+    let mut input: ReactionDocument = serde_json::from_str(script).unwrap();
+    let size = (input.canvas.width, input.canvas.height);
+    input.timing.fps = 2;
+    let plan = reaction::prepare_reaction(input, &ReactionSources::new(&sources)).unwrap();
+    let [ring, _, open, ready, products] = plan.endpoints() else {
+        panic!("expected a pause before ring opening and before cleavage");
+    };
+    let order = |frame: &reaction::ReactionFrame, a: &str, b: &str| {
+        frame
+            .bonds
+            .iter()
+            .find(|edge| {
+                let ids = [edge.bond.a.as_str(), edge.bond.b.as_str()];
+                ids.contains(&a) && ids.contains(&b)
+            })
+            .map_or(0, |edge| edge.order)
+    };
+    assert_eq!(order(ring, "sugar/c2", "sugar/o5"), 1);
+    assert_eq!(order(open, "sugar/c2", "sugar/o5"), 0);
+    assert_eq!(order(open, "sugar/c2", "sugar/o2"), 2);
+    assert_eq!(order(open, "sugar/c3", "sugar/c4"), 1);
+    assert_eq!(order(products, "sugar/c3", "sugar/c4"), 0);
+    assert_eq!(order(products, "sugar/c4", "sugar/o4"), 2);
+    for id in ["sugar/c3", "sugar/c4"] {
+        assert_eq!(atom_position(ring, id), atom_position(open, id));
+    }
+    let cleavage = ready.at_ms + plan.input().steps.last().unwrap().commit_ms();
+    let render = |ms| {
+        let frame = reaction::sample_reaction(&plan, ms).unwrap();
+        reaction::render_reaction_rgba(&frame).unwrap()
+    };
+    let connected = render(ready.at_ms);
+    let split = render(cleavage - 1);
+    let apart = render(products.at_ms);
+    let before = Pixels::new(&connected, size);
+    let during = Pixels::new(&split, size);
+    let after = Pixels::new(&apart, size);
+    let left = atom_position(open, "sugar/c4");
+    let right = atom_position(open, "sugar/c3");
+    let x = ((left.x + right.x) * 0.5) as u32;
+    let y = left.y as u32;
+    assert!(pixels::is_dark(before.get(x, y)));
+    assert!(!pixels::is_dark(during.get(x, y)));
+    assert_eq!(after.get(x, y), [255; 4]);
+    // The fields separate with their products, keeping the original left/right order.
+    let left_color = before.get(x - 50, y - 50);
+    let right_color = before.get(x + 50, y - 50);
+    assert!(left_color[2] > left_color[0] && right_color[0] > right_color[1]);
+    assert_eq!(after.get(x - 50, y - 50), [255; 4]);
+    assert_eq!(after.get(x + 50, y - 50), [255; 4]);
+    assert_eq!(after.get(x - 180, y - 50), left_color);
+    assert_eq!(after.get(x + 180, y - 50), right_color);
+}
+
+#[test]
 fn decoded_proton_transfer_shows_bond_and_charge_changes_at_the_authored_boundary() {
     let old_bond = json!({"a": "water/donor", "b": "water/proton"});
     let new_bond = json!({"a": "water/proton", "b": "hydroxide/acceptor"});

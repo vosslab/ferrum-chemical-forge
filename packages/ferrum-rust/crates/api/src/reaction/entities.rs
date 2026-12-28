@@ -90,7 +90,7 @@ pub(super) fn project(
     let internal = |bond: &BondRef| invisible(&bond.a) || invisible(&bond.b);
     for highlight in &frame.highlights {
         let obscured = match highlight {
-            Highlight::Atom { atom, .. } => invisible(atom),
+            Highlight::Atom { atom, .. } | Highlight::Region { atom, .. } => invisible(atom),
             Highlight::Bond { bond, .. } => internal(bond),
         };
         if obscured {

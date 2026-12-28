@@ -81,11 +81,14 @@ def displayed_frame(frame: dict[str, object]) -> dict[str, object]:
 
 # ============================================
 def haworth_skeletal_atom_ids(frame: Mapping[str, object]) -> frozenset[str]:
-	"""Only unmarked, neutral ring carbons are drawn without a glyph."""
+	"""Saturated, unmarked, neutral Haworth carbons are drawn without a glyph."""
 	ring = {
 		atom_id for bond in frame["bonds"] if bond.get("haworth") is not None
 		for atom_id in (bond["bond"]["a"], bond["bond"]["b"])
 	}
+	for bond in frame["bonds"]:
+		if bond["order"] > 1:
+			ring.difference_update((bond["bond"]["a"], bond["bond"]["b"]))
 	return frozenset(
 		atom["id"] for atom in frame["atoms"]
 		if atom["id"] in ring and atom["element"] == "C" and "core_glyphs" not in atom

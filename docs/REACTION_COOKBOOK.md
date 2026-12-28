@@ -82,13 +82,60 @@ cut is clearer. An instant step has no path or motion override and commits only 
 Keep an energetic commit inside the step. Use intermediate target drawings for multistep
 mechanisms.
 
+## Label a cofactor
+
+Choose which bonds students need to follow. In
+[hexokinase](../examples/reactions/glycolysis/01_hexokinase.json), the
+alpha phosphate belongs to **AMP**. The bridge oxygen and both remaining
+phosphates stay visible. In [GAPDH](../examples/reactions/glycolysis/06_gapdh.json),
+**NAD** replaces just the cap, leaving the reactive ring in view.
+
+```bash
+gallery=examples/reactions/glycolysis
+build/bin/ferrum reaction inspect "$gallery/01_hexokinase.json" --at-ms 0 --json
+build/bin/ferrum reaction render "$gallery/01_hexokinase.json" --at-ms 0 \
+  -o "$reaction_output/amp.svg"
+build/bin/ferrum reaction render "$gallery/06_gapdh.json" --at-ms 3700 \
+  -o "$reaction_output/nad.svg"
+```
+
+Compare `entities[0].anchor` in the first frame with the AMP drawing.
+The atom `atp/p_alpha` still appears in `atoms` as phosphorus. To make a
+similar abbreviation, choose the atom bonded to the visible structure as
+the anchor. Add the rest of the connected group to `members`. Leave
+`members` out for a single cap. See the [two JSON examples](REACTION_API.md#labeled-entities).
+
+## Split a Haworth ring
+
+The [aldolase script](../examples/reactions/glycolysis/04_aldolase.json)
+uses two document-level [regions](REACTION_API.md#moving-color-regions).
+Anchor each color to an atom that stays with its product, C6 on the left
+and C1 on the right. The two polygons share a boundary in the starting
+pose. Moving the fragments carries the colors apart automatically.
+
+```bash
+aldolase=examples/reactions/glycolysis/04_aldolase.json
+build/bin/ferrum reaction validate "$aldolase"
+for ms in 0 3200 4720 4840 5720; do
+  build/bin/ferrum reaction render "$aldolase" --at-ms "$ms" \
+    -o "$reaction_output/aldolase-$ms.svg"
+done
+build/bin/ferrum reaction inspect "$aldolase" --at-ms 4840 --json
+```
+
+At 3,200 ms the ring is open and a step highlight marks the thick front
+edge. At 4,720 ms the stroke has a gap, while C3 and C4 are still bonded.
+The graph changes at 4,740 ms. At 4,840 ms look for the C3-C4 pair in
+`accents`. At 5,720 ms the two regions remain behind GAP and DHAP through
+the final hold. See [Haworth ring transitions](REACTION_API.md#haworth-ring-transitions)
+for the CDML edge styles.
+
 ## Follow glycolysis steps 4 and 5
 
-Watch [all ten glycolysis reactions](GLYCOLYSIS_GALLERY.md) separately or use
-this longer example to follow both halves of the sugar through two steps.
-
-The [15-second example](../examples/reactions/glycolysis.json) starts with
-fructose 1,6-bisphosphate. Gold follows C1 through C3 and teal follows C4
+Watch [all ten glycolysis reactions](GLYCOLYSIS_GALLERY.md) separately.
+The [15-second example](../examples/reactions/glycolysis.json) follows both
+halves through two steps. It starts with open-chain fructose 1,6-bisphosphate.
+Gold follows C1 through C3 and teal follows C4
 through C6. Aldolase cleavage gives dihydroxyacetone phosphate (DHAP) and
 D-glyceraldehyde 3-phosphate (GAP). The gold DHAP becomes a second GAP.
 These are net changes. The script omits enzyme-bound intermediates.
@@ -227,7 +274,15 @@ information about heat or reaction energy.
 
 ![H-Cl breaks with an outward burst above. N-H forms with an inward snap below.](screenshots/reaction_bond_accents.webp)
 
+Compare the [accent phases](REACTION_API.md#bond-accents) with the visible
+strokes. The association script commits at 750 ms. At 1,200 ms the bond is
+in the graph and the rays are gathering. At 1,250 ms the stroke is complete
+and `snap` starts with `progress` zero.
+
 ```bash
+build/bin/ferrum reaction inspect examples/reactions/hcl_cleavage.json --at-ms 805 --json
+build/bin/ferrum reaction inspect examples/reactions/association.json --at-ms 1200 --json
+build/bin/ferrum reaction inspect examples/reactions/association.json --at-ms 1250 --json
 build/bin/ferrum reaction render examples/reactions/hcl_cleavage.json --at-ms 720 \
   -o "$reaction_output/hcl-split.svg"
 build/bin/ferrum reaction render examples/reactions/hcl_cleavage.json --at-ms 805 \

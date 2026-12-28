@@ -45,7 +45,8 @@ pub struct ReactionScene {
 /// One atom in the active reaction frame.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReactionSceneAtom {
-    /// Bold abbreviation for a group drawn at this atom's position.
+    /// Bold abbreviation for a group drawn at this atom's position. Direct
+    /// scene callers supply the group charge and omit hidden members and bonds.
     pub entity: Option<String>,
     /// Join bonds at a plain carbon vertex without any printed label or marks.
     pub skeletal: bool,
@@ -76,7 +77,8 @@ pub struct ReactionSceneBond {
     pub second: String,
     /// Normal bond order, from 1 through 3.
     pub order: u8,
-    /// Stereo and projection cues are mutually exclusive. Both need a stable single bond.
+    /// Stereo and projection cues are mutually exclusive. Only the Haworth
+    /// front stroke supports a transition between a single bond and no bond.
     pub style: Option<ReactionBondStyle>,
     /// Optional animated visual transition for this committed bond.
     ///
@@ -86,7 +88,7 @@ pub struct ReactionSceneBond {
     pub transition: Option<ReactionBondTransition>,
 }
 
-/// Special ink for a stable single bond. The first atom is the narrow end of a wedge.
+/// Special ink for a single bond. The first atom is the narrow end of a wedge.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReactionBondStyle {
     /// Filled stereochemical wedge.
@@ -95,7 +97,7 @@ pub enum ReactionBondStyle {
     HashedWedge,
     /// Directed shoulder of a Haworth ring.
     HaworthFrontWedge,
-    /// Broad front edge of a Haworth ring.
+    /// Broad front edge of a Haworth ring. Splitting and joining preserve its width.
     HaworthFrontStroke,
 }
 
@@ -113,9 +115,20 @@ pub struct ReactionBondTransition {
     pub progress: f64,
 }
 
-/// A highlight anchored to measured atom or bond ink.
+/// A presentation layer anchored to visible atoms. Regions are painted first,
+/// then accents, bond halos and atom halos, all beneath the molecule.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ReactionSceneHighlight {
+    /// A filled polygon beneath accents, halos and molecular ink.
+    Region {
+        /// The atom whose position defines the polygon origin.
+        atom_id: String,
+        /// Three to 32 ordered pixel offsets from the origin. The polygon closes
+        /// automatically and every vertex must lie on the canvas.
+        offsets: Vec<[i32; 2]>,
+        /// Opaque background fill.
+        color: Rgb24,
+    },
     /// A short-lived accent between two atoms, independent of bond presence.
     Accent {
         /// First scene atom ID.

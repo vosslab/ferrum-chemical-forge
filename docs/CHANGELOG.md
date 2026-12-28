@@ -7,6 +7,11 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Additions and New Features
 
+- Kept [aldolase](GLYCOLYSIS_GALLERY.md#4-aldolase) in the Haworth view.
+  The ring opens in place, then the thick C3-C4 bond splits. Cyan follows
+  GAP on the left and pink follows DHAP on the right.
+- Added [moving color regions](REACTION_API.md#moving-color-regions) to
+  reaction highlights. Each polygon follows an atom behind the molecular ink.
 - Added [bold labels for reaction entities](REACTION_API.md#labeled-entities).
   In the [glycolysis gallery](GLYCOLYSIS_GALLERY.md), **AMP** leaves the
   transferring phosphate visible and **NAD** leaves the nicotinamide ring
@@ -18,6 +23,9 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
+- The glycolysis gallery now reads a [standalone step 4](../examples/reactions/glycolysis/04_aldolase.json).
+  Haworth front strokes can split and rejoin. Multiple bonds at Haworth
+  vertices now show an explicit carbon for the parallel strokes to meet.
 - Reaction scripts and sampled frames accept an optional `entities` array.
   Existing JSON keeps its original drawing. Rust struct literals for
   `ReactionDocument` and `ReactionFrame` need `entities: Vec::new()` for an
@@ -29,6 +37,10 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Developer Tests and Notes
 
+- Expanded the [reaction API reference](REACTION_API.md#choosing-a-visual-cue),
+  Rust docs and schema descriptions for cofactor labels, bond accents, moving
+  color regions and Haworth edges. Added [CLI recipes](REACTION_COOKBOOK.md#label-a-cofactor)
+  and a Rust example that reads an accent after bond cleavage.
 - Extended the playback checks to measure all letters in a bold label together,
   excluding the superscript charge from the bond attachment calculation.
 - Updated the reaction gallery proof frames and the

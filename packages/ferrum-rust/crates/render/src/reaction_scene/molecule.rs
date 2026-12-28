@@ -376,6 +376,20 @@ fn transition_bond_batch(
         .iter()
         .map(|operation| match operation {
             BondRenderOpV1::Line(line) => Ok(line.clone()),
+            // The heavy Haworth front edge is a single padded, round-capped
+            // path. Split its issued centerline so the shoulders stay joined.
+            BondRenderOpV1::Path(path)
+                if let [
+                    crate::ScenePathCommandV3::MoveTo(start),
+                    crate::ScenePathCommandV3::LineTo(end),
+                ] = path.commands()
+                    && let Some(stroke) = path.stroke() =>
+            {
+                Ok(
+                    LineOp::new(*start, *end, stroke.width(), stroke.paint().clone(), 10)?
+                        .with_line_cap(stroke.line_cap()),
+                )
+            }
             _ => Err(RenderError::InvalidRequest(
                 "animated reaction bonds require native normal bond lines".to_owned(),
             )),
@@ -672,7 +686,13 @@ fn build_bond(
         return invalid_scene(format!("bond endpoints both refer to {}", bond.first));
     }
     let (rendered_order, spacing_factor) = animated_bond_style(bond)?;
-    if bond.style.is_some() && (bond.order != 1 || bond.transition.is_some()) {
+    let front_stroke_transition = bond.style == Some(ReactionBondStyle::HaworthFrontStroke)
+        && bond
+            .transition
+            .is_some_and(|change| matches!((change.from_order, change.to_order), (1, 0) | (0, 1)));
+    if bond.style.is_some()
+        && (bond.order != 1 || (bond.transition.is_some() && !front_stroke_transition))
+    {
         return invalid_scene(format!(
             "bond style on {}--{} requires a stable single bond",
             bond.first, bond.second

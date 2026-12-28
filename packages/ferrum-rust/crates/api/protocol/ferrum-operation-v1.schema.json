@@ -51,7 +51,7 @@
         },
         "intensity": {
           "default": 1.0,
-          "description": "Normalized strength of generated motion and bond accents.",
+          "description": "Strength from 0 to 1, defaulting to 1. Zero suppresses energetic\nfragment offsets and accents while retaining the stroke easing.",
           "format": "double",
           "type": "number"
         },
@@ -73,7 +73,7 @@
         },
         {
           "const": "energetic",
-          "description": "Compression, hold, release, connection and settling.",
+          "description": "Compression and release with an outward burst on cleavage and an inward\ngather and glint on formation. Order changes alone have no accent.",
           "type": "string"
         },
         {
@@ -228,7 +228,7 @@
     },
     "BondAccent": {
       "additionalProperties": false,
-      "description": "A brief visual cue at the midpoint of two atoms, even after their bond is gone.",
+      "description": "A brief visual cue at the midpoint of two atoms, even after their bond is gone.\n\nSampling generates these cues for energetic breaks and joins. The phase\nfollows the visible stroke, which can lead or lag the chemistry commit\nduring hydrogen transfer. Look up both IDs in the frame's atoms.",
       "properties": {
         "bond": {
           "$ref": "#/$defs/BondRef",
@@ -3143,14 +3143,54 @@
         },
         {
           "const": "front_stroke",
-          "description": "Heavy edge nearest the viewer.",
+          "description": "Heavy single bond nearest the viewer. It can split or join at the center.",
           "type": "string"
         }
       ]
     },
     "Highlight": {
-      "description": "A colored halo on an atom or bond.",
+      "description": "A colored region or halo behind the chemical drawing.",
       "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A closed polygon that translates with its anchor without rotating.\nAll vertices must stay on the canvas. Regions are drawn behind accents and halos.",
+          "properties": {
+            "atom": {
+              "$ref": "#/$defs/AtomId",
+              "description": "Visible anchor, which can be an entity anchor but cannot be a hidden member."
+            },
+            "color": {
+              "description": "Opaque `#rgb` or `#rrggbb` fill with at least 5.5:1 contrast against black.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "region",
+              "type": "string"
+            },
+            "offsets": {
+              "description": "Ordered list of 3 to 32 integer pixel offsets `[dx, dy]` from the atom.\nPositive values point right and down.",
+              "items": {
+                "items": {
+                  "format": "int32",
+                  "type": "integer"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "maxItems": 32,
+              "minItems": 3,
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "atom",
+            "offsets",
+            "color"
+          ],
+          "type": "object"
+        },
         {
           "additionalProperties": false,
           "description": "Highlight an atom.",
@@ -7138,7 +7178,7 @@
         },
         "highlights": {
           "default": [],
-          "description": "Halos displayed throughout the reaction while their targets exist.",
+          "description": "Regions and halos shown while their targets exist, including the final hold.",
           "items": {
             "$ref": "#/$defs/Highlight"
           },
@@ -7178,14 +7218,14 @@
     },
     "ReactionEntity": {
       "additionalProperties": false,
-      "description": "A display abbreviation attached to one persistent atom in the chemical graph.",
+      "description": "A display abbreviation attached to one persistent atom in the chemical graph.\n\nThe anchor and members must form a connected group at every endpoint.\nEach atom can belong to only one group. The drawing hides members and\ninternal bonds, while the sampled graph keeps all original atoms and bonds.",
       "properties": {
         "anchor": {
           "$ref": "#/$defs/AtomId",
           "description": "Sole attachment site for bonds outside the group."
         },
         "label": {
-          "description": "Label centered at the anchor. The net charge is typeset separately.",
+          "description": "Bold label of 1 to 12 ASCII letters, digits or hyphens starting with a letter.\nThe renderer adds the group's net formal charge as a superscript.",
           "pattern": "^[A-Za-z][A-Za-z0-9-]{0,11}$",
           "type": "string"
         },
@@ -7257,7 +7297,7 @@
           "type": "array"
         },
         "highlights": {
-          "description": "Halos visible in the frame.",
+          "description": "Regions and halos active at this timestamp, in document then step order.",
           "items": {
             "$ref": "#/$defs/Highlight"
           },
@@ -7478,7 +7518,7 @@
         },
         "highlights": {
           "default": [],
-          "description": "Additional halos shown while this step is active.",
+          "description": "Additional regions and halos from the start of this step up to its endpoint.",
           "items": {
             "$ref": "#/$defs/Highlight"
           },

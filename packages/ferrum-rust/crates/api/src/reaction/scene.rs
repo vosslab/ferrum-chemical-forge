@@ -35,12 +35,18 @@ pub(super) fn render_plan(frame: &ReactionFrame) -> Result<DocumentRenderPlanV1,
 
 /// Translate owned reaction facts into renderer-owned geometry inputs.
 pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, ReactionError> {
-    let ring: BTreeSet<_> = frame
+    let mut ring: BTreeSet<_> = frame
         .bonds
         .iter()
         .filter(|bond| bond.haworth.is_some())
         .flat_map(|bond| [&bond.bond.a, &bond.bond.b])
         .collect();
+    // A newly revealed carbonyl needs an explicit carbon. Its two parallel
+    // strokes would otherwise straddle an empty skeletal vertex.
+    for bond in frame.bonds.iter().filter(|bond| bond.order > 1) {
+        ring.remove(&bond.bond.a);
+        ring.remove(&bond.bond.b);
+    }
     let atoms = frame
         .atoms
         .iter()
@@ -84,6 +90,15 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
         .highlights
         .iter()
         .map(|highlight| match highlight {
+            Highlight::Region {
+                atom,
+                offsets,
+                color,
+            } => Ok(ReactionSceneHighlight::Region {
+                atom_id: atom.0.clone(),
+                offsets: offsets.clone(),
+                color: scene_color(color, "region highlight color")?,
+            }),
             Highlight::Atom { atom, color } => Ok(ReactionSceneHighlight::Atom {
                 atom_id: atom.0.clone(),
                 color: scene_color(color, "atom highlight color")?,

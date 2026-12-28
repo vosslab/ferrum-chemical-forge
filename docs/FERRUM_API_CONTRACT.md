@@ -121,8 +121,15 @@ It never contains CDML text. The default stateless executor has no filesystem
 resolver. A caller supplies a trusted resolver for names and a chemistry engine
 for SMILES. A successful
 inspection includes initial and committed endpoint states, ordered step timing, derived bond
-and charge changes, choreography controls, and authored overlays. The report's duration
+and charge changes, resolved styles, and authored overlays. The report's duration
 includes the final hold.
+
+Put [abbreviations](REACTION_API.md#labeled-entities) in `operation.reaction.entities`.
+The inspection returns them in `initial.entities` and each `steps[i].state.entities`
+when present. [Region highlights](REACTION_API.md#moving-color-regions) appear in the
+document or step `highlights` array where they were authored. The protocol reports
+endpoints. For transient [bond accents](REACTION_API.md#bond-accents) and stroke
+progress, use Rust `sample_reaction` or the CLI `reaction inspect --at-ms`.
 
 The reaction's `animation.style` may be `auto`, `energetic`, `smooth`, or `instant`. The
 preparation boundary resolves `auto` from the derived chemistry difference. An `instant` step is
