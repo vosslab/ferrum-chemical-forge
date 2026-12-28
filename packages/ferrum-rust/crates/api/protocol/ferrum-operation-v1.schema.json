@@ -10,7 +10,7 @@
         },
         {
           "const": "gather",
-          "description": "Inward motion as the forming stroke closes.",
+          "description": "A pale helix tightens along the approaching atoms' axis. It can\nprecede the bond's appearance in the committed graph.",
           "type": "string"
         },
         {
@@ -73,7 +73,7 @@
         },
         {
           "const": "energetic",
-          "description": "Compression and release with an outward burst on cleavage and an inward\ngather and glint on formation. Order changes alone have no accent.",
+          "description": "Compression and release with a burst on cleavage and a rotating ice\nhelix on formation. Order changes alone have no accent.",
           "type": "string"
         },
         {

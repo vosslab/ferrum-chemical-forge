@@ -101,6 +101,7 @@ fn sample_bonds(
     elapsed_ms: u32,
     trajectory: &trajectory::Trajectory,
 ) {
+    let has_cleavage = changes.iter().any(|change| change.after.is_none());
     for change in changes {
         let from_order = change.before.unwrap_or_default();
         let to_order = change.after.unwrap_or_default();
@@ -111,7 +112,7 @@ fn sample_bonds(
             (true, true) => false,
         };
         let stroke_time = trajectory.stroke_time(step, &change.bond, from_order == 0);
-        let timing = choreography::AccentTiming::new(step, change, stroke_time);
+        let timing = choreography::AccentTiming::new(step, change, stroke_time, has_cleavage);
         if let Some(accent) = timing.and_then(|t| t.sample(step, change, elapsed_ms)) {
             frame.accents.push(accent);
         }

@@ -118,9 +118,9 @@ const EXAMPLES: &[Example] = &[
     },
     Example {
         name: "association",
-        svg_ms: 1250,
+        svg_ms: 1000,
         duration_ms: 2400,
-        proof_ms: &[0, 720, 760, 1080, 1200, 1250, 1500],
+        proof_ms: &[0, 500, 720, 760, 1000, 1080, 1200, 1250, 1500],
         verify: check_target_transition,
     },
     Example {

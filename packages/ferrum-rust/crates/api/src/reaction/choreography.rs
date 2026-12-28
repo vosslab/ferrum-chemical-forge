@@ -21,6 +21,7 @@ impl AccentTiming {
         step: &ReactionStep,
         change: &ReactionBondChange,
         stroke: u32,
+        has_cleavage: bool,
     ) -> Option<Self> {
         if step.animation.style != AnimationStyle::Energetic || step.animation.intensity == 0.0 {
             return None;
@@ -34,8 +35,15 @@ impl AccentTiming {
             }),
             (None, Some(_)) if tail >= 3 => {
                 let impact = step.duration_ms - tail / 3;
+                // Let the helix draw separate reactants together. During an
+                // exchange, wait for release before indicating the new partner.
+                let approach = if has_cleavage {
+                    step.commit_ms()
+                } else {
+                    stroke / 3
+                };
                 Some(Self {
-                    start: impact - (impact - stroke).min(180),
+                    start: approach.max(impact.saturating_sub(1000)),
                     impact,
                     end: impact + (tail / 3).min(180),
                 })
@@ -76,23 +84,31 @@ pub(super) fn accent_landmarks<'a>(
     step: &'a ReactionStep,
     prepared: &'a PreparedStep,
 ) -> impl Iterator<Item = u32> + 'a {
+    let has_cleavage = prepared
+        .changes
+        .bonds
+        .iter()
+        .any(|change| change.after.is_none());
     prepared
         .changes
         .bonds
         .iter()
-        .filter_map(|change| {
+        .filter_map(move |change| {
             let stroke =
                 prepared
                     .trajectory
                     .stroke_time(step, &change.bond, change.before.is_none());
-            AccentTiming::new(step, change, stroke)
+            AccentTiming::new(step, change, stroke, has_cleavage)
         })
         .flat_map(|timing| {
             let lead = timing.impact - timing.start;
             let tail = timing.end - timing.impact;
             [
                 timing.start,
+                timing.start + lead / 4,
                 timing.start + lead / 2,
+                timing.start + lead * 3 / 4,
+                timing.start + lead * 9 / 10,
                 timing.impact,
                 timing.impact + tail / 4,
                 timing.impact + tail * 2 / 3,

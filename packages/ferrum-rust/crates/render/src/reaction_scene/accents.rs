@@ -1,5 +1,7 @@
 //! Short-lived bond accents in a local coordinate system aligned to the bond.
 
+mod helix;
+
 use super::{ReactionAccent, ReactionScene, ReactionSceneError, ReactionSceneHighlight};
 use crate::{
     DocumentVectorOpV1, MoleculeRenderPlanV4, PathCommandV1, RenderBatchContentV4, RenderError,
@@ -47,13 +49,18 @@ pub(super) fn lower(
         let length = dx.hypot(dy);
         let x = (a.x() + b.x()) * 0.5;
         let y = (a.y() + b.y()) * 0.5;
-        // Fit the entire flight in the canvas. Keep the narrow axis along the
-        // bond so the rays clear its labels, even during compression.
+        // The helix spans the gap, while the burst and glint fan across it.
+        // All three silhouettes fit inside the local unit disk.
+        let winding = matches!(phase, ReactionAccent::Gather(_));
         let margin = x
             .min(y)
             .min(f64::from(scene.width) - x)
             .min(f64::from(scene.height) - y);
-        let mut radius = (68.0 * scale).min(0.56 * length).min(margin) * intensity;
+        let mut radius = if winding {
+            (156.0 * scale).min(0.43 * length).min(margin) * intensity.sqrt()
+        } else {
+            (68.0 * scale).min(0.56 * length).min(margin) * intensity
+        };
         if radius < 1.0 {
             continue;
         }
@@ -77,11 +84,15 @@ pub(super) fn lower(
                 break;
             }
             if clearance < radius {
-                // Every point stays in the unit disk and within 0.52 radii
-                // along the bond. Project both bounds onto the box normal.
+                // Project the disk and its tighter strip onto the box normal.
                 let along = (nx * axis.0 + ny * axis.1).abs();
                 let across = (nx * axis.1 - ny * axis.0).abs();
-                let reach = ((0.52 * along + across) / distance).min(1.0);
+                let extent = if winding {
+                    along + 0.52 * across
+                } else {
+                    0.52 * along + across
+                };
+                let reach = (extent / distance).min(1.0);
                 radius = radius.min(clearance / reach);
             }
         }
@@ -97,7 +108,7 @@ pub(super) fn lower(
         };
         match *phase {
             ReactionAccent::Burst(t) => brush.burst(t)?,
-            ReactionAccent::Gather(t) => brush.gather(t)?,
+            ReactionAccent::Gather(t) => brush.gather(t, *intensity)?,
             ReactionAccent::Snap(t) => brush.snap(t)?,
         }
     }
@@ -195,31 +206,6 @@ impl Brush<'_> {
         self.polygon("fff9d9", size * 0.45, FLARE)
     }
 
-    fn gather(&mut self, t: f64) -> Result<(), RenderError> {
-        // Two fans accelerate toward the closing gap without bridging it.
-        for side in [-1.0, 1.0] {
-            for (u, v, color) in [
-                (-0.36, 0.65, "19bfc9"),
-                (0.0, 0.98, "0875ae"),
-                (0.36, 0.65, "19bfc9"),
-            ] {
-                let inner = 0.71 - 0.61 * t * t;
-                let outer = inner + 0.38 * t;
-                let width = 0.06 * t;
-                self.polygon(
-                    color,
-                    1.0,
-                    &[
-                        (u * outer, side * v * outer),
-                        (u * inner - width, side * v * inner),
-                        (u * inner + width, side * v * inner),
-                    ],
-                )?;
-            }
-        }
-        Ok(())
-    }
-
     fn snap(&mut self, t: f64) -> Result<(), RenderError> {
         const GLINT: &[(f64, f64)] = &[
             (0.0, -0.91),
@@ -231,14 +217,14 @@ impl Brush<'_> {
             (-0.46, 0.0),
             (-0.085, -0.15),
         ];
-        let size = 1.0 - t;
+        let size = 0.62 * (1.0 - t);
         self.polygon("0579ae", size, GLINT)?;
         self.polygon("54efed", size * 0.73, GLINT)?;
         self.polygon("ffffff", size * 0.43, GLINT)?;
         for side in [-1.0, 1.0] {
             let x = side * (0.21 + 0.19 * t);
             let y = -side * (0.31 + 0.26 * t);
-            let r = 0.09 * (1.0 - t);
+            let r = 0.055 * (1.0 - t);
             self.polygon(
                 "06abbc",
                 1.0,

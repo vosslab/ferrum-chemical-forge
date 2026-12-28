@@ -346,7 +346,17 @@ fn real_examples_keep_two_clipped_strokes_visible_adjacent_to_the_commit() {
     let breaking = reaction::sample_reaction(&hcl, 720).expect("sample H-Cl split");
     assert_visible_clipped_halves(&breaking, EXAMPLE_CANVAS, "H-Cl split at 720 ms");
 
-    let association = external_example_plan(
+    let association = association_plan();
+    assert!(
+        association.sample_times_ms().contains(&760),
+        "the retained 25 fps playback frame must sample the post-commit growth"
+    );
+    let forming = reaction::sample_reaction(&association, 760).expect("sample N-H growth");
+    assert_visible_clipped_halves(&forming, EXAMPLE_CANVAS, "N-H growth at 760 ms");
+}
+
+fn association_plan() -> PreparedReaction {
+    external_example_plan(
         "association.cdml",
         [
             ("association.cdml", ASSOCIATION_REACTANT),
@@ -361,13 +371,44 @@ fn real_examples_keep_two_clipped_strokes_visible_adjacent_to_the_commit() {
             },
             "animation": {"style": "energetic", "intensity": 0.9, "commit_ms": 750}
         }),
-    );
-    assert!(
-        association.sample_times_ms().contains(&760),
-        "the retained 25 fps playback frame must sample the post-commit growth"
-    );
-    let forming = reaction::sample_reaction(&association, 760).expect("sample N-H growth");
-    assert_visible_clipped_halves(&forming, EXAMPLE_CANVAS, "N-H growth at 760 ms");
+    )
+}
+
+#[test]
+fn helix_gathers_before_association_and_tightens_into_the_stroke() {
+    let plan = association_plan();
+    let sample = |ms| reaction::sample_reaction(&plan, ms).unwrap();
+    assert!(sample(0).accents.is_empty());
+    let distant = sample(500);
+    assert!(distant.bonds.is_empty() && distant.transitions.is_empty());
+    let growing = sample(1000);
+    let closing = sample(1200);
+    let mut strengths = Vec::new();
+    let mut heights = Vec::new();
+    for frame in [distant, growing, closing] {
+        assert_eq!(frame.accents[0].phase, reaction::AccentPhase::Gather);
+        // The fixture is horizontal with black ink on white. Only the
+        // ice can contribute blue chroma above and below the bond axis.
+        let rgba = reaction::render_reaction_rgba(&frame).unwrap();
+        let mut strength = 0;
+        let mut height = 0;
+        for (index, pixel) in rgba.chunks_exact(4).enumerate() {
+            let blue = pixel[2].saturating_sub(pixel[0]);
+            if blue > 8 {
+                let y = index as u32 / EXAMPLE_CANVAS.0;
+                height = height.max(y.abs_diff(EXAMPLE_CANVAS.1 / 2));
+                strength = strength.max(blue);
+            }
+        }
+        strengths.push(strength);
+        heights.push(height);
+    }
+    assert!(strengths[0] > 0 && strengths[0] < strengths[1]);
+    assert!(heights[0] > heights[1] && heights[1] > heights[2]);
+    let contact = sample(1250);
+    assert_eq!(contact.accents[0].phase, reaction::AccentPhase::Snap);
+    assert_eq!(contact.transitions[0].progress, 1.0);
+    assert!(sample(1500).accents.is_empty());
 }
 
 fn external_example_plan(

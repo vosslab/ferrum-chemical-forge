@@ -267,27 +267,32 @@ on a diagonal. See the [clipping rules](REACTION_API.md#strict-bond-glyph-alignm
 ## Inspect a split and join
 
 In the top row, H-Cl compresses. By 720 ms a gap has opened at its center.
-An orange burst appears at 750 ms as the stroke disappears. Below, the N-H bond
-grows from both ends. Blue rays converge on the gap and the bond glints when
-it connects at 1250 ms. The colors mark changes in connectivity and carry no
+An orange burst appears at 750 ms as the stroke disappears. Below, a pale
+ice helix spans the gap between ammonia and the proton. It brightens as the
+atoms approach and winds into the N-H stroke. The bond glints when it
+connects at 1,250 ms. These cues highlight changing bonds and carry no
 information about heat or reaction energy.
 
-![H-Cl breaks with an outward burst above. N-H forms with an inward snap below.](screenshots/reaction_bond_accents.webp)
+![H-Cl bursts apart above. A rotating blue helix tightens into the N-H bond below.](screenshots/reaction_bond_accents.webp)
 
 Compare the [accent phases](REACTION_API.md#bond-accents) with the visible
-strokes. The association script commits at 750 ms. At 1,200 ms the bond is
-in the graph and the rays are gathering. At 1,250 ms the stroke is complete
-and `snap` starts with `progress` zero.
+strokes. At 500 ms the association frame already has a `gather` accent
+and its `bonds` array is empty. The graph changes at 750 ms. At 1,000 ms
+the two ends of the stroke grow through the coil. At 1,250 ms the stroke
+is complete and `snap` starts with `progress` zero.
 
 ```bash
 build/bin/ferrum reaction inspect examples/reactions/hcl_cleavage.json --at-ms 805 --json
-build/bin/ferrum reaction inspect examples/reactions/association.json --at-ms 1200 --json
+build/bin/ferrum reaction inspect examples/reactions/association.json --at-ms 500 --json
+build/bin/ferrum reaction inspect examples/reactions/association.json --at-ms 1000 --json
 build/bin/ferrum reaction inspect examples/reactions/association.json --at-ms 1250 --json
 build/bin/ferrum reaction render examples/reactions/hcl_cleavage.json --at-ms 720 \
   -o "$reaction_output/hcl-split.svg"
 build/bin/ferrum reaction render examples/reactions/hcl_cleavage.json --at-ms 805 \
   -o "$reaction_output/hcl-burst.svg"
-build/bin/ferrum reaction render examples/reactions/association.json --at-ms 1200 \
+build/bin/ferrum reaction render examples/reactions/association.json --at-ms 500 \
+  -o "$reaction_output/association-approach.svg"
+build/bin/ferrum reaction render examples/reactions/association.json --at-ms 1000 \
   -o "$reaction_output/association-join.svg"
 build/bin/ferrum reaction render examples/reactions/association.json --at-ms 1250 \
   -o "$reaction_output/association-snap.svg"

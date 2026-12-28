@@ -100,7 +100,8 @@ Existing V2 scripts can omit all presentation settings.
 
 ## Structure sources and identity
 
-Each endpoint has exactly one source.
+The `initial` drawing and each optional `to` drawing use exactly one source.
+Steps with explicit edits or motion alone start from the preceding state.
 
 ```json
 {"cdml_file":"structures/hcl_cleavage.cdml"}
@@ -159,7 +160,8 @@ from the initial drawing, including when a target uses an `atom_map`.
 
 At each endpoint the group must be connected. Each atom can belong to only
 one group. Keep the reacting atoms outside the group if students need to
-see them. Attach arrows, halos and regions to visible atoms or bonds.
+see them. Attach arrows and halos to visible atoms or bonds. Anchor each
+region to a visible atom.
 Rendering rejects references to hidden members and hides accents on internal bonds.
 
 The renderer clips external bonds to the lettering, hides internal bonds,
@@ -230,7 +232,7 @@ energetic stroke easing without accents or automatic fragment offsets.
 | JSON phase | Rust variant | Visible event |
 | --- | --- | --- |
 | `burst` | `AccentPhase::Burst` | Orange rays move outward as the old stroke disappears. |
-| `gather` | `AccentPhase::Gather` | Blue strokes move inward as the new bond closes. |
+| `gather` | `AccentPhase::Gather` | A faint ice helix rotates around the bond axis, brightens and tightens into the stroke. |
 | `snap` | `AccentPhase::Snap` | A single glint marks contact on the connected stroke. |
 
 For example, this is the `accents` array in the [HCl frame at 805 ms](REACTION_COOKBOOK.md#inspect-a-split-and-join).
@@ -245,13 +247,19 @@ The graph already has zero bonds. Resolve the two IDs against `atoms`.
 ]
 ```
 
+For a direct join, `gather` can begin while the atoms are still apart and
+the bond is absent from `bonds`. Resolve its endpoints against `atoms` too.
+If a step also breaks a bond, the helix waits until the chemical commit.
+The gather lasts at most 1,000 ms. A routed hydrogen follows its own stroke
+timing. Formation usually reaches contact about two thirds of the way from
+the start of stroke growth to the step endpoint.
+
 `progress` is the elapsed fraction of the current phase. It resets at
-contact. `intensity` comes from the step. The renderer can shrink the cue
-near labels or canvas edges. Formation usually reaches contact about two
-thirds of the way from the start of stroke growth to the step endpoint.
-A routed hydrogen follows its own stroke timing. Neither cue changes the
-chemical commit or extends the step. Use `sample_times_ms()` to capture short
-phases between regular frame ticks.
+contact. `intensity` controls the size and color strength of the helix.
+The renderer fits the rotating strands inside the canvas and away from
+labels. The cue follows the atom positions and leaves the authored path,
+chemical commit and step duration intact. Use `sample_times_ms()` to
+capture the rotation and contact between regular frame ticks.
 
 ### Move a fragment
 
@@ -370,6 +378,24 @@ while a new attachment is incomplete, Ferrum hides the wedge even if the
 frame still carries the assignment. If the wedge bond itself changes order,
 its changing lanes take precedence. The wedge stays off the other ligands.
 An alkene drawing that contradicts its configured geometry fails validation.
+
+## Direct Rust scene rendering
+
+The `ferrum_api::reaction` render functions translate a sampled frame into
+a visible scene. If you construct `ferrum_render::ReactionScene` yourself,
+apply these rules before measuring labels.
+
+- Set `ReactionSceneAtom::entity` to `None` for ordinary atoms. For an
+  abbreviation, set it to `Some(label)` on the anchor, supply the group's
+  total `formal_charge`, clear isotope and hydrogen decorations and set
+  `skeletal` to `false`. Omit hidden members, internal bonds and their accents.
+- Handle `ReactionSceneHighlight::Region` and `ReactionSceneHighlight::Accent`
+  in addition to atom and bond halos. Pass the elapsed phase fraction to
+  `ReactionAccent::Burst`, `ReactionAccent::Gather` or `ReactionAccent::Snap`.
+  Both endpoint atoms must be visible even when the bond has disappeared.
+- For `ReactionBondStyle::HaworthFrontStroke`, keep the visible bond's
+  `order` at 1. A split uses transition orders 1 to 0 and a join uses
+  0 to 1. The wedge styles require stable single bonds.
 
 ## Strict bond-glyph alignment
 

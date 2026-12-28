@@ -18,7 +18,7 @@ ferrum reaction animate examples/reactions/carbonyl_hydration.json -o hydration.
 | Script | What to look for | Frame time (ms) |
 | --- | --- | ---: |
 | [hcl_cleavage.json](hcl_cleavage.json) | H-Cl compresses and splits. Orange rays fly out of the gap. | 805 |
-| [association.json](association.json) | Blue rays converge as the N-H bond closes with a glint. | 1250 |
+| [association.json](association.json) | A rotating ice helix draws the atoms together and tightens into the N-H bond. | 500, 1000, 1250 |
 | [structure_interpolation.json](structure_interpolation.json) | Smooth registration from one hand-authored water pose to another. | 900 |
 | [smiles_pose.json](smiles_pose.json) | A generated SMILES pose with stable atom-map identities. | 600 |
 | [mapped_proton_transfer.json](mapped_proton_transfer.json) | Three CDML keyframes, complete maps, and a proton waypoint. | 900 |

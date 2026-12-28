@@ -163,7 +163,7 @@ pub enum ReactionSceneHighlight {
 pub enum ReactionAccent {
     /// A breaking bond scatters rays.
     Burst(f64),
-    /// A forming bond draws strokes together.
+    /// A rotating helix narrows into the forming stroke.
     Gather(f64),
     /// The connected bond glints once.
     Snap(f64),

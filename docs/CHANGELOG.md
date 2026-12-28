@@ -17,12 +17,15 @@ archive navigation continues chronologically back through 2026-08-11.
   transferring phosphate visible and **NAD** leaves the nicotinamide ring
   and its changing bonds in view.
 - Added [animated bond accents](REACTION_COOKBOOK.md#inspect-a-split-and-join).
-  A breaking bond bursts outward. A forming bond draws blue rays inward and
-  glints once at contact. The cues follow the visible strokes, including
-  routed hydrogen transfers, and clear before the final hold.
+  A breaking bond bursts outward. A pale blue ice helix draws the approaching
+  atoms together, tightens into the new stroke and glints once at contact.
+  The cues clear before the final hold.
 
 ### Behavior or Interface Changes
 
+- The [gather phase](REACTION_API.md#bond-accents) can start before a direct
+  join commits. Steps that also break a bond wait until the graph changes.
+  The existing `intensity` control sets the size and color strength of the helix.
 - The glycolysis gallery now reads a [standalone step 4](../examples/reactions/glycolysis/04_aldolase.json).
   Haworth front strokes can split and rejoin. Multiple bonds at Haworth
   vertices now show an explicit carbon for the parallel strokes to meet.
@@ -37,6 +40,8 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Developer Tests and Notes
 
+- Documented [direct Rust scene rendering](REACTION_API.md#direct-rust-scene-rendering)
+  for callers that construct the visible atoms, highlights and bond transitions themselves.
 - Expanded the [reaction API reference](REACTION_API.md#choosing-a-visual-cue),
   Rust docs and schema descriptions for cofactor labels, bond accents, moving
   color regions and Haworth edges. Added [CLI recipes](REACTION_COOKBOOK.md#label-a-cofactor)

@@ -192,8 +192,8 @@ pub enum AnimationStyle {
     /// Select energetic chemistry or smooth position-only motion during preparation.
     #[default]
     Auto,
-    /// Compression and release with an outward burst on cleavage and an inward
-    /// gather and glint on formation. Order changes alone have no accent.
+    /// Compression and release with a burst on cleavage and a rotating ice
+    /// helix on formation. Order changes alone have no accent.
     Energetic,
     /// Smooth endpoint interpolation without reaction effects.
     Smooth,
@@ -587,7 +587,8 @@ pub struct BondAccent {
 pub enum AccentPhase {
     /// Outward burst when the breaking stroke disappears.
     Burst,
-    /// Inward motion as the forming stroke closes.
+    /// A pale helix tightens along the approaching atoms' axis. It can
+    /// precede the bond's appearance in the committed graph.
     Gather,
     /// Glint on the connected stroke.
     Snap,

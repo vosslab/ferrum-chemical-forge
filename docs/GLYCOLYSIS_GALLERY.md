@@ -3,7 +3,7 @@
 Start with six carbons in one glucose. Follow the bond that breaks between
 carbons 3 and 4, then see why **one glucose gives two pyruvates**. Each loop
 pauses on the reactants and products. Watch the highlighted atoms through the change.
-An orange burst marks a broken bond. Blue rays converge where a new bond forms.
+An orange burst marks a broken bond. A blue helix tightens into each new bond.
 These cues show which atoms change partners. They carry no information about reaction energy.
 
 | Phase | Reactions | Per glucose |
