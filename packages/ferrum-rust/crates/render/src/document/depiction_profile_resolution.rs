@@ -122,7 +122,7 @@ pub(super) fn resolve_atom(
     {
         font = font.with_paint(paint("8b0000"));
     }
-    let label = resolved_atom_label(atom, molecule.bonds(), projection, profile)?;
+    let label = resolved_atom_label(atom, Some(molecule), projection, profile)?;
     let visibility = resolved_atom_visibility(atom, molecule.bonds(), profile);
     let number_label = match (atom.number(), atom.show_number()) {
         (Some(number), Some(VisibilityV1::Enabled)) => Some(
@@ -265,7 +265,7 @@ pub(crate) fn resolve_attached_compact_group_anchor_render_facts(
                     error.to_string(),
                 )
             })?,
-            resolved_atom_label(atom, &[], projection, profile)?,
+            resolved_atom_label(atom, None, projection, profile)?,
             font,
             compact_group_font,
             normal_single_clip_policy,
@@ -287,9 +287,9 @@ pub(super) fn resolve_normal_single_clip_policy(
     })
 }
 
-pub(super) fn resolved_atom_label(
+fn resolved_atom_label(
     atom: &AtomProjectionV1,
-    bonds: &[BondProjectionV1],
+    molecule: Option<&MoleculeProjectionV1>,
     projection: &DocumentProjectionV1,
     profile: &DepictionProfileV1,
 ) -> Result<AtomLabelFacts, DepictionIssueV1> {
@@ -320,8 +320,25 @@ pub(super) fn resolved_atom_label(
         })?;
     let count = if effective_hydrogens(atom.hydrogens(), projection) {
         atom.explicit_hydrogens().unwrap_or_default()
+    } else if let Some(molecule) = molecule {
+        let inferred = skeletal_terminal_hydrogens(atom, molecule.bonds(), profile);
+        // Coincident atoms need to remain editable. Additional inferred text
+        // at a shared anchor cannot be placed without a collision.
+        if inferred > 0
+            && atom.explicit_hydrogens().is_none()
+            && molecule.atoms().iter().any(|other| {
+                other.document_object_id() != atom.document_object_id()
+                    && other.position().x() == atom.position().x()
+                    && other.position().y() == atom.position().y()
+            })
+        {
+            0
+        } else {
+            inferred
+        }
     } else {
-        skeletal_terminal_hydrogens(atom, bonds, profile)
+        // A provisional attachment anchor has no final connectivity yet.
+        0
     };
     let hydrogens = count.try_into().map_err(|_| {
         issue(

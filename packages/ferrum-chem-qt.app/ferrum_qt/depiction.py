@@ -14,6 +14,12 @@ def add_carbon_option(parser: argparse.ArgumentParser) -> None:
 
 
 #============================================
+def configure_carbon_labels(application: object, explicit: bool) -> None:
+	"""Keep the launch preference on the application, outside saved drawings."""
+	application.setProperty("explicitCarbons", explicit)
+
+
+#============================================
 def use_skeletal_carbons() -> bool:
 	"""Read the launch preference on the GUI thread before creating a session."""
 	import PySide6.QtCore

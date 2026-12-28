@@ -198,6 +198,8 @@ def test_normal_pointer_direct_hits_create_the_durable_normal_bond(
 		bonds = tab.current_document_observation().projection.molecules[0].bonds
 		assert len(bonds) == 1
 		assert bonds[0].source_type == "n1"
+		# The carbon becomes a skeletal vertex when the bond commits.
+		assert tab.durable_atom_at_viewport_point(_viewport_point(tab, start_id)) == start_id
 	finally:
 		_close_window(qapp, window)
 

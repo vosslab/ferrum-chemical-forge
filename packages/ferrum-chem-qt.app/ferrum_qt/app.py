@@ -15,6 +15,7 @@ import PySide6.QtGui
 import PySide6.QtWidgets
 
 # local repo modules
+import ferrum_qt.depiction
 import ferrum_qt.themes.theme_manager
 import ferrum_qt.main_window
 import ferrum_qt.io.clipboard_mime
@@ -300,7 +301,7 @@ def main(
 	"""
 	_validate_smoke_configuration(smoke_exit_seconds, smoke_receipt_path)
 	app = PySide6.QtWidgets.QApplication(sys.argv)
-	app.setProperty("explicitCarbons", explicit_carbons)
+	ferrum_qt.depiction.configure_carbon_labels(app, explicit_carbons)
 	app_icon = _load_application_icon(app)
 
 	# allow Ctrl+C in terminal to kill the Qt app

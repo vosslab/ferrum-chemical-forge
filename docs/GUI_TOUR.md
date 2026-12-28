@@ -21,6 +21,23 @@ build/bin/ferrum-qt examples/structures/atp_neutral_acid.cdml
 - Use [Content](#view-controls) to inspect the molecule and **Page** to check
   its position on the sheet. Zoom changes the view, leaving the export scale intact.
 
+## Show carbon labels
+
+Ferrum Qt draws ordinary carbons as line ends and corners. Click a vertex to
+select or edit its carbon. Isolated, charged, numbered, and isotope-labeled
+carbons keep their labels.
+
+To follow carbons through a drawing, launch the editor with `--explicit-carbons`.
+The setting applies to the canvas and figure exports for that launch. Saving
+the drawing preserves the original CDML visibility settings.
+
+```bash
+build/bin/ferrum-qt --explicit-carbons examples/structures/atp_neutral_acid.cdml
+```
+
+The [glycolysis animations](galleries/GLYCOLYSIS_GALLERY.md) keep their own
+carbon labels to help you track atoms through each reaction.
+
 ## Save and export
 
 Use **File > Save As** to keep an editable CDML original. For a drawing
@@ -53,19 +70,19 @@ Choose a scene to inspect its full window. The screenshots show the Qt offscreen
 
 ### Add an atom
 
-![Sucrose with an additional authored atom and Add Atom at Point visibly rearmed](screenshots/gui/atom_authoring.webp)
+![A new carbon shown as CH4 beside sucrose, with Add Atom at Point still active](screenshots/gui/atom_authoring.webp)
 
 ### Draw a bond
 
-![Committed C-O single bond selected in the Ferrum canvas](screenshots/gui/direct_bond.webp)
+![Selected single bond from an unlabeled carbon endpoint to OH](screenshots/gui/direct_bond.webp)
 
 ### Insert a ring
 
-![Detached six-carbon cyclohexane beside the original carbon](screenshots/gui/inserted_cyclohexane.webp)
+![A cyclohexane ring beside the original CH4 label](screenshots/gui/inserted_cyclohexane.webp)
 
 ### Attach a ring
 
-![Cyclohexane with six ring bonds and the retained host C-O bond](screenshots/gui/attached_cyclohexane.webp)
+![Cyclohexanol with the original C-O bond extending from a ring corner to OH](screenshots/gui/attached_cyclohexane.webp)
 
 ### Template catalog
 
@@ -73,7 +90,7 @@ Choose a scene to inspect its full window. The screenshots show the Qt offscreen
 
 ### Edit an atom
 
-![Carbon changed to nitrogen through the selected-atom editing workflow](screenshots/gui/selected_atom_edit.webp)
+![The label changes from CH4 to NH3 after editing the selected atom](screenshots/gui/selected_atom_edit.webp)
 
 ### SMARTS search
 
@@ -115,7 +132,8 @@ The harness creates a fresh workspace for each scene, uses real Ferrum commands 
 canvas actions, and captures the complete 1440 by 900 application window. It frames
 completed content, exposes the task ribbon tab, and hides the hex grid. It stages and
 verifies all quality-90 WebPs before publication. Use `--scene NAME` for one registered
-scene or `--list` to print scene names.
+scene or `--list` to print scene names. Add `--explicit-carbons` and
+`--output-directory output/labeled` to capture a separate labeled set.
 
 ## Publishing screenshots in documentation
 

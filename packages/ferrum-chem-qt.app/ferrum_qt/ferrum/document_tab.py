@@ -395,9 +395,8 @@ class FerrumNativeDocumentTab(
 	def durable_atom_at_scene_position(self, point: PySide6.QtCore.QPointF) -> str | None:
 		"""Return one exact installed Rust atom at a keyboard cursor position.
 
-		Pointer tools intentionally use rendered-item hit testing.  Keyboard tools
-		instead address a document coordinate directly, including implicit-carbon
-		atoms that deliberately have no visible text item to hit.
+		Pointer tools use label and vertex hit areas. Keyboard tools address
+		an exact document coordinate, including unlabeled carbons.
 		"""
 		return native_document_tab_hit_testing.durable_atom_at_scene_position(self, point)
 

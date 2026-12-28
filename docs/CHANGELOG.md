@@ -26,6 +26,10 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
+- Made skeletal carbon vertices the default for [Ferrum Qt](GUI_TOUR.md#show-carbon-labels),
+  its figure exports, and all 14 GUI screenshots. Use `--explicit-carbons`
+  to show ordinary carbon labels. Unlabeled carbons remain selectable and
+  searchable. Glycolysis keeps its carbon tracking labels.
 - Recorded that the bond-to-label ratio is a goal state for only static images.
 - Prioritized exact step boundaries, chemistry commits, and authored waypoints
   in reaction schedules. Explicitly authored short intervals and holds remain

@@ -13,6 +13,7 @@ from documentation_biomolecule_sources import (
 	THYMINE_SMILES,
 )
 from ferrum_qt.documentation_capture_surfaces import CaptureError
+import ferrum_qt.depiction
 
 
 #============================================
@@ -27,7 +28,9 @@ def _commit(session: ferrum_chem.DocumentSession, operation: object) -> object:
 #============================================
 def _a2_landscape_session() -> ferrum_chem.DocumentSession:
 	"""Create the spacious document needed for canonical-scale lipid depictions."""
-	session = ferrum_chem.DocumentSession.load("<cdml xmlns='urn:ferrum:cdml'/>")
+	session = ferrum_chem.DocumentSession.load(
+		"<cdml xmlns='urn:ferrum:cdml'/>", skeletal=ferrum_qt.depiction.use_skeletal_carbons(),
+	)
 	changes = (
 		ferrum_chem.DocumentPaperPropertyChangeV1.type_name("A2"),
 		ferrum_chem.DocumentPaperPropertyChangeV1.orientation(
@@ -317,14 +320,19 @@ def _edge_midpoint(first: object, second: object) -> tuple[float, float]:
 
 #============================================
 def _append_hydrogen_bond_guides(
-		cdml: str, lanes: tuple[tuple[object, object], ...], contact_distance: float,
+		session: ferrum_chem.DocumentSession, lanes: tuple[tuple[object, object], ...], contact_distance: float,
 		) -> str:
-	"""Append presentation dashes from the final topology-derived anchor positions."""
+	"""Leave two strokes of space between the dashes and each rendered label."""
+	snapshot = session.snapshot()
+	cdml = snapshot.cdml
 	if not cdml.endswith("</cdml>"):
 		raise CaptureError("Ferrum geometry operation did not return complete CDML")
 	stroke = ferrum_chem.BOND_STROKE_PT
-	# Allow half an atom label plus two strokes of space at each end.
-	end_clearance = ferrum_chem.LABEL_SIZE_PT / 2.0 + 2.0 * stroke
+	labels = {
+		batch.target.document_object_id: batch.content.label.full_ink_bounds
+		for plan in session.observe_render(snapshot.revision).molecule_plans
+		for batch in plan.plan.batches if batch.content.kind == "atom"
+	}
 	tolerance = stroke / 10.0
 	dash_count = 4
 	guides = []
@@ -333,12 +341,14 @@ def _append_hydrogen_bond_guides(
 		delta_y = right.position.y - left.position.y
 		if abs(delta_x - contact_distance) > tolerance or abs(delta_y) > tolerance:
 			raise CaptureError("Watson-Crick anchors do not align at the standard contact distance")
-		dash_length = (delta_x - 2.0 * end_clearance) / (2 * dash_count - 1)
+		start = left.position.x + labels[left.document_object_id].max_x + 2.0 * stroke
+		end = right.position.x + labels[right.document_object_id].min_x - 2.0 * stroke
+		dash_length = (end - start) / (2 * dash_count - 1)
 		if dash_length <= stroke:
 			raise CaptureError("Watson-Crick anchors are too close for readable guides")
 		guide_y = (left.position.y + right.position.y) / 2.0
 		for dash_index in range(dash_count):
-			start_x = left.position.x + end_clearance + 2 * dash_index * dash_length
+			start_x = start + 2 * dash_index * dash_length
 			end_x = start_x + dash_length
 			guides.append(
 				f"<polyline id='hbond-{lane_index}-{dash_index + 1}' line_color='#5f6f8f' "
@@ -395,7 +405,7 @@ def dna_base_pair_source() -> str:
 	thymine, adenine = observation.projection.molecules
 	left_acceptor, left_donor, right_acceptor, right_donor = _base_pair_anchors(thymine, adenine)
 	return _append_hydrogen_bond_guides(
-		observation.snapshot.cdml,
+		session,
 		((left_acceptor, right_donor), (left_donor, right_acceptor)),
 		contact_distance,
 	)

@@ -162,7 +162,7 @@ def main(
 	if application is None:
 		application = PySide6.QtWidgets.QApplication(sys.argv[:1])
 	application.setApplicationName("Ferrum")
-	application.setProperty("explicitCarbons", args.explicit_carbons)
+	ferrum_qt.depiction.configure_carbon_labels(application, args.explicit_carbons)
 	theme_manager = ferrum_qt.themes.theme_manager.ThemeManager(application)
 	theme_manager.apply_transient_theme(args.theme)
 	scenes = tuple(scene for scene in SCENES if args.scene is None or scene.name == args.scene)
