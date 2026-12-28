@@ -44,6 +44,11 @@ pub(super) fn validate_document(input: &ReactionDocument) -> Result<Vec<u32>, Re
             "reaction exceeds {MAX_STEPS} steps or {MAX_ANNOTATIONS} global highlights"
         )));
     }
+    if input.molecule_names.len() > MAX_ANNOTATIONS {
+        return Err(ReactionError::Invalid(format!(
+            "reaction exceeds {MAX_ANNOTATIONS} initial molecule names"
+        )));
+    }
 
     let mut times = vec![0];
     let mut end = 0_u32;
@@ -99,6 +104,10 @@ fn validate_step_size(step: &ReactionStep, step_number: usize) -> Result<(), Rea
         || step.motions.len() > MAX_ATOMS
         || step.paths.len() > MAX_ATOMS
         || step.highlights.len() > MAX_ANNOTATIONS
+        || step
+            .molecule_names
+            .as_ref()
+            .is_some_and(|names| names.len() > MAX_ANNOTATIONS)
         || step.arrows.len() > MAX_ANNOTATIONS
     {
         return Err(ReactionError::Invalid(format!(
@@ -204,7 +213,7 @@ pub(super) fn add_endpoint(
     let size = endpoint_size(frame)?;
     if *cached_facts + size > MAX_ENDPOINT_FACTS {
         return Err(ReactionError::Invalid(format!(
-            "reaction exceeds {MAX_ENDPOINT_FACTS} cached atom, bond, and mark facts"
+            "reaction exceeds {MAX_ENDPOINT_FACTS} cached geometry and molecule name facts"
         )));
     }
     *cached_facts += size;
@@ -218,6 +227,7 @@ pub(in crate::reaction) fn validate_render_frame(
     if endpoint_size(frame)? > MAX_ENDPOINT_FACTS
         || frame.accents.len() > 2 * MAX_BONDS
         || frame.highlights.len() > 2 * MAX_ANNOTATIONS
+        || frame.molecule_names.len() > MAX_ANNOTATIONS
         || frame.arrows.len() > MAX_ANNOTATIONS
     {
         return Err(ReactionError::Invalid(
@@ -234,7 +244,12 @@ fn endpoint_size(frame: &ReactionFrame) -> Result<usize, ReactionError> {
         )));
     }
     let marks: usize = frame.atoms.iter().map(|atom| atom.marks.len()).sum();
-    Ok(frame.atoms.len() + frame.bonds.len() + frame.stereo.len() + marks)
+    let name_glyphs: usize = frame
+        .molecule_names
+        .iter()
+        .map(|name| name.text.chars().count())
+        .sum();
+    Ok(frame.atoms.len() + frame.bonds.len() + frame.stereo.len() + marks + name_glyphs)
 }
 
 pub(in crate::reaction) fn animation_timestamps(prepared: &PreparedReaction) -> Vec<u32> {
@@ -246,7 +261,10 @@ pub(in crate::reaction) fn animation_timestamps(prepared: &PreparedReaction) -> 
     // Step boundaries, chemistry commits, and authored waypoints are exact.
     for (step, start) in steps.clone() {
         if step.animation.style != AnimationStyle::Instant
-            && (step.animation.commit_ms.is_some() || step.to.is_some() || !step.edits.is_empty())
+            && (step.animation.commit_ms.is_some()
+                || step.to.is_some()
+                || !step.edits.is_empty()
+                || step.molecule_names.is_some())
         {
             times.insert(start.at_ms + step.commit_ms());
         }
@@ -322,6 +340,38 @@ mod tests {
         );
         assert_eq!(plan.sample_times_ms(), [0, 16, 33, 50, 66, 83, 100]);
         assert_eq!(plan.duration_ms(), 120);
+    }
+
+    #[test]
+    fn molecule_names_follow_the_committed_graph_and_persist_until_replaced() {
+        let plan = prepare(
+            r#"{"schema":"ferrum-reaction-v2",
+                "initial":{"cdml_file":"structures/hcl_cleavage.cdml"},
+                "molecule_names":[{"text":"Hydrogen chloride","x":600,"y":500,"size":24}],
+                "timing":{"fps":1,"end_hold_ms":25},
+                "steps":[
+                    {"duration_ms":500,"to":{"cdml_file":"structures/hcl_cleavage_product.cdml"},
+                     "animation":{"commit_ms":317},
+                     "molecule_names":[{"text":"Chloride","x":700,"y":500,"size":24}]},
+                    {"duration_ms":250,"to":{"cdml_file":"structures/hcl_cleavage_product.cdml"}},
+                    {"duration_ms":200,"molecule_names":[]}
+                ]}"#,
+        );
+        let sample = |at_ms| crate::reaction::sample_reaction(&plan, at_ms).unwrap();
+        let start = sample(316);
+        assert_eq!(start.bonds.len(), 1);
+        assert_eq!(start.molecule_names[0].text, "Hydrogen chloride");
+        assert_eq!(start.molecule_names[0].color, "#172e42");
+        for at_ms in [317, 500, 625, 749, 849] {
+            let product = sample(at_ms);
+            assert!(product.bonds.is_empty());
+            assert_eq!(product.molecule_names[0].text, "Chloride");
+        }
+        assert!(plan.sample_times_ms().contains(&850));
+        for at_ms in [850, plan.duration_ms()] {
+            let frame = serde_json::to_value(sample(at_ms)).unwrap();
+            assert!(frame.get("molecule_names").is_none());
+        }
     }
 
     #[test]

@@ -1,7 +1,12 @@
 {
   "schema": "ferrum-reaction-v2",
   "initial": {"cdml_file": "06_gapdh_initial.cdml"},
-  "canvas": {"width": 1400, "height": 760, "background": "#ffffff"},
+  "canvas": {"width": 1400, "height": 767, "background": "#ffffff"},
+  "molecule_names": [
+    {"text": "GAP", "x": 241, "y": 744, "size": 46},
+    {"text": "Inorganic phosphate", "x": 649, "y": 744, "size": 46},
+    {"text": "NAD\u207a", "x": 1084, "y": 744, "size": 46}
+  ],
   "timing": {"fps": 25, "end_hold_ms": 1600},
   "entities": [
     {"label": "NAD", "anchor": "reaction/methyl"}
@@ -15,6 +20,10 @@
     {"duration_ms": 1200},
     {
       "duration_ms": 2500,
+      "molecule_names": [
+        {"text": "1,3-Bisphosphoglycerate", "x": 377, "y": 744, "size": 46},
+        {"text": "NADH", "x": 1084, "y": 744, "size": 46}
+      ],
       "animation": {"style": "energetic", "intensity": 0.75, "commit_ms": 1350},
       "motions": [
         {

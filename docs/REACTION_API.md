@@ -10,6 +10,7 @@ See [REACTION_COOKBOOK.md](REACTION_COOKBOOK.md) for runnable examples.
 
 | Goal | Where to author it | What a sampled frame contains |
 | --- | --- | --- |
+| [Name a molecule](#molecule-names) | Document or step `molecule_names` | The active name plaques in `molecule_names` |
 | [Show AMP or NAD](#labeled-entities) | Document `entities` | `entities` alongside the original atoms and bonds |
 | [Emphasize a break or join](#bond-accents) | Step `animation.style` and `animation.intensity` | Generated `accents` and separate stroke `transitions` |
 | [Follow individual atoms](#highlight-scope-and-color) | Document or step `highlights` with `kind: "atom"` | Atom ID and color in `highlights` |
@@ -82,7 +83,9 @@ until the input or its sources change.
 
 `inspect_reaction` and `reaction inspect --json` return a timeline. Read
 `initial` and `steps[i].state` for endpoint graphs. Read `highlights` and
-`steps[i].highlights` for the two sets of authored overlays. The report's
+`steps[i].highlights` for the two sets of authored overlays. Read
+`initial.molecule_names` and `steps[i].state.molecule_names` for the active
+names at each endpoint. The report's
 `steps[i].commit_ms` is measured from the start of the animation. The input
 `steps[i].animation.commit_ms` is measured from the start of that step.
 
@@ -93,12 +96,14 @@ atom-label font size in points. Use `transitions` for partial strokes and `accen
 for emphasis. A transition uses order zero on the absent side of a break or
 join. Its `progress` measures the change from `from_order` to `to_order`.
 An accent has its own phase clock. Frame JSON omits empty `entities`,
-`transitions` and `accents` arrays. Treat missing arrays as empty.
+`molecule_names`, `transitions` and `accents` arrays. Treat missing arrays as empty.
 
 For Rust struct literals, supply `ReactionFrame::label_size` in points and
-initialize `ReactionDocument::entities`,
-`ReactionFrame::entities` and `ReactionFrame::accents` with `Vec::new()` when
-unused. Exhaustive matches on `Highlight` must handle `Highlight::Region`.
+initialize `ReactionDocument::entities`, `ReactionDocument::molecule_names`,
+`ReactionFrame::entities`, `ReactionFrame::molecule_names` and
+`ReactionFrame::accents` with `Vec::new()` when unused. Set
+`ReactionStep::molecule_names` to `None` to retain the current names.
+Exhaustive matches on `Highlight` must handle `Highlight::Region`.
 Existing V2 scripts can omit all presentation settings.
 
 ### Bond-to-label ratio
@@ -203,6 +208,53 @@ The sampled graph retains the source atoms for mapping, motion and chemistry
 checks. These teaching examples keep methyl caps in the CDML. Formula and
 charge calculations use those source atoms. Ferrum does not infer a full
 cofactor from its abbreviation. See the [cofactor recipe](REACTION_COOKBOOK.md#label-a-cofactor).
+
+### Molecule names
+
+Use `molecule_names` to place molecule names beneath or beside the drawing.
+These name plaques occupy fixed canvas positions. Bonded abbreviations such
+as AMP and NAD use [labeled entities](#labeled-entities), which attach to the
+chemical graph and carry external bonds.
+
+The optional document array sets the initial names.
+
+```json
+{
+  "molecule_names": [
+    {"text": "Glucose 6-phosphate", "x": 480, "y": 590, "size": 18}
+  ]
+}
+```
+
+An optional step array replaces the complete active set at that step's
+`animation.commit_ms`. Omitting the array keeps the current set through the
+step and subsequent steps. An empty array clears the names at the commit.
+Names persist through the final hold. A position-only step uses its commit
+time for the same replacement behavior.
+
+```json
+{
+  "molecule_names": [
+    {"text": "Fructose 6-phosphate", "x": 480, "y": 590, "size": 18}
+  ]
+}
+```
+
+Each entry is a `ReactionMoleculeName` in the Rust API. The renderer uses
+the same bold Atkinson Hyperlegible Next outlines for SVG, PNG, RGBA and WebP.
+
+| Field | Rule |
+| --- | --- |
+| `text` | Required. Nonblank single-line text with no control characters. Use glyphs supported by the bundled bold face. U+207A renders as a raised plus, as in NAD&#x207A;. |
+| `x` | Required. Horizontal center in canvas points, from 0 through canvas width. |
+| `y` | Required. Text baseline in canvas points, from 0 through canvas height. |
+| `size` | Required. Positive finite font size in points. |
+| `color` | Optional. Opaque `#rgb` or `#rrggbb`, default `#172e42`. |
+
+Each set accepts up to 256 names. Keep the full rendered lettering within
+the canvas and clear of molecular ink. Names describe the authored state
+without changing atoms, bonds, formula or stereochemistry. Sampled frames
+contain the active set at the requested millisecond.
 
 ## Authoring a transition
 
@@ -356,9 +408,12 @@ fragments apart. [04_aldolase.json](../examples/reactions/glycolysis/04_aldolase
 [fragment selection](#move-a-fragment).
 
 Use a `to` drawing with a `q1` edge to form a heavy front stroke. An explicit
-`form_bond` edit creates an ordinary bond. To switch projections in a single
-cut, use an `instant` target as in
-[phosphoglucose isomerase](../examples/reactions/glycolysis/02_isomerase.json).
+`form_bond` edit creates an ordinary bond. The
+[phosphoglucose isomerase example](../examples/reactions/glycolysis/02_isomerase.json)
+uses continuous targets to open the glucose ring at O5-C1, reposition the
+open chain, shift the carbonyl from C1 to C2 and close O5-C2 into fructose.
+See the [gallery explanation](galleries/GLYCOLYSIS_GALLERY.md#2-phosphoglucose-isomerase)
+for the structural evidence behind this 2D schematic.
 
 ### Highlight scope and color
 
@@ -422,6 +477,10 @@ apply these rules before measuring labels.
 
 - Set `ReactionScene::label_size` in points. Use the same value across the
   sequence so the molecular ink keeps its proportions.
+- Populate `ReactionScene::molecule_names` with `ReactionSceneMoleculeName`
+  values using text, center `x`, baseline `y`, size and an `Rgb24` color.
+  Supply an empty vector for a scene without names. The renderer checks the
+  full name outlines against the canvas. The caller chooses clear positions.
 - Set `ReactionSceneAtom::entity` to `None` for ordinary atoms. For an
   abbreviation, set it to `Some(label)` on the anchor, supply the group's
   total `formal_charge`, clear isotope and hydrogen decorations and set

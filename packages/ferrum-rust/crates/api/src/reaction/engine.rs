@@ -44,9 +44,14 @@ pub fn prepare_reaction(
 ) -> Result<PreparedReaction, ReactionError> {
     let step_times = limits::validate_document(&input)?;
     validate_colors(&mut input)?;
+    super::molecule_names::normalize(&mut input.molecule_names, &input.canvas)?;
 
     let mut source_cache = SourceCache::new();
-    let initial = source_cache.frame(&input.initial, &input.canvas, sources)?;
+    let mut initial = source_cache.frame(&input.initial, &input.canvas, sources)?;
+    initial
+        .frame
+        .molecule_names
+        .clone_from(&input.molecule_names);
     let mut cached_facts = 0;
     limits::add_endpoint(&initial.frame, &mut cached_facts)?;
     chemistry::validate_initial(&Graph::new(&initial.frame)?)?;
@@ -164,6 +169,9 @@ fn prepare_endpoint(
     at_ms: u32,
     context: &mut PreparationContext<'_, '_, '_, '_>,
 ) -> Result<(ReactionFrame, StepChanges), ReactionError> {
+    if let Some(names) = &mut step.molecule_names {
+        super::molecule_names::normalize(names, context.canvas)?;
+    }
     let before_graph = Graph::new(before)?;
     let mut after = if let Some(source) = &step.to {
         mapped_target(&before_graph, step, source, context)?
@@ -196,6 +204,11 @@ fn prepare_endpoint(
         motion::apply(&mut after, step, 1.0)?;
     }
     after.at_ms = at_ms;
+    after.molecule_names.clone_from(
+        step.molecule_names
+            .as_ref()
+            .unwrap_or(&before.molecule_names),
+    );
     arrows::validate_arrows(before, chemical_step.then_some(&after), &step.arrows)?;
     arrows::consume_spent_marks(&mut after, step);
     chemistry::validate_marks(&after.atoms, &orders)?;

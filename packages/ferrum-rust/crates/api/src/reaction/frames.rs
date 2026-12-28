@@ -276,6 +276,7 @@ mod tests {
             stereo: Vec::new(),
             transitions: Vec::new(),
             entities: Vec::new(),
+            molecule_names: Vec::new(),
             accents: Vec::new(),
             highlights: Vec::new(),
             arrows: Vec::new(),
@@ -344,6 +345,7 @@ mod tests {
             label_size: before.label_size,
             input: ReactionDocument {
                 entities: Vec::new(),
+                molecule_names: Vec::new(),
                 schema: REACTION_SCHEMA_V2.to_owned(),
                 initial: StructureSource::Smiles {
                     smiles: "O".to_owned(),
@@ -469,6 +471,7 @@ mod tests {
             label_size: before.label_size,
             input: ReactionDocument {
                 entities: Vec::new(),
+                molecule_names: Vec::new(),
                 schema: REACTION_SCHEMA_V2.to_owned(),
                 initial: StructureSource::Smiles {
                     smiles: "O".to_owned(),

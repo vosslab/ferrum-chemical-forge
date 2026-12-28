@@ -76,6 +76,7 @@ pub(super) fn run(output_dir: &Path) -> Result<(), Box<dyn Error>> {
 fn methanol_reaction(highlight_atom: &str) -> ReactionDocument {
     ReactionDocument {
         entities: Vec::new(),
+        molecule_names: Vec::new(),
         schema: REACTION_SCHEMA_V2.to_owned(),
         initial: StructureSource::Cdml {
             cdml_file: "methanol_initial.cdml".to_owned(),

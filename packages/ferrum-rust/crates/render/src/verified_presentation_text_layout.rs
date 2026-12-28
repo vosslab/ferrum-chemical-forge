@@ -6,7 +6,7 @@ use ferrum_render_contract::validate_molecule_label_text_segments;
 
 use crate::glyph_metrics::GlyphBounds;
 use crate::{
-    GlyphPlacement, PositiveFinite, PresentationGlyphRun, PresentationTextLayout,
+    FontFace, GlyphPlacement, PositiveFinite, PresentationGlyphRun, PresentationTextLayout,
     PresentationTextOp, PresentationTextSourceRun, RenderError, RenderPaintV3, RenderPoint,
     TextScript,
 };
@@ -89,8 +89,13 @@ impl VerifiedMoleculeLabelGlyphMetrics {
             layout.max_ink_x.max(layout.max_line_x),
             layout.max_ink_y.max(logical_bottom),
         )?;
+        let face = if self.entity {
+            FontFace::entity_label()
+        } else {
+            FontFace::molecule_label()
+        };
         Ok(PresentationTextLayout::new(
-            PresentationTextOp::new(layout.runs, size, paint, 20)?,
+            PresentationTextOp::new(layout.runs, face, size, paint, 20)?,
             bounds,
         ))
     }

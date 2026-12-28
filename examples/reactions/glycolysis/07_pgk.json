@@ -1,7 +1,11 @@
 {
   "schema": "ferrum-reaction-v2",
   "initial": {"cdml_file": "07_pgk_initial.cdml"},
-  "canvas": {"width": 1590, "height": 520, "background": "#ffffff"},
+  "canvas": {"width": 1590, "height": 565, "background": "#ffffff"},
+  "molecule_names": [
+    {"text": "1,3-Bisphosphoglycerate", "x": 396, "y": 542, "size": 46},
+    {"text": "ADP", "x": 1139, "y": 542, "size": 46}
+  ],
   "timing": {"fps": 25, "end_hold_ms": 1600},
   "entities": [
     {
@@ -20,6 +24,10 @@
     {"duration_ms": 1200},
     {
       "duration_ms": 2200,
+      "molecule_names": [
+        {"text": "3-Phosphoglycerate", "x": 396, "y": 542, "size": 46},
+        {"text": "ATP", "x": 1139, "y": 542, "size": 46}
+      ],
       "edits": [
         {"kind": "break_bond", "bond": {"a": "reaction/donor_o", "b": "reaction/gamma_p"}},
         {"kind": "form_bond", "bond": {"a": "reaction/beta_acceptor", "b": "reaction/gamma_p"}, "order": 1},

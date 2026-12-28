@@ -191,6 +191,7 @@ pub struct PresentationTextOp {
 impl PresentationTextOp {
     pub(crate) fn new(
         runs: Vec<PresentationGlyphRun>,
+        face: FontFace,
         size: PositiveFinite,
         paint: RenderPaintV3,
         z: i32,
@@ -202,7 +203,7 @@ impl PresentationTextOp {
         }
         Ok(Self {
             runs,
-            face: FontFace::molecule_label(),
+            face,
             size,
             paint,
             z,
@@ -255,12 +256,8 @@ impl<'de> Deserialize<'de> for PresentationTextOp {
             z: i32,
         }
         let wire = Wire::deserialize(deserializer)?;
-        if wire.face != FontFace::molecule_label() {
-            return Err(serde::de::Error::custom(
-                "presentation Text requires the verified Atkinson Hyperlegible Next face",
-            ));
-        }
-        Self::new(wire.runs, wire.size, wire.paint, wire.z).map_err(serde::de::Error::custom)
+        Self::new(wire.runs, wire.face, wire.size, wire.paint, wire.z)
+            .map_err(serde::de::Error::custom)
     }
 }
 

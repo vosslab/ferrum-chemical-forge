@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use super::super::{
     ArrowSource, ArrowTarget, AtomId, BondRef, Edit, ElectronArrow, Motion, Point,
-    REACTION_SCHEMA_V2, ReactionCanvas, ReactionEntity, ReactionSources, ReactionStep,
-    ReactionTiming, StructureSource,
+    REACTION_SCHEMA_V2, ReactionCanvas, ReactionEntity, ReactionMoleculeName, ReactionSources,
+    ReactionStep, ReactionTiming, StructureSource,
 };
 use super::*;
 
@@ -30,6 +30,7 @@ fn sources(rows: &[(&str, &str)]) -> BTreeMap<String, String> {
 fn document(initial: &str, steps: Vec<ReactionStep>) -> ReactionDocument {
     ReactionDocument {
         entities: Vec::new(),
+        molecule_names: Vec::new(),
         schema: REACTION_SCHEMA_V2.to_owned(),
         initial: StructureSource::Cdml {
             cdml_file: initial.to_owned(),
@@ -45,6 +46,48 @@ fn document(initial: &str, steps: Vec<ReactionStep>) -> ReactionDocument {
         },
         steps,
         highlights: Vec::new(),
+    }
+}
+
+#[test]
+fn authored_and_standalone_frames_validate_molecule_names() {
+    let source_map = sources(&[("initial.cdml", CARBON)]);
+    let resolver = ReactionSources::new(&source_map);
+    let mut input = document("initial.cdml", Vec::new());
+    let valid: ReactionMoleculeName = serde_json::from_value(serde_json::json!({
+        "text": "Methane", "x": 80, "y": 150, "size": 24, "color": "#ABC"
+    }))
+    .unwrap();
+    input.molecule_names.push(valid.clone());
+    let plan = prepare_reaction(input.clone(), &resolver).unwrap();
+    let mut frame = plan.endpoints()[0].clone();
+    assert_eq!(frame.molecule_names[0].color, "#aabbcc");
+    for invalid in [
+        ReactionMoleculeName {
+            text: " \n".into(),
+            ..valid.clone()
+        },
+        ReactionMoleculeName {
+            x: f64::NAN,
+            ..valid.clone()
+        },
+        ReactionMoleculeName {
+            y: 201.0,
+            ..valid.clone()
+        },
+        ReactionMoleculeName {
+            size: 0.0,
+            ..valid.clone()
+        },
+        ReactionMoleculeName {
+            color: "teal".into(),
+            ..valid.clone()
+        },
+    ] {
+        input.molecule_names[0] = invalid.clone();
+        assert!(prepare_reaction(input.clone(), &resolver).is_err());
+        frame.molecule_names[0] = invalid;
+        assert!(scene::render_plan(&frame).is_err());
     }
 }
 

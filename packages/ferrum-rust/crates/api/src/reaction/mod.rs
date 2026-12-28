@@ -5,6 +5,7 @@
 //! changes within a step and [`validate_reaction`] to check every export pose.
 //!
 //! - [`ReactionEntity`] abbreviates a connected group without changing its atoms.
+//! - [`ReactionMoleculeName`] displays a name at a fixed position until the next replacement.
 //! - [`Highlight::Region`] carries a polygon with a visible atom.
 //! - [`HaworthEdge`] preserves ring depth independently of stereochemistry.
 //! - [`BondTransition`] describes the stroke. [`BondAccent`] describes a
@@ -46,6 +47,7 @@ mod frames;
 mod input;
 mod inspect;
 mod mapping;
+mod molecule_names;
 mod motion;
 mod scene;
 mod sources;
@@ -68,5 +70,5 @@ pub use types::{
     BondRef, BondTransition, Edit, ElectronArrow, FrameAtom, FrameBond, FrameBounds, FrameMark,
     HaworthEdge, Highlight, HydrogenSide, Motion, MotionAtoms, Point, PreparedReaction,
     REACTION_SCHEMA_V2, ReactionCanvas, ReactionDocument, ReactionEntity, ReactionFrame,
-    ReactionStep, ReactionTiming, StructureSource, Waypoint,
+    ReactionMoleculeName, ReactionStep, ReactionTiming, StructureSource, Waypoint,
 };

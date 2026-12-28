@@ -7,8 +7,11 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Additions and New Features
 
-- Added molecule names to all ten [glycolysis animations](galleries/GLYCOLYSIS_GALLERY.md).
-  Names change with the bonds, including the ring opening and subsequent split in aldolase.
+- Added native [molecule names](REACTION_API.md#molecule-names) to reaction scripts,
+  sampled frames and all ten [glycolysis animations](galleries/GLYCOLYSIS_GALLERY.md).
+  The document sets the initial `molecule_names` array. Step arrays replace
+  the names at the chemistry commit, persist until changed and accept `[]` to clear them.
+  SVG, PNG, RGBA and WebP share bold Atkinson Hyperlegible Next lettering and placement.
 - Started [aldolase](galleries/GLYCOLYSIS_GALLERY.md#4-aldolase) in the Haworth view.
   The ring opens smoothly, returning the surviving ring edges to ordinary
   strokes. An orange burst marks the later C3-C4 cleavage.
@@ -28,9 +31,11 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
-- Kept [phosphoglucose isomerase](galleries/GLYCOLYSIS_GALLERY.md#2-phosphoglucose-isomerase)
-  in a single open-chain view and slowed the carbonyl shift from C1 to C2.
-  The full example still shows both rings.
+- Made [phosphoglucose isomerase](galleries/GLYCOLYSIS_GALLERY.md#2-phosphoglucose-isomerase)
+  continuously open the glucose ring, swing the open chain, shift the
+  carbonyl from C1 to C2 and close the fructose ring. The initial Haworth wedges
+  keep their shape during opening. The gallery compares the teaching poses
+  with crystal structures of the enzyme and its bound sugars.
 - Trimmed all ten [glycolysis loops](galleries/GLYCOLYSIS_GALLERY.md) to the
   area used across each reaction, with a fixed 12-pixel margin on every side.
 - Redrew the 20 [steroids](galleries/STEROID_GALLERY.md) with continuous ring
@@ -86,6 +91,11 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
+- Shortened the five [phosphofructokinase-1](galleries/GLYCOLYSIS_GALLERY.md#3-phosphofructokinase-1)
+  Haworth ring bonds to 109&ndash;111 points at a 55-point atom-label size in the
+  authored poses. Bonds can change length during playback.
+- Made PDF export count glyph paths from the same font face it draws, so bold
+  labels use the correct path limit.
 - Collected the five [figure galleries](galleries/README.md) under
   `docs/galleries/` and organized their images, editor screenshots, and
   reaction loops by subject under `docs/screenshots/`.

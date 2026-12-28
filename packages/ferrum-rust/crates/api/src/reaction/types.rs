@@ -20,6 +20,9 @@ pub struct ReactionDocument {
     /// Connected groups drawn as bold abbreviations throughout playback.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub entities: Vec<ReactionEntity>,
+    /// Molecule names visible from the initial pose until a step replaces them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub molecule_names: Vec<ReactionMoleculeName>,
     /// Output canvas shared by every frame.
     #[serde(default)]
     pub canvas: ReactionCanvas,
@@ -38,6 +41,28 @@ impl ReactionDocument {
     pub fn structures(&self) -> impl Iterator<Item = &StructureSource> {
         std::iter::once(&self.initial).chain(self.steps.iter().filter_map(|step| step.to.as_ref()))
     }
+}
+
+/// A molecule name positioned independently of the chemical graph.
+#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReactionMoleculeName {
+    /// Text shown at the specified canvas position.
+    pub text: String,
+    /// Horizontal center of the molecule name in canvas points.
+    pub x: f64,
+    /// Text baseline in canvas points, measured from the top.
+    pub y: f64,
+    /// Font size in points.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub size: f64,
+    /// Opaque foreground color in `#rgb` or `#rrggbb` notation.
+    #[serde(default = "default_molecule_name_color")]
+    pub color: String,
+}
+
+fn default_molecule_name_color() -> String {
+    "#172e42".to_owned()
 }
 
 /// A display abbreviation attached to one persistent atom in the chemical graph.
@@ -121,6 +146,9 @@ pub struct ReactionStep {
     /// Graph changes committed at the step's chemistry commit time.
     #[serde(default)]
     pub edits: Vec<Edit>,
+    /// Replacement molecule names at the chemistry commit. An empty list clears them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub molecule_names: Option<Vec<ReactionMoleculeName>>,
     /// Motion from the previous endpoint to the next.
     #[serde(default)]
     pub motions: Vec<Motion>,
@@ -611,6 +639,9 @@ pub struct ReactionFrame {
     /// Abbreviations for display. Atoms and bonds retain their original chemistry.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub entities: Vec<ReactionEntity>,
+    /// Molecule names visible at this timestamp.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub molecule_names: Vec<ReactionMoleculeName>,
     /// Elapsed time since the reaction began, in milliseconds.
     pub at_ms: u32,
     /// Canvas for rendering the frame.

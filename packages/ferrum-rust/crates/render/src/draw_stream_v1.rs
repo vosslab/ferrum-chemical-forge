@@ -25,7 +25,7 @@ pub(crate) use self::document::{
 };
 #[cfg(any(test, feature = "glyph_bond_raster_test_support"))]
 pub(crate) use self::text::lower_atom_label_core_run_to_sink_v1;
-pub(crate) use self::text::{lower_text, scoped_translate};
+pub(crate) use self::text::{entity_label_outline_face, lower_text, scoped_translate};
 pub(crate) use self::vector::{direct_command, direct_path};
 
 pub(crate) trait DrawSinkV1 {

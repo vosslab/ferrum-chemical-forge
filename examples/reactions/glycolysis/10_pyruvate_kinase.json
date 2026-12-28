@@ -1,7 +1,11 @@
 {
   "schema": "ferrum-reaction-v2",
   "initial": {"cdml_file": "10_pyruvate_kinase_initial.cdml"},
-  "canvas": {"width": 1350, "height": 590, "background": "#ffffff"},
+  "canvas": {"width": 1350, "height": 610, "background": "#ffffff"},
+  "molecule_names": [
+    {"text": "Phosphoenolpyruvate (PEP)", "x": 341, "y": 589, "size": 38},
+    {"text": "ADP", "x": 909, "y": 589, "size": 38}
+  ],
   "timing": {"fps": 25, "end_hold_ms": 1600},
   "entities": [
     {
@@ -20,6 +24,10 @@
     {"duration_ms": 1200},
     {
       "duration_ms": 2200,
+      "molecule_names": [
+        {"text": "Pyruvate", "x": 341, "y": 589, "size": 38},
+        {"text": "ATP", "x": 909, "y": 589, "size": 38}
+      ],
       "edits": [
         {"kind": "break_bond", "bond": {"a": "reaction/enol_oxygen", "b": "reaction/gamma_p"}},
         {"kind": "form_bond", "bond": {"a": "reaction/beta_acceptor", "b": "reaction/gamma_p"}, "order": 1},

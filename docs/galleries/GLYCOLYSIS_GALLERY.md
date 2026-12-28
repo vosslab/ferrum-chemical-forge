@@ -17,7 +17,7 @@ These cues show which atoms change partners. They carry no information about rea
 | Collect | [6](#6-glyceraldehyde-3-phosphate-dehydrogenase) &middot; [7](#7-phosphoglycerate-kinase) &middot; [8](#8-phosphoglycerate-mutase) &middot; [9](#9-enolase) &middot; [10](#10-pyruvate-kinase) | Make 4 ATP and 2 NADH |
 
 In steps 1, 3 and 4 the heavy edge of a Haworth ring faces you.
-Step 2 stays on the open chain. In step 4 the ring opens in place.
+Step 2 opens a glucose ring and closes a fructose ring. In step 4 the ring opens in place.
 
 **AMP** includes the phosphate closest to adenosine. Count two more
 phosphates in ATP and one more in ADP. The superscript minus on **AMP**
@@ -45,17 +45,24 @@ In both kinase reactions, follow the teal phosphorus and the departing hydrogen 
 
 **Glucose 6-phosphate &rarr; fructose 6-phosphate**
 
-Watch the two carbons at the left. The C=O double bond shifts from C1
-(gold) to C2 (teal). C1 becomes an alcohol, ready for the next phosphate.
-The phosphate at C6 stays on the right.
+Follow O5, the ring oxygen. Its bond to C1 (gold) breaks and the open
+chain swings. The carbonyl shifts from C1 to C2 (teal), leaving a hydroxyl
+group on C1 for the next phosphate. O5 then bonds to C2 to close the
+five-membered fructose ring. The original phosphate stays on C6.
 
-![The carbonyl changes from an aldehyde on C1 to a ketone on C2.](../screenshots/glycolysis/glycolysis_02_isomerase.webp)
+![The glucose ring opens at O5-C1, the carbonyl shifts from C1 to C2, and O5-C2 closes the fructose ring.](../screenshots/glycolysis/glycolysis_02_isomerase.webp)
 
-The loop starts after the six-membered ring opens and ends before the
-five-membered ring forms. Compare the ring drawings in [step 1](#1-hexokinase)
-and [step 3](#3-phosphofructokinase-1), or render the
-[full reaction script](../../examples/reactions/glycolysis/02_isomerase.json)
-to see both changes of view.
+Inside mouse phosphoglucose isomerase, glucose 6-phosphate was modeled
+in both ring and open-chain forms. In chain A, the two C1 positions are
+about 5.1 &Aring; apart, while the two O5 positions differ by only about
+0.07 &Aring;. The study describes rotation about C3-C4 that brings C1
+and C2 toward Glu357, the catalytic base. [Mouse structure and study (1U0F)](https://www.rcsb.org/structure/1U0F).
+Rabbit phosphoglucose isomerase also shows the bound cyclic fructose
+product. [Rabbit structure (1HOX)](https://www.rcsb.org/structure/1HOX).
+
+The swing in the animation connects 2D teaching poses. Wedges on the
+final pentagon show its stereochemistry, and the hydrogen motion depicts
+the net exchange. [Step 2 reaction script](../../examples/reactions/glycolysis/02_isomerase.json).
 
 ## 3. Phosphofructokinase-1
 

@@ -4,6 +4,7 @@ mod accents;
 mod arrows;
 mod highlights;
 mod molecule;
+mod molecule_names;
 
 #[cfg(test)]
 mod tests;
@@ -22,6 +23,7 @@ use crate::{
 
 pub use crate::glyph_metrics::HydrogenLabelSide as ReactionHydrogenSide;
 pub use molecule::{ReactionHydrogenLayout, reaction_hydrogen_sides};
+pub use molecule_names::ReactionSceneMoleculeName;
 
 /// Geometry in points and chemistry facts for one transient frame.
 #[derive(Clone, Debug, PartialEq)]
@@ -42,6 +44,8 @@ pub struct ReactionScene {
     pub highlights: Vec<ReactionSceneHighlight>,
     /// Mechanism arrows painted above the molecule.
     pub arrows: Vec<ReactionSceneArrow>,
+    /// Canvas-anchored names painted after the molecular drawing.
+    pub molecule_names: Vec<ReactionSceneMoleculeName>,
 }
 
 /// One atom in the active reaction frame.
@@ -233,7 +237,7 @@ pub enum ReactionSceneError {
 /// Compose one complete scene for the ordinary Ferrum SVG and raster sinks.
 ///
 /// The canvas is in points and rasterizes at one pixel per point. The background,
-/// highlights, native molecule, and arrows paint in that order. Invalid geometry
+/// highlights, native molecule, arrows, and molecule names paint in that order. Invalid geometry
 /// returns a diagnostic before a sink can publish a partial frame.
 pub fn render_reaction_scene(
     scene: &ReactionScene,
@@ -262,6 +266,9 @@ pub fn render_reaction_scene(
     )));
     if !arrows.is_empty() {
         outcomes.push(vector_root(3, arrows)?);
+    }
+    for (index, name) in scene.molecule_names.iter().enumerate() {
+        outcomes.push(molecule_names::name_root(index, name)?);
     }
     let plan = DocumentRenderPlanV1::new(depiction.provenance, page, outcomes)?;
     if fit_document_render_plan_to_content_v1(&plan)?.page() != page {

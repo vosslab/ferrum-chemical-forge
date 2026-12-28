@@ -1,24 +1,43 @@
 {
   "schema": "ferrum-reaction-v2",
-  "canvas": {"width": 1090, "height": 680, "background": "#ffffff"},
-  "timing": {"fps": 25, "end_hold_ms": 1600},
+  "canvas": {"width": 1210, "height": 744, "background": "#ffffff"},
+  "timing": {"fps": 25, "end_hold_ms": 2000},
   "initial": {"cdml_file": "02_glucopyranose_6p.cdml"},
   "highlights": [
     {"kind": "atom", "atom": "sugar/c1", "color": "#ffd580"},
     {"kind": "atom", "atom": "sugar/c2", "color": "#86e0ca"}
   ],
   "steps": [
+    {"duration_ms": 1200},
     {
-      "duration_ms": 1320,
+      "duration_ms": 1840,
       "to": {"cdml_file": "02_g6p.cdml"},
       "highlights": [
         {"kind": "bond", "bond": {"a": "sugar/c1", "b": "sugar/o5"}, "color": "#f08479"},
         {"kind": "atom", "atom": "sugar/h5", "color": "#f08479"}
       ],
-      "animation": {"style": "instant"}
+      "animation": {"style": "smooth"},
+      "paths": [
+        {"atom": "sugar/c1", "waypoints": [{"at_ms": 920, "x": 749, "y": 361}]},
+        {"atom": "sugar/c2", "waypoints": [{"at_ms": 920, "x": 645, "y": 465}]},
+        {"atom": "sugar/c3", "waypoints": [{"at_ms": 920, "x": 516, "y": 465}]},
+        {"atom": "sugar/c4", "waypoints": [{"at_ms": 920, "x": 412, "y": 361}]},
+        {"atom": "sugar/o1", "waypoints": [{"at_ms": 920, "x": 804, "y": 468}]},
+        {"atom": "sugar/h1", "waypoints": [{"at_ms": 920, "x": 846, "y": 324}]},
+        {"atom": "sugar/c6", "waypoints": [{"at_ms": 920, "x": 495, "y": 140}]},
+        {"atom": "sugar/o6", "waypoints": [{"at_ms": 920, "x": 375, "y": 140}]},
+        {"atom": "sugar/p6", "waypoints": [{"at_ms": 920, "x": 255, "y": 140}]},
+        {"atom": "sugar/po1", "waypoints": [{"at_ms": 920, "x": 154, "y": 75}]},
+        {"atom": "sugar/po2", "waypoints": [{"at_ms": 920, "x": 154, "y": 205}]},
+        {"atom": "sugar/po3", "waypoints": [{"at_ms": 920, "x": 255, "y": 260}]},
+        {"atom": "sugar/c5", "waypoints": [{"at_ms": 920, "x": 495, "y": 260}]}
+      ],
+      "molecule_names": [
+        {"text": "Glucose 6-phosphate (open chain)", "x": 558, "y": 725, "size": 40}
+      ]
     },
     {
-      "duration_ms": 700,
+      "duration_ms": 1040,
       "highlights": [
         {"kind": "bond", "bond": {"a": "sugar/c1", "b": "sugar/o1"}, "color": "#f08479"},
         {"kind": "bond", "bond": {"a": "sugar/c2", "b": "sugar/o2"}, "color": "#f08479"}
@@ -33,28 +52,41 @@
         {"kind": "atom", "atom": "sugar/h2c", "color": "#f08479"},
         {"kind": "atom", "atom": "sugar/h2o", "color": "#f08479"}
       ],
-      "animation": {"style": "energetic", "intensity": 0.72, "commit_ms": 1100}
+      "animation": {"style": "smooth"},
+      "molecule_names": [
+        {"text": "Fructose 6-phosphate (open chain)", "x": 558, "y": 725, "size": 40}
+      ]
     },
     {
-      "duration_ms": 700,
+      "duration_ms": 1040,
       "highlights": [
         {"kind": "bond", "bond": {"a": "sugar/c2", "b": "sugar/o2"}, "color": "#86e0ca"},
         {"kind": "atom", "atom": "sugar/h5", "color": "#f08479"}
       ]
     },
     {
-      "duration_ms": 320,
+      "duration_ms": 1840,
       "to": {"cdml_file": "02_fructofuranose_6p.cdml"},
       "highlights": [
+        {"kind": "bond", "bond": {"a": "sugar/c2", "b": "sugar/o5"}, "color": "#86e0ca"},
         {"kind": "atom", "atom": "sugar/h5", "color": "#f08479"}
       ],
-      "animation": {"style": "instant"}
-    },
-    {
-      "duration_ms": 1400,
-      "highlights": [
-        {"kind": "bond", "bond": {"a": "sugar/c2", "b": "sugar/o5"}, "color": "#86e0ca"}
+      "animation": {"style": "smooth"},
+      "paths": [
+        {"atom": "sugar/c6", "waypoints": [{"at_ms": 920, "x": 495, "y": 140}]},
+        {"atom": "sugar/o6", "waypoints": [{"at_ms": 920, "x": 375, "y": 140}]},
+        {"atom": "sugar/p6", "waypoints": [{"at_ms": 920, "x": 255, "y": 140}]},
+        {"atom": "sugar/po1", "waypoints": [{"at_ms": 920, "x": 154, "y": 75}]},
+        {"atom": "sugar/po2", "waypoints": [{"at_ms": 920, "x": 154, "y": 205}]},
+        {"atom": "sugar/po3", "waypoints": [{"at_ms": 920, "x": 255, "y": 260}]},
+        {"atom": "sugar/c5", "waypoints": [{"at_ms": 920, "x": 495, "y": 260}]}
+      ],
+      "molecule_names": [
+        {"text": "Fructose 6-phosphate (ring)", "x": 558, "y": 725, "size": 40}
       ]
     }
+  ],
+  "molecule_names": [
+    {"text": "Glucose 6-phosphate (ring)", "x": 558, "y": 725, "size": 40}
   ]
 }

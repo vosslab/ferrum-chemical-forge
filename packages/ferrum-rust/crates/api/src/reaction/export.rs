@@ -213,6 +213,7 @@ mod tests {
         prepare_reaction(
             ReactionDocument {
                 entities: Vec::new(),
+                molecule_names: Vec::new(),
                 schema: REACTION_SCHEMA_V2.to_owned(),
                 initial: StructureSource::Cdml {
                     cdml_file: "water.cdml".to_owned(),

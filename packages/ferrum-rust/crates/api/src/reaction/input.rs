@@ -115,6 +115,7 @@ pub(super) fn frame_from_cdml(
         stereo,
         transitions: Vec::new(),
         entities: Vec::new(),
+        molecule_names: Vec::new(),
         accents: Vec::new(),
         highlights: Vec::new(),
         arrows: Vec::new(),

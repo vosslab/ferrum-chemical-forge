@@ -352,6 +352,7 @@ fn frame_from_smiles(
         arrows: Vec::new(),
         transitions: Vec::new(),
         entities: Vec::new(),
+        molecule_names: Vec::new(),
         accents: Vec::new(),
         bounds: FrameBounds {
             min: origin,

@@ -274,6 +274,53 @@ fn pdf_preflight_accepts_verified_space_and_rejects_a_visible_space_glyph_forger
 }
 
 #[test]
+fn pdf_preflight_counts_bold_presentation_glyph_paths() {
+    let layout = VerifiedMoleculeLabelGlyphMetrics::entity_metrics()
+        .expect("bold Atkinson Hyperlegible Next metrics")
+        .layout_presentation_text(
+            &[
+                PresentationTextSourceRun::new("Glucose 6-phosphate", TextScript::Baseline)
+                    .expect("molecule name"),
+            ],
+            width(12.0),
+            paint("000000"),
+        )
+        .expect("bold presentation layout");
+    let plan = presentation_text_plan(layout.operation().clone(), layout.bounds());
+    let pdf = render_document_plan_to_pdf_v1(&plan, ample_request()).expect("bold PDF");
+    let source = String::from_utf8_lossy(pdf.artifact().as_bytes());
+    let command_count = source
+        .lines()
+        .filter(|line| {
+            matches!(
+                line.split_ascii_whitespace().last(),
+                Some("m" | "l" | "c" | "h")
+            )
+        })
+        .count();
+    assert_eq!(
+        pdf.artifact().complexity().draw_path_commands(),
+        command_count
+    );
+
+    let request = PdfRenderRequestV1 {
+        complexity: PdfPlanComplexityBudgetV1 {
+            max_draw_path_commands: command_count - 1,
+            ..ample_request().complexity
+        },
+        ..ample_request()
+    };
+    assert!(matches!(
+        render_document_plan_to_pdf_v1(&plan, request),
+        Err(PdfRenderError::ComplexityLimitExceeded {
+            resource: PdfComplexityResourceV1::DrawPathCommands,
+            observed,
+            ..
+        }) if observed == command_count
+    ));
+}
+
+#[test]
 fn pdf_backend_emits_one_vector_page_and_exact_reported_coverage() {
     let page = RenderViewportV1::new(-5.0, 20.0, 120.0, 80.0).expect("test page");
     let plan = document_plan(page);

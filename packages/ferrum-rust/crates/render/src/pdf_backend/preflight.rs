@@ -2,10 +2,11 @@
 
 use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
+use crate::draw_stream_v1;
 use crate::verified_molecule_label_glyph_metrics::is_verified_outlineless_whitespace_glyph;
 use crate::{
     DocumentRenderContentV1, DocumentRenderOutcomeV1, DocumentRenderPlanV1, DocumentTextLayoutV1,
-    DocumentVectorOpV1, FerrumFontEnvironment, RenderOp,
+    DocumentVectorOpV1, FerrumFontEnvironment, PresentationTextOp, RenderOp, TextOp,
 };
 
 use super::{
@@ -103,7 +104,7 @@ fn measure_molecule_operation(
         ),
         RenderOp::Mask(_) => Ok(()),
         RenderOp::Ellipse(_) => counter.add(PdfComplexityResourceV1::DrawPathCommands, 6),
-        RenderOp::Text(text) => measure_text_runs(text.runs(), face, counter),
+        RenderOp::Text(text) => measure_text_operation(text, face, counter),
     }
 }
 
@@ -113,29 +114,22 @@ fn measure_document_text(
     counter: &mut PdfComplexityCounterV1,
 ) -> Result<(), PdfRenderError> {
     match text {
-        DocumentTextLayoutV1::Fixed(text) => measure_text_runs(text.runs(), face, counter),
+        DocumentTextLayoutV1::Fixed(text) => measure_text_operation(text, face, counter),
         DocumentTextLayoutV1::Presentation(text) => {
-            measure_presentation_text_runs(text.runs(), face, counter)
+            measure_presentation_text_operation(text, face, counter)
         }
     }
 }
 
-trait MeasuredTextRunV1 {
-    fn glyphs(&self) -> &[crate::GlyphPlacement];
-}
-
-impl MeasuredTextRunV1 for crate::TextRun {
-    fn glyphs(&self) -> &[crate::GlyphPlacement] {
-        self.glyphs()
-    }
-}
-
-fn measure_text_runs<R: MeasuredTextRunV1>(
-    runs: &[R],
-    face: &Face<'_>,
+fn measure_text_operation(
+    operation: &TextOp,
+    regular_face: &Face<'_>,
     counter: &mut PdfComplexityCounterV1,
 ) -> Result<(), PdfRenderError> {
-    for run in runs {
+    let bold = draw_stream_v1::entity_label_outline_face(operation.face())
+        .map_err(|error| PdfRenderError::Font(error.to_string()))?;
+    let face = bold.as_ref().unwrap_or(regular_face);
+    for run in operation.runs() {
         counter.add(PdfComplexityResourceV1::PlanItems, 1)?;
         for glyph in run.glyphs() {
             counter.add(PdfComplexityResourceV1::PlanItems, 1)?;
@@ -163,12 +157,15 @@ fn measure_text_runs<R: MeasuredTextRunV1>(
     Ok(())
 }
 
-fn measure_presentation_text_runs(
-    runs: &[crate::PresentationGlyphRun],
-    face: &Face<'_>,
+fn measure_presentation_text_operation(
+    operation: &PresentationTextOp,
+    regular_face: &Face<'_>,
     counter: &mut PdfComplexityCounterV1,
 ) -> Result<(), PdfRenderError> {
-    for run in runs {
+    let bold = draw_stream_v1::entity_label_outline_face(operation.face())
+        .map_err(|error| PdfRenderError::Font(error.to_string()))?;
+    let face = bold.as_ref().unwrap_or(regular_face);
+    for run in operation.runs() {
         counter.add(PdfComplexityResourceV1::PlanItems, 1)?;
         for (scalar, glyph) in run.text().chars().zip(run.glyphs()) {
             counter.add(PdfComplexityResourceV1::PlanItems, 1)?;

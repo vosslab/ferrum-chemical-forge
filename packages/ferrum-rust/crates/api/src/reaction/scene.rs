@@ -6,7 +6,7 @@ use ferrum_render::{
     AtomMarkRenderFacts, AtomMarkRenderKind, DocumentRenderPlanV1, PositiveFinite, ReactionAccent,
     ReactionBondStyle, ReactionBondTransition, ReactionHydrogenSide, ReactionScene,
     ReactionSceneArrow, ReactionSceneAtom, ReactionSceneBond, ReactionSceneHighlight,
-    RenderPaintV3, RenderPoint, Rgb24, render_reaction_scene,
+    ReactionSceneMoleculeName, RenderPaintV3, RenderPoint, Rgb24, render_reaction_scene,
 };
 
 use super::arrows::resolve_frame_arrows;
@@ -137,6 +137,20 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
             })
         })
         .collect::<Result<_, ReactionError>>()?;
+    let molecule_names = frame
+        .molecule_names
+        .iter()
+        .map(|name| {
+            let color = name.validate(&frame.canvas)?;
+            Ok(ReactionSceneMoleculeName {
+                text: name.text.clone(),
+                x: name.x,
+                y: name.y,
+                size: name.size,
+                color: Rgb24::new(&color.as_str()[1..]).map_err(render_error)?,
+            })
+        })
+        .collect::<Result<_, ReactionError>>()?;
     let mut scene = ReactionScene {
         width: frame.canvas.width,
         height: frame.canvas.height,
@@ -146,6 +160,7 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
         bonds,
         highlights,
         arrows,
+        molecule_names,
     };
     super::entities::project(frame, &mut scene)?;
     Ok(scene)

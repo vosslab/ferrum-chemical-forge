@@ -8,31 +8,37 @@ use super::{
 };
 use crate::verified_molecule_label_glyph_metrics::is_verified_outlineless_whitespace_glyph;
 use crate::{
-    GlyphPlacement, PresentationGlyphRun, PresentationTextOp, RenderPaintV3, RenderPoint, TextOp,
-    TextRun,
+    FontFace, GlyphPlacement, PresentationGlyphRun, PresentationTextOp, RenderError, RenderPaintV3,
+    RenderPoint, TextOp, TextRun, VerifiedMoleculeLabelGlyphMetrics,
 };
+
+/// Resolve the bold face for operations that use it instead of the regular face.
+pub(crate) fn entity_label_outline_face(
+    font: &FontFace,
+) -> Result<Option<Face<'static>>, RenderError> {
+    if font.is_entity_label() {
+        Ok(Some(
+            VerifiedMoleculeLabelGlyphMetrics::entity_metrics()?.face()?,
+        ))
+    } else {
+        Ok(None)
+    }
+}
 
 pub(crate) fn lower_text<S: DrawSinkV1>(
     text: &TextOp,
     face: &Face<'_>,
     sink: &mut S,
 ) -> Result<(), DrawStreamErrorV1<S::Error>> {
-    let bold;
-    let face = if text.face().is_entity_label() {
-        bold = crate::VerifiedMoleculeLabelGlyphMetrics::entity_metrics()
-            .and_then(|metrics| metrics.face())
-            .map_err(|error| DrawStreamErrorV1::Font(error.to_string()))?;
-        &bold
-    } else {
-        face
-    };
+    let bold = entity_label_outline_face(text.face())
+        .map_err(|error| DrawStreamErrorV1::Font(error.to_string()))?;
     lower_text_runs(
         text.z(),
         text.paint(),
         text.size().get(),
         text.origin(),
         text.runs(),
-        face,
+        bold.as_ref().unwrap_or(face),
         sink,
     )
 }
@@ -42,13 +48,15 @@ pub(super) fn lower_presentation_text<S: DrawSinkV1>(
     face: &Face<'_>,
     sink: &mut S,
 ) -> Result<(), DrawStreamErrorV1<S::Error>> {
+    let bold = entity_label_outline_face(text.face())
+        .map_err(|error| DrawStreamErrorV1::Font(error.to_string()))?;
     lower_presentation_text_runs(
         text.z(),
         text.paint(),
         text.size().get(),
         point(0.0, 0.0)?,
         text.runs(),
-        face,
+        bold.as_ref().unwrap_or(face),
         sink,
     )
 }

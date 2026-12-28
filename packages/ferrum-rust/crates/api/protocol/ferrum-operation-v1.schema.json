@@ -7188,6 +7188,13 @@
           "$ref": "#/$defs/StructureSource",
           "description": "Source for the initial structure. CDML stays in a separate file."
         },
+        "molecule_names": {
+          "description": "Molecule names visible from the initial pose until a step replaces them.",
+          "items": {
+            "$ref": "#/$defs/ReactionMoleculeName"
+          },
+          "type": "array"
+        },
         "schema": {
           "const": "ferrum-reaction-v2",
           "description": "Version of this reaction document's wire format.",
@@ -7309,6 +7316,13 @@
           "format": "double",
           "type": "number"
         },
+        "molecule_names": {
+          "description": "Molecule names visible at this timestamp.",
+          "items": {
+            "$ref": "#/$defs/ReactionMoleculeName"
+          },
+          "type": "array"
+        },
         "stereo": {
           "description": "Configured centers and alkenes, relative to persistent atom IDs.",
           "items": {
@@ -7427,6 +7441,44 @@
       ],
       "type": "object"
     },
+    "ReactionMoleculeName": {
+      "additionalProperties": false,
+      "description": "A molecule name positioned independently of the chemical graph.",
+      "properties": {
+        "color": {
+          "default": "#172e42",
+          "description": "Opaque foreground color in `#rgb` or `#rrggbb` notation.",
+          "type": "string"
+        },
+        "size": {
+          "description": "Font size in points.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "text": {
+          "description": "Text shown at the specified canvas position.",
+          "type": "string"
+        },
+        "x": {
+          "description": "Horizontal center of the molecule name in canvas points.",
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "description": "Text baseline in canvas points, measured from the top.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "text",
+        "x",
+        "y",
+        "size"
+      ],
+      "type": "object"
+    },
     "ReactionObservationSummaryV1": {
       "additionalProperties": false,
       "description": "Read-only summary of one durable reaction and its admitted members.",
@@ -7530,6 +7582,16 @@
             "$ref": "#/$defs/Highlight"
           },
           "type": "array"
+        },
+        "molecule_names": {
+          "description": "Replacement molecule names at the chemistry commit. An empty list clears them.",
+          "items": {
+            "$ref": "#/$defs/ReactionMoleculeName"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
         },
         "motions": {
           "default": [],

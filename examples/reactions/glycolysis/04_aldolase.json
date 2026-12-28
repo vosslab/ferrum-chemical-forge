@@ -1,7 +1,10 @@
 {
   "schema": "ferrum-reaction-v2",
   "initial": {"cdml_file": "04_fbp_ring.cdml"},
-  "canvas": {"width": 1824, "height": 840, "background": "#ffffff"},
+  "canvas": {"width": 1824, "height": 860, "background": "#ffffff"},
+  "molecule_names": [
+    {"text": "Fructose 1,6-bisphosphate (ring)", "x": 923, "y": 837, "size": 46}
+  ],
   "timing": {"fps": 25, "end_hold_ms": 2000},
   "highlights": [
     {"kind": "atom", "atom": "sugar/c1", "color": "#ffd580"},
@@ -15,6 +18,9 @@
     {"duration_ms": 1400},
     {
       "duration_ms": 1640,
+      "molecule_names": [
+        {"text": "Fructose 1,6-bisphosphate (open chain)", "x": 923, "y": 837, "size": 46}
+      ],
       "animation": {"style": "smooth"},
       "edits": [
         {"kind": "break_bond", "bond": {"a": "sugar/o5", "b": "sugar/c2"}},
@@ -31,6 +37,10 @@
     {"duration_ms": 720},
     {
       "duration_ms": 1960,
+      "molecule_names": [
+        {"text": "Glyceraldehyde 3-phosphate (GAP)", "x": 509, "y": 837, "size": 46},
+        {"text": "Dihydroxyacetone phosphate (DHAP)", "x": 1337, "y": 837, "size": 46}
+      ],
       "animation": {"style": "energetic", "intensity": 1.0},
       "edits": [
         {"kind": "break_bond", "bond": {"a": "sugar/c3", "b": "sugar/c4"}},

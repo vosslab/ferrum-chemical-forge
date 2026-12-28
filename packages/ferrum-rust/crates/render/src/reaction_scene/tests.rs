@@ -58,6 +58,7 @@ fn scene() -> ReactionScene {
         height: 640,
         label_size: 40.0,
         background: rgb("fdf6f0"),
+        molecule_names: Vec::new(),
         atoms: vec![
             oxygen,
             atom("one/carbon", "C", point(270.0, 240.0)),

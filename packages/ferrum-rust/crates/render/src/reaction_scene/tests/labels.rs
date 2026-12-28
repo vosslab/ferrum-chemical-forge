@@ -3,6 +3,56 @@
 use super::*;
 
 #[test]
+fn molecule_name_uses_native_bold_ink_and_a_raised_charge_within_the_canvas() {
+    let mut scene = scene();
+    scene.molecule_names.push(ReactionSceneMoleculeName {
+        text: "Oxidized NAD\u{207a}".into(),
+        x: 320.0,
+        y: 440.0,
+        size: 32.0,
+        color: rgb("00675f"),
+    });
+    let plan = render_reaction_scene(&scene).expect("named molecule fits the canvas");
+    let Some(DocumentRenderOutcomeV1::Root(root)) = plan.outcomes().last() else {
+        panic!("expected a name root");
+    };
+    let DocumentRenderContentV1::Text(text) = root.content() else {
+        panic!("expected native text");
+    };
+    let crate::DocumentTextLayoutV1::Presentation(operation) = text.operation() else {
+        panic!("expected positioned text runs");
+    };
+    let [name, charge] = operation.runs() else {
+        panic!("expected baseline name and superscript charge");
+    };
+    assert!(operation.face().is_entity_label());
+    assert_eq!(text.anchor().y() + name.origin().y(), 440.0);
+    assert_eq!(charge.text(), "+");
+    assert!(charge.origin().y() < name.origin().y());
+    assert!(charge.scale().get() < name.scale().get());
+    let svg = render_document_plan_to_svg_v1(&plan).expect("SVG with molecule name");
+    assert!(svg.artifact().as_str().contains("#00675f"));
+    let pixels = scene_pixels(&scene, &plan);
+    let row_width = scene.width as usize;
+    let mut left = row_width;
+    let mut right = 0;
+    for (i, pixel) in pixels.as_chunks::<4>().0.iter().enumerate() {
+        if *pixel == [0, 0x67, 0x5f, 0xff] {
+            left = left.min(i % row_width);
+            right = right.max(i % row_width);
+        }
+    }
+    assert!(left < 320 && right > 320);
+    assert!(left.midpoint(right).abs_diff(320) <= 2);
+
+    scene.molecule_names[0].x = 0.0;
+    assert!(matches!(
+        render_reaction_scene(&scene),
+        Err(ReactionSceneError::OutsideCanvas { .. })
+    ));
+}
+
+#[test]
 fn hydrogen_side_candidates_retain_native_geometry_and_reject_a_blocked_side() {
     let mut scene = scene();
     let preferred = reaction_hydrogen_sides(&scene).expect("native hydrogen choices");
