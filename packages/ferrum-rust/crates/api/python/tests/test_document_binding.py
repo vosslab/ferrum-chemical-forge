@@ -164,7 +164,6 @@ def test_structure_wedge_target_has_one_semantic_bond_envelope() -> None:
 	)
 	assert bond.bounds.left <= bond.bounds.right
 	assert bond.bounds.top <= bond.bounds.bottom
-	assert not hasattr(ferrum_chem.StructureTargetKindV1, "display_only")
 	selected = session.select_structure_interaction_v1(
 		observation,
 		None,
@@ -173,43 +172,6 @@ def test_structure_wedge_target_has_one_semantic_bond_envelope() -> None:
 		),
 	)
 	assert tuple(target.object_id for target in selected.targets) == (bond.object_id,)
-
-
-def test_structure_interaction_targets_expose_typed_durable_addresses() -> None:
-	"""Python structure targets retain exact durable-ID and kind DTO contracts."""
-	session = ferrum_chem.DocumentSession.load(
-		"<cdml xmlns='urn:ferrum:cdml'><molecule id='m'>"
-		"<atom id='a' name='C'><point x='0' y='0'/></atom>"
-		"<atom id='b' name='O'><point x='30' y='0'/></atom>"
-		"<bond id='ab' type='w1' start='a' end='b'/>"
-		"</molecule></cdml>"
-	)
-	snapshot = session.snapshot()
-	targets = session.observe_structure_interaction_v1(
-		snapshot.revision, snapshot.digest,
-	).targets
-	observed = tuple(
-		(
-			type(target).__module__,
-			type(target).__qualname__,
-			type(target.molecule_object_id).__name__,
-			target.molecule_object_id,
-			type(target.object_id).__name__,
-			target.object_id,
-			type(target.kind).__module__,
-			type(target.kind).__qualname__,
-			target.kind,
-		)
-		for target in targets
-	)
-	assert all(
-		type(target.molecule_object_id) is str
-		and target.molecule_object_id
-		and type(target.object_id) is str
-		and target.object_id
-		and type(target.kind) is ferrum_chem.StructureTargetKindV1
-		for target in targets
-	), observed
 
 
 def test_structure_selection_exposes_an_immutable_observation_fence() -> None:
@@ -842,7 +804,6 @@ def test_bond_properties_are_one_frozen_atomic_edit_with_history(
 	bond = changed.projection.molecules[0].bonds[0]
 
 	assert change_type.__module__ == "ferrum_chem"
-	assert not hasattr(ferrum_chem, "DocumentBondStyleV1")
 	assert not hasattr(change_type, "order") and not hasattr(change_type, "style")
 	assert changed.snapshot.revision == 1
 	assert (

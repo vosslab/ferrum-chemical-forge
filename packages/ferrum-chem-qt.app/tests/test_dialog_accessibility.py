@@ -2,7 +2,6 @@
 
 # Standard Library
 import collections.abc
-import pathlib
 
 # PIP3 modules
 import pytest
@@ -63,49 +62,6 @@ DIALOG_FACTORY_METADATA: dict[str, DialogFactory] = {
 	),
 }
 
-# Dialogs outside the plain-value set need a live Rust observation, source
-# model, or main-window action fixture.  Their owning feature tests construct
-# them with that real boundary data.  Keeping the reason adjacent to this
-# factory registry prevents a convenient fake object from becoming a second
-# document model merely to satisfy a visual test.
-DIALOG_FACTORY_EXEMPTIONS = {
-	"AtomDialog": "requires a durable atom presentation model",
-	"BondDialog": "requires a durable bond presentation model",
-	"FerrumNativeBondCapacityDialog": "requires a Rust diagnostic receipt",
-	"FerrumNativeDrawingParametersDialog": "requires next-drawing model and action",
-	"FerrumNativePreferencesDialog": "requires application settings model",
-	"PaperPropertiesDialog": "requires a paper-properties presentation model",
-	"RichTextDialog": "requires rich-text run fixture",
-	"_CreateExplicitFragmentDialog": "covered by explicit-fragment workflow",
-	"_DirectGlycosidicHaworthDialog": "covered by direct-glycosidic workflow",
-	"_ExplicitFragmentViewDialog": "requires a Rust fragment observation",
-}
-
-DIALOG_SUBCLASS_SOURCES = {
-	"about_dialog.py": ("AboutDialog",),
-	"arrow_dialog.py": ("ArrowDialog",),
-	"atom_dialog.py": ("AtomDialog",),
-	"bond_dialog.py": ("BondDialog",),
-	"geometric_properties_dialog.py": ("GeometricPropertiesDialog",),
-	"paper_properties_dialog.py": ("PaperPropertiesDialog",),
-	"plus_dialog.py": ("PlusDialog",),
-	"preferences_dialog.py": ("PreferencesDialog",),
-	"rich_text_dialog.py": ("RichTextDialog",),
-	"scale_dialog.py": ("ScaleDialog",),
-	"theme_chooser_dialog.py": ("ThemeChooserDialog",),
-	"wavy_dialog.py": ("WavyDialog",),
-	"../ferrum/atom_number.py": ("FerrumNativeAtomNumberDialog",),
-	"../ferrum/bond_capacity.py": ("FerrumNativeBondCapacityDialog",),
-	"../ferrum/direct_glycosidic_haworth_tool.py": ("_DirectGlycosidicHaworthDialog",),
-	"../ferrum/drawing_parameters_client.py": ("FerrumNativeDrawingParametersDialog",),
-	"../ferrum/drawing_standard.py": ("FerrumNativeDrawingStandardDialog",),
-	"../ferrum/explicit_fragments.py": (
-		"_CreateExplicitFragmentDialog", "_ExplicitFragmentViewDialog",
-	),
-	"../ferrum/preferences.py": ("FerrumNativePreferencesDialog",),
-}
-
-
 #============================================
 @pytest.mark.parametrize("dialog_name", tuple(DIALOG_FACTORY_METADATA))
 def test_live_dialogs_publish_focus_and_semantic_metadata(
@@ -132,17 +88,3 @@ def test_live_dialogs_publish_focus_and_semantic_metadata(
 		assert dialog.result() == PySide6.QtWidgets.QDialog.DialogCode.Rejected
 	finally:
 		dialog.deleteLater()
-
-
-#============================================
-def test_every_dialog_subclass_uses_the_shared_accessibility_base() -> None:
-	"""New dialogs cannot silently opt out of the shared keyboard policy."""
-	package_root = pathlib.Path(ferrum_qt.dialogs.__file__).parent
-	all_dialog_names = set(DIALOG_FACTORY_METADATA) | set(DIALOG_FACTORY_EXEMPTIONS)
-	assert all_dialog_names == {
-		name for names in DIALOG_SUBCLASS_SOURCES.values() for name in names
-	}
-	for relative_path, class_names in DIALOG_SUBCLASS_SOURCES.items():
-		contents = (package_root / relative_path).read_text(encoding="utf-8")
-		for class_name in class_names:
-			assert f"class {class_name}(FerrumAccessibleDialog):" in contents

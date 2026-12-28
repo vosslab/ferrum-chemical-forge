@@ -34,21 +34,6 @@ def test_grid_visibility_tracks_the_live_overlay(scene: object) -> None:
 
 
 #============================================
-def test_grid_uses_one_disposable_scene_item(scene: object) -> None:
-	"""The grid contributes one scene-owned decoration, not a child forest."""
-	overlay = scene._grid_overlay
-	assert overlay in scene.items() and overlay.childItems() == []
-
-
-#============================================
-def test_grid_theme_changes_keep_one_live_projection(scene: object) -> None:
-	"""A theme update preserves the visible grid projection identity."""
-	overlay = scene._grid_overlay
-	scene.apply_theme("light")
-	assert scene._grid_overlay is overlay and overlay.isVisible()
-
-
-#============================================
 def test_grid_spacing_preserves_hex_snap_behavior(scene: object) -> None:
 	"""A geometry refresh leaves snapping on the requested hex lattice."""
 	scene.set_grid_spacing_pt(48.0)

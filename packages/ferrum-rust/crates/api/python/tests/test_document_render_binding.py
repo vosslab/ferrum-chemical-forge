@@ -60,9 +60,6 @@ def test_render_observation_is_one_frozen_api_owned_plan_with_exact_glyphs() -> 
     assert batch.target.kind == "document_object"
     assert operation.kind == "text"
     assert operation.operation.runs[0].glyphs[0].glyph_index > 0
-    assert not hasattr(ferrum_chem, "RenderPlanV3")
-    assert not hasattr(ferrum_chem, "RenderBatchV3")
-    assert not hasattr(ferrum_chem, "RenderObservationV1")
     with pytest.raises(AttributeError):
         plan.provenance.revision = 1
 

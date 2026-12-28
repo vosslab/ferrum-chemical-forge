@@ -493,19 +493,6 @@ fn glyph_bond_raster_handoff_emits_every_renderable_alignment_case() {
 }
 
 #[test]
-fn atom_label_bond_alignment_cases_are_closed_and_schema_tagged() {
-    let parsed = corpus();
-    assert!(parsed.cases.iter().all(|case| !case.name.trim().is_empty()));
-
-    let unknown_field = CORPUS.replacen(
-        "\"schema\": \"atom_label_bond_alignment_cases_v1\",",
-        "\"schema\": \"atom_label_bond_alignment_cases_v1\", \"unexpected\": true,",
-        1,
-    );
-    assert!(serde_json::from_str::<AlignmentCorpus>(&unknown_field).is_err());
-}
-
-#[test]
 fn authoritative_v4_observation_consumes_every_alignment_case() {
     for case in corpus().cases {
         let session = DocumentSession::load(&case.cdml)

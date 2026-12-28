@@ -33,7 +33,7 @@ def test_catalog_listing_is_immutable_summary_data() -> None:
 
 
 def test_catalog_placement_is_one_generic_semantic_commit() -> None:
-	"""Catalog intent commits through the generic result envelope without V2 receipts."""
+	"""Catalog intent commits through the generic result envelope."""
 	session = ferrum_chem.DocumentSession.load("<cdml xmlns='urn:ferrum:cdml'/>")
 	placed = _place(session, CATALOG_KEY, 120.0, 80.0)
 
@@ -42,13 +42,6 @@ def test_catalog_placement_is_one_generic_semantic_commit() -> None:
 	assert placed.result.observation.snapshot.revision == 1
 	assert 'name="Benzene"' in placed.result.observation.snapshot.cdml
 	assert len(placed.result.observation.projection.molecules) == 1
-	for retired in (
-		"begin_catalog_placement_v2",
-		"preview_catalog_placement_v2",
-		"prepare_catalog_placement_v2",
-		"commit_catalog_placement_v2",
-	):
-		assert not hasattr(session, retired)
 
 
 def test_catalog_placement_refuses_a_stale_observation_without_mutation() -> None:

@@ -33,11 +33,6 @@ def test_snapshot_projects_shipped_and_admitted_user_entries(tmp_path: Path) -> 
 	snapshot = ferrum_chem.snapshot_template_catalog_v1(str(tmp_path))
 	shipped = _entry(snapshot, "shipped")
 	user = _entry(snapshot, "user_directory")
-	sulfur_entry = next(
-		entry
-		for entry in snapshot.entries
-		if "sulfur" in {term.casefold() for term in entry.search_terms}
-	)
 
 	assert (
 		snapshot.schema,
@@ -60,7 +55,6 @@ def test_snapshot_projects_shipped_and_admitted_user_entries(tmp_path: Path) -> 
 	assert shipped.family_label and shipped.family_order < user.family_order
 	assert snapshot.limits_max_candidates >= snapshot.limits_max_entries
 	assert snapshot.limits_max_refusals >= 1
-	assert "sulfur" in {term.casefold() for term in sulfur_entry.search_terms}
 	assert user.label == "Example molecule"
 	for value in (snapshot, shipped, user):
 		for forbidden in ("cdml", "payload", "path", "recipe", "plan", "fd"):

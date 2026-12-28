@@ -72,6 +72,10 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
+- Pruned temporary Qt, Python binding, and Rust checks that pinned source
+  spelling, palette values, and animation timestamps. Reused the CLI suite's
+  matched phosphoinositide drawings to check bond scale, so pytest can verify
+  the shared oxygen and its charge without generating all three layouts again.
 - Generated matched PIP2, DAG, and IP3 views at the shared 24-point bond scale
   by default. An explicit placement length still takes precedence.
 - Rescaled the neutral ATP example to a 24-point median heavy-atom bond length

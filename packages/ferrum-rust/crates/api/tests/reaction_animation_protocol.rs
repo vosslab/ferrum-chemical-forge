@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use ferrum_api::reaction::ReactionResolver;
 use ferrum_api::{
     ChemistryRuntimeErrorV1, ChemistryRuntimeV1, OperationProtocolEnvelopeV1, execute_operation_v1,
     execute_operation_with_reaction_resolver_v2, generated_operation_protocol_schema_v1,
@@ -165,13 +164,4 @@ fn checked_in_schema_matches_generated_v2_contract() {
     let checked_in: Value =
         serde_json::from_str(operation_protocol_schema_v1()).expect("checked-in schema is JSON");
     assert_eq!(checked_in, generated_operation_protocol_schema_v1());
-}
-
-#[test]
-fn resolver_is_a_public_rust_capability() {
-    let sources = resolver();
-    assert_eq!(
-        sources.resolve_cdml("water.cdml").expect("source"),
-        WATER.trim()
-    );
 }

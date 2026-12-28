@@ -90,6 +90,7 @@ def _check_scene(
 	stereo_geometry.require_skeletal_scene(root, svg, label)
 	molecule_id = None
 	if mapped:
+		stereo_geometry.require_static_bond_to_label_ratio(root, label)
 		molecule, = root.findall("{*}molecule")
 		molecule_id = molecule.attrib["{urn:ferrum:document-object:v1}id"]
 	check_exports(ferrum, document, expected, molecule_id)

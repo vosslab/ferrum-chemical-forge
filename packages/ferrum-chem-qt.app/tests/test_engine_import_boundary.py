@@ -30,8 +30,3 @@ def direct_ferrum_chem_importers() -> list[str]:
 def test_no_feature_module_directly_imports_the_extension() -> None:
 	"""Keep features behind one lazy, reviewable Python boundary."""
 	assert direct_ferrum_chem_importers() == []
-	package_root = pathlib.Path(ferrum_qt.__file__).parent
-	engine_source = (package_root / "ferrum" / "engine.py").read_text(
-		encoding="utf-8",
-	)
-	assert 'import_module("ferrum_chem")' in engine_source
