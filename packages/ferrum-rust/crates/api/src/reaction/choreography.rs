@@ -3,25 +3,31 @@
 //! Fragment motion and stroke splitting share one clock. The renderer clips
 //! the resulting strokes against the glyphs at each sampled pose.
 
+use std::collections::BTreeSet;
+
 use super::{
-    AccentPhase, AnimationStyle, BondAccent, ReactionBondChange, ReactionStep, types::PreparedStep,
+    AccentPhase, AnimationStyle, BlastStyle, BondAccent, BondRef, ReactionBondChange,
+    ReactionFrame, ReactionStep, trajectory::Trajectory,
 };
 
 /// Follow the visible stroke, including early release and delayed arrival on
 /// routed hydrogen paths. Leave time for the glint to clear before the hold.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct AccentTiming {
     start: u32,
     pub(super) impact: u32,
     end: u32,
+    impact_phase: AccentPhase,
+    blast: BlastStyle,
 }
 
 impl AccentTiming {
-    pub(super) fn new(
+    fn new(
         step: &ReactionStep,
         change: &ReactionBondChange,
         stroke: u32,
-        has_cleavage: bool,
+        approach: u32,
+        blast: BlastStyle,
     ) -> Option<Self> {
         if step.animation.style != AnimationStyle::Energetic || step.animation.intensity == 0.0 {
             return None;
@@ -29,23 +35,24 @@ impl AccentTiming {
         let tail = step.duration_ms - stroke;
         match (change.before, change.after) {
             (Some(_), None) if stroke > 0 => Some(Self {
-                start: stroke,
+                start: if blast == BlastStyle::Burst {
+                    stroke
+                } else {
+                    BreakTiming::split_start(stroke)
+                },
                 impact: stroke,
-                end: stroke + tail.min(220),
+                end: stroke + break_tail(step, stroke, blast),
+                impact_phase: AccentPhase::Burst,
+                blast,
             }),
             (None, Some(_)) if tail >= 3 => {
                 let impact = step.duration_ms - tail / 3;
-                // Let the helix draw separate reactants together. During an
-                // exchange, wait for release before indicating the new partner.
-                let approach = if has_cleavage {
-                    step.commit_ms()
-                } else {
-                    stroke / 3
-                };
                 Some(Self {
-                    start: approach.max(impact.saturating_sub(1000)),
+                    start: approach.max(impact.saturating_sub(1000)).min(impact - 1),
                     impact,
                     end: impact + (tail / 3).min(180),
+                    impact_phase: AccentPhase::Snap,
+                    blast,
                 })
             }
             _ => None,
@@ -63,58 +70,140 @@ impl AccentTiming {
         {
             return None;
         }
-        let (phase, start, end) = if elapsed < self.impact {
-            (AccentPhase::Gather, self.start, self.impact)
-        } else if change.after.is_none() {
-            (AccentPhase::Burst, self.impact, self.end)
+        let intensity = step.animation.intensity;
+        let (phase, progress, intensity) = if elapsed >= self.impact {
+            (
+                self.impact_phase,
+                f64::from(elapsed - self.impact) / f64::from(self.end - self.impact),
+                intensity,
+            )
+        } else if self.impact_phase == AccentPhase::Burst {
+            // Grow the opening flash with the same easing as the center gap.
+            let split = ramp(elapsed, self.start, self.impact);
+            (AccentPhase::Burst, 0.0, intensity * split)
         } else {
-            (AccentPhase::Snap, self.impact, self.end)
+            (
+                AccentPhase::Gather,
+                f64::from(elapsed - self.start) / f64::from(self.impact - self.start),
+                intensity,
+            )
         };
         Some(BondAccent {
             bond: change.bond.clone(),
             phase,
-            progress: f64::from(elapsed - start) / f64::from(end - start),
-            intensity: step.animation.intensity,
+            blast: self.blast,
+            progress,
+            intensity,
         })
+    }
+
+    pub(super) fn dramatic_release(self) -> Option<u32> {
+        (self.blast != BlastStyle::Burst && self.impact_phase == AccentPhase::Burst)
+            .then_some(self.impact)
     }
 }
 
+/// Find the primary break or join, favoring non-hydrogen bonds and then stable atom order.
+pub(super) fn primary_bond<'a>(
+    before: &ReactionFrame,
+    changes: &'a [ReactionBondChange],
+    forming: bool,
+) -> Option<&'a BondRef> {
+    let hydrogens: BTreeSet<_> = before
+        .atoms
+        .iter()
+        .filter(|atom| atom.element == "H")
+        .map(|atom| &atom.id)
+        .collect();
+    changes
+        .iter()
+        .filter(|change| {
+            if forming {
+                change.before.is_none()
+            } else {
+                change.after.is_none()
+            }
+        })
+        .map(|change| &change.bond)
+        .min_by_key(|bond| {
+            let has_hydrogen = hydrogens.contains(&bond.a) || hydrogens.contains(&bond.b);
+            (has_hydrogen, bond.key())
+        })
+}
+
+/// Time each cue against the native stroke, with a shared focus for export and sampling.
+pub(super) fn prepare_accents(
+    before: &ReactionFrame,
+    step: &ReactionStep,
+    changes: &[ReactionBondChange],
+    trajectory: &Trajectory,
+) -> Vec<Option<AccentTiming>> {
+    let has_cleavage = changes.iter().any(|change| change.after.is_none());
+    let (primary_break, primary_join) = if step.animation.uses_dramatic_blast() {
+        (
+            primary_bond(before, changes, false),
+            primary_bond(before, changes, true),
+        )
+    } else {
+        (None, None)
+    };
+    let peak_end = primary_break.map_or(0, |bond| {
+        let release = trajectory.stroke_time(step, bond, false);
+        // Both dramatic styles put their opening flash in the first fifth.
+        release + break_tail(step, release, step.animation.blast).div_ceil(5)
+    });
+    changes
+        .iter()
+        .map(|change| {
+            let forming = change.before.is_none();
+            let stroke = trajectory.stroke_time(step, &change.bond, forming);
+            let (blast, delay) = if Some(&change.bond) == primary_join {
+                (step.animation.blast, peak_end)
+            } else if Some(&change.bond) == primary_break {
+                (step.animation.blast, 0)
+            } else {
+                (BlastStyle::Burst, 0)
+            };
+            // Separate reactants can gather early. An exchange waits for commit,
+            // and the prominent helix also gives the opening flash time to clear.
+            let approach = if has_cleavage {
+                step.commit_ms()
+            } else {
+                stroke / 3
+            };
+            AccentTiming::new(step, change, stroke, approach.max(delay), blast)
+        })
+        .collect()
+}
+
+fn break_tail(step: &ReactionStep, release: u32, blast: BlastStyle) -> u32 {
+    const BURST_TAIL_MS: u32 = 220;
+    const DRAMATIC_EXTENSION_MS: u32 = 480;
+    let extension = if blast == BlastStyle::Burst {
+        0
+    } else {
+        (f64::from(DRAMATIC_EXTENSION_MS) * step.animation.intensity).round() as u32
+    };
+    (step.duration_ms - release).min(BURST_TAIL_MS + extension)
+}
+
 /// Offer optional sample-time candidates around an accent's impact and follow-through.
-pub(super) fn accent_landmarks<'a>(
-    step: &'a ReactionStep,
-    prepared: &'a PreparedStep,
-) -> impl Iterator<Item = u32> + 'a {
-    let has_cleavage = prepared
-        .changes
-        .bonds
-        .iter()
-        .any(|change| change.after.is_none());
-    prepared
-        .changes
-        .bonds
-        .iter()
-        .filter_map(move |change| {
-            let stroke =
-                prepared
-                    .trajectory
-                    .stroke_time(step, &change.bond, change.before.is_none());
-            AccentTiming::new(step, change, stroke, has_cleavage)
-        })
-        .flat_map(|timing| {
-            let lead = timing.impact - timing.start;
-            let tail = timing.end - timing.impact;
-            [
-                timing.impact,
-                timing.start,
-                timing.start + lead / 4,
-                timing.start + lead / 2,
-                timing.start + lead * 3 / 4,
-                timing.start + lead * 9 / 10,
-                timing.impact + tail / 4,
-                timing.impact + tail * 2 / 3,
-                timing.end,
-            ]
-        })
+pub(super) fn accent_landmarks(accents: &[Option<AccentTiming>]) -> impl Iterator<Item = u32> + '_ {
+    accents.iter().flatten().flat_map(|timing| {
+        let lead = timing.impact - timing.start;
+        let tail = timing.end - timing.impact;
+        [
+            timing.impact,
+            timing.start,
+            timing.start + lead / 4,
+            timing.start + lead / 2,
+            timing.start + lead * 3 / 4,
+            timing.start + lead * 9 / 10,
+            timing.impact + tail / 4,
+            timing.impact + tail * 2 / 3,
+            timing.end,
+        ]
+    })
 }
 
 /// Milliseconds relative to the step start. Keep the stroke whole through
@@ -291,8 +380,8 @@ mod tests {
             duration_ms,
             animation: Animation {
                 style,
-                intensity: 1.0,
                 commit_ms,
+                ..Animation::default()
             },
             ..ReactionStep::default()
         }

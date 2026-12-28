@@ -6,9 +6,10 @@ Start with six carbons in one glucose. Follow the bond that breaks between
 carbons 3 and 4, then see why **one glucose gives two pyruvates**. Each loop
 pauses on the reactants and products. Watch the highlighted atoms through the change.
 The names below the molecules switch when their bonds change.
-In steps with bond accents, an orange burst marks a broken bond and a blue
-helix tightens into a new bond.
-These cues show which atoms change partners. They carry no information about reaction energy.
+Lightning draws attention to the main breaks in steps 1, 3 and 10. In step
+4, a cartoon TNT blast marks C3-C4 cleavage. Quieter breaks use compact
+orange bursts. A blue helix tightens into a new bond. These cues show which
+atoms change partners and carry no information about reaction energy.
 
 | Phase | Reactions | Per glucose |
 | --- | --- | --- |
@@ -16,8 +17,9 @@ These cues show which atoms change partners. They carry no information about rea
 | Split | [4](#4-aldolase) &middot; [5](#5-triose-phosphate-isomerase) | Obtain 2 glyceraldehyde 3-phosphates |
 | Collect | [6](#6-glyceraldehyde-3-phosphate-dehydrogenase) &middot; [7](#7-phosphoglycerate-kinase) &middot; [8](#8-phosphoglycerate-mutase) &middot; [9](#9-enolase) &middot; [10](#10-pyruvate-kinase) | Make 4 ATP and 2 NADH |
 
-In steps 1, 3 and 4 the heavy edge of a Haworth ring faces you.
-Step 2 opens a glucose ring and closes a fructose ring. In step 4 the ring opens in place.
+In the first four steps, the heavy foreground edge of each Haworth ring faces
+you. Step 2 connects the two ring forms through open-chain poses. In step 4,
+the ring opens into an extended chain before it splits.
 
 **AMP** includes the phosphate closest to adenosine. Count two more
 phosphates in ATP and one more in ADP. The superscript minus on **AMP**
@@ -60,9 +62,10 @@ and C2 toward Glu357, the catalytic base. [Mouse structure and study (1U0F)](htt
 Rabbit phosphoglucose isomerase also shows the bound cyclic fructose
 product. [Rabbit structure (1HOX)](https://www.rcsb.org/structure/1HOX).
 
-The swing in the animation connects 2D teaching poses. Wedges on the
-final pentagon show its stereochemistry, and the hydrogen motion depicts
-the net exchange. [Step 2 reaction script](../../examples/reactions/glycolysis/02_isomerase.json).
+The swing in the animation connects 2D teaching poses. The final Haworth
+pose has a thick foreground edge and substituents above or below the ring.
+The hydrogen motion depicts the net exchange.
+[Step 2 reaction script](../../examples/reactions/glycolysis/02_isomerase.json).
 
 ## 3. Phosphofructokinase-1
 
@@ -80,12 +83,11 @@ on the other side of the bond that will break.
 
 Follow the six highlighted carbons. First the ring opens smoothly at the
 top right as the bond from the ring oxygen (O5) to C2 breaks. The ring's
-depth cues disappear and the six carbons remain connected. Later, the
-central orange burst marks the C3-C4 split. The other burst marks O4-H4
-breaking as part of the simplified hydrogen transfer to C3. These cues show
-the animation's simplified representation, not the enzyme mechanism. Gold
-C1-C3 go into DHAP on the right, and teal C4-C6 go into GAP
-on the left. Each product keeps one phosphate.
+depth cues disappear as the six carbons settle into an open chain. Later, the TNT
+blast marks the C3-C4 split. A compact orange burst marks O4-H4 breaking
+as part of the simplified hydrogen transfer to C3. Gold C1-C3 go into
+DHAP on the right, and teal C4-C6 go into GAP on the left. Each product
+keeps one phosphate.
 
 ![The O5-C2 bond opens the ring. Then C3-C4 cleavage separates gold C1-C3 in DHAP from teal C4-C6 in GAP.](../screenshots/glycolysis/glycolysis_04_aldolase.webp)
 
@@ -179,6 +181,7 @@ and [carbon tracing diagrams](https://www.bu.edu/aldolase/biochemistry2/7_Glycol
 The gallery capture checks that products carry through to the next reaction,
 checks bond-to-label ratios in the authored poses, and compares decoded WebP
 frames with Ferrum's SVG samples. See
-[how to render the gallery](../USAGE.md#refresh-the-biochemistry-galleries).
+[how to render the gallery](../USAGE.md#refresh-the-biochemistry-galleries) and
+[how to standardize the CDML poses](../../devel/DEVEL_README.md#standardize-a-reaction-pose).
 For a single loop that follows both trioses, see
 [animate the two trioses together](../REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5).

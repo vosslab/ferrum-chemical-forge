@@ -85,12 +85,8 @@ pub fn prepare_reaction(
         .zip(endpoints.windows(2))
         .enumerate()
         .map(|(index, ((step, changes), poses))| {
-            let trajectory = trajectory::prepare(&poses[0], &poses[1], step, &changes.bonds)
-                .map_err(|error| step_error(index, error))?;
-            Ok(PreparedStep {
-                trajectory,
-                changes,
-            })
+            PreparedStep::new(&poses[0], &poses[1], step, changes)
+                .map_err(|error| step_error(index, error))
         })
         .collect::<Result<_, ReactionError>>()?;
 

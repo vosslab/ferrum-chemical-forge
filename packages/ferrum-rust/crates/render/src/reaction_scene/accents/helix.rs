@@ -17,11 +17,6 @@ impl Brush<'_> {
         let strength = intensity * (1.36 * t).min(1.0);
         // Native vector paint is opaque. Build the mist from nested bands
         // with a pale rim, a blue-violet shadow and a bright ice core.
-        let tint = |rgb: [u8; 3]| {
-            let [r, g, b] =
-                rgb.map(|channel| (255.0 - strength * f64::from(255 - channel)).round() as u8);
-            format!("{r:02x}{g:02x}{b:02x}")
-        };
         const SEGMENTS: usize = 64;
         let mut outline = [(0.0, 0.0); 2 * (SEGMENTS + 1)];
         for (shift, orbit, width, color) in [
@@ -45,12 +40,12 @@ impl Brush<'_> {
                 outline[i] = (x, radius * taper * (orbit * height + half));
                 outline[2 * SEGMENTS + 1 - i] = (x, radius * taper * (orbit * height - half));
             }
-            self.polygon(&tint(color), 1.0, &outline)?;
+            self.polygon(&self.tint(color, strength), 1.0, &outline)?;
         }
 
         // Fixed phase offsets let individual ice crystals follow the same
         // orbit from frame to frame, even when playback is scrubbed.
-        let ice = tint([56, 183, 255]);
+        let ice = self.tint([56, 183, 255], strength);
         for i in 0..16 {
             let phase = f64::from(i) * 2.4;
             let x = (f64::from(i) / 15.0 - 0.5) * 1.72 * (1.0 - 0.42 * t);
@@ -61,6 +56,75 @@ impl Brush<'_> {
                 1.0,
                 &[(x - r, y), (x, y - 1.8 * r), (x + r, y), (x, y + 1.8 * r)],
             )?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn bright_gather(&mut self, t: f64, intensity: f64) -> Result<(), RenderError> {
+        if t == 0.0 || t == 1.0 {
+            return Ok(());
+        }
+        // Hold the broad coils through the approach, then pull them onto the
+        // centerline as the rotation speeds up and the bond takes over.
+        let collapse = ((t - 0.57) / 0.43).clamp(0.0, 1.0);
+        let radius = 1.0 - collapse * collapse;
+        let angle = TAU * (0.65 * t + 1.15 * t * t);
+        let strength = intensity * (t * 5.0).min(1.0);
+
+        const SEGMENTS: usize = 64;
+        let mut ribbon = [(0.0, 0.0); 2 * (SEGMENTS + 1)];
+        for (shift, orbit, width, color) in [
+            (PI, 0.48, 0.105, [174, 198, 255]),
+            (PI, 0.48, 0.046, [108, 156, 240]),
+            (0.0, 0.52, 0.180, [184, 238, 255]),
+            (0.0, 0.52, 0.116, [51, 157, 224]),
+            (0.0, 0.52, 0.071, [104, 230, 250]),
+            (0.0, 0.52, 0.030, [240, 253, 255]),
+        ] {
+            for i in 0..=SEGMENTS {
+                let u = i as f64 / SEGMENTS as f64;
+                let x = 2.0 * u - 1.0;
+                let (height, depth) = (TAU * 1.8 * u - angle + shift).sin_cos();
+                let taper = (1.0 - x * x).sqrt();
+                let half = width * (0.75 + 0.25 * depth);
+                ribbon[i] = (x, radius * taper * (orbit * height + half));
+                ribbon[2 * SEGMENTS + 1 - i] = (x, radius * taper * (orbit * height - half));
+            }
+            self.polygon(&self.tint(color, strength), 1.0, &ribbon)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn bright_snap(&mut self, t: f64, intensity: f64) -> Result<(), RenderError> {
+        // A single crossed flash shares the coil's palette and collapses toward
+        // the contact point while the new molecular stroke stays visible.
+        const GLINT: &[(f64, f64)] = &[
+            (0.0, -1.0),
+            (0.14, -0.26),
+            (0.71, -0.42),
+            (0.27, -0.10),
+            (0.53, 0.0),
+            (0.25, 0.13),
+            (0.47, 0.42),
+            (0.12, 0.26),
+            (0.0, 1.0),
+            (-0.14, 0.26),
+            (-0.71, 0.42),
+            (-0.27, 0.10),
+            (-0.53, 0.0),
+            (-0.25, -0.13),
+            (-0.47, -0.42),
+            (-0.12, -0.26),
+        ];
+        let size = (1.0 - t).powf(1.25);
+        let strength = intensity * (1.0 - 0.75 * t);
+        for (scale, color) in [
+            (1.0, [177, 222, 255]),
+            (0.83, [47, 155, 227]),
+            (0.65, [109, 231, 248]),
+            (0.40, [255, 255, 255]),
+        ] {
+            self.polygon(&self.tint(color, strength), size * scale, GLINT)?;
         }
         Ok(())
     }

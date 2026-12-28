@@ -293,29 +293,29 @@ fn place_continuation(
     points: &mut [Option<[f64; 2]>],
     cycles: &[Vec<usize>],
 ) -> Result<[f64; 2], String> {
-    let grandparent = neighbors(graph, parent)?
-        .into_iter()
-        .filter(|&neighbor| neighbor != atom)
-        .find_map(|neighbor| points[neighbor].map(|point| (neighbor, point)));
-    let Some((grandparent, grandparent_point)) = grandparent else {
+    let ligands = neighbors(graph, parent)?;
+    let reference = ligands
+        .iter()
+        .enumerate()
+        .find_map(|(slot, &ligand)| points[ligand].map(|point| (slot, ligand, point)));
+    let Some((reference_slot, reference_atom, reference_point)) = reference else {
         return Err(format!(
             "Haworth projection cannot place detached atom {atom} from atom {parent}"
         ));
     };
-    let dx = parent_point[0] - grandparent_point[0];
-    let dy = parent_point[1] - grandparent_point[1];
+    let [dx, dy] = subtract(parent_point, reference_point);
     if is_terminal_methylol_oxygen(graph, atom, parent)? {
         // A terminal CH2OH is one label. Lay out both atoms together.
         let mut offset = METHYLOL_OXYGEN_OFFSET;
-        if let Some(ring) = cycles.iter().find(|cycle| cycle.contains(&grandparent)) {
+        if let Some(ring) = cycles.iter().find(|cycle| cycle.contains(&reference_atom)) {
             let front = points[ring[2]].ok_or("unplaced ring front")?;
-            let inward = (front[1] - grandparent_point[1]) * dy > 0.0;
-            if inward && ring.len() == 6 && grandparent == ring[5] {
+            let inward = (front[1] - reference_point[1]) * dy > 0.0;
+            if inward && ring.len() == 6 && reference_atom == ring[5] {
                 // The back carbon projects into the ring. Center CH2OH in
                 // the strip between the back edge and the side vertices,
                 // out of the way of opposing hydroxyls on the front edge.
                 let side = points[ring[4]].ok_or("unplaced ring side")?;
-                let y = (grandparent_point[1] + side[1]) / 2.0;
+                let y = (reference_point[1] + side[1]) / 2.0;
                 points[parent] = Some([parent_point[0], y]);
                 return Ok([
                     parent_point[0] + offset.copysign(front[0] - parent_point[0]),
@@ -334,6 +334,17 @@ fn place_continuation(
         return Err(format!(
             "Haworth projection cannot continue zero-length branch at atom {parent}"
         ));
+    }
+    if ligands.len() > 2 {
+        // Any placed ligand anchors the same regular fan in source-bond order.
+        let slot = ligands
+            .iter()
+            .position(|&ligand| ligand == atom)
+            .ok_or("continuation atom is not bonded to its parent")?;
+        let spacing = std::f64::consts::TAU / ligands.len() as f64;
+        let bearing = (-dy).atan2(-dx) + (slot as f64 - reference_slot as f64) * spacing;
+        let (sin, cos) = bearing.sin_cos();
+        return Ok(add(parent_point, [BOND * cos, BOND * sin]));
     }
     Ok([
         parent_point[0] + BOND * dx / length,
@@ -415,6 +426,53 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(layout.points, expected);
         assert_eq!(layout.rings, vec![vec![0, 1, 2, 3, 4, 5]]);
+    }
+
+    #[test]
+    fn glucose_6_phosphate_places_each_phosphate_oxygen_on_its_own_bearing() {
+        use crate::sugar_projection::{AnomerV1, sugar_code_graph_v1};
+
+        let glucose = sugar_code_graph_v1("ARLRDM", super::RingForm::Pyranose, AnomerV1::Beta)
+            .expect("beta-D-glucopyranose");
+        let mut atoms = glucose.atoms().to_vec();
+        let mut bonds = glucose.bonds().to_vec();
+        let ester_oxygen = external_oxygen(&glucose, &[], 6).expect("C6 hydroxyl");
+        let phosphorus = atoms.len();
+        for (number, charge) in [(15, 0), (8, 0), (8, -1), (8, -1)] {
+            atoms.push(
+                MolAtom::new(
+                    AtomicNumber::try_from(number).unwrap(),
+                    Some(charge),
+                    None,
+                    None,
+                    false,
+                )
+                .unwrap(),
+            );
+        }
+        // Put the ester bond last to exercise source ordering with the terminal atoms first.
+        let oxygens = [phosphorus + 1, phosphorus + 2, phosphorus + 3, ester_oxygen];
+        for (oxygen, order) in oxygens.into_iter().zip([
+            BondOrder::Double,
+            BondOrder::Single,
+            BondOrder::Single,
+            BondOrder::Single,
+        ]) {
+            bonds.push(MolBond::new(phosphorus, oxygen, order, false));
+        }
+        let graph = MolGraph::new(atoms, bonds, None).unwrap();
+        let points = haworth(&graph).unwrap().points;
+        for (index, oxygen) in oxygens.iter().enumerate() {
+            let [dx, dy] = super::subtract(points[*oxygen], points[phosphorus]);
+            assert!((dx.hypot(dy) - super::BOND).abs() < 1e-9);
+            for other in &oxygens[..index] {
+                let [dx, dy] = super::subtract(points[*oxygen], points[*other]);
+                assert!(
+                    dx.hypot(dy) > super::BOND,
+                    "overlapping phosphate oxygens {oxygen}, {other}"
+                );
+            }
+        }
     }
 
     #[test]

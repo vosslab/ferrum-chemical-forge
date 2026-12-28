@@ -120,6 +120,57 @@ and would strand the stored labels. Orientation still filters test symbols out
 of what it prints, which covers updates and other languages' inline test
 conventions.
 
+## Standardize a reaction pose
+
+Use `ferrum coords` to generate initial coordinates for an ordinary drawing
+that needs a layout. Draw the intended Haworth views and assign persistent
+atom IDs before placing the poses. See [docs/USAGE.md](../docs/USAGE.md).
+
+Use `standardize_reaction_pose` on the authored initial and `to` CDML files
+before refining the animation. Choose the ordinary heavy-atom bond length
+in points to suit the reaction's canvas. The example previews a glucose
+6-phosphate pose at the isomerase scene's scale.
+
+```bash
+cd packages/ferrum-rust
+cargo run --release --locked -p ferrum-api --example standardize_reaction_pose -- \
+  --bond-length 110 ../../examples/reactions/glycolysis/02_glucopyranose_6p.cdml
+```
+
+Pass multiple CDML files to use the same scale across poses and add `--write`
+to save the coordinates to those files. Review all scripts that reference a
+changed file. Recheck their atom paths, fragment motions and molecule names,
+then resample playback and run the reaction audit.
+See [docs/REACTION_COOKBOOK.md](../docs/REACTION_COOKBOOK.md#check-a-full-animation).
+
+## Refine a reaction layout
+
+Use the native `refine_reaction_layout` example to make room around the main
+break in an animation. Use a CDML-backed reaction whose final moving step has
+`energetic` choreography, an explicit break between two non-hydrogen atoms,
+and authored motions. Start from the repository root to preview a proposal
+from the seeded simulated annealer.
+
+```bash
+cd packages/ferrum-rust
+cargo run --release --locked -p ferrum-api --example refine_reaction_layout -- \
+  ../../examples/reactions/glycolysis/03_pfk.json --swing sugar/c1:sugar/o1
+```
+
+Repeat `--swing PIVOT:BRANCH` for each substituent that can rotate around
+its attachment. Use `--seed` to reproduce a search on the same inputs or to
+try a different search. The score includes clearance at earlier authored
+poses and along the final motion. For a validated proposal, the preview
+reports before and after scores and the number of playback samples checked.
+Add `--write` to apply an improving, validated layout. It updates atom
+coordinates in the starting CDML drawing and motion in the reaction JSON.
+It may also adjust the horizontal positions of molecule names.
+Because `--write` updates shared starting CDML files in place, make a private
+copy of the drawing and point the reaction script to it for independent refinement.
+Review the file diff and render the animation to check the resulting poses. The authored
+canvas size stays fixed. The gallery export crops the loops after rendering.
+See [capture_glycolysis_gallery.py](capture_glycolysis_gallery.py).
+
 ## Running scripts
 
 For Python scripts, use the repo bootstrap environment:

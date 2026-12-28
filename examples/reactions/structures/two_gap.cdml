@@ -1,94 +1,94 @@
 <cdml xmlns="urn:ferrum:cdml" version="26.07">
   <molecule id="sugar">
     <atom id="c6" name="C" explicit_hydrogens="0">
-      <point x="1159.81" y="300.0"/>
+      <point x="1160.61181" y="298.85676"/>
     </atom>
     <atom id="c5" name="C" explicit_hydrogens="0">
-      <point x="1055.88" y="360.0"/>
+      <point x="1056.68702" y="358.85375"/>
     </atom>
     <atom id="c4" name="C" explicit_hydrogens="0">
-      <point x="951.96" y="300.0"/>
+      <point x="952.76474" y="298.85243"/>
     </atom>
     <atom id="c3" name="C" explicit_hydrogens="0">
-      <point x="648.04" y="360.0"/>
+      <point x="647.62704" y="360.81616"/>
     </atom>
     <atom id="c2" name="C" explicit_hydrogens="0">
-      <point x="544.12" y="300.0"/>
+      <point x="543.70476" y="300.81484"/>
     </atom>
     <atom id="o2" name="O" explicit_hydrogens="0">
-      <point x="544.12" y="180.0"/>
+      <point x="543.70476" y="180.81484"/>
     </atom>
     <atom id="c1" name="C" explicit_hydrogens="0">
-      <point x="440.19" y="360.0"/>
+      <point x="439.77997" y="360.81183"/>
     </atom>
     <atom id="ester1" name="O" explicit_hydrogens="0">
-      <point x="336.27" y="300.0"/>
+      <point x="335.85768" y="300.81051"/>
     </atom>
     <atom id="p1" name="P" explicit_hydrogens="0">
-      <point x="232.35" y="360.0"/>
+      <point x="231.9354" y="360.81183"/>
     </atom>
     <atom id="ox1" name="O" explicit_hydrogens="0">
-      <point x="172.35" y="256.08"/>
+      <point x="171.93408" y="256.88954"/>
     </atom>
     <atom id="oa1" name="O" explicit_hydrogens="0" charge="-1">
-      <point x="292.35" y="463.92"/>
+      <point x="291.93672" y="464.73411"/>
     </atom>
     <atom id="ob1" name="O" explicit_hydrogens="0" charge="-1">
-      <point x="128.42" y="420.0"/>
+      <point x="128.01061" y="420.80882"/>
     </atom>
     <atom id="o3" name="O" explicit_hydrogens="0">
-      <point x="648.04" y="480.0"/>
+      <point x="647.62704" y="480.81616"/>
     </atom>
     <atom id="o4" name="O" explicit_hydrogens="0">
-      <point x="951.96" y="180.0"/>
+      <point x="952.76474" y="178.85243"/>
     </atom>
     <atom id="o5" name="O" explicit_hydrogens="0">
-      <point x="1055.88" y="480.0"/>
+      <point x="1056.68702" y="478.85375"/>
     </atom>
     <atom id="ester6" name="O" explicit_hydrogens="0">
-      <point x="1263.73" y="360.0"/>
+      <point x="1264.5341" y="358.85808"/>
     </atom>
     <atom id="p6" name="P" explicit_hydrogens="0">
-      <point x="1367.65" y="300.0"/>
+      <point x="1368.45638" y="298.85676"/>
     </atom>
     <atom id="ox6" name="O" explicit_hydrogens="0">
-      <point x="1427.65" y="403.92"/>
+      <point x="1428.4577" y="402.77905"/>
     </atom>
     <atom id="oa6" name="O" explicit_hydrogens="0" charge="-1">
-      <point x="1307.65" y="196.08"/>
+      <point x="1308.45506" y="194.93448"/>
     </atom>
     <atom id="ob6" name="O" explicit_hydrogens="0" charge="-1">
-      <point x="1471.58" y="240.0"/>
+      <point x="1472.38117" y="238.85977"/>
     </atom>
     <atom id="ha" name="H" explicit_hydrogens="0">
-      <point x="388.19" y="450.0"/>
+      <point x="394.75499" y="438.73968"/>
     </atom>
     <atom id="hb" name="H" explicit_hydrogens="0">
-      <point x="492.19" y="450.0"/>
+      <point x="484.80495" y="438.73968"/>
     </atom>
     <atom id="hx" name="H" explicit_hydrogens="0">
-      <point x="1211.81" y="210.0"/>
+      <point x="1205.63679" y="220.92891"/>
     </atom>
     <atom id="hy" name="H" explicit_hydrogens="0">
-      <point x="1107.81" y="210.0"/>
+      <point x="1115.58683" y="220.92891"/>
     </atom>
     <atom id="h7" name="H" explicit_hydrogens="0">
-      <point x="648.04" y="266.0"/>
+      <point x="647.62704" y="270.81616"/>
     </atom>
     <atom id="h8" name="H" explicit_hydrogens="0">
-      <point x="951.96" y="394.0"/>
+      <point x="952.76474" y="388.85243"/>
     </atom>
     <atom id="h4" name="H" explicit_hydrogens="0">
-      <point x="575.59" y="386.45"/>
+      <point x="574.49069" y="385.38567"/>
     </atom>
     <atom id="h3" name="H" explicit_hydrogens="0">
-      <point x="485.62" y="96.45"/>
+      <point x="492.08426" y="107.09018"/>
     </atom>
     <atom id="h5" name="H" explicit_hydrogens="0">
-      <point x="1145.88" y="532.0"/>
+      <point x="1134.61488" y="523.87874"/>
     </atom>
     <atom id="hc" name="H" explicit_hydrogens="0">
-      <point x="1055.88" y="266.0"/>
+      <point x="1056.68702" y="268.85375"/>
     </atom>
     <bond id="c6_c5" start="c6" end="c5" type="n1"/>
     <bond id="c5_c4" start="c5" end="c4" type="n1"/>

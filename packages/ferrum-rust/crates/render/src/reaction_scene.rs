@@ -145,6 +145,8 @@ pub enum ReactionSceneHighlight {
         phase: ReactionAccent,
         /// Strength in the unit interval.
         intensity: f64,
+        /// Visual style for the split and its accompanying join.
+        blast: ReactionBlast,
     },
     /// Halo behind one atom label.
     Atom {
@@ -173,6 +175,18 @@ pub enum ReactionAccent {
     Gather(f64),
     /// The connected bond glints once.
     Snap(f64),
+}
+
+/// Style of the transient visual cues for splitting and joining bonds.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ReactionBlast {
+    /// Compact burst, helix, and glint.
+    #[default]
+    Burst,
+    /// Forked lightning on cleavage and a brighter helix and glint on joining.
+    Lightning,
+    /// A fireball on cleavage and a brighter helix and glint on joining.
+    Tnt,
 }
 
 /// One electron-pair arrow with exact quadratic control geometry.

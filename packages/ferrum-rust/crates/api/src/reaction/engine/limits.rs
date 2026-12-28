@@ -275,6 +275,19 @@ pub(in crate::reaction) fn animation_timestamps(prepared: &PreparedReaction) -> 
         }));
     }
 
+    // A routed break can peak before the graph commit. Sample its opening
+    // flash when space allows alongside the exact authored events.
+    for ((_, start), step) in steps.clone().zip(&prepared.steps) {
+        for release in step
+            .accents
+            .iter()
+            .flatten()
+            .filter_map(|timing| timing.dramatic_release())
+        {
+            insert_spaced_sample(&mut times, start.at_ms + release);
+        }
+    }
+
     for index in 0..regular_count(end, fps) {
         let at_ms = (index * 1000 / u64::from(fps)) as u32;
         insert_spaced_sample(&mut times, at_ms);
@@ -284,8 +297,7 @@ pub(in crate::reaction) fn animation_timestamps(prepared: &PreparedReaction) -> 
         let landmarks = super::super::choreography::landmarks(step)
             .into_iter()
             .chain(super::super::choreography::accent_landmarks(
-                step,
-                prepared_step,
+                &prepared_step.accents,
             ));
         for relative_ms in landmarks {
             insert_spaced_sample(&mut times, start.at_ms + relative_ms);
@@ -311,23 +323,24 @@ mod tests {
     use super::*;
     use crate::reaction::{ReactionSources, prepare_reaction};
 
+    fn hcl_source(name: &str) -> Result<String, ReactionError> {
+        let cdml = match name {
+            "structures/hcl_cleavage.cdml" => include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../../examples/reactions/structures/hcl_cleavage.cdml"
+            )),
+            "structures/hcl_cleavage_product.cdml" => include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../../examples/reactions/structures/hcl_cleavage_product.cdml"
+            )),
+            _ => return Err(ReactionError::Invalid(format!("unexpected source {name}"))),
+        };
+        Ok(cdml.to_owned())
+    }
+
     fn prepare(json: &str) -> PreparedReaction {
         let input = serde_json::from_str(json).expect("reaction document");
-        let read = |name: &str| {
-            let cdml = match name {
-                "structures/hcl_cleavage.cdml" => include_str!(concat!(
-                    env!("CARGO_MANIFEST_DIR"),
-                    "/../../../../examples/reactions/structures/hcl_cleavage.cdml"
-                )),
-                "structures/hcl_cleavage_product.cdml" => include_str!(concat!(
-                    env!("CARGO_MANIFEST_DIR"),
-                    "/../../../../examples/reactions/structures/hcl_cleavage_product.cdml"
-                )),
-                _ => return Err(ReactionError::Invalid(format!("unexpected source {name}"))),
-            };
-            Ok(cdml.to_owned())
-        };
-        prepare_reaction(input, &ReactionSources::new(&read)).expect("prepared reaction")
+        prepare_reaction(input, &ReactionSources::new(&hcl_source)).expect("prepared reaction")
     }
 
     #[test]
@@ -417,5 +430,108 @@ mod tests {
             times.windows(2).all(|times| times[1] - times[0] >= 11),
             "{times:?}"
         );
+    }
+
+    #[test]
+    fn dramatic_routed_flash_grows_with_the_split_before_the_graph_commit() {
+        let source = |name: &str| {
+            let cdml = hcl_source(name)?;
+            // Force the departing H to take a curved route around a spectator.
+            Ok(cdml.replace("x=\"470\"", "x=\"120\"").replace(
+                "</cdml>",
+                r#"
+                <molecule id="spectator">
+                  <atom id="neon" name="Ne"><point x="340" y="320"/></atom>
+                </molecule></cdml>"#,
+            ))
+        };
+        let mut document: ReactionDocument = serde_json::from_str(
+            r#"{"schema":"ferrum-reaction-v2",
+            "initial":{"cdml_file":"structures/hcl_cleavage.cdml"},
+            "timing":{"fps":2},
+            "steps":[{"duration_ms":1500,
+                      "to":{"cdml_file":"structures/hcl_cleavage_product.cdml"},
+                      "animation":{"commit_ms":750,"blast":"tnt","intensity":0.65}}]}"#,
+        )
+        .unwrap();
+        let plan = prepare_reaction(document.clone(), &ReactionSources::new(&source)).unwrap();
+        let sample = |at_ms| crate::reaction::sample_reaction(&plan, at_ms).unwrap();
+        let mut frames = plan.sample_times_ms().into_iter().map(sample);
+        let opening = frames
+            .find(|frame| {
+                frame
+                    .transitions
+                    .first()
+                    .is_some_and(|stroke| stroke.progress > 0.0 && stroke.progress < 1.0)
+            })
+            .expect("playback should show the partial split");
+        let [opening_flash] = opening.accents.as_slice() else {
+            panic!("the partial split carries an opening blast");
+        };
+        assert_eq!(opening_flash.phase, crate::reaction::AccentPhase::Burst);
+        assert_eq!(opening_flash.blast, crate::reaction::BlastStyle::Tnt);
+        assert_eq!(opening_flash.bond, opening.transitions[0].bond);
+        assert_eq!(opening_flash.progress, 0.0);
+        assert_eq!(
+            opening_flash.intensity,
+            opening.transitions[0].progress * document.steps[0].animation.intensity
+        );
+        assert!(opening_flash.intensity > 0.0);
+
+        let split_start = (0..opening.at_ms)
+            .rev()
+            .map(sample)
+            .find(|frame| frame.transitions[0].progress == 0.0)
+            .expect("the old stroke begins intact");
+        assert!(split_start.accents.is_empty());
+        let first_split = sample(split_start.at_ms + 1);
+        assert!(first_split.transitions[0].progress > 0.0);
+        assert!(first_split.accents[0].intensity > 0.0);
+
+        let release = frames
+            .find(|frame| {
+                frame
+                    .transitions
+                    .first()
+                    .is_some_and(|stroke| stroke.progress == 1.0)
+            })
+            .expect("playback should show the visible split before the chemistry commit");
+        let before_release = sample(release.at_ms - 1);
+        assert!(before_release.transitions[0].progress < 1.0);
+        assert!(before_release.accents[0].intensity > opening_flash.intensity);
+        let [accent] = release.accents.as_slice() else {
+            panic!("expected the hydrogen bond to carry the only burst");
+        };
+        assert_eq!(accent.bond, release.transitions[0].bond);
+        assert_eq!(accent.phase, crate::reaction::AccentPhase::Burst);
+        assert_eq!(accent.blast, crate::reaction::BlastStyle::Tnt);
+        assert_eq!(accent.progress, 0.0);
+        assert_eq!(accent.intensity, document.steps[0].animation.intensity);
+
+        let [reactant, product] = plan.endpoints() else {
+            panic!("expected one HCl cleavage step");
+        };
+        let commit = document.steps[0].commit_ms();
+        assert!(release.at_ms < commit);
+        assert_eq!(release.bonds, reactant.bonds);
+        assert_eq!(sample(commit - 1).bonds, reactant.bonds);
+        assert_eq!(sample(commit).bonds, product.bonds);
+        assert!(frames.any(|frame| {
+            frame
+                .accents
+                .iter()
+                .any(|cue| cue.bond == accent.bond && cue.progress > accent.progress)
+        }));
+        assert!(sample(product.at_ms).accents.is_empty());
+
+        document.steps[0].animation.intensity = 0.0;
+        let quiet = prepare_reaction(document, &ReactionSources::new(&source)).unwrap();
+        assert_eq!(quiet.endpoints(), plan.endpoints());
+        assert!(quiet.sample_times_ms().iter().all(|&at_ms| {
+            crate::reaction::sample_reaction(&quiet, at_ms)
+                .unwrap()
+                .accents
+                .is_empty()
+        }));
     }
 }

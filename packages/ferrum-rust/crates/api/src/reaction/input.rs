@@ -32,6 +32,23 @@ pub(super) fn frame_from_cdml(
     document_source: &str,
     canvas: &ReactionCanvas,
 ) -> Result<ReactionFrame, ReactionError> {
+    frame_with_source_stereo(document_source, canvas, |_| {})
+}
+
+/// Authored marks retain their molecule-local indices even after frames are combined.
+pub(super) struct MoleculeStereo {
+    pub(super) molecule_id: String,
+    pub(super) atoms: std::ops::Range<usize>,
+    pub(super) bonds: std::ops::Range<usize>,
+    pub(super) semantics: ferrum_document::DocumentStereoSemanticReportV1,
+    pub(super) depictions: Option<ferrum_document::DocumentStereoDepictionReportV1>,
+}
+
+pub(super) fn frame_with_source_stereo(
+    document_source: &str,
+    canvas: &ReactionCanvas,
+    mut retain: impl FnMut(MoleculeStereo),
+) -> Result<ReactionFrame, ReactionError> {
     let (document, source_ids) =
         TypedDocument::stage_molecule_local_ids(document_source, document_operation_budget_v1())
             .map_err(source_error)?;
@@ -103,6 +120,17 @@ pub(super) fn frame_from_cdml(
             &atoms[atom_start..],
             &bonds[bond_start..],
         )?);
+        if let Some(semantics) = semantics
+            && (depictions.is_some() || !semantics.double_bonds().is_empty())
+        {
+            retain(MoleculeStereo {
+                molecule_id: molecule_id.to_owned(),
+                atoms: atom_start..atoms.len(),
+                bonds: bond_start..bonds.len(),
+                semantics,
+                depictions,
+            });
+        }
     }
 
     let origin = Point { x: 0.0, y: 0.0 };

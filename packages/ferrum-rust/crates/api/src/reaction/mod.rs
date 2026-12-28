@@ -46,6 +46,7 @@ mod export;
 mod frames;
 mod input;
 mod inspect;
+mod layout;
 mod mapping;
 mod molecule_names;
 mod motion;
@@ -63,12 +64,13 @@ pub use export::{
 };
 pub use frames::sample_reaction;
 pub use inspect::{ReactionInspection, ReactionStepInspection, inspect_reaction, reaction_schema};
+pub use layout::standardize_reaction_pose;
 pub use sources::{ReactionResolver, ReactionSources};
 pub use stereo::{AlkeneConfiguration, FrameLigand, FrameStereo, TetrahedralParity};
 pub use types::{
-    AccentPhase, Animation, AnimationStyle, ArrowSource, ArrowTarget, AtomId, AtomPath, BondAccent,
-    BondRef, BondTransition, Edit, ElectronArrow, FrameAtom, FrameBond, FrameBounds, FrameMark,
-    HaworthEdge, Highlight, HydrogenSide, Motion, MotionAtoms, Point, PreparedReaction,
+    AccentPhase, Animation, AnimationStyle, ArrowSource, ArrowTarget, AtomId, AtomPath, BlastStyle,
+    BondAccent, BondRef, BondTransition, Edit, ElectronArrow, FrameAtom, FrameBond, FrameBounds,
+    FrameMark, HaworthEdge, Highlight, HydrogenSide, Motion, MotionAtoms, Point, PreparedReaction,
     REACTION_SCHEMA_V2, ReactionCanvas, ReactionDocument, ReactionEntity, ReactionFrame,
     ReactionMoleculeName, ReactionStep, ReactionTiming, StructureSource, Waypoint,
 };

@@ -353,9 +353,12 @@ templates keep their authored scale on insertion. Haworth ring edges follow
 the projection silhouette and are excluded from bond-to-label ratio
 measurements.
 
-Bundled examples use a 20 percent tolerance on either side of the standard
-covalent bond ratios. Gallery capture checks medians and the reaction audit
-checks each authored endpoint bond. The steroid and fatty acid plates had
+The ratio is a goal for static drawings. Bundled static examples use a
+20 percent tolerance on either side of the standard covalent bond ratios.
+Gallery capture checks medians. For CDML-only scripts, `reaction_audit`
+applies the tolerance to each eligible bond in the initial and explicit
+target poses as static drawings. Playback keeps the prepared label size
+fixed while bond lengths can vary. The steroid and fatty acid plates had
 median ratios of 2.0, as did the ethanol SMILES control. The beta sheet plates
 had a median covalent H-bond ratio of 1.5. Their H-to-acceptor contacts measure
 36 points vertically and about 41.57 points on the slant. The Haworth

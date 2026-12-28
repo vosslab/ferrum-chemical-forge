@@ -1,140 +1,97 @@
-# Plan: turn reaction animations up to 11
+# Stronger bond break and join animations
 
-## Context
+The glycolysis clips need a break that reads as a sudden release and a join that reads as a
+distinct event. The original break accent shrinks around lettering. Simply enlarging that spark
+would leave the nearby bonds and labels competing with it. The revised treatment coordinates the
+timing, fragment motion, effect, and molecule placement around the changing bond.
 
-The glycolysis bond breaks and joins sounded like too much and looked like "meh". Measured on
-rendered frames, the peak burst is about 50 px tall in hexokinase (1770 px wide canvas) and 97 px
-in aldolase, and it is gone in 220 ms. Three causes, all in the code:
+## User direction
 
-- `accents.rs` caps the burst at 1.7 label heights, then shrinks it to avoid the nearest letter.
-- `intensity` stops at 1.0, and hexokinase, PFK and aldolase are already there.
-- Placement was authored for legibility, so the breaking bonds have no room around them.
+- Exaggerate the visual impact and motion. Keep the intensity control on its existing scale.
+- Review the animation references, revise the plan, and implement the improvement.
+- Judge the result from the chemistry and the animation. Use checks grounded in the behavior
+  the viewer or author relies on.
 
-Outcome: `intensity` runs to 11, with Fantasia lightning as the default blast and ACME TNT as an
-option, plus a layout tool that uses simulated annealing to give the blast a stage.
+## Animation references
 
-### What the sources say
+Page numbers refer to the local PDF page indices.
 
-| Source | Idea | Use here |
-| --- | --- | --- |
-| Illusion of Life, "Exaggeration" | Dave Hand redid a gag six times, then went "so extreme"; Walt: "that's just what I wanted" | Overshoot first, then trim |
-| Illusion of Life, *Rite of Spring* lightning | Forked bolts, dazzle from alternating black and white frames | Forked bolts, dark-to-light bands |
-| Illusion of Life, Jack Boyd | "I came along with a splash and destroyed you!" | Effects stay behind the molecule |
-| Lasseter, timing | No inbetweens = "hit by a tremendous force" | Full size on the commit frame |
-| Lasseter, anticipation | Faster action needs larger anticipation | Tremble before the snap |
-| Lasseter, exaggeration | Not in isolation, and not everything at once | Fragments fly too; one hero per step |
+- Frank Thomas and Ollie Johnston, *The Illusion of Life: Disney Animation*, pp. 66-67.
+  Exaggeration makes the intention of the action clearer. Push the wind-up, release, and recoil
+  together so the cleavage reads even when the animation is small.
+- *The Illusion of Life*, p. 253. Jack Boyd's account shows how a secondary effect can overwhelm
+  its subject. Use the strongest accent at the main event and keep the molecular lettering and
+  strokes legible over it.
+- *The Illusion of Life*, pp. 260 and 523. The *Rite of Spring* example uses forked lightning
+  against a backdrop, and the explosion example uses brief camera motion to convey force. Use
+  branches with changing silhouettes and convey the jolt through the fragments near the break.
+- John Lasseter, *Principles of Traditional Animation Applied to 3D Computer Animation*,
+  PDF pp. 3-4, secs. 2.2-2.4. Timing, anticipation, and staging make fast action legible. Let
+  the eye find the bond during the wind-up, then place the strongest beat at the visible split or
+  join.
+- Lasseter, PDF p. 7, sec. 2.9. Exaggerate related elements in concert. Give the fragments a
+  clear follow-through with the visual effect and let the scene settle into the next teaching
+  pose.
 
-### Your decisions
+## Animation settings and timing
 
-- Lightning is the default. TNT is an option.
-- Steps 1, 3, 4 and 10 go to 11 (you were unsure, and each is one number in its JSON file).
-- The blast marks the break and the helix marks the join. The docs call them visual cues, not
-  energy changes.
+- Keep `animation.intensity` at 0 to 1 and default it to 1. Add `animation.blast` with
+  `burst` (default), `lightning`, and `tnt`. The author selects the appearance independently
+  of the strength. A step that resolves to energetic with positive intensity and an explicit
+  lightning or TNT selection gets the larger treatment. Zero suppresses accents and energetic
+  fragment offsets while keeping the underlying stroke transition.
+- Carry the blast style through the bond accent while preserving the phase names. Choose a
+  principal break and a principal join independently. Favor a bond between non-hydrogen atoms
+  when several bonds change in one direction, while retaining the small cues for secondary
+  changes.
+- Attach the large accents to the rendered split and contact, including cases where the stroke
+  changes after or before the graph commit. Give the release and the join distinct beats when
+  both occur in one step.
+- Keep smooth position-only motion continuous. Preserve authored waypoints, endpoints, and
+  the graph commit. Use the local break motion for anticipation, separation, and decaying
+  recoil, then carry the fragments into the authored product pose.
 
-## 1. The dial
+## Effects and molecular ink
 
-Files: `reaction/types.rs`, `engine/limits.rs`, `scene.rs`, `choreography.rs` in
-`packages/ferrum-rust/crates/api/src/`, and `crates/render/src/reaction_scene.rs`.
+- Animate lightning as a bright discharge with branching bolts, changing silhouettes, and a
+  fading trail. Give TNT a sharp initial flash, expanding fireball, and dispersing debris and
+  smoke. The effect should read in motion from the first visible break.
+- Make the formation helix and contact glint clear enough to read at the same display scale.
+  The helix follows the converging atoms and resolves into the connection.
+- Layer effects beneath the molecular ink, protect lettering and bond strokes in crowded
+  moments, and clip the effect to the canvas. Keep the effect local to the reaction.
+- Describe the effects as teaching cues for bond changes. Their strength and appearance carry
+  no quantitative chemical meaning.
 
-- `animation.intensity` accepts 0 to 11. Values from 0 to 1 render exactly as today, and the
-  default stays 1.
-- New `animation.blast`: `lightning` (default) or `tnt`. It applies above intensity 1. Asking for
-  `tnt` at 1 or below is an input error that says to raise the intensity.
-- Add `lightning` and `tnt` to `AccentPhase` and `ReactionAccent`. `burst` remains the small spark.
-- One hero per step: if a step breaks a bond between two non-hydrogen atoms, its breaks to H stay
-  at the small spark. Apply the same rule separately to joins.
+## Authoring and examples
 
-## 2. The blast
-
-Split drawing into `reaction_scene/accents/lightning.rs` and `accents/tnt.rs`, reusing
-`Brush::polygon`. Starting values below get tuned by looking at frames.
-
-- **Size:** radius grows from 1.7 to about 4.5 label heights at 11 (roughly 240 px in hexokinase).
-- **Time:** grows from 220 to about 700 ms. Full size on the first frame, slow fade.
-- **Lightning:** a storm glow of nested opaque bands, 4 to 6 forked bolts with a white core and
-  electric blue rim, two re-strikes with new shapes, then a fading afterglow.
-- **TNT:** white-yellow flash, jagged red/orange/yellow fireball, shock ring, tumbling debris, then
-  smoke puffs that drift and shrink.
-- **Readability:** big shapes pass behind letters instead of shrinking. Every color keeps at least
-  5.5:1 contrast with black ink. Small debris skips label boxes, where it could pass for electrons.
-- **Bounds:** vertices clamp to the canvas. No full-canvas wash, because `crop_loop` in
-  `capture_glycolysis_gallery.py` trims to used pixels and would keep the whole canvas.
-- **Flash safety:** at most three flashes in any second, so no literal black/white strobing.
-- **Repeatable:** bolt shapes come from fixed tables, so scrubbing and export match.
-
-## 3. Motion and helix
-
-Files: `effects.rs`, `choreography.rs`, `trajectory.rs`, `accents/helix.rs`.
-
-- Compression stays at today's maximum, since a shorter bond cannot show a clean split.
-- Above 1, add a small sideways tremble during the hold, and grow the fly-apart from 0.12 to about
-  0.55 bond lengths with a wider follow-through.
-- Add a short decaying jolt of the whole drawing at the break, zero at step ends. Skip it when the
-  step has authored waypoints, which must stay exact.
-- The helix gets wider and brighter, with a larger contact flash. In steps with a blast, it starts
-  after the main flash so the two do not compete.
-
-## 4. Molecule placement by simulated annealing
-
-New authoring tool: `devel/refine_reaction_layout.py`. It rewrites the example drawings once, and
-you review the diff. Ferrum playback itself does no optimizing. Use `scipy.optimize.dual_annealing`
-with a fixed seed (add `scipy` to `pip_requirements-dev.txt`). The existing `anneal.rs` handles only
-two-way label choices, so it does not fit.
-
-**What moves**
-
-- Each molecule as a rigid body: shift and rotation, with the main substrate held fixed.
-- Rotatable groups: swing a substituent around its attachment atom, bond length unchanged.
-- Landing spots: where the phosphate and H+ end up, at the correct new bond length.
-- Aldolase is one molecule, so there the tool adjusts fragment travel and substituent angles.
-
-**What stays fixed:** Haworth ring shapes, bond lengths, stereocenter neighbors and all chemistry.
-
-**Score, over the start, break, travel and end poses**
-
-- Clear space around the breaking bond, up to the blast radius.
-- Breaking bond near the center of the used area.
-- Clear travel path, with enough distance to read as motion.
-- Penalties for label overlap, bond crossings, tilted molecules, wasted canvas and large changes
-  from the current drawing.
-
-The tool writes the CDML points, JSON motions and canvas size only if the score improves and
-`ferrum reaction validate` passes. Otherwise it leaves the files alone and reports why.
-
-## 5. Examples and docs
-
-- Set intensity 11 in `01_hexokinase`, `03_pfk`, `04_aldolase` (C3-C4 step) and
-  `10_pyruvate_kinase`, then refine those four layouts. Leave the other steps as they are.
-- Add `examples/reactions/hcl_cleavage_tnt.json` as the runnable TNT example.
-- Render aldolase both ways to `output/blast_compare/` so you and your wife can compare them.
-- Regenerate the protocol schema with the `generate_protocol_v1` example. Refresh the gallery clips
-  with `devel/capture_glycolysis_gallery.py`.
-- Update `REACTION_API.md`, `REACTION_COOKBOOK.md`, `GLYCOLYSIS_GALLERY.md`,
-  `examples/reactions/README.md`, `devel/DEVEL_README.md` and `CHANGELOG.md`.
-
-## Order
-
-1. Dial and lightning, tuned on aldolase and hexokinase.
-2. Motion and helix.
-3. TNT.
-4. Layout tool, using the tuned blast radius.
-5. Examples, gallery and docs.
-
-Another session committed to this repo while I was planning, so recheck `git status` and the
-capture script before editing.
+- Use lightning in hexokinase, phosphofructokinase-1, and pyruvate kinase. Use TNT on the
+  C3-C4 break in aldolase, after its ring opening.
+- Refine the four layouts with the native Rust `refine_reaction_layout` authoring tool. Seed
+  its simulated annealer to reproduce a search over rigid molecular placements and selected
+  substituent swings. Score room near the break, clearance along the travel path, compactness,
+  and departure from the existing drawing. Keep the graph, maps, bond lengths, stereo, and
+  Haworth ring shapes. Preview first and use `--write` to apply an accepted layout. Review the
+  resulting poses in Ferrum. Playback uses the authored coordinates. See
+  [DEVEL_README.md](../../devel/DEVEL_README.md#refine-a-reaction-layout) for the command.
+- Add a runnable HCl TNT example. Render both aldolase styles for comparison and refresh the
+  affected clips through the glycolysis capture workflow.
+- Document the settings, defaults, and examples in [REACTION_API.md](../REACTION_API.md),
+  [REACTION_COOKBOOK.md](../REACTION_COOKBOOK.md), and
+  [GLYCOLYSIS_GALLERY.md](../galleries/GLYCOLYSIS_GALLERY.md). Refresh the generated protocol
+  schema and record the changes in [CHANGELOG.md](../CHANGELOG.md).
 
 ## Verification
 
-- **Unchanged below 1:** before editing, save SVG frames for every example. At the original
-  intensities they must match byte for byte afterward.
-- **Rust tests:** extend the existing tests in `reaction_visual/playback.rs` and
-  `reaction_scene/tests.rs`. Cover the 0 to 11 range, the `tnt` error, the one-hero rule, unchanged
-  molecular ink with the blast removed, and exact step endpoints.
-- **Checks:** `./check_rust.sh`, `./build.sh`, then `pytest` for the measurement and lint tests.
-- **Alignment:** the gallery capture runs the all-frame bond-to-glyph audit. Any violation blocks
-  the new clips.
-- **Layout:** the same seed gives the same files. Compare InChI, bond lengths and Haworth ring
-  coordinates before and after.
-- **Looks:** inspect frame strips at the hold, break, +40, +120, +300 and +700 ms. Then get one
-  independent `image_evaluator` review asking whether the break is the most striking moment and
-  every label stays readable.
+- Exercise the normal CLI, API, and renderer paths. Check that a script that omits the new
+  field still uses the default burst, zero intensity suppresses accents, and the two new styles
+  follow the energetic step's bond events. Cover simultaneous changes with hydrogen and
+  non-hydrogen participants.
+- Run the existing Rust and repository checks. Use the gallery playback audit to check
+  chemistry, stable labels, and bond-to-glyph alignment through motion. Compare graph and stereo
+  data, bond lengths within each rigid body, authored waypoints, and key poses around each
+  refined layout. Re-run the layout with the same seed to check reproducibility.
+- Inspect the before and after clips at the gallery display scale. Review the anticipation,
+  split, expansion, recoil, contact, and settling in sequence. Check that the main break is
+  easy to locate, that lightning and TNT read as different effects, and that the helix and
+  molecular lettering stay clear.

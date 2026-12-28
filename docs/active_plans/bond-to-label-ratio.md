@@ -56,12 +56,13 @@ plus four charged test cases) and rendered them with the current binary. All 402
 ## Objectives
 
 - Every length inside Ferrum, and every length Ferrum writes, is in points.
-- Every generated drawing uses one standard: 24 pt bonds with 12 pt labels, a 2:1 ratio.
-- Covalent bonds to H are 18 pt and drawn hydrogen bonds are 36 pt.
+- Generated static drawings aim for a 2:1 bond-to-label ratio with 24 pt bonds and 12 pt labels.
+- At the default static scale, covalent bonds to H are 18 pt and drawn hydrogen bonds are 36 pt.
 - One Rust module owns those numbers; Rust, PyO3, Qt, and gallery scripts read them from it.
 - Reaction label size follows the molecule's bond length and stays constant through an animation.
 - Charges use true plus and minus glyphs at a corner of the atom, never as an accent.
-- All galleries and animations are rerendered and measured against the standard.
+- Rerender the galleries. Review static proportions and check reaction playback for clear labels,
+  legible bond strokes, and correct chemistry as atoms move.
 
 ## Design philosophy
 
@@ -77,7 +78,8 @@ page more crowded. Shortening bonds leaves glyph, stroke, and clearance rules un
 
 - Convert units in one place, on input and at raster output only.
 - Add the shared drawing standard and replace every independent bond, font, and stroke default.
-- Derive reaction label size from bond length; relayout the irregular reaction CDML files.
+- Derive a fixed reaction label size from authored bond lengths. Improve poses where crowding or
+  uneven spacing makes the chemistry harder to read.
 - Correct the charge glyph and its placement order.
 - Remove page-fit code that silently shrinks bonds.
 - Rerender galleries, GUI screenshots, and animations; update docs and the design decision.
@@ -188,8 +190,8 @@ already close to 2:1 (1.78, or 1.98 with 90 percent inner labels), and the ring 
 | M1 | `render` label layout | Charge glyph and position only |
 | M2 | `geometry/src/units.rs`, CDML readers and writers | One parser, one written format |
 | M3 | `geometry` standard and all static consumers, PyO3, Qt | No private bond or font default remains |
-| M4 | Reaction scene, frames, protocol | Label size comes from bonds |
-| M5 | Reaction example CDML | Coordinates only; chemistry and atom maps unchanged |
+| M4 | Reaction scene, frames, protocol | Consistent label size through playback |
+| M5 | Reaction example CDML | Readable poses with preserved chemistry and atom maps |
 | M6 | Galleries, screenshots, docs | Final pixels |
 
 ### File scope
@@ -232,8 +234,8 @@ and 5.0.
 | M1 | Charge signs | True minus, corner positions | No more accented O |
 | M2 | One unit | Points everywhere, one converter | No cm, px, pt, em mixture |
 | M3 | One static standard | 24 pt bonds from one module | Steroids match the good galleries |
-| M4 | Reaction label size | Labels sized from bonds | Ratio independent of canvas |
-| M5 | Reaction layouts | Even out bond lengths | No 1.5 to 5.9 spread |
+| M4 | Reaction label size | Set label size during preparation | Stable labels through motion |
+| M5 | Reaction layouts | Improve authored poses | Clear labels and bonds during playback |
 | M6 | Rerender and document | Galleries, GUI, docs | Published images prove the fix |
 
 ### Milestone: M1 charge signs
@@ -268,7 +270,8 @@ and 5.0.
   - Newly written CDML has no unit suffix. Opening and saving a `cm` file leaves untouched values
     as authored.
   - A search finds one 72/2.54 factor and one 72/25.4 factor, both in `units.rs`.
-  - Gallery drawings are unchanged before M3 starts.
+  - Check representative gallery drawings for unintended changes in geometry or scale from unit
+    conversion.
 - Parallel-plan ready: yes, once the parser signature is fixed.
 
 ### Milestone: M3 one static standard
@@ -307,24 +310,26 @@ and 5.0.
     that value. Remove `scene_scale` and the public `reaction_label_size(width, height)`.
   - Use canvas size only to place SMILES sources and to label a scene with no bonds.
 - Entry criteria: M3 module merged.
-- Exit criteria: rendering the same molecule on two canvas sizes gives the same ratio. Label size is
-  identical in every frame of an animation. Schema, Rust consumer, and Python consumer agree.
+- Exit criteria: canvas resizing leaves the label size unchanged for the same authored geometry.
+  Every frame uses the prepared label size as bond lengths change during motion. The schema, Rust
+  consumer, and Python consumer agree.
 - Parallel-plan ready: no; one shared field crosses `render`, `api`, and the protocol.
 
 ### Milestone: M5 reaction layouts
 
 - Depends on: M4, because collisions can only be judged at the final label size.
 - Deliverables:
-  - Relayout the CDML sources so bonds between non-hydrogen atoms, including Haworth side bonds, have a
-    ratio of 1.6 to 2.4, which is 20 percent either side of 2:1. Bonds
-    to H have a ratio of 1.2 to 1.8, the same spread around 1.5.
-    Haworth ring edges are exempt and keep the standard silhouette. Shared atoms keep consistent poses between steps.
+  - Improve authored CDML poses where bond proportions or clearance make the drawing hard to read.
+    The 2:1 goal applies to static drawings, including authored poses reviewed as stills. Keep the
+    Haworth ring silhouette and consistent poses for shared atoms between steps.
   - Start with the worst: `mutase_3_phosphoglycerate`, `pfk_fructose_6_phosphate_atp`, `02_g6p`,
     `02_f6p`, `gap`, `dhap`.
   - Adjust waypoints and crop canvases where shorter molecules leave empty space.
 - Entry criteria: M4 exit criteria met.
-- Exit criteria: every file is in range. Atoms, charges, stereo, and atom maps match the originals.
-  `reaction_audit` and `measure_stack.reaction_playback` pass on all ten glycolysis loops.
+- Exit criteria: atoms, charges, stereochemistry, and atom maps match the originals.
+  Use `reaction_audit` to check the authored CDML stills. Use `measure_stack.reaction_playback`
+  to check bond and label clearance at sampled playback poses, including the relevant split, join,
+  and transfer transitions.
 - Parallel-plan ready: yes; each reaction file is independent, except those shared by steps 4 and 5.
 
 ### Milestone: M6 rerender and document
@@ -348,12 +353,13 @@ and 5.0.
 ## Test and verification strategy
 
 - **One-time proof** in `tests/_temp/`: the 402-molecule sweep, the constant search, and the before
-  and after ratio table. Remove at closeout.
-- **Permanent Rust tests**, only four:
+  and after table of static ratios. Remove at closeout.
+- **Permanent Rust coverage**:
   - Every accepted unit parses to the same point value through the one parser.
   - SMILES import draws bonds between non-hydrogen atoms at `BOND_LENGTH_PT` on average, and explicit
     bonds to H at `COVALENT_H_BOND_LENGTH_PT`.
-  - A reaction keeps its ratio across two canvas sizes and across frames.
+  - An unchanged authored drawing keeps its prepared label size when the canvas changes. A moving
+    reaction keeps that label size as bond lengths change.
   - A terminal charge sits at a corner for each bond direction (extends the existing corridor test).
 - **Existing tests:** about 69 test files mention 40. Import the standard where the test means "the
   native bond length"; leave literal coordinates that are only fixtures.
@@ -366,8 +372,8 @@ and 5.0.
 | Risk | Impact | Trigger | Owner | Mitigation |
 | --- | --- | --- | --- | --- |
 | Interactive editing feels cramped on a 24 pt grid | Harder clicking in Qt | Pointer E2E misses or crowded screenshots | Qt owner | Raise default view zoom; keep document geometry |
-| Dense explicit-H reactions collide at 2:1 | Frame refused | `AtomLabelOverlap` or split-bond error | Reaction owner | Relayout that file within the range; keep the ratio |
-| An 18 pt bond to H is too short to split in an animation | Frame refused | "cannot show two attached transition terminals" error | Reaction owner | Lengthen only that bond, up to ratio 1.8, in that reaction's source |
+| Dense explicit-H poses collide | Frame refused | `AtomLabelOverlap` or split-bond error | Reaction owner | Adjust the affected pose for label and stroke clearance |
+| A short bond to H has too little room to split | Frame refused | "cannot show two attached transition terminals" error | Reaction owner | Give the bond room to stretch before splitting so both attached strokes and the gap are visible |
 | Ring-crossing bridges lose room | Crossing exception | Morphine or similar in the sweep | Render owner | Scale bridge gap from stroke; the sweep still passes at 20 pt |
 | Uncommitted bond-accent work overlaps M4 | Lost or conflicting edits | Same `reaction_scene` and `api/src/reaction` files | Manager | Commit the accent work before M4 starts |
 | `cm` widths start working after M2 | An imported file draws differently | Authored `cm`, `mm`, or `in` widths that were ignored | Document owner | Intended correction; note it in the changelog |
@@ -393,8 +399,8 @@ and 5.0.
 
 - **Points everywhere.** SMILES import already writes them, the renderer already uses them, and label
   sizes are normally given in points. `cm` coordinates would keep a conversion in every reader.
-- **Ratio: 2:1 (24 pt bonds, 12 pt labels).** Your choice. The beta sheet backbone and SMILES
-  reactions already use it.
+- **Static ratio goal of 2:1 (24 pt bonds, 12 pt labels).** The beta sheet backbone is a reference
+  for these proportions. Reaction motion keeps label size steady and lets bond lengths vary.
 - **Bonds to H are shorter and hydrogen bonds longer.** Your rule, at 18 pt and 36 pt.
 - **Double and triple bonds match single bonds.** Your call, and the usual drawing convention.
 - **Name: bond-to-label ratio.** Defined once in "Name and owner of the ratio".

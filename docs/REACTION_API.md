@@ -12,7 +12,7 @@ See [REACTION_COOKBOOK.md](REACTION_COOKBOOK.md) for runnable examples.
 | --- | --- | --- |
 | [Name a molecule](#molecule-names) | Document or step `molecule_names` | The active name plaques in `molecule_names` |
 | [Show AMP or NAD](#labeled-entities) | Document `entities` | `entities` alongside the original atoms and bonds |
-| [Emphasize a break or join](#bond-accents) | Step `animation.style` and `animation.intensity` | Generated `accents` and separate stroke `transitions` |
+| [Emphasize a break or join](#bond-accents) | Step `animation.style`, `animation.intensity` and `animation.blast` | Generated `accents` and separate stroke `transitions` |
 | [Follow individual atoms](#highlight-scope-and-color) | Document or step `highlights` with `kind: "atom"` | Atom ID and color in `highlights` |
 | [Track a colored fragment](#moving-color-regions) | Document or step `highlights` with `kind: "region"` | Anchor ID and relative vertices in `highlights` |
 | [Split a ring in place](#haworth-ring-transitions) | CDML ring edges and a step with `edits` or `to` | Depth on `bonds[].haworth` and stroke progress in `transitions` |
@@ -103,6 +103,8 @@ initialize `ReactionDocument::entities`, `ReactionDocument::molecule_names`,
 `ReactionFrame::entities`, `ReactionFrame::molecule_names` and
 `ReactionFrame::accents` with `Vec::new()` when unused. Set
 `ReactionStep::molecule_names` to `None` to retain the current names.
+Use `BlastStyle::Burst` in `Animation` and `BondAccent` literals for the
+default effect.
 Exhaustive matches on `Highlight` must handle `Highlight::Region`.
 Existing V2 scripts can omit all presentation settings.
 
@@ -132,6 +134,22 @@ size stays fixed while alignment checks measure painted ink and stroke
 clearance. The CLI supplies the chemistry runtime for
 auditing playback in scripts with inline SMILES. See
 [the audit recipe](REACTION_COOKBOOK.md#check-a-full-animation).
+
+### Standardize CDML poses
+
+`ferrum_api::reaction::standardize_reaction_pose(cdml, canvas, bond_length)`
+returns positions in points keyed by `molecule_id/atom_id`. It places marked
+Haworth rings on Ferrum's five- or six-membered templates with the original
+ring center and foreground orientation. The attached arms follow their
+authored up or down faces. Ordinary cyclic cores retain their shape. Acyclic
+heavy-atom bonds take the requested length, and explicit bonds to hydrogen
+take 75 percent of that length. Free acyclic components retain their centers.
+
+Use the returned positions to update the CDML as an authoring step. Preparation
+and playback read the saved poses and let bond lengths vary during motion.
+Resample the reaction after updating its sources, especially where the script
+contains explicit motions or waypoints. See
+[DEVEL_README.md](../devel/DEVEL_README.md#standardize-a-reaction-pose).
 
 ## Structure sources and identity
 
@@ -307,18 +325,36 @@ Double-to-triple changes grow or retract the center lane. Chemistry stays discre
 
 Set `animation` on the step. Ferrum generates `BondAccent` entries for energetic
 breaks and joins, including chemical changes with the default `auto` style.
-The input schema has no `accents` field. A bond order change alone has no accent.
-Use `smooth` for unaccented interpolation or set `intensity` to zero to keep
-energetic stroke easing without accents or automatic fragment offsets.
+A bond order change alone has no accent. Use `smooth` for unaccented
+interpolation or set `intensity` to zero to keep energetic stroke easing
+without accents or automatic fragment offsets.
+
+Choose the optional `animation.blast` style for a step with positive intensity.
+
+| Style | Break cue | Join cue |
+| --- | --- | --- |
+| `burst` (default) | Compact orange rays | Ice helix and contact glint |
+| `lightning` | Forked blue bolts | Stronger ice helix and contact glint |
+| `tnt` | Cartoon explosion with a shock ring and smoke | Stronger ice helix and contact glint |
+
+`lightning` and `tnt` emphasize at most one break and one join per step.
+Ferrum chooses each bond independently, preferring bonds between
+non-hydrogen atoms and breaking ties by sorted atom IDs. Additional
+bonds use the default cues. Cue strength draws attention to the changing
+bonds and carries no information about reaction energy.
+
+The phase names are shared by all three styles.
 
 | JSON phase | Rust variant | Visible event |
 | --- | --- | --- |
-| `burst` | `AccentPhase::Burst` | Orange rays move outward as the old stroke disappears. |
+| `burst` | `AccentPhase::Burst` | The default burst starts when the old stroke disappears. Lightning and TNT grow as the center gap opens. |
 | `gather` | `AccentPhase::Gather` | A faint ice helix rotates around the bond axis, brightens and tightens into the stroke. |
 | `snap` | `AccentPhase::Snap` | A single glint marks contact on the connected stroke. |
 
 For example, this is the `accents` array in the [HCl frame at 805 ms](REACTION_COOKBOOK.md#inspect-a-split-and-join).
-The graph already has zero bonds. Resolve the two IDs against `atoms`.
+The graph already has zero bonds. Resolve the two IDs against `atoms`. A
+missing `blast` field means `burst`. Expressive cues carry the same `blast`
+value in the `burst`, `gather` and `snap` phases.
 
 ```json
 [
@@ -332,14 +368,18 @@ The graph already has zero bonds. Resolve the two IDs against `atoms`.
 For a direct join, `gather` can begin while the atoms are still apart and
 the bond is absent from `bonds`. Resolve its endpoints against `atoms` too.
 If a step also breaks a bond, the helix waits until the chemical commit.
+When an expressive break and join share a step, the stronger helix begins
+after the opening flash.
 The gather lasts at most 1,000 ms. A routed hydrogen follows its own stroke
 timing. Formation usually reaches contact about two thirds of the way from
 the start of stroke growth to the step endpoint.
 
 `progress` is the elapsed fraction of the current phase. It resets at
-contact. `intensity` controls the size and color strength of the helix.
-The renderer fits the rotating strands inside the canvas and away from
-labels. The cue follows the atom positions and leaves the authored path,
+contact. The opening lightning or TNT flash keeps `progress` at zero as its
+`intensity` grows with the center gap. It reaches the authored intensity when
+the old stroke disappears, and `progress` then advances through the blast.
+The renderer keeps effects inside the canvas and paints behind
+molecular ink. The cue follows the atom positions and leaves the authored path,
 chemical commit and step duration intact. Use `sample_reaction()` to inspect
 the scene at the exact millisecond of interest, including a generated impact
 instant that may not appear in the export timeline. Use `sample_times_ms()`
@@ -401,17 +441,18 @@ uses three single-bond styles.
 | `w1` | `front` | `front_wedge` | Stable shoulder from the narrow end toward the viewer. |
 | `q1` | `front` | `front_stroke` | Thick front edge that can split or join at its center. |
 
-In aldolase, a smooth step breaks O5-C2 with the carbons still in place.
-At the 2,220 ms commit, the surviving Haworth edges return to ordinary
-strokes. An energetic step breaks C3-C4 at 4,740 ms and moves the two
-fragments apart. [04_aldolase.json](../examples/reactions/glycolysis/04_aldolase.json),
-[fragment selection](#move-a-fragment).
+In aldolase, a smooth step opens O5-C2 and moves the atoms into a mapped
+open-chain target. The surviving ring bonds switch to ordinary strokes at
+the commit. A later energetic step breaks C3-C4 and moves the two fragments
+apart. See [04_fbp_open.cdml](../examples/reactions/glycolysis/04_fbp_open.cdml)
+and [04_aldolase.json](../examples/reactions/glycolysis/04_aldolase.json).
 
 Use a `to` drawing with a `q1` edge to form a heavy front stroke. An explicit
 `form_bond` edit creates an ordinary bond. The
 [phosphoglucose isomerase example](../examples/reactions/glycolysis/02_isomerase.json)
-uses continuous targets to open the glucose ring at O5-C1, reposition the
-open chain, shift the carbonyl from C1 to C2 and close O5-C2 into fructose.
+uses smooth transitions between CDML targets to open the glucose ring at
+O5-C1, shift the carbonyl from C1 to C2 and close O5-C2 into a fructofuranose
+Haworth pose.
 See the [gallery explanation](galleries/GLYCOLYSIS_GALLERY.md#2-phosphoglucose-isomerase)
 for the structural evidence behind this 2D schematic.
 
@@ -488,6 +529,7 @@ apply these rules before measuring labels.
 - Handle `ReactionSceneHighlight::Region` and `ReactionSceneHighlight::Accent`
   in addition to atom and bond highlights. Pass the elapsed phase fraction to
   `ReactionAccent::Burst`, `ReactionAccent::Gather` or `ReactionAccent::Snap`.
+  Map the frame's `BlastStyle` to the renderer's `ReactionBlast` for that phase.
   Both endpoint atoms must be visible even when the bond has disappeared.
 - For `ReactionBondStyle::HaworthFrontStroke`, keep the visible bond's
   `order` at 1. A split uses transition orders 1 to 0 and a join uses

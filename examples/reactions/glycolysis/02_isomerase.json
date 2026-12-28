@@ -17,21 +17,6 @@
         {"kind": "atom", "atom": "sugar/h5", "color": "#f08479"}
       ],
       "animation": {"style": "smooth"},
-      "paths": [
-        {"atom": "sugar/c1", "waypoints": [{"at_ms": 920, "x": 749, "y": 361}]},
-        {"atom": "sugar/c2", "waypoints": [{"at_ms": 920, "x": 645, "y": 465}]},
-        {"atom": "sugar/c3", "waypoints": [{"at_ms": 920, "x": 516, "y": 465}]},
-        {"atom": "sugar/c4", "waypoints": [{"at_ms": 920, "x": 412, "y": 361}]},
-        {"atom": "sugar/o1", "waypoints": [{"at_ms": 920, "x": 804, "y": 468}]},
-        {"atom": "sugar/h1", "waypoints": [{"at_ms": 920, "x": 846, "y": 324}]},
-        {"atom": "sugar/c6", "waypoints": [{"at_ms": 920, "x": 495, "y": 140}]},
-        {"atom": "sugar/o6", "waypoints": [{"at_ms": 920, "x": 375, "y": 140}]},
-        {"atom": "sugar/p6", "waypoints": [{"at_ms": 920, "x": 255, "y": 140}]},
-        {"atom": "sugar/po1", "waypoints": [{"at_ms": 920, "x": 154, "y": 75}]},
-        {"atom": "sugar/po2", "waypoints": [{"at_ms": 920, "x": 154, "y": 205}]},
-        {"atom": "sugar/po3", "waypoints": [{"at_ms": 920, "x": 255, "y": 260}]},
-        {"atom": "sugar/c5", "waypoints": [{"at_ms": 920, "x": 495, "y": 260}]}
-      ],
       "molecule_names": [
         {"text": "Glucose 6-phosphate (open chain)", "x": 558, "y": 725, "size": 40}
       ]
@@ -73,13 +58,7 @@
       ],
       "animation": {"style": "smooth"},
       "paths": [
-        {"atom": "sugar/c6", "waypoints": [{"at_ms": 920, "x": 495, "y": 140}]},
-        {"atom": "sugar/o6", "waypoints": [{"at_ms": 920, "x": 375, "y": 140}]},
-        {"atom": "sugar/p6", "waypoints": [{"at_ms": 920, "x": 255, "y": 140}]},
-        {"atom": "sugar/po1", "waypoints": [{"at_ms": 920, "x": 154, "y": 75}]},
-        {"atom": "sugar/po2", "waypoints": [{"at_ms": 920, "x": 154, "y": 205}]},
-        {"atom": "sugar/po3", "waypoints": [{"at_ms": 920, "x": 255, "y": 260}]},
-        {"atom": "sugar/c5", "waypoints": [{"at_ms": 920, "x": 495, "y": 260}]}
+        {"atom": "sugar/o2", "waypoints": [{"at_ms": 920, "x": 902, "y": 380}]}
       ],
       "molecule_names": [
         {"text": "Fructose 6-phosphate (ring)", "x": 558, "y": 725, "size": 40}

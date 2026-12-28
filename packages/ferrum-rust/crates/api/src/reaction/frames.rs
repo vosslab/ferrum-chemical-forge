@@ -7,6 +7,7 @@ use ferrum_render::{ReactionHydrogenLayout, ReactionHydrogenSide};
 use super::{
     AnimationStyle, BondTransition, FrameBounds, Highlight, HydrogenSide, PreparedReaction,
     ReactionError, ReactionFrame, ReactionStep, choreography, scene, trajectory,
+    types::PreparedStep,
 };
 
 /// Sample the reaction in milliseconds, including the final endpoint and hold.
@@ -60,15 +61,20 @@ pub fn sample_reaction(
             frame.at_ms = at_ms;
         }
         let prepared = &plan.steps[endpoint_index];
-        let trajectory = &prepared.trajectory;
-        let changes = &prepared.changes;
-        trajectory::apply(trajectory, &mut frame, before, after, step, elapsed_ms)?;
-        sample_bonds(&mut frame, &changes.bonds, step, elapsed_ms, trajectory);
+        trajectory::apply(
+            &prepared.trajectory,
+            &mut frame,
+            before,
+            after,
+            step,
+            elapsed_ms,
+        )?;
+        sample_bonds(&mut frame, step, elapsed_ms, prepared);
         frame.highlights = global_highlights(&frame, &plan.input().highlights);
         frame
             .highlights
             .extend(global_highlights(&frame, &step.highlights));
-        if elapsed_ms < commit_ms || changes.is_empty() {
+        if elapsed_ms < commit_ms || prepared.changes.is_empty() {
             frame.arrows.clone_from(&step.arrows);
         }
         update_bounds(&mut frame)?;
@@ -95,13 +101,11 @@ fn global_highlights(frame: &ReactionFrame, highlights: &[Highlight]) -> Vec<Hig
 
 fn sample_bonds(
     frame: &mut ReactionFrame,
-    changes: &[super::ReactionBondChange],
     step: &ReactionStep,
     elapsed_ms: u32,
-    trajectory: &trajectory::Trajectory,
+    prepared: &PreparedStep,
 ) {
-    let has_cleavage = changes.iter().any(|change| change.after.is_none());
-    for change in changes {
+    for (change, timing) in prepared.changes.bonds.iter().zip(&prepared.accents) {
         let from_order = change.before.unwrap_or_default();
         let to_order = change.after.unwrap_or_default();
         let visible = match (from_order == 0, to_order == 0) {
@@ -110,8 +114,9 @@ fn sample_bonds(
             (false, false) => true,
             (true, true) => false,
         };
-        let stroke_time = trajectory.stroke_time(step, &change.bond, from_order == 0);
-        let timing = choreography::AccentTiming::new(step, change, stroke_time, has_cleavage);
+        let stroke_time = prepared
+            .trajectory
+            .stroke_time(step, &change.bond, from_order == 0);
         if let Some(accent) = timing.and_then(|t| t.sample(step, change, elapsed_ms)) {
             frame.accents.push(accent);
         }
@@ -210,7 +215,7 @@ mod tests {
     use crate::reaction::{
         ArrowSource, ArrowTarget, AtomId, BondRef, ElectronArrow, FrameAtom, FrameBond, FrameMark,
         Motion, MotionAtoms, Point, REACTION_SCHEMA_V2, ReactionCanvas, ReactionDocument,
-        ReactionTiming, StructureSource, changes::StepChanges, motion, types::PreparedStep,
+        ReactionTiming, StructureSource, changes::StepChanges, motion,
     };
 
     fn prepared_step(
@@ -219,11 +224,7 @@ mod tests {
         step: &ReactionStep,
     ) -> PreparedStep {
         let changes = StepChanges::between(before, after);
-        let trajectory = trajectory::prepare(before, after, step, &changes.bonds).unwrap();
-        PreparedStep {
-            trajectory,
-            changes,
-        }
+        PreparedStep::new(before, after, step, changes).unwrap()
     }
 
     fn point(x: f64, y: f64) -> Point {

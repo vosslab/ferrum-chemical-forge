@@ -18,6 +18,7 @@ ferrum reaction animate examples/reactions/carbonyl_hydration.json -o hydration.
 | Script | What to look for | Frame time (ms) |
 | --- | --- | ---: |
 | [hcl_cleavage.json](hcl_cleavage.json) | H-Cl compresses and splits. Orange rays fly out of the gap. | 805 |
+| [hcl_cleavage_tnt.json](hcl_cleavage_tnt.json) | The same H-Cl split gets a cartoon explosion. | 805 |
 | [association.json](association.json) | A rotating ice helix draws the atoms together and tightens into the N-H bond. | 500, 1000, 1250 |
 | [structure_interpolation.json](structure_interpolation.json) | Smooth registration from one hand-authored water pose to another. | 900 |
 | [smiles_pose.json](smiles_pose.json) | A generated SMILES pose with stable atom-map identities. | 600 |
@@ -42,8 +43,9 @@ the reacting groups visible.
 Watch [all ten steps](../../docs/galleries/GLYCOLYSIS_GALLERY.md). Each script in
 `glycolysis/` references separate CDML drawings. In
 [step 4](glycolysis/04_aldolase.json), the [Haworth ring](glycolysis/04_fbp_ring.cdml)
-opens in place, then the C3-C4 bond splits. Gold and teal atom highlights
-follow the two fragments. The [gallery command](../../docs/USAGE.md#refresh-the-biochemistry-galleries)
+opens into a [mapped chain](glycolysis/04_fbp_open.cdml), then a TNT blast
+marks the C3-C4 split. Gold and teal atom
+highlights follow the two fragments. The [gallery command](../../docs/USAGE.md#refresh-the-biochemistry-galleries)
 uses `enolase.json` for step 9. To render steps 4 and 5 separately, run
 
 ```bash
@@ -55,6 +57,10 @@ The [glycolysis walkthrough](../../docs/REACTION_COOKBOOK.md#follow-glycolysis-s
 shows how to move whole fragments, track hydrogens through a net transformation
 and compare the two products after a half-turn. Each of the 30 atoms keeps its
 identity throughout the 15-second loop.
+
+Standardize the source CDML poses before refining a layout around a bond break.
+After changing a pose, resample the reaction to check its choreography and
+clearance. See [DEVEL_README.md](../../devel/DEVEL_README.md#standardize-a-reaction-pose).
 
 ## Reading the animations
 

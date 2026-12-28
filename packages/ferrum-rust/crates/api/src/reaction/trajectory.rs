@@ -20,6 +20,7 @@ pub(crate) struct Trajectory {
     atoms: BTreeMap<AtomId, AtomTrajectory>,
     paths: BTreeMap<AtomId, Vec<Waypoint>>,
     poses: BTreeMap<AtomId, super::effects::Poses>,
+    attachments: BTreeMap<AtomId, [transfer::Attachment; 2]>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -197,7 +198,7 @@ pub(super) fn apply(
             let (release, arrival) = choreography::transfer_window(step);
             let time = f64::from(elapsed_ms.saturating_sub(release))
                 / f64::from((arrival - release).max(1));
-            transfer::position(motion, time.clamp(0.0, 1.0))
+            transfer::position(motion.start, motion.end, motion.route, time.clamp(0.0, 1.0))
         } else {
             interpolated_position(motion, progress, eased)?
         };
@@ -223,6 +224,31 @@ pub(super) fn apply(
             eased,
             motion.radians,
         )?;
+    }
+    // Follow the donor through release and the acceptor after arrival. During
+    // transit, use the same moving endpoints used to select the clear arc.
+    if !trajectory.attachments.is_empty() {
+        let positions = atom_index(frame)?;
+        let (release, arrival) = choreography::transfer_window(step);
+        let time = (f64::from(elapsed_ms.saturating_sub(release))
+            / f64::from((arrival - release).max(1)))
+        .min(1.0);
+        let mut attached = BTreeMap::new();
+        for (id, ends) in &trajectory.attachments {
+            let [start, end] = ends
+                .each_ref()
+                .map(|a| a.position(positions[&a.partner].position));
+            attached.insert(
+                id,
+                transfer::position(start, end, trajectory.atoms[id].route, time),
+            );
+        }
+        for atom in &mut frame.atoms {
+            if let Some(position) = attached.get(&atom.id) {
+                atom.position = *position;
+                offset(atom);
+            }
+        }
     }
     Ok(())
 }
@@ -748,6 +774,7 @@ mod tests {
                 style: AnimationStyle::Smooth,
                 intensity: 1.0,
                 commit_ms: None,
+                ..Animation::default()
             },
             ..ReactionStep::default()
         }
@@ -763,6 +790,51 @@ mod tests {
         apply(&trajectory, &mut sampled, &before, &after, &step, 1000).expect("apply");
         assert_eq!(sampled.atoms[0].position, after.atoms[0].position);
         assert_eq!(sampled.atoms[1].position, after.atoms[1].position);
+    }
+
+    #[test]
+    fn exchanging_hydrogen_tracks_its_partner_while_the_stroke_is_attached() {
+        let bond_to = |partner: &str| FrameBond {
+            bond: BondRef {
+                a: AtomId(partner.into()),
+                b: AtomId("h".into()),
+            },
+            order: 1,
+            haworth: None,
+        };
+        let mut before = frame(vec![
+            atom("donor", 100.0, 100.0),
+            atom("h", 118.0, 100.0),
+            atom("acceptor", 300.0, 100.0),
+        ]);
+        before.atoms[1].element = "H".into();
+        before.bonds = vec![bond_to("donor")];
+        let mut after = before.clone();
+        after.bonds = vec![bond_to("acceptor")];
+        after.atoms[0].position = Point { x: 120.0, y: 130.0 };
+        after.atoms[1].position = Point { x: 297.0, y: 130.0 };
+        after.atoms[2].position = Point { x: 315.0, y: 130.0 };
+        let step = target_step(Vec::new());
+        let changes = super::super::changes::bond_changes(&before, &after);
+        let trajectory = prepare(&before, &after, &step, &changes).unwrap();
+        let (release, arrival) = choreography::transfer_window(&step);
+        assert_eq!(
+            trajectory.stroke_time(&step, &before.bonds[0].bond, false),
+            release
+        );
+        assert_eq!(
+            trajectory.stroke_time(&step, &after.bonds[0].bond, true),
+            arrival
+        );
+        for (t, partner, dx) in [(release, 0, 18.0), (arrival, 2, -18.0)] {
+            let mut pose = before.clone();
+            apply(&trajectory, &mut pose, &before, &after, &step, t).unwrap();
+            let host = pose.atoms[partner].position;
+            assert_ne!(host.y, before.atoms[partner].position.y);
+            assert_ne!(host.y, after.atoms[partner].position.y);
+            let h = pose.atoms[1].position;
+            assert!((h.x - host.x - dx).abs() < 1e-9 && (h.y - host.y).abs() < 1e-9);
+        }
     }
 
     #[test]

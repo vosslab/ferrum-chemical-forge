@@ -33,9 +33,14 @@ const WATER_AND_HYDROXIDE: &str = r#"
 #[test]
 fn aldolase_opens_quietly_then_splits_with_six_tracked_carbons() {
     let script = include_str!("../../../../../../examples/reactions/glycolysis/04_aldolase.json");
-    let sugar = include_str!("../../../../../../examples/reactions/glycolysis/04_fbp_ring.cdml");
-    let sources = BTreeMap::from([("04_fbp_ring.cdml".to_owned(), sugar.to_owned())]);
+    let ring = include_str!("../../../../../../examples/reactions/glycolysis/04_fbp_ring.cdml");
+    let open = include_str!("../../../../../../examples/reactions/glycolysis/04_fbp_open.cdml");
+    let sources = BTreeMap::from([
+        ("04_fbp_ring.cdml".to_owned(), ring.to_owned()),
+        ("04_fbp_open.cdml".to_owned(), open.to_owned()),
+    ]);
     let mut input: ReactionDocument = serde_json::from_str(script).unwrap();
+    input.steps[3].animation.blast = reaction::BlastStyle::Lightning;
     let size = (input.canvas.width, input.canvas.height);
     input.timing.fps = 2;
     let plan = reaction::prepare_reaction(input, &ReactionSources::new(&sources)).unwrap();
@@ -64,7 +69,7 @@ fn aldolase_opens_quietly_then_splits_with_six_tracked_carbons() {
     let sample = |ms| reaction::sample_reaction(&plan, ms).unwrap();
     let closed = sample(opening - 1);
     let opened = sample(opening);
-    let splitting = sample(cleavage - 1);
+    let mut splitting = sample(cleavage - 1);
     let cleaved = sample(cleavage);
     assert_eq!(order(&closed, "sugar/c2", "sugar/o5"), 1);
     assert_eq!(order(&opened, "sugar/c2", "sugar/o5"), 0);
@@ -95,12 +100,71 @@ fn aldolase_opens_quietly_then_splits_with_six_tracked_carbons() {
         assert!(frame.bonds.iter().all(|edge| edge.haworth.is_none()));
     }
     assert!(closed.accents.is_empty() && opened.accents.is_empty());
-    assert!(cleaved.accents.iter().any(|accent| {
-        let ids = [accent.bond.a.as_str(), accent.bond.b.as_str()];
-        accent.phase == reaction::AccentPhase::Burst
-            && ids.contains(&"sugar/c3")
-            && ids.contains(&"sugar/c4")
+    let [main, secondary] = cleaved.accents.as_slice() else {
+        panic!("expected C3-C4 cleavage and an O4-H4 break");
+    };
+    assert_eq!(main.phase, reaction::AccentPhase::Burst);
+    assert_eq!(main.blast, reaction::BlastStyle::Lightning);
+    assert_eq!(
+        [main.bond.a.as_str(), main.bond.b.as_str()],
+        ["sugar/c3", "sugar/c4"]
+    );
+    assert_eq!(secondary.phase, reaction::AccentPhase::Burst);
+    assert_eq!(secondary.blast, reaction::BlastStyle::Burst);
+    let [opening_flash] = splitting.accents.as_slice() else {
+        panic!("only the primary cleavage flashes during the partial split");
+    };
+    assert_eq!(opening_flash.bond, main.bond);
+    assert_eq!(opening_flash.phase, main.phase);
+    assert_eq!(opening_flash.blast, main.blast);
+    assert_eq!(opening_flash.progress, 0.0);
+    assert!(opening_flash.intensity > 0.0 && opening_flash.intensity < main.intensity);
+
+    let with_flash = reaction::render_reaction_rgba(&splitting).unwrap();
+    splitting.accents.clear();
+    let without_flash = reaction::render_reaction_rgba(&splitting).unwrap();
+    assert!(with_flash != without_flash);
+    Pixels::new(&with_flash, size).assert_same_dark_geometry(Pixels::new(&without_flash, size));
+
+    let mut follow_through = plan
+        .sample_times_ms()
+        .into_iter()
+        .filter(|&at_ms| at_ms > cleavage)
+        .map(sample);
+    let aftermath = follow_through.next().expect("playback after cleavage");
+    assert!(aftermath.accents.iter().any(|accent| {
+        accent.bond == main.bond && accent.phase == reaction::AccentPhase::Burst
     }));
+    assert!(
+        aftermath
+            .accents
+            .iter()
+            .all(|accent| accent.phase != reaction::AccentPhase::Gather)
+    );
+    let join_bond = ["sugar/c3", "sugar/h4"];
+    let join_stroke = |frame: &reaction::ReactionFrame| {
+        frame
+            .transitions
+            .iter()
+            .find(|stroke| [stroke.bond.a.as_str(), stroke.bond.b.as_str()] == join_bond)
+            .expect("visible C3-H4 transition")
+            .progress
+    };
+    let has_join_cue = |frame: &reaction::ReactionFrame, phase| {
+        frame.accents.iter().any(|accent| {
+            [accent.bond.a.as_str(), accent.bond.b.as_str()] == join_bond
+                && accent.phase == phase
+                && accent.blast == reaction::BlastStyle::Lightning
+        })
+    };
+    let gather = follow_through
+        .find(|frame| has_join_cue(frame, reaction::AccentPhase::Gather))
+        .expect("C3-H4 should gather after the main split");
+    assert!(join_stroke(&gather) < 1.0);
+    let contact = follow_through
+        .find(|frame| has_join_cue(frame, reaction::AccentPhase::Snap))
+        .expect("C3-H4 should glint on contact after gathering");
+    assert_eq!(join_stroke(&contact), 1.0);
     for frame in [&sample(ready.at_ms), &sample(plan.duration_ms())] {
         let rgba = reaction::render_reaction_rgba(frame).unwrap();
         let image = Pixels::new(&rgba, size);
@@ -364,6 +428,7 @@ fn energetic_transfer_winds_up_before_its_single_release_and_connection() {
     );
     assert!(committed.highlights.is_empty() && committed.arrows.is_empty());
     assert!(windup.accents.is_empty());
+    assert!(breaking.accents.is_empty());
     assert_eq!(committed.accents[0].phase, reaction::AccentPhase::Burst);
     assert_eq!(committed.accents[0].bond, split.bond);
     assert!(!committed.bonds.iter().any(|b| b.bond == split.bond));

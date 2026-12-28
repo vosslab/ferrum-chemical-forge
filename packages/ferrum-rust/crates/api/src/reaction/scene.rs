@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ferrum_render::{
     AtomMarkRenderFacts, AtomMarkRenderKind, DocumentRenderPlanV1, PositiveFinite, ReactionAccent,
-    ReactionBondStyle, ReactionBondTransition, ReactionHydrogenSide, ReactionScene,
+    ReactionBlast, ReactionBondStyle, ReactionBondTransition, ReactionHydrogenSide, ReactionScene,
     ReactionSceneArrow, ReactionSceneAtom, ReactionSceneBond, ReactionSceneHighlight,
     ReactionSceneMoleculeName, RenderPaintV3, RenderPoint, Rgb24, render_reaction_scene,
 };
@@ -13,8 +13,8 @@ use super::arrows::resolve_frame_arrows;
 use super::engine::{admitted_color, validate_render_frame};
 use super::error::render_error;
 use super::{
-    AccentPhase, BondTransition, FrameAtom, FrameMark, HaworthEdge, Highlight, HydrogenSide, Point,
-    ReactionError, ReactionFrame,
+    AccentPhase, BlastStyle, BondTransition, FrameAtom, FrameMark, HaworthEdge, Highlight,
+    HydrogenSide, Point, ReactionError, ReactionFrame,
 };
 
 const ELECTRON_ARROW_COLOR: &str = "243d76";
@@ -121,6 +121,11 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
                     AccentPhase::Burst => ReactionAccent::Burst(accent.progress),
                     AccentPhase::Gather => ReactionAccent::Gather(accent.progress),
                     AccentPhase::Snap => ReactionAccent::Snap(accent.progress),
+                },
+                blast: match accent.blast {
+                    BlastStyle::Burst => ReactionBlast::Burst,
+                    BlastStyle::Lightning => ReactionBlast::Lightning,
+                    BlastStyle::Tnt => ReactionBlast::Tnt,
                 },
                 intensity: accent.intensity,
             }),

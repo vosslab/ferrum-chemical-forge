@@ -98,6 +98,23 @@ cut is clearer. An instant step has no path or motion override and commits only 
 Keep an energetic commit inside the step. Use intermediate target drawings for multistep
 mechanisms.
 
+### Emphasize a break or join
+
+Set `animation.blast` to `lightning` or `tnt` on an energetic step. Both styles
+enlarge the main break cue and strengthen the helix on the main join when
+present. The original compact burst is the default. Keep `intensity` between
+0 and 1. Zero disables both cues. See [Bond accents](REACTION_API.md#bond-accents).
+
+The two HCl examples share their drawings, commit and intensity. Render their
+loops to see how the blast changes the emphasis at the split.
+
+```bash
+build/bin/ferrum reaction animate examples/reactions/hcl_cleavage.json \
+  -o "$reaction_output/hcl-burst.webp"
+build/bin/ferrum reaction animate examples/reactions/hcl_cleavage_tnt.json \
+  -o "$reaction_output/hcl-tnt.webp"
+```
+
 ## Label a cofactor
 
 Choose which bonds students need to follow. In
@@ -141,9 +158,9 @@ build/bin/ferrum reaction inspect "$aldolase" --at-ms 4840 --json
 At 2,220 ms the smooth O5-C2 break opens the ring and the surviving
 Haworth edges return to ordinary strokes. The six-carbon chain remains
 connected. At 4,740 ms the energetic C3-C4 break splits it into two
-products. At 4,840 ms look for the C3-C4 pair in `accents`. A second burst
-marks O4-H4 breaking in the simplified net transfer of H4 to C3. This
-transfer is part of the cleavage step, after the ring opening. At 5,720 ms
+products. At 4,840 ms look for the C3-C4 pair with `blast` set to `tnt` in
+`accents`. A compact burst marks O4-H4 breaking in the simplified net transfer
+of H4 to C3. This transfer follows the ring opening. At 5,720 ms
 each product still carries its three carbon highlights through the final
 hold. [Haworth ring transitions](REACTION_API.md#haworth-ring-transitions)
 

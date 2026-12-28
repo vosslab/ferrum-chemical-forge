@@ -229,6 +229,25 @@ pub enum AnimationStyle {
     Instant,
 }
 
+/// Presentation style for the primary break and join of an energetic step.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BlastStyle {
+    /// Compact break burst and ordinary join helix.
+    #[default]
+    Burst,
+    /// Forked lightning burst and a larger join helix.
+    Lightning,
+    /// Cartoon explosion and a larger join helix.
+    Tnt,
+}
+
+impl BlastStyle {
+    fn is_burst(&self) -> bool {
+        *self == Self::Burst
+    }
+}
+
 /// Per-step controls for automatically generated choreography.
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -237,7 +256,11 @@ pub struct Animation {
     pub style: AnimationStyle,
     /// Strength from 0 to 1, defaulting to 1. Zero suppresses energetic
     /// fragment offsets and accents while retaining the stroke easing.
+    #[schemars(extend("minimum" = 0.0, "maximum" = 1.0))]
     pub intensity: f64,
+    /// Optional dramatic style for the primary break and join.
+    #[serde(skip_serializing_if = "BlastStyle::is_burst")]
+    pub blast: BlastStyle,
     /// Optional step-relative chemistry commit time.
     pub commit_ms: Option<u32>,
 }
@@ -247,12 +270,17 @@ impl Default for Animation {
         Self {
             style: AnimationStyle::Auto,
             intensity: 1.0,
+            blast: BlastStyle::default(),
             commit_ms: None,
         }
     }
 }
 
 impl Animation {
+    pub(super) fn uses_dramatic_blast(self) -> bool {
+        self.style == AnimationStyle::Energetic && self.intensity > 0.0 && !self.blast.is_burst()
+    }
+
     pub(super) fn resolve_default_style(&mut self, changes_chemistry: bool) {
         if self.style == AnimationStyle::Auto {
             self.style = if changes_chemistry {
@@ -603,9 +631,14 @@ pub struct BondAccent {
     pub bond: BondRef,
     /// Direction and shape of the cue.
     pub phase: AccentPhase,
-    /// Fraction of this phase elapsed, from zero to one.
+    /// Style of the break burst or join helix.
+    #[serde(default, skip_serializing_if = "BlastStyle::is_burst")]
+    pub blast: BlastStyle,
+    /// Fraction of this phase elapsed, from zero to one. The opening flash
+    /// stays at zero until the old stroke disappears.
     pub progress: f64,
-    /// Authored strength, from zero to one.
+    /// Effective strength, from zero to one. Lightning and TNT grow with the
+    /// opening gap before reaching the authored strength.
     pub intensity: f64,
 }
 
@@ -613,7 +646,7 @@ pub struct BondAccent {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AccentPhase {
-    /// Outward burst when the breaking stroke disappears.
+    /// Outward burst on a break. Lightning and TNT start in the opening gap.
     Burst,
     /// A pale helix tightens along the approaching atoms' axis. It can
     /// precede the bond's appearance in the committed graph.
@@ -695,6 +728,26 @@ impl ReactionFrame {
 pub(super) struct PreparedStep {
     pub(super) trajectory: super::trajectory::Trajectory,
     pub(super) changes: super::changes::StepChanges,
+    /// Timings in the same order as the step's bond changes.
+    pub(super) accents: Vec<Option<super::choreography::AccentTiming>>,
+}
+
+impl PreparedStep {
+    pub(super) fn new(
+        before: &ReactionFrame,
+        after: &ReactionFrame,
+        step: &ReactionStep,
+        changes: super::changes::StepChanges,
+    ) -> Result<Self, super::ReactionError> {
+        let trajectory = super::trajectory::prepare(before, after, step, &changes.bonds)?;
+        let accents =
+            super::choreography::prepare_accents(before, step, &changes.bonds, &trajectory);
+        Ok(Self {
+            trajectory,
+            changes,
+            accents,
+        })
+    }
 }
 
 /// A validated reaction and its states at the start and after each step.
@@ -760,6 +813,7 @@ mod tests {
         let animation = Animation::default();
         let json = serde_json::to_string(&animation).expect("animation serializes");
         assert!(json.contains("\"auto\""));
+        assert!(!json.contains("\"blast\""));
         let restored: Animation = serde_json::from_str(&json).expect("animation deserializes");
         assert_eq!(restored, animation);
     }

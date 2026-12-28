@@ -53,3 +53,6 @@ python-binding = ["dep:ferrum-template-catalog", "dep:pyo3", "dep:getrandom"]
 [dev-dependencies]
 jsonschema = { workspace = true, default-features = false }
 resvg = { workspace = true, default-features = false }
+serde_json = { workspace = true, features = ["raw_value"] }
+tempfile = "*"
+xot.workspace = true

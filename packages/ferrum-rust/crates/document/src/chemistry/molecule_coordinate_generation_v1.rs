@@ -147,6 +147,31 @@ fn prepare_coordinate_update(
     .map_err(Into::into)
 }
 
+impl DocumentStereoSemanticReportV1 {
+    /// Check whether a coordinate-only edit can retain all authored stereo marks.
+    /// Atom and bond indices use the molecule's document order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for ambiguous stereo geometry or a conflicting configured alkene.
+    pub fn preserves_depictions_on_page(
+        &self,
+        depictions: Option<&DocumentStereoDepictionReportV1>,
+        edges: &[(usize, usize)],
+        source: &[Point2],
+        placed: &[Point2],
+    ) -> Result<bool, MoleculeCoordinateBuildError> {
+        for positions in [source, placed] {
+            let projected =
+                regenerated_stereo_depictions(Some(self), depictions, edges, source, positions)?;
+            if projected.as_ref() != depictions {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+}
+
 /// Resolve every configured alkene independently of optional drawing marks,
 /// then place the directed bonds and update retained slash carriers.
 pub(crate) fn regenerated_stereo_depictions(

@@ -7,6 +7,24 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Additions and New Features
 
+- Added opt-in lightning and TNT [reaction cues](REACTION_API.md#bond-accents).
+  The cue starts at the first visible gap, reaches full strength when the bond
+  stroke disappears, and fades into the configured background color. Each
+  energetic step can emphasize one break and one join. The original burst stays
+  the default on the 0 to 1 intensity scale described in the
+  [revised animation plan](active_plans/better-animations-plan.md).
+  [Glycolysis](galleries/GLYCOLYSIS_GALLERY.md) uses lightning in steps 1, 3 and 10
+  and TNT at the C3-C4 split in step 4.
+- Added a [native Rust reaction layout tool](../devel/DEVEL_README.md#refine-a-reaction-layout)
+  that uses seeded simulated annealing to make room for a break cue. It scores
+  clearance at earlier authored poses as well as along the final motion, then
+  previews or writes layouts that improve the score and pass native validation.
+  The PFK example test checks that seeded searches reproduce the improved score
+  and preserve the lengths of ring, phosphate and landing bonds.
+- Added native [reaction pose placement](REACTION_API.md#standardize-cdml-poses)
+  and a developer tool to preview or write CDML coordinates before choreography
+  refinement. The tool places marked Haworth rings on shared templates and scales
+  acyclic bonds to a chosen length in points.
 - Added native [molecule names](REACTION_API.md#molecule-names) to reaction scripts,
   sampled frames and all ten [glycolysis animations](galleries/GLYCOLYSIS_GALLERY.md).
   The document sets the initial `molecule_names` array. Step arrays replace
@@ -31,6 +49,8 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
+- Used a standard Haworth endpoint for phosphoglucose isomerase and a separate
+  mapped open-chain pose between ring opening and C3-C4 cleavage in aldolase.
 - Made [phosphoglucose isomerase](galleries/GLYCOLYSIS_GALLERY.md#2-phosphoglucose-isomerase)
   continuously open the glucose ring, swing the open chain, shift the
   carbonyl from C1 to C2 and close the fructose ring. The initial Haworth wedges
@@ -45,7 +65,9 @@ archive navigation continues chronologically back through 2026-08-11.
   its figure exports, and all 14 GUI screenshots. Use `--explicit-carbons`
   to show ordinary carbon labels. Unlabeled carbons remain selectable and
   searchable. Glycolysis keeps its carbon tracking labels.
-- Recorded that the bond-to-label ratio is a goal state for only static images.
+- Clarified that the 2:1 bond-to-label ratio is a goal for static drawings,
+  including authored reaction poses reviewed as stills. The drawing-standard
+  plan checks stable labels, clearance, and chemistry through motion.
 - Prioritized exact step boundaries, chemistry commits, and authored waypoints
   in reaction schedules. Explicitly authored short intervals and holds remain
   intact. Regular cadence and generated cues are added only when at least

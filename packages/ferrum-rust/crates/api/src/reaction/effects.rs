@@ -2,11 +2,16 @@
 //! once in drawing coordinates, then sample rigid offsets, never glyphs.
 
 use super::{
-    AnimationStyle, AtomId, Point, ReactionBondChange, ReactionFrame, ReactionStep,
-    choreography::{BreakTiming, ramp},
+    AnimationStyle, AtomId, Motion, Point, ReactionBondChange, ReactionFrame, ReactionStep,
+    choreography::{self, BreakTiming, ramp},
     trajectory::Trajectory,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    f64::consts::{PI, TAU},
+};
+
+const DRAMATIC_EXTENSION: f64 = 0.55;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Poses {
@@ -17,8 +22,10 @@ pub(super) enum Poses {
         timing: BreakTiming,
         extended_by: u32,
         compressed: Point,
+        tension: Option<Point>,
         extended: Point,
         follow: Point,
+        travel_lead: f64,
     },
     Join {
         contact: Point,
@@ -29,8 +36,16 @@ pub(super) enum Poses {
 impl Poses {
     pub(super) fn progress(self, elapsed: u32, duration: u32) -> f64 {
         match self {
-            Self::Hold { timing } | Self::Depart { timing, .. } => {
-                ramp(elapsed, timing.release, duration)
+            Self::Hold { timing } => ramp(elapsed, timing.release, duration),
+            Self::Depart {
+                timing,
+                extended_by,
+                travel_lead,
+                ..
+            } => {
+                let progress = ramp(elapsed, timing.release, duration);
+                let lead = ramp(elapsed, timing.release, extended_by);
+                progress + travel_lead * (lead - progress)
             }
             Self::Join { .. } => f64::from(elapsed) / f64::from(duration),
         }
@@ -44,11 +59,29 @@ impl Poses {
                 timing,
                 extended_by,
                 compressed,
+                tension,
                 extended,
                 follow,
+                ..
             } => {
                 if elapsed <= timing.release {
-                    between(rest, compressed, ramp(elapsed, 0, timing.compressed))
+                    let compression =
+                        between(rest, compressed, ramp(elapsed, 0, timing.compressed));
+                    let Some(tension) = tension else {
+                        return compression;
+                    };
+                    if elapsed <= timing.compressed || elapsed == timing.release {
+                        return compression;
+                    }
+                    let hold = f64::from(elapsed - timing.compressed)
+                        / f64::from(timing.release - timing.compressed);
+                    // A single sideways tremble falls back into the release pose
+                    // with zero velocity on both sides of the hold.
+                    let tremble = (TAU * hold).sin() * (PI * hold).sin().powi(2);
+                    Point {
+                        x: compression.x + tension.x * tremble,
+                        y: compression.y + tension.y * tremble,
+                    }
                 } else if elapsed < timing.peak {
                     between(
                         compressed,
@@ -121,7 +154,20 @@ pub(super) fn prepare(
         .filter(|c| c.after.is_none())
         .flat_map(|c| [&c.bond.a, &c.bond.b])
         .collect();
-    for change in changes {
+    let primary = if step.animation.uses_dramatic_blast() {
+        choreography::primary_bond(before, changes, false)
+    } else {
+        None
+    };
+    // A fragment can have several broken attachments. Apply the prominent
+    // break last so the motion follows the same bond as the blast.
+    let is_primary = |change: &ReactionBondChange| Some(&change.bond) == primary;
+    for change in changes
+        .iter()
+        .filter(|change| !is_primary(change))
+        .chain(changes.iter().find(|change| is_primary(change)))
+    {
+        let dramatic = is_primary(change);
         let a = &change.bond.a;
         let b = &change.bond.b;
         let forming = change.before.is_none();
@@ -147,10 +193,15 @@ pub(super) fn prepare(
                 // Authored product travel on the other side must wait too.
                 // Otherwise it can pull the bond apart during compression.
                 if !forming {
+                    let hold = Poses::Hold {
+                        timing: BreakTiming::new(commit, step.duration_ms),
+                    };
                     for member in group {
-                        poses.entry(member.clone()).or_insert(Poses::Hold {
-                            timing: BreakTiming::new(commit, step.duration_ms),
-                        });
+                        if dramatic {
+                            poses.insert(member.clone(), hold);
+                        } else {
+                            poses.entry(member.clone()).or_insert(hold);
+                        }
                     }
                 }
                 continue;
@@ -159,9 +210,13 @@ pub(super) fn prepare(
             let q = positions[anchor];
             let share = if rank(id) == rank(anchor) { 0.5 } else { 1.0 };
             let scale = step.animation.intensity * share;
+            let direction = Point {
+                x: p.x - q.x,
+                y: p.y - q.y,
+            };
             let along = |axial: f64, side: f64| Point {
-                x: scale * (axial * (p.x - q.x) - side * (p.y - q.y)),
-                y: scale * (axial * (p.y - q.y) + side * (p.x - q.x)),
+                x: scale * (axial * direction.x - side * direction.y),
+                y: scale * (axial * direction.y + side * direction.x),
             };
             let pose = if forming {
                 Poses::Join {
@@ -177,12 +232,24 @@ pub(super) fn prepare(
                 } else {
                     timing.peak
                 };
+                let (travel_lead, extension) = if dramatic {
+                    let progress = ramp(extended_by, timing.release, step.duration_ms);
+                    departure_extension(step, group, direction, 1.0 - progress, scale)
+                } else {
+                    (0.0, 0.12)
+                };
                 Poses::Depart {
                     timing,
                     extended_by,
                     compressed: along(-0.25, 0.0),
-                    extended: along(0.12, 0.0),
-                    follow: along(0.06, 0.16),
+                    tension: dramatic.then(|| along(0.0, 0.065)),
+                    extended: along(extension, 0.0),
+                    follow: if dramatic {
+                        along(extension * 0.4, 0.30)
+                    } else {
+                        along(0.06, 0.16)
+                    },
+                    travel_lead,
                 }
             };
             for member in group {
@@ -191,6 +258,45 @@ pub(super) fn prepare(
         }
     }
     poses
+}
+
+/// Spend part of the impulse on earlier travel along a straight outbound
+/// translation. The balance is a local recoil, scaled in original bond lengths.
+fn departure_extension(
+    step: &ReactionStep,
+    group: &[AtomId],
+    direction: Point,
+    remaining: f64,
+    scale: f64,
+) -> (f64, f64) {
+    let by = step.motions.iter().find_map(|motion| match motion {
+        Motion::TranslateGroup {
+            atoms,
+            by,
+            control: None,
+        } if atoms.explicit().is_some_and(|ids| {
+            ids.len() == group.len() && ids.iter().all(|id| group.binary_search(id).is_ok())
+        }) =>
+        {
+            Some(by)
+        }
+        _ => None,
+    });
+    let Some(by) = by else {
+        return (0.0, DRAMATIC_EXTENSION);
+    };
+    let projection = by.x * direction.x + by.y * direction.y;
+    let length_squared = direction.x * direction.x + direction.y * direction.y;
+    let available = remaining * projection / length_squared;
+    if scale == 0.0 || !available.is_finite() || available <= 0.0 {
+        return (0.0, DRAMATIC_EXTENSION);
+    }
+    // Reserve some authored travel for after the peak, so the fragment keeps
+    // moving forward while the extra displacement fades.
+    let accelerated = (DRAMATIC_EXTENSION * scale).min(0.72 * available);
+    let lead = accelerated / available;
+    let extension = (DRAMATIC_EXTENSION - accelerated / scale).max(0.0);
+    (lead, extension)
 }
 
 #[cfg(test)]
@@ -258,6 +364,7 @@ mod tests {
                 style: AnimationStyle::Energetic,
                 intensity,
                 commit_ms: Some(500),
+                ..Animation::default()
             },
             ..ReactionStep::default()
         }
@@ -312,5 +419,59 @@ mod tests {
             }],
         });
         assert!(plan(&step).is_empty());
+    }
+
+    #[test]
+    fn dramatic_departure_accelerates_short_outbound_travel_without_backtracking() {
+        let before = frame(
+            vec![
+                atom("anchor", 20.0, 50.0),
+                atom("retained", 20.0, 70.0),
+                atom("leaving", 100.0, 50.0),
+                atom("unrelated", 70.0, 20.0),
+            ],
+            vec![bond("anchor", "retained"), bond("anchor", "leaving")],
+        );
+        let mut after = before.clone();
+        after.bonds.pop();
+        after.atoms[2].position.x += 65.0;
+        let changes = bond_changes(&before, &after);
+        let mut step = breaking_step(1.0);
+        step.motions.push(Motion::TranslateGroup {
+            atoms: vec![AtomId("leaving".into())].into(),
+            by: Point { x: 65.0, y: 0.0 },
+            control: None,
+        });
+        let planned =
+            |step: &ReactionStep| prepare(&before, &after, step, &changes, &Trajectory::default());
+        let leaving = AtomId("leaving".into());
+        let standard = planned(&step)[&leaving];
+        step.animation.blast = crate::reaction::BlastStyle::Lightning;
+        let poses = planned(&step);
+        let dramatic = poses[&leaving];
+        let timing = BreakTiming::new(500, 1000);
+        let travel = |ms| 65.0 * dramatic.progress(ms, 1000) + dramatic.offset(ms, 1000).x;
+        assert_eq!(
+            dramatic.offset(timing.compressed, 1000),
+            standard.offset(timing.compressed, 1000)
+        );
+        assert!(dramatic.offset(timing.compressed + 20, 1000).y.abs() > 1.0);
+        let ordinary_travel_at_peak = 65.0 * standard.progress(timing.peak, 1000);
+        assert!((travel(timing.peak) - ordinary_travel_at_peak - 80.0 * 0.55).abs() < 1e-10);
+        assert!((timing.release..1000).all(|ms| travel(ms) < travel(ms + 1)));
+        assert!(dramatic.offset(750, 1000).y > standard.offset(750, 1000).y);
+        assert_eq!(travel(0), 0.0);
+        assert_eq!(travel(1000), 65.0);
+        assert!(!poses.contains_key(&AtomId("unrelated".into())));
+
+        step.paths.push(AtomPath {
+            atom: leaving,
+            waypoints: vec![Waypoint {
+                at_ms: 450,
+                x: 105.0,
+                y: 55.0,
+            }],
+        });
+        assert!(planned(&step).is_empty());
     }
 }

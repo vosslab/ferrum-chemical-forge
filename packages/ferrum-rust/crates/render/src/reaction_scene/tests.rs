@@ -9,6 +9,7 @@ use crate::{
 
 use super::*;
 
+mod accents;
 mod highlights;
 mod hydrogen;
 mod labels;
@@ -345,6 +346,7 @@ fn burst_clears_a_neighboring_oxygen_label() {
         second: "right".to_owned(),
         phase: ReactionAccent::Burst(0.25),
         intensity: 1.0,
+        blast: ReactionBlast::Burst,
     });
     let accented = scene_pixels(&scene, &render_reaction_scene(&scene).unwrap());
     assert_ne!(plain, accented);

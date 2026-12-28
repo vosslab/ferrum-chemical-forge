@@ -137,6 +137,16 @@ fn generated_schema_admits_v2_and_excludes_v1_operations() {
         )
     );
 
+    let mut dramatic = animation();
+    dramatic["steps"][0]["animation"] = json!({"blast": "lightning", "intensity": 0.5});
+    let validate = |reaction: &Value| {
+        let request = serde_json::from_str(&request("reaction.inspect.v2", reaction)).unwrap();
+        validator.is_valid(&request)
+    };
+    assert!(validate(&dramatic));
+    dramatic["steps"][0]["animation"]["intensity"] = json!(11.0);
+    assert!(!validate(&dramatic));
+
     let inspect = execute_operation_with_reaction_resolver_v2(
         &request("reaction.inspect.v2", &animation()),
         &NoRuntime,

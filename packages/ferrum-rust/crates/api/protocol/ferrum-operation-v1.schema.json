@@ -5,7 +5,7 @@
       "oneOf": [
         {
           "const": "burst",
-          "description": "Outward burst when the breaking stroke disappears.",
+          "description": "Outward burst on a break. Lightning and TNT start in the opening gap.",
           "type": "string"
         },
         {
@@ -39,6 +39,10 @@
       "additionalProperties": false,
       "description": "Per-step controls for automatically generated choreography.",
       "properties": {
+        "blast": {
+          "$ref": "#/$defs/BlastStyle",
+          "description": "Optional dramatic style for the primary break and join."
+        },
         "commit_ms": {
           "default": null,
           "description": "Optional step-relative chemistry commit time.",
@@ -53,6 +57,8 @@
           "default": 1.0,
           "description": "Strength from 0 to 1, defaulting to 1. Zero suppresses energetic\nfragment offsets and accents while retaining the stroke easing.",
           "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
           "type": "number"
         },
         "style": {
@@ -226,16 +232,40 @@
       ],
       "type": "object"
     },
+    "BlastStyle": {
+      "description": "Presentation style for the primary break and join of an energetic step.",
+      "oneOf": [
+        {
+          "const": "burst",
+          "description": "Compact break burst and ordinary join helix.",
+          "type": "string"
+        },
+        {
+          "const": "lightning",
+          "description": "Forked lightning burst and a larger join helix.",
+          "type": "string"
+        },
+        {
+          "const": "tnt",
+          "description": "Cartoon explosion and a larger join helix.",
+          "type": "string"
+        }
+      ]
+    },
     "BondAccent": {
       "additionalProperties": false,
       "description": "A brief visual cue at the midpoint of two atoms, even after their bond is gone.\n\nSampling generates these cues for energetic breaks and joins. The phase\nfollows the visible stroke, which can lead or lag the chemistry commit\nduring hydrogen transfer. Look up both IDs in the frame's atoms.",
       "properties": {
+        "blast": {
+          "$ref": "#/$defs/BlastStyle",
+          "description": "Style of the break burst or join helix."
+        },
         "bond": {
           "$ref": "#/$defs/BondRef",
           "description": "Persistent endpoints of the changing bond."
         },
         "intensity": {
-          "description": "Authored strength, from zero to one.",
+          "description": "Effective strength, from zero to one. Lightning and TNT grow with the\nopening gap before reaching the authored strength.",
           "format": "double",
           "type": "number"
         },
@@ -244,7 +274,7 @@
           "description": "Direction and shape of the cue."
         },
         "progress": {
-          "description": "Fraction of this phase elapsed, from zero to one.",
+          "description": "Fraction of this phase elapsed, from zero to one. The opening flash\nstays at zero until the old stroke disappears.",
           "format": "double",
           "type": "number"
         }

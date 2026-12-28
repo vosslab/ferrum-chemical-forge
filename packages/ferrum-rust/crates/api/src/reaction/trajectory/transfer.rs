@@ -6,20 +6,60 @@ use std::collections::BTreeMap;
 use ferrum_geometry::Point2;
 
 use super::{
-    AtomTrajectory, Point, ReactionError, ReactionFrame, ReactionStep, Trajectory, choreography,
+    Point, ReactionError, ReactionFrame, ReactionStep, Trajectory, choreography,
     distance_to_segment, point2, smoothstep,
 };
 use crate::reaction::{AtomId, ReactionBondChange, ReactionCanvas};
 
 /// Position during the free part of the transfer, including the exact endpoints.
-pub(super) fn position(motion: &AtomTrajectory, fraction: f64) -> Point {
+pub(super) fn position(start: Point, end: Point, route: Point, fraction: f64) -> Point {
     let t = smoothstep(fraction);
     let travel = smoothstep(t);
     let bend = 4.0 * t * (1.0 - t);
     Point {
-        x: motion.start.x + (motion.end.x - motion.start.x) * travel + motion.route.x * bend,
-        y: motion.start.y + (motion.end.y - motion.start.y) * travel + motion.route.y * bend,
+        x: start.x + (end.x - start.x) * travel + route.x * bend,
+        y: start.y + (end.y - start.y) * travel + route.y * bend,
     }
+}
+
+/// One end of a free flight, relative to the moving donor or acceptor.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Attachment {
+    pub(super) partner: AtomId,
+    offset: Point,
+}
+
+impl Attachment {
+    pub(super) fn position(&self, partner: Point) -> Point {
+        Point {
+            x: partner.x + self.offset.x,
+            y: partner.y + self.offset.y,
+        }
+    }
+}
+
+fn attachment(frame: &ReactionFrame, hydrogen: &AtomId) -> Option<Attachment> {
+    let bond = frame
+        .bonds
+        .iter()
+        .find(|b| &b.bond.a == hydrogen || &b.bond.b == hydrogen)?;
+    let partner = if &bond.bond.a == hydrogen {
+        &bond.bond.b
+    } else {
+        &bond.bond.a
+    };
+    let host = frame
+        .atoms
+        .iter()
+        .find(|a| &a.id == partner && a.element != "H")?;
+    let h = frame.atoms.iter().find(|a| &a.id == hydrogen)?;
+    Some(Attachment {
+        partner: partner.clone(),
+        offset: Point {
+            x: h.position.x - host.position.x,
+            y: h.position.y - host.position.y,
+        },
+    })
 }
 
 pub(super) fn route(
@@ -62,13 +102,36 @@ pub(super) fn route(
             .iter()
             .chain(&after.atoms)
             .any(|atom| &atom.id == id && atom.charge != 0);
-        if let Some(offset) = obstacles.detour(motion, canvas, label_size, charged)? {
-            motion.route = offset;
+        let attachments = attachment(before, id)
+            .zip(attachment(after, id))
+            .filter(|(from, to)| from.partner != to.partner)
+            .map(|(from, to)| [from, to]);
+        // Evaluate the moving endpoints once, then try each bend against the
+        // same poses. An unobstructed exchange still follows both partners.
+        let endpoints: Vec<_> = obstacles
+            .poses
+            .iter()
+            .map(|(_, atoms)| {
+                attachments
+                    .as_ref()
+                    .map_or([motion.start, motion.end], |ends| {
+                        ends.each_ref()
+                            .map(|a| a.position(super::point(atoms[obstacles.indices[&a.partner]])))
+                    })
+            })
+            .collect();
+        if let Some(bend) = obstacles.detour(&endpoints, canvas, label_size, charged)?
+            && (attachments.is_some() || bend.x != 0.0 || bend.y != 0.0)
+        {
+            motion.route = bend;
             motion.transfer = true;
+            if let Some(ends) = attachments {
+                trajectory.attachments.insert(id.clone(), ends);
+            }
         }
-        for (time, points) in &mut obstacles.poses {
+        for ((time, points), [start, end]) in obstacles.poses.iter_mut().zip(endpoints) {
             let point = if motion.transfer {
-                position(motion, *time)
+                position(start, end, motion.route, *time)
             } else {
                 let progress = step_progress(step, *time);
                 super::interpolated_position(motion, progress, smoothstep(progress))?
@@ -85,6 +148,7 @@ fn step_progress(step: &ReactionStep, time: f64) -> f64 {
 }
 
 struct Obstacles {
+    indices: BTreeMap<AtomId, usize>,
     poses: Vec<(f64, Vec<Point2>)>,
     bonds: Vec<(usize, usize)>,
 }
@@ -108,7 +172,7 @@ impl Obstacles {
         let indices = fixed
             .iter()
             .enumerate()
-            .map(|(index, &source)| (&before.atoms[source].id, index))
+            .map(|(index, &source)| (before.atoms[source].id.clone(), index))
             .collect::<BTreeMap<_, _>>();
         let bonds = before
             .bonds
@@ -136,22 +200,25 @@ impl Obstacles {
                 .collect::<Result<_, _>>()?;
             poses.push((time, points));
         }
-        Ok(Self { poses, bonds })
+        Ok(Self {
+            poses,
+            bonds,
+            indices,
+        })
     }
 
     fn detour(
         &self,
-        motion: &AtomTrajectory,
+        endpoints: &[[Point; 2]],
         canvas: &ReactionCanvas,
         label_size: f64,
         charged: bool,
     ) -> Result<Option<Point>, ReactionError> {
-        let mut candidate = motion.clone();
         let width = f64::from(canvas.width);
         let height = f64::from(canvas.height);
-        let clear = |motion: &AtomTrajectory| -> Result<bool, ReactionError> {
-            for (time, atoms) in &self.poses {
-                let p = point2(position(motion, *time))?;
+        let clear = |bend| -> Result<bool, ReactionError> {
+            for ((time, atoms), &[start, end]) in self.poses.iter().zip(endpoints) {
+                let p = point2(position(start, end, bend, *time))?;
                 if p.x() < label_size * 0.5
                     || p.x() > width - label_size * 0.5
                     || p.y() < label_size * 0.5
@@ -176,9 +243,9 @@ impl Obstacles {
             }
             Ok(true)
         };
-        candidate.route = Point { x: 0.0, y: 0.0 };
-        if clear(&candidate)? {
-            return Ok(None);
+        let straight = Point { x: 0.0, y: 0.0 };
+        if clear(straight)? {
+            return Ok(Some(straight));
         }
 
         // Search by increasing bend so the first clear arc is compact.
@@ -190,8 +257,7 @@ impl Obstacles {
                 Point { x: 0.0, y: bend },
                 Point { x: 0.0, y: -bend },
             ] {
-                candidate.route = offset;
-                if clear(&candidate)? {
+                if clear(offset)? {
                     return Ok(Some(offset));
                 }
             }
