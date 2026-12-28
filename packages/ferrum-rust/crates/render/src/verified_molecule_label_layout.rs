@@ -101,10 +101,10 @@ impl GlyphMetrics for VerifiedMoleculeLabelGlyphMetrics {
         label: &AtomLabelFacts,
         font: &AtomLabelFontProfile,
     ) -> Result<LaidOutAtomLabel, RenderError> {
-        if font.face().as_str() != MOLECULE_LABEL_RESOURCE_ID {
-            return Err(RenderError::InvalidRequest(format!(
-                "verified molecule-label metrics require {MOLECULE_LABEL_RESOURCE_ID}"
-            )));
+        if font.face().is_entity_label() != self.entity {
+            return Err(RenderError::InvalidRequest(
+                "atom label font and metrics disagree".to_owned(),
+            ));
         }
         validate_molecule_label_text_segments(
             label.text_pieces().iter().map(|(text, _, _)| text.as_str()),

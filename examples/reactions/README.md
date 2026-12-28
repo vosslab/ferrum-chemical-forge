@@ -17,8 +17,8 @@ ferrum reaction animate examples/reactions/carbonyl_hydration.json -o hydration.
 
 | Script | What to look for | Frame time (ms) |
 | --- | --- | ---: |
-| [hcl_cleavage.json](hcl_cleavage.json) | H-Cl compresses, pauses, then splits as the fragments separate. | 360 |
-| [association.json](association.json) | Two mapped structures approach and form a bond from both glyph-aligned ends. | 1080 |
+| [hcl_cleavage.json](hcl_cleavage.json) | H-Cl compresses and splits. Orange rays fly out of the gap. | 805 |
+| [association.json](association.json) | Blue rays converge as the N-H bond closes with a glint. | 1250 |
 | [structure_interpolation.json](structure_interpolation.json) | Smooth registration from one hand-authored water pose to another. | 900 |
 | [smiles_pose.json](smiles_pose.json) | A generated SMILES pose with stable atom-map identities. | 600 |
 | [mapped_proton_transfer.json](mapped_proton_transfer.json) | Three CDML keyframes, complete maps, and a proton waypoint. | 900 |
@@ -64,7 +64,7 @@ own atom ID throughout the reaction.
 The `hcl_cleavage`, `association`, `structure_interpolation`, `smiles_pose`, and
 `mapped_proton_transfer` examples isolate the new choreography and source features before the
 larger mechanisms. Every reaction-center bond, including a split or growing bond, must retain its
-native glyph-facing tip. At 360 ms, `hcl_cleavage` shows its visible center split. At 1080 ms,
+native glyph-facing tip. At 720 ms, `hcl_cleavage` shows its visible center split. At 1080 ms,
 `association` shows its growing connection. Every positive transition preserves both clipped tips,
 at least 2.5 stroke widths per half, and a center gap of at least one stroke width. Its complete
 native bond must be at least six stroke widths long. Ferrum refuses a bond that cannot satisfy

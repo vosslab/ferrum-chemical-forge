@@ -19,7 +19,7 @@
     <atom id="pih" name="O" explicit_hydrogens="0"><point x="600" y="515"/></atom>
     <atom id="proton" name="H" explicit_hydrogens="0"><point x="490" y="515"/></atom>
     <atom id="n" name="N" explicit_hydrogens="0" charge="1"><point x="1240" y="300"/></atom>
-    <atom id="methyl" name="C" explicit_hydrogens="3"><point x="1300" y="404"/></atom>
+    <atom id="methyl" name="C" explicit_hydrogens="3"><point x="1375" y="300"/></atom>
     <atom id="r2" name="C" explicit_hydrogens="1"><point x="1180" y="196"/></atom>
     <atom id="r3" name="C" explicit_hydrogens="0"><point x="1060" y="196"/></atom>
     <atom id="r4" name="C" explicit_hydrogens="1"><point x="1000" y="300"/></atom>

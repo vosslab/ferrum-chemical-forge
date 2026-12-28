@@ -1,7 +1,9 @@
 """Independent final-ink checks for Ferrum reaction transition frames."""
 
 # Standard Library
+import copy
 import dataclasses
+import xml.etree.ElementTree
 from collections.abc import Mapping, Sequence
 
 # PIP3 modules
@@ -35,6 +37,49 @@ class TransitionExpectation:
 
 
 # ============================================
+def core_group(group: xml.etree.ElementTree.Element, count: int) -> xml.etree.ElementTree.Element:
+	"""Retain the core glyphs, excluding superscript charge and attached hydrogens."""
+	result = copy.deepcopy(group)
+	children = list(result)
+	if len(children) != 1:
+		raise ValueError("atom batch must have one label root")
+	label = children[0]
+	paths = list(label)
+	if len(paths) < count:
+		raise ValueError("atom batch has too few core outline paths")
+	for path in paths[count:]:
+		label.remove(path)
+	return result
+
+
+# ============================================
+def displayed_frame(frame: dict[str, object]) -> dict[str, object]:
+	"""Derive the expected visible atoms and bonds from the authored abbreviations."""
+	entities = frame.get("entities", [])
+	if not entities:
+		return frame
+	labels = {entity["anchor"]: entity["label"] for entity in entities}
+	hidden = {atom for entity in entities for atom in entity.get("members", [])}
+	visible = dict(frame)
+	atoms = []
+	for atom in frame["atoms"]:
+		atom_id = atom["id"]
+		if atom_id in hidden:
+			continue
+		if atom_id in labels:
+			label = labels[atom_id]
+			atom = dict(atom, element=label, explicit_hydrogens=0, core_glyphs=len(label))
+		atoms.append(atom)
+	visible["atoms"] = atoms
+	for field in ("bonds", "transitions"):
+		visible[field] = [
+			entry for entry in frame.get(field, [])
+			if entry["bond"]["a"] not in hidden and entry["bond"]["b"] not in hidden
+		]
+	return visible
+
+
+# ============================================
 def haworth_skeletal_atom_ids(frame: Mapping[str, object]) -> frozenset[str]:
 	"""Only unmarked, neutral ring carbons are drawn without a glyph."""
 	ring = {
@@ -43,7 +88,7 @@ def haworth_skeletal_atom_ids(frame: Mapping[str, object]) -> frozenset[str]:
 	}
 	return frozenset(
 		atom["id"] for atom in frame["atoms"]
-		if atom["id"] in ring and atom["element"] == "C"
+		if atom["id"] in ring and atom["element"] == "C" and "core_glyphs" not in atom
 		and not atom.get("charge") and not atom.get("isotope") and not atom.get("marks")
 	)
 

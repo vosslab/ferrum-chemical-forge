@@ -17,6 +17,15 @@ pub(crate) fn lower_text<S: DrawSinkV1>(
     face: &Face<'_>,
     sink: &mut S,
 ) -> Result<(), DrawStreamErrorV1<S::Error>> {
+    let bold;
+    let face = if text.face().is_entity_label() {
+        bold = crate::VerifiedMoleculeLabelGlyphMetrics::entity_metrics()
+            .and_then(|metrics| metrics.face())
+            .map_err(|error| DrawStreamErrorV1::Font(error.to_string()))?;
+        &bold
+    } else {
+        face
+    };
     lower_text_runs(
         text.z(),
         text.paint(),

@@ -216,29 +216,49 @@ fn molecule_request(
         {
             return invalid_scene(format!("duplicate atom {}", atom.id));
         }
-        let label = AtomLabelFacts::new(
-            &atom.element,
-            atom.isotope_mass_number,
-            atom.formal_charge,
-            atom.explicit_hydrogens,
-        )?;
-        atoms.push(
-            AtomRenderTarget::new(
-                entry_context(record, order),
-                atom.position,
-                label,
-                if atom.skeletal {
-                    TargetVisibility::SkeletalCarbon
-                } else {
-                    TargetVisibility::Visible
-                },
+        let label = if let Some(name) = &atom.entity {
+            if atom.skeletal
+                || atom.isotope_mass_number.is_some()
+                || atom.explicit_hydrogens != 0
+                || atom.hydrogen_side.is_some()
+            {
+                return invalid_scene(format!(
+                    "{} mixes an entity with atom label settings",
+                    atom.id
+                ));
+            }
+            AtomLabelFacts::entity(name, atom.formal_charge)?
+        } else {
+            AtomLabelFacts::new(
+                &atom.element,
+                atom.isotope_mass_number,
+                atom.formal_charge,
+                atom.explicit_hydrogens,
             )?
-            .with_marks(atom.marks.clone())
-            .with_hydrogen_side(match mode {
-                SideMode::Explore => None,
-                SideMode::Render => atom.hydrogen_side,
-            }),
-        );
+        };
+        let mut target = AtomRenderTarget::new(
+            entry_context(record, order),
+            atom.position,
+            label,
+            if atom.skeletal {
+                TargetVisibility::SkeletalCarbon
+            } else {
+                TargetVisibility::Visible
+            },
+        )?
+        .with_marks(atom.marks.clone())
+        .with_hydrogen_side(match mode {
+            SideMode::Explore => None,
+            SideMode::Render => atom.hydrogen_side,
+        });
+        if atom.entity.is_some() {
+            target = target.with_font_profile(AtomLabelFontProfile::new(
+                FontFace::entity_label(),
+                depiction.font.size(),
+                depiction.font.paint().clone(),
+            ));
+        }
+        atoms.push(target);
     }
 
     let mut bond_keys = HashSet::new();
@@ -593,6 +613,7 @@ fn reject_overlapping_atom_labels(
         let index = batch.paint_order() as usize - scene.bonds.len();
         let anchor = atom.atom_local_anchor();
         let text = atom.label().text();
+        let metrics = metrics.for_face(text.face())?;
         for run in text.runs() {
             let ink = metrics.run_ink_bounds_at(text.origin(), text.size(), run)?;
             let bounds = GlyphBounds::new(

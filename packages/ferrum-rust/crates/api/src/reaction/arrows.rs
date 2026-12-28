@@ -430,6 +430,8 @@ mod tests {
             }],
             stereo: Vec::new(),
             transitions: Vec::new(),
+            entities: Vec::new(),
+            accents: Vec::new(),
             highlights: Vec::new(),
             arrows: Vec::new(),
             bounds: FrameBounds {

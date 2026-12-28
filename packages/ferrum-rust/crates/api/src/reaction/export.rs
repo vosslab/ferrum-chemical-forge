@@ -212,6 +212,7 @@ mod tests {
         let sources = BTreeMap::from([("water.cdml".to_owned(), document)]);
         prepare_reaction(
             ReactionDocument {
+                entities: Vec::new(),
                 schema: REACTION_SCHEMA_V2.to_owned(),
                 initial: StructureSource::Cdml {
                     cdml_file: "water.cdml".to_owned(),

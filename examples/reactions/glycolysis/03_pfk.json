@@ -3,6 +3,15 @@
   "initial": {"cdml_file": "pfk_fructose_6_phosphate_atp.cdml"},
   "canvas": {"width": 2060, "height": 720, "background": "#ffffff"},
   "timing": {"fps": 25, "end_hold_ms": 1600},
+  "entities": [
+    {
+      "label": "AMP",
+      "anchor": "atp/p_alpha",
+      "members": [
+        "atp/o_alpha_double", "atp/o_alpha_acid", "atp/o5_prime", "atp/methyl_cap"
+      ]
+    }
+  ],
   "highlights": [
     {"kind": "atom", "atom": "sugar/c1", "color": "#ffd580"},
     {"kind": "atom", "atom": "atp/p_gamma", "color": "#86e0ca"}

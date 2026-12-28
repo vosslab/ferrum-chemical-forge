@@ -219,15 +219,23 @@ on a diagonal. See the [clipping rules](REACTION_API.md#strict-bond-glyph-alignm
 
 ## Inspect a split and join
 
-The compact examples expose useful visual checkpoints. At 360 ms, the H-Cl cleavage is an active
-center split. At 1080 ms, the association example is an active connection growing from both
-clipped ends.
+In the top row, H-Cl compresses. By 720 ms a gap has opened at its center.
+An orange burst appears at 750 ms as the stroke disappears. Below, the N-H bond
+grows from both ends. Blue rays converge on the gap and the bond glints when
+it connects at 1250 ms. The colors mark changes in connectivity and carry no
+information about heat or reaction energy.
+
+![H-Cl breaks with an outward burst above. N-H forms with an inward snap below.](screenshots/reaction_bond_accents.webp)
 
 ```bash
-build/bin/ferrum reaction render examples/reactions/hcl_cleavage.json --at-ms 360 \
+build/bin/ferrum reaction render examples/reactions/hcl_cleavage.json --at-ms 720 \
   -o "$reaction_output/hcl-split.svg"
-build/bin/ferrum reaction render examples/reactions/association.json --at-ms 1080 \
+build/bin/ferrum reaction render examples/reactions/hcl_cleavage.json --at-ms 805 \
+  -o "$reaction_output/hcl-burst.svg"
+build/bin/ferrum reaction render examples/reactions/association.json --at-ms 1200 \
   -o "$reaction_output/association-join.svg"
+build/bin/ferrum reaction render examples/reactions/association.json --at-ms 1250 \
+  -o "$reaction_output/association-snap.svg"
 ```
 
 ## Use an external Rust consumer

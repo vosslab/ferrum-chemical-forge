@@ -3,6 +3,28 @@
 Earlier history begins in [CHANGELOG-2026-09a.md](CHANGELOG-2026-09a.md), whose
 archive navigation continues chronologically back through 2026-08-11.
 
+## 2026-12-28
+
+### Additions and New Features
+
+- Added [animated bond accents](REACTION_COOKBOOK.md#inspect-a-split-and-join).
+  A breaking bond bursts outward. A forming bond draws blue rays inward and
+  glints once at contact. The cues follow the visible strokes, including
+  routed hydrogen transfers, and clear before the final hold.
+
+### Behavior or Interface Changes
+
+- Energetic formation now closes early enough for the connected bond to settle.
+  [Sampled frames](REACTION_API.md#bond-accents) report optional `accents`
+  separately from the chemical graph. The existing `intensity` controls their
+  size. Smooth and instant steps stay unaccented.
+
+### Developer Tests and Notes
+
+- Updated the reaction gallery proof frames and the
+  [ten glycolysis loops](GLYCOLYSIS_GALLERY.md). Added checks for impact
+  timing at low frame rates and for rays clearing neighboring atom labels.
+
 ## 2026-12-27
 
 ### Additions and New Features

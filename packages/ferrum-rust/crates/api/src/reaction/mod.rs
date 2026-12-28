@@ -5,6 +5,7 @@ mod changes;
 mod choreography;
 mod effects;
 mod engine;
+mod entities;
 mod error;
 mod export;
 mod frames;
@@ -29,8 +30,9 @@ pub use inspect::{ReactionInspection, ReactionStepInspection, inspect_reaction, 
 pub use sources::{ReactionResolver, ReactionSources};
 pub use stereo::{AlkeneConfiguration, FrameLigand, FrameStereo, TetrahedralParity};
 pub use types::{
-    Animation, AnimationStyle, ArrowSource, ArrowTarget, AtomId, AtomPath, BondRef, BondTransition,
-    Edit, ElectronArrow, FrameAtom, FrameBond, FrameBounds, FrameMark, HaworthEdge, Highlight,
-    HydrogenSide, Motion, MotionAtoms, Point, PreparedReaction, REACTION_SCHEMA_V2, ReactionCanvas,
-    ReactionDocument, ReactionFrame, ReactionStep, ReactionTiming, StructureSource, Waypoint,
+    AccentPhase, Animation, AnimationStyle, ArrowSource, ArrowTarget, AtomId, AtomPath, BondAccent,
+    BondRef, BondTransition, Edit, ElectronArrow, FrameAtom, FrameBond, FrameBounds, FrameMark,
+    HaworthEdge, Highlight, HydrogenSide, Motion, MotionAtoms, Point, PreparedReaction,
+    REACTION_SCHEMA_V2, ReactionCanvas, ReactionDocument, ReactionEntity, ReactionFrame,
+    ReactionStep, ReactionTiming, StructureSource, Waypoint,
 };

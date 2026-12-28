@@ -467,6 +467,7 @@ enum EndpointClipGeometry {
     /// The exact core outline owns attachment. Painted mask and decoration
     /// rectangles remain exclusions rather than substitute attachment targets.
     AtomLabelInk {
+        entity: bool,
         core_outline_support: GlyphOutlineSupport,
         label_mask_ink_bounds: Option<crate::glyph_metrics::GlyphBounds>,
     },

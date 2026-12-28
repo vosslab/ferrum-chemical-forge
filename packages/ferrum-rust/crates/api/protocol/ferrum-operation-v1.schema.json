@@ -1,5 +1,25 @@
 {
   "$defs": {
+    "AccentPhase": {
+      "description": "Presentation phases of energetic bond changes.",
+      "oneOf": [
+        {
+          "const": "burst",
+          "description": "Outward burst when the breaking stroke disappears.",
+          "type": "string"
+        },
+        {
+          "const": "gather",
+          "description": "Inward motion as the forming stroke closes.",
+          "type": "string"
+        },
+        {
+          "const": "snap",
+          "description": "Glint on the connected stroke.",
+          "type": "string"
+        }
+      ]
+    },
     "AlkeneConfiguration": {
       "description": "Orientation of the two named ligands across a double bond.",
       "oneOf": [
@@ -31,7 +51,7 @@
         },
         "intensity": {
           "default": 1.0,
-          "description": "Normalized reaction-motion strength.",
+          "description": "Normalized strength of generated motion and bond accents.",
           "format": "double",
           "type": "number"
         },
@@ -203,6 +223,37 @@
       "required": [
         "atom",
         "waypoints"
+      ],
+      "type": "object"
+    },
+    "BondAccent": {
+      "additionalProperties": false,
+      "description": "A brief visual cue at the midpoint of two atoms, even after their bond is gone.",
+      "properties": {
+        "bond": {
+          "$ref": "#/$defs/BondRef",
+          "description": "Persistent endpoints of the changing bond."
+        },
+        "intensity": {
+          "description": "Authored strength, from zero to one.",
+          "format": "double",
+          "type": "number"
+        },
+        "phase": {
+          "$ref": "#/$defs/AccentPhase",
+          "description": "Direction and shape of the cue."
+        },
+        "progress": {
+          "description": "Fraction of this phase elapsed, from zero to one.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "bond",
+        "phase",
+        "progress",
+        "intensity"
       ],
       "type": "object"
     },
@@ -7078,6 +7129,13 @@
           },
           "description": "Output canvas shared by every frame."
         },
+        "entities": {
+          "description": "Connected groups drawn as bold abbreviations throughout playback.",
+          "items": {
+            "$ref": "#/$defs/ReactionEntity"
+          },
+          "type": "array"
+        },
         "highlights": {
           "default": [],
           "description": "Halos displayed throughout the reaction while their targets exist.",
@@ -7118,10 +7176,44 @@
       ],
       "type": "object"
     },
+    "ReactionEntity": {
+      "additionalProperties": false,
+      "description": "A display abbreviation attached to one persistent atom in the chemical graph.",
+      "properties": {
+        "anchor": {
+          "$ref": "#/$defs/AtomId",
+          "description": "Sole attachment site for bonds outside the group."
+        },
+        "label": {
+          "description": "Label centered at the anchor. The net charge is typeset separately.",
+          "pattern": "^[A-Za-z][A-Za-z0-9-]{0,11}$",
+          "type": "string"
+        },
+        "members": {
+          "description": "Additional atoms included in the abbreviation, excluding the anchor.",
+          "items": {
+            "$ref": "#/$defs/AtomId"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "label",
+        "anchor"
+      ],
+      "type": "object"
+    },
     "ReactionFrame": {
       "additionalProperties": false,
       "description": "An owned reaction state at one point on the timeline.",
       "properties": {
+        "accents": {
+          "description": "Presentation cues, separate from chemical bonds and authored highlights.",
+          "items": {
+            "$ref": "#/$defs/BondAccent"
+          },
+          "type": "array"
+        },
         "arrows": {
           "description": "Electron arrows visible in the frame.",
           "items": {
@@ -7156,6 +7248,13 @@
         "canvas": {
           "$ref": "#/$defs/ReactionCanvas",
           "description": "Canvas for rendering the frame."
+        },
+        "entities": {
+          "description": "Abbreviations for display. Atoms and bonds retain their original chemistry.",
+          "items": {
+            "$ref": "#/$defs/ReactionEntity"
+          },
+          "type": "array"
         },
         "highlights": {
           "description": "Halos visible in the frame.",

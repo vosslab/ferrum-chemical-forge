@@ -22,10 +22,33 @@ impl GlyphOutlineSupport {
     /// nearest segment box preserves the recesses of letters such as P and
     /// I without flattening curves at a particular export resolution.
     pub(crate) fn distance_lower_bound(&self, x: f64, y: f64) -> f64 {
+        self.distance_to_segments(x, y, false)
+    }
+
+    /// A sloped stroke can span the full height of an abbreviation. Use
+    /// the nearest point on straight strokes and conservative boxes on curves.
+    pub(crate) fn label_distance_lower_bound(&self, x: f64, y: f64) -> f64 {
+        self.distance_to_segments(x, y, true)
+    }
+
+    fn distance_to_segments(&self, x: f64, y: f64, exact_lines: bool) -> f64 {
         self.segments
             .iter()
             .map(|segment| {
                 let (a, b, c, d) = match *segment {
+                    OutlineSegment::Line { start, end } if exact_lines => {
+                        let dx = end.x() - start.x();
+                        let dy = end.y() - start.y();
+                        let length_squared = dx * dx + dy * dy;
+                        let px = x - start.x();
+                        let py = y - start.y();
+                        let t = if length_squared > 0.0 {
+                            ((px * dx + py * dy) / length_squared).clamp(0.0, 1.0)
+                        } else {
+                            0.0
+                        };
+                        return (px - t * dx).powi(2) + (py - t * dy).powi(2);
+                    }
                     OutlineSegment::Line { start, end } => (start, end, start, end),
                     OutlineSegment::Quadratic {
                         start,

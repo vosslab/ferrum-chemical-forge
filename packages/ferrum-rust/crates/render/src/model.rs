@@ -201,12 +201,21 @@ impl FontFace {
         Self(MOLECULE_LABEL_RESOURCE_ID.to_owned())
     }
 
+    pub(crate) fn entity_label() -> Self {
+        Self(crate::font_environment::ENTITY_LABEL_ID.to_owned())
+    }
+
+    pub(crate) fn is_entity_label(&self) -> bool {
+        self.0 == crate::font_environment::ENTITY_LABEL_ID
+    }
+
     /// Validate the immutable Atkinson Hyperlegible Next resource identifier without a fallback.
     pub fn new(value: impl Into<String>) -> Result<Self, RenderError> {
         let value = value.into();
-        if value != MOLECULE_LABEL_RESOURCE_ID {
+        if value != MOLECULE_LABEL_RESOURCE_ID && value != crate::font_environment::ENTITY_LABEL_ID
+        {
             return Err(RenderError::InvalidRequest(format!(
-                "the current render grammar requires the {MOLECULE_LABEL_RESOURCE_ID} font resource"
+                "unknown molecule font resource {value}"
             )));
         }
         Ok(Self(value))
@@ -340,6 +349,7 @@ impl TextOp {
         }
         let environment = crate::FerrumFontEnvironment::load()?;
         let metrics = crate::VerifiedMoleculeLabelGlyphMetrics::new(&environment)?;
+        let metrics = metrics.for_face(&face)?;
         for run in &runs {
             metrics.validate_run(run.text(), run.script(), size, run.scale(), run.glyphs())?;
         }

@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use super::super::{
     ArrowSource, ArrowTarget, AtomId, BondRef, Edit, ElectronArrow, Motion, Point,
-    REACTION_SCHEMA_V2, ReactionCanvas, ReactionSources, ReactionStep, ReactionTiming,
-    StructureSource,
+    REACTION_SCHEMA_V2, ReactionCanvas, ReactionEntity, ReactionSources, ReactionStep,
+    ReactionTiming, StructureSource,
 };
 use super::*;
 
@@ -29,6 +29,7 @@ fn sources(rows: &[(&str, &str)]) -> BTreeMap<String, String> {
 }
 fn document(initial: &str, steps: Vec<ReactionStep>) -> ReactionDocument {
     ReactionDocument {
+        entities: Vec::new(),
         schema: REACTION_SCHEMA_V2.to_owned(),
         initial: StructureSource::Cdml {
             cdml_file: initial.to_owned(),
@@ -44,6 +45,87 @@ fn document(initial: &str, steps: Vec<ReactionStep>) -> ReactionDocument {
         },
         steps,
         highlights: Vec::new(),
+    }
+}
+
+#[test]
+fn entity_follows_its_mapped_anchor_without_changing_the_chemical_frame() {
+    let sources = sources(&[("initial.cdml", CARBON), ("target.cdml", RENAMED_CARBON)]);
+    let mut input = document(
+        "initial.cdml",
+        vec![ReactionStep {
+            duration_ms: 300,
+            to: Some(StructureSource::Cdml {
+                cdml_file: "target.cdml".into(),
+            }),
+            atom_map: BTreeMap::from([(atom("left/a"), atom("right/z"))]),
+            ..ReactionStep::default()
+        }],
+    );
+    let entity: ReactionEntity =
+        serde_json::from_str(r#"{"label":"NAD","anchor":"left/a"}"#).unwrap();
+    input.entities.push(entity);
+    let plan = prepare_reaction(input, &ReactionSources::new(&sources)).unwrap();
+    for at_ms in [0, 150, 300] {
+        let sample = frames::sample_reaction(&plan, at_ms).unwrap();
+        let frame: ReactionFrame =
+            serde_json::from_slice(&serde_json::to_vec(&sample).unwrap()).unwrap();
+        assert_eq!(frame.atoms[0].explicit_hydrogens, Some(4));
+        let drawing = scene::scene_from_frame(&frame).unwrap();
+        let anchor = &drawing.atoms[0];
+        assert_eq!(anchor.entity.as_deref(), Some("NAD"));
+        assert_eq!(anchor.position.x(), frame.atoms[0].position.x);
+        assert_eq!(anchor.explicit_hydrogens, 0);
+        assert!(super::super::render_reaction_svg(&frame).is_ok());
+    }
+}
+
+#[test]
+fn entity_sums_member_charge_and_rejects_hidden_annotations() {
+    let mut frame =
+        super::super::input::frame_from_cdml(PRODUCT, &ReactionCanvas::default()).unwrap();
+    frame.entities.push(ReactionEntity {
+        label: "Group".into(),
+        anchor: atom("ammonia/h"),
+        members: vec![atom("ammonia/n")],
+    });
+    let drawing = scene::scene_from_frame(&frame).unwrap();
+    assert_eq!((frame.atoms.len(), frame.bonds.len()), (3, 1));
+    assert_eq!((drawing.atoms.len(), drawing.bonds.len()), (2, 0));
+    let group = &drawing.atoms[1];
+    assert_eq!(group.entity.as_deref(), Some("Group"));
+    assert_eq!(group.formal_charge, 1);
+    assert_eq!(group.isotope_mass_number, None);
+    frame.highlights.push(Highlight::Atom {
+        atom: atom("ammonia/n"),
+        color: "ff0000".into(),
+    });
+    assert!(
+        scene::scene_from_frame(&frame)
+            .unwrap_err()
+            .to_string()
+            .contains("hidden entity")
+    );
+}
+
+#[test]
+fn entities_require_disjoint_connected_atoms_and_visible_attachments() {
+    let mut frame =
+        super::super::input::frame_from_cdml(INITIAL, &ReactionCanvas::default()).unwrap();
+    for (label, anchor, members, error) in [
+        ("NAD+", "water/o", vec![], "label"),
+        ("NAD", "water/o", vec!["water/missing"], "unknown entity"),
+        ("NAD", "water/o", vec!["water/o"], "repeated entity"),
+        ("NAD", "water/o", vec!["ammonia/n"], "connected"),
+        ("NAD", "ammonia/n", vec!["water/h"], "external bond"),
+    ] {
+        frame.entities = vec![ReactionEntity {
+            label: label.into(),
+            anchor: atom(anchor),
+            members: members.into_iter().map(atom).collect(),
+        }];
+        let message = scene::scene_from_frame(&frame).unwrap_err().to_string();
+        assert!(message.contains(error), "{message}");
     }
 }
 

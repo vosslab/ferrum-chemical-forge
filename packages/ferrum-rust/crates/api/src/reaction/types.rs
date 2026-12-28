@@ -17,6 +17,9 @@ pub struct ReactionDocument {
     pub schema: String,
     /// Source for the initial structure. CDML stays in a separate file.
     pub initial: StructureSource,
+    /// Connected groups drawn as bold abbreviations throughout playback.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entities: Vec<ReactionEntity>,
     /// Output canvas shared by every frame.
     #[serde(default)]
     pub canvas: ReactionCanvas,
@@ -35,6 +38,20 @@ impl ReactionDocument {
     pub fn structures(&self) -> impl Iterator<Item = &StructureSource> {
         std::iter::once(&self.initial).chain(self.steps.iter().filter_map(|step| step.to.as_ref()))
     }
+}
+
+/// A display abbreviation attached to one persistent atom in the chemical graph.
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReactionEntity {
+    /// Label centered at the anchor. The net charge is typeset separately.
+    #[schemars(regex(pattern = r"^[A-Za-z][A-Za-z0-9-]{0,11}$"))]
+    pub label: String,
+    /// Sole attachment site for bonds outside the group.
+    pub anchor: AtomId,
+    /// Additional atoms included in the abbreviation, excluding the anchor.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub members: Vec<AtomId>,
 }
 
 /// Pixel dimensions and background of the output canvas.
@@ -184,7 +201,7 @@ pub enum AnimationStyle {
 pub struct Animation {
     /// Generated reaction motion style.
     pub style: AnimationStyle,
-    /// Normalized reaction-motion strength.
+    /// Normalized strength of generated motion and bond accents.
     pub intensity: f64,
     /// Optional step-relative chemistry commit time.
     pub commit_ms: Option<u32>,
@@ -527,6 +544,32 @@ pub struct BondTransition {
     pub progress: f64,
 }
 
+/// A brief visual cue at the midpoint of two atoms, even after their bond is gone.
+#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct BondAccent {
+    /// Persistent endpoints of the changing bond.
+    pub bond: BondRef,
+    /// Direction and shape of the cue.
+    pub phase: AccentPhase,
+    /// Fraction of this phase elapsed, from zero to one.
+    pub progress: f64,
+    /// Authored strength, from zero to one.
+    pub intensity: f64,
+}
+
+/// Presentation phases of energetic bond changes.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccentPhase {
+    /// Outward burst when the breaking stroke disappears.
+    Burst,
+    /// Inward motion as the forming stroke closes.
+    Gather,
+    /// Glint on the connected stroke.
+    Snap,
+}
+
 /// Axis-aligned bounds in document coordinates.
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -541,6 +584,9 @@ pub struct FrameBounds {
 #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReactionFrame {
+    /// Abbreviations for display. Atoms and bonds retain their original chemistry.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entities: Vec<ReactionEntity>,
     /// Elapsed time since the reaction began, in milliseconds.
     pub at_ms: u32,
     /// Canvas for rendering the frame.
@@ -555,6 +601,9 @@ pub struct ReactionFrame {
     /// Temporary visual geometry for changing bonds.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub transitions: Vec<BondTransition>,
+    /// Presentation cues, separate from chemical bonds and authored highlights.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accents: Vec<BondAccent>,
     /// Halos visible in the frame.
     pub highlights: Vec<Highlight>,
     /// Electron arrows visible in the frame.

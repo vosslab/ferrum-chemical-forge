@@ -110,14 +110,24 @@ impl FontBaselineMetrics {
 pub struct VerifiedMoleculeLabelGlyphMetrics {
     data: Arc<[u8]>,
     units_per_em: f64,
+    entity: bool,
 }
 
 impl VerifiedMoleculeLabelGlyphMetrics {
     /// Open immutable verified font bytes without reopening a filesystem path.
     pub fn new(environment: &FerrumFontEnvironment) -> Result<Self, RenderError> {
         let descriptor = environment.molecule_label();
+        Self::from_asset(descriptor, false)
+    }
+
+    fn from_asset(
+        descriptor: &crate::FontAssetDescriptor,
+        entity: bool,
+    ) -> Result<Self, RenderError> {
         let face = open_face(descriptor.data())?;
-        verify_molecule_label_contract(descriptor, &face)?;
+        if !entity {
+            verify_molecule_label_contract(descriptor, &face)?;
+        }
         let units_per_em = f64::from(face.units_per_em());
         if !units_per_em.is_finite() || units_per_em <= 0.0 {
             return Err(RenderError::InvalidRequest(
@@ -128,7 +138,26 @@ impl VerifiedMoleculeLabelGlyphMetrics {
         Ok(Self {
             data: Arc::clone(descriptor.data()),
             units_per_em,
+            entity,
         })
+    }
+
+    pub(crate) fn for_face(&self, face: &crate::FontFace) -> Result<&Self, RenderError> {
+        if face.is_entity_label() {
+            Self::entity_metrics()
+        } else {
+            Ok(self)
+        }
+    }
+
+    pub(crate) fn entity_metrics() -> Result<&'static Self, RenderError> {
+        static METRICS: std::sync::OnceLock<
+            Result<VerifiedMoleculeLabelGlyphMetrics, RenderError>,
+        > = std::sync::OnceLock::new();
+        METRICS
+            .get_or_init(|| Self::from_asset(&FerrumFontEnvironment::entity_label()?, true))
+            .as_ref()
+            .map_err(Clone::clone)
     }
 
     fn design_to_scene(
@@ -146,7 +175,7 @@ impl VerifiedMoleculeLabelGlyphMetrics {
             ))
         }
     }
-    fn face(&self) -> Result<Face<'_>, RenderError> {
+    pub(crate) fn face(&self) -> Result<Face<'_>, RenderError> {
         // `new` verifies this immutable embedded byte resource once. Parsing it here
         // keeps the parser borrow tied directly to the retained `Arc` without a
         // self-referential font object.

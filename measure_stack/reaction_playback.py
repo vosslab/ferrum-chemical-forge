@@ -205,22 +205,6 @@ def _groups(root: xml.etree.ElementTree.Element) -> dict[int, xml.etree.ElementT
 
 
 # ============================================
-def _core_group(group: xml.etree.ElementTree.Element) -> xml.etree.ElementTree.Element:
-	"""Extract the actual core element outline from one atom-local SVG batch."""
-	result = copy.deepcopy(group)
-	children = list(result)
-	if len(children) != 1:
-		raise ValueError("atom batch must have one label root")
-	label = children[0]
-	paths = list(label)
-	if not paths:
-		raise ValueError("atom batch has no outline paths")
-	for path in paths[1:]:
-		label.remove(path)
-	return result
-
-
-# ============================================
 def _bond_id(pair: dict[str, object]) -> str:
 	"""Create a stable undirected ID directly from public atom identifiers."""
 	return "--".join(sorted((str(pair["a"]), str(pair["b"]))))
@@ -262,6 +246,8 @@ def _webp_iou(svg_mask: numpy.ndarray, webp_mask: numpy.ndarray) -> float:
 def _scene(root: xml.etree.ElementTree.Element, frame: dict[str, object]) -> tuple[measure_stack.contracts.SceneLayers,
 			list[measure_stack.animation.TransitionExpectation], list[str], frozenset[str]]:
 	"""Build strict in-memory independent ink layers for one captured frame."""
+	styles = measure_stack.animation.expected_bond_styles(frame)
+	frame = measure_stack.animation.displayed_frame(frame)
 	groups = _groups(root)
 	atoms = frame["atoms"]
 	bonds = frame["bonds"]
@@ -296,14 +282,13 @@ def _scene(root: xml.etree.ElementTree.Element, frame: dict[str, object]) -> tup
 			continue
 		if group is None or group.attrib.get("data-ferrum-space") != "atom-local":
 			raise ValueError(f"atom batch missing or nonlocal at source order {index}")
-		core = _raster(_standalone(root, [_core_group(group)]))
+		core = _raster(_standalone(root, [measure_stack.animation.core_group(group, atom.get("core_glyphs", 1))]))
 		full = _raster(_standalone(root, [group]))
 		atom_layers[atom_id] = measure_stack.contracts.AtomLayer(
 			atom_id, str(atom["element"]), core, full,
 		)
 		molecular_groups.append(group)
 	bond_layers = []
-	styles = measure_stack.animation.expected_bond_styles(frame)
 	expectations = []
 	omissions = []
 	for index, bond in enumerate(bonds):
@@ -385,9 +370,9 @@ def _audit_reaction(capture: pathlib.Path, webp: pathlib.Path) -> dict[str, obje
 				root = defusedxml.ElementTree.fromstring(svg_text, forbid_dtd=True)
 				scene, expectations, omissions, skeletal_atoms = _scene(root, frame)
 				report = measure_stack.animation.measure_animation_frame(scene, expectations)
-				visible_frame = dict(frame)
+				visible_frame = dict(measure_stack.animation.displayed_frame(frame))
 				visible_frame["atoms"] = [
-					atom for atom in frame["atoms"] if atom["id"] not in skeletal_atoms
+					atom for atom in visible_frame["atoms"] if atom["id"] not in skeletal_atoms
 				]
 				hydrogen = measure_stack.animation_hydrogen.hydrogen_tallies(root, visible_frame)
 				cached_row = (scene, report, hydrogen, omissions)

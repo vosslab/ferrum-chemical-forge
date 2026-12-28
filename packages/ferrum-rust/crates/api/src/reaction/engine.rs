@@ -74,6 +74,12 @@ pub fn prepare_reaction(
     }
 
     validate_global_highlights(&endpoints, &input.highlights)?;
+    if !input.entities.is_empty() {
+        for frame in &mut endpoints {
+            super::entities::validate(frame, &input.entities)?;
+            frame.entities.clone_from(&input.entities);
+        }
+    }
     let mut prepared = PreparedReaction {
         input,
         endpoints,

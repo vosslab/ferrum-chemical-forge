@@ -207,6 +207,50 @@ fn energetic_transfer_winds_up_before_its_single_release_and_connection() {
         0
     );
     assert!(committed.highlights.is_empty() && committed.arrows.is_empty());
+    assert!(windup.accents.is_empty());
+    assert_eq!(committed.accents[0].phase, reaction::AccentPhase::Burst);
+    assert_eq!(committed.accents[0].bond, split.bond);
+    assert!(!committed.bonds.iter().any(|b| b.bond == split.bond));
+
+    // At 10 fps the contact can fall between regular samples. The export
+    // must still show the inward motion and a glint on the connected bond.
+    let mut gathered = false;
+    let mut snapped = false;
+    for ms in plan.sample_times_ms() {
+        let frame = reaction::sample_reaction(&plan, ms).unwrap();
+        for accent in &frame.accents {
+            match accent.phase {
+                reaction::AccentPhase::Burst => continue,
+                reaction::AccentPhase::Gather => {
+                    assert!(!snapped);
+                    gathered = true;
+                }
+                reaction::AccentPhase::Snap => {
+                    assert!(gathered);
+                    assert!(frame.transitions.iter().any(|transition| {
+                        transition.bond == accent.bond && transition.progress == 1.0
+                    }));
+                    snapped = true;
+                }
+            }
+        }
+    }
+    assert!(snapped);
+    assert!(
+        reaction::sample_reaction(&plan, plan.duration_ms())
+            .unwrap()
+            .accents
+            .is_empty()
+    );
+
+    // Only the presentation layer changes when the cues are removed.
+    for mut frame in [committed, forming] {
+        let with_cues = reaction::render_reaction_rgba(&frame).unwrap();
+        frame.accents.clear();
+        let plain = reaction::render_reaction_rgba(&frame).unwrap();
+        assert!(with_cues != plain);
+        Pixels::new(&with_cues, CANVAS).assert_same_dark_geometry(Pixels::new(&plain, CANVAS));
+    }
 }
 
 fn atom_position(frame: &reaction::ReactionFrame, id: &str) -> reaction::Point {

@@ -239,9 +239,10 @@ pub use presentation_path_v1::{
 };
 /// Transient reaction frames lowered through the native document render stream.
 pub use reaction_scene::{
-    ReactionBondStyle, ReactionBondTransition, ReactionHydrogenLayout, ReactionHydrogenSide,
-    ReactionScene, ReactionSceneArrow, ReactionSceneAtom, ReactionSceneBond, ReactionSceneError,
-    ReactionSceneHighlight, reaction_hydrogen_sides, reaction_label_size, render_reaction_scene,
+    ReactionAccent, ReactionBondStyle, ReactionBondTransition, ReactionHydrogenLayout,
+    ReactionHydrogenSide, ReactionScene, ReactionSceneArrow, ReactionSceneAtom, ReactionSceneBond,
+    ReactionSceneError, ReactionSceneHighlight, reaction_hydrogen_sides, reaction_label_size,
+    render_reaction_scene,
 };
 /// Closed V4 atom, compact-group, and bond render contracts.
 pub use render_batch::{

@@ -57,6 +57,7 @@ impl AtomLabelRenderV1 {
         }
         let environment = crate::FerrumFontEnvironment::load()?;
         let metrics = crate::VerifiedMoleculeLabelGlyphMetrics::new(&environment)?;
+        let metrics = metrics.for_face(text.face())?;
         if InkBoundsV1::from_glyph_bounds(metrics.atom_label_ink_bounds(&text, index)?)
             != full_ink_bounds
         {

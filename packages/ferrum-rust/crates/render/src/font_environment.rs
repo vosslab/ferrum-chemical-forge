@@ -32,6 +32,15 @@ const MOLECULE_LABEL_ASSET: FontAssetIdentity = FontAssetIdentity {
     postscript_name: "AtkinsonHyperlegibleNext-Regular",
     monospaced: false,
 };
+pub(crate) const ENTITY_LABEL_ID: &str = "atkinson_hyperlegible_next_ttf_bold";
+const ENTITY_LABEL_ASSET: FontAssetIdentity = FontAssetIdentity {
+    resource_id: ENTITY_LABEL_ID,
+    bytes: 66_792,
+    sha256: "994414047df66bb4998d01c1cb1eeb4a2ddc4622d1aa56bbb8adbeca7645b041",
+    family: "Atkinson Hyperlegible Next",
+    postscript_name: "AtkinsonHyperlegibleNext-Bold",
+    monospaced: false,
+};
 const FIXED_WIDTH_ASSET: FontAssetIdentity = FontAssetIdentity {
     resource_id: "atkinson_hyperlegible_mono_ttf_regular",
     bytes: 52_020,
@@ -125,6 +134,15 @@ impl FerrumFontEnvironment {
     #[must_use]
     pub const fn molecule_label(&self) -> &FontAssetDescriptor {
         &self.molecule_label
+    }
+
+    pub(crate) fn entity_label() -> Result<FontAssetDescriptor, RenderError> {
+        verify_asset(
+            &ENTITY_LABEL_ASSET,
+            include_bytes!(
+                "../assets/fonts/atkinson_hyperlegible_next/ttf/atkinson_hyperlegible_next_bold.ttf"
+            ),
+        )
     }
 
     /// Load and verify the embedded Atkinson Hyperlegible Mono Regular face for fixed-width views.

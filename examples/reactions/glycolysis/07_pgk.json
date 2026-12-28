@@ -3,6 +3,15 @@
   "initial": {"cdml_file": "07_pgk_initial.cdml"},
   "canvas": {"width": 1800, "height": 620, "background": "#ffffff"},
   "timing": {"fps": 25, "end_hold_ms": 1600},
+  "entities": [
+    {
+      "label": "AMP",
+      "anchor": "reaction/alpha_p",
+      "members": [
+        "reaction/alpha_oxo", "reaction/alpha_minus", "reaction/adenosine_oxygen", "reaction/adenosine_methyl"
+      ]
+    }
+  ],
   "highlights": [
     {"kind": "atom", "atom": "reaction/c1", "color": "#ffd580"},
     {"kind": "atom", "atom": "reaction/gamma_p", "color": "#86e0ca"}

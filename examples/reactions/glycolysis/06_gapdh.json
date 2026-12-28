@@ -1,8 +1,11 @@
 {
   "schema": "ferrum-reaction-v2",
   "initial": {"cdml_file": "06_gapdh_initial.cdml"},
-  "canvas": {"width": 1400, "height": 790, "background": "#ffffff"},
+  "canvas": {"width": 1480, "height": 790, "background": "#ffffff"},
   "timing": {"fps": 25, "end_hold_ms": 1600},
+  "entities": [
+    {"label": "NAD", "anchor": "reaction/methyl"}
+  ],
   "highlights": [
     {"kind": "atom", "atom": "reaction/c1", "color": "#ffd580"},
     {"kind": "atom", "atom": "reaction/pi", "color": "#86e0ca"},

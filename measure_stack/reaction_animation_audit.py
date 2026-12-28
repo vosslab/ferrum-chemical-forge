@@ -236,22 +236,6 @@ def _bond_id(pair: dict[str, object]) -> str:
 
 
 # ============================================
-def _core_group(group: xml.etree.ElementTree.Element) -> xml.etree.ElementTree.Element:
-	"""Retain exactly the actual element-character outline from an atom batch."""
-	result = copy.deepcopy(group)
-	children = list(result)
-	if len(children) != 1:
-		raise ValueError("atom batch must have exactly one label root")
-	label = children[0]
-	paths = list(label)
-	if not paths:
-		raise ValueError("atom batch must carry a core glyph outline")
-	for path in paths[1:]:
-		label.remove(path)
-	return result
-
-
-# ============================================
 def _transition_expectations(frame: dict[str, object]) -> tuple[measure_stack.animation.TransitionExpectation, ...]:
 	"""Declare only visible partial bond states from public sampled transition facts."""
 	result: dict[str, measure_stack.animation.TransitionExpectation] = {}
@@ -283,6 +267,8 @@ def _manifest_for_frame(reaction_path: pathlib.Path, at_ms: int, output: pathlib
 			capture: pathlib.Path | None) -> tuple[pathlib.Path, dict[str, object]]:
 	"""Capture fixed, hashed final-raster layers for one public SVG frame."""
 	frame = _captured_frame(capture, at_ms) if capture else _frame(reaction_path, at_ms)
+	styles = measure_stack.animation.expected_bond_styles(frame)
+	frame = measure_stack.animation.displayed_frame(frame)
 	svg_text = _captured_svg(capture, at_ms) if capture else _render_svg(reaction_path, at_ms)
 	svg = defusedxml.ElementTree.fromstring(svg_text, forbid_dtd=True)
 	hydrogen = measure_stack.animation_hydrogen.hydrogen_tallies(svg, frame)
@@ -327,7 +313,8 @@ def _manifest_for_frame(reaction_path: pathlib.Path, at_ms: int, output: pathlib
 		atom_layers.append({
 			"atom_id": atom_id,
 			"core_glyph_layer": _png(
-				_standalone(svg, [_core_group(group)]), output / f"atom_{index}_core.png",
+				_standalone(svg, [measure_stack.animation.core_group(group, atom.get("core_glyphs", 1))]),
+				output / f"atom_{index}_core.png",
 				scratch, f"atom_{index}_core",
 			),
 			"full_label_layer": _png(
@@ -336,7 +323,6 @@ def _manifest_for_frame(reaction_path: pathlib.Path, at_ms: int, output: pathlib
 			),
 		})
 	bond_layers = []
-	styles = measure_stack.animation.expected_bond_styles(frame)
 	visible_bonds = []
 	for index, bond in enumerate(bonds):
 		if type(bond) is not dict:

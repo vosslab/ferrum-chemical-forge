@@ -19,6 +19,7 @@ pub(super) fn endpoint_distance(
         EndpointClipGeometry::AtomLabelInk {
             core_outline_support,
             label_mask_ink_bounds,
+            ..
         } => {
             // Only the structural core owns axial attachment. The complete
             // emitted bond is checked against endpoint decorations after style

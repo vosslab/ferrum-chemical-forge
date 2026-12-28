@@ -214,6 +214,7 @@ pub(in crate::reaction) fn validate_render_frame(
 ) -> Result<(), ReactionError> {
     validate_canvas(&frame.canvas)?;
     if endpoint_size(frame)? > MAX_ENDPOINT_FACTS
+        || frame.accents.len() > 2 * MAX_BONDS
         || frame.highlights.len() > 2 * MAX_ANNOTATIONS
         || frame.arrows.len() > MAX_ANNOTATIONS
     {
@@ -243,10 +244,12 @@ pub(in crate::reaction) fn animation_timestamps(prepared: &PreparedReaction) -> 
         .input
         .steps
         .iter()
+        .zip(&prepared.steps)
         .zip(step_starts)
-        .flat_map(|(step, start)| {
+        .flat_map(|((step, prepared), start)| {
             super::super::choreography::landmarks(step)
                 .into_iter()
+                .chain(super::super::choreography::accent_landmarks(step, prepared))
                 .chain(
                     step.paths
                         .iter()

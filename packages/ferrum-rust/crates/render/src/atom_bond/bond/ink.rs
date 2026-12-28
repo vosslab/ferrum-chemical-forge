@@ -38,6 +38,7 @@ impl super::NormalBondEndpointClipPolicy {
         offset: Vector2,
     ) -> Result<BondInkClearance, RenderIssueKind> {
         let EndpointClipGeometry::AtomLabelInk {
+            entity,
             core_outline_support: outline,
             ..
         } = &endpoint.clipping
@@ -46,10 +47,13 @@ impl super::NormalBondEndpointClipPolicy {
         };
         let gap = self.clearance.gap().get();
         let axial = outline.directional_extent(direction) - offset.dot(direction) + gap;
-        let distance = outline.distance_lower_bound(
-            offset.x() + direction.x() * axial,
-            offset.y() + direction.y() * axial,
-        );
+        let x = offset.x() + direction.x() * axial;
+        let y = offset.y() + direction.y() * axial;
+        let distance = if *entity {
+            outline.label_distance_lower_bound(x, y)
+        } else {
+            outline.distance_lower_bound(x, y)
+        };
         let excess = distance - self.footprint.terminal_half_width() - gap;
         if excess <= 0.0 {
             return Ok(self.clearance);
@@ -66,7 +70,10 @@ impl super::NormalBondEndpointClipPolicy {
             .abs()
             .min((direction.y() * bounds.max_y()).abs());
         let floor = gap * (Self::MINIMUM_PROJECTION_EM / Self::LABEL_GAP_EM);
-        let adjusted = (gap - excess.min(corner)).max(floor);
+        // The sloping leg of an initial A recedes even on a horizontal
+        // approach. Give abbreviations the proven clearance up to the floor.
+        let credit = if *entity { excess } else { excess.min(corner) };
+        let adjusted = (gap - credit).max(floor);
         PositiveFinite::new(adjusted)
             .map(BondInkClearance::new)
             .map_err(|error| RenderIssueKind::UnrenderableTarget {
@@ -240,6 +247,7 @@ mod tests {
                     kind: ferrum_core::RecordKind::Atom,
                     position: ferrum_geometry::Point2::new(310.0, 170.0).expect("position"),
                     clipping: EndpointClipGeometry::AtomLabelInk {
+                        entity: false,
                         core_outline_support: layout.core_outline_support().clone(),
                         label_mask_ink_bounds: None,
                     },

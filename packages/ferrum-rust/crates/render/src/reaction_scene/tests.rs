@@ -21,6 +21,7 @@ fn rgb(value: &str) -> Rgb24 {
 
 fn atom(id: &str, element: &str, position: RenderPoint) -> ReactionSceneAtom {
     ReactionSceneAtom {
+        entity: None,
         skeletal: false,
         id: id.to_owned(),
         element: element.to_owned(),
@@ -324,6 +325,36 @@ fn scene_pixels(scene: &ReactionScene, plan: &DocumentRenderPlanV1) -> Vec<u8> {
 }
 
 #[test]
+fn burst_clears_a_neighboring_oxygen_label() {
+    let mut scene = scene();
+    scene.arrows.clear();
+    scene.bonds.clear();
+    scene.highlights.clear();
+    scene.atoms = vec![
+        atom("left", "P", point(220.0, 240.0)),
+        atom("right", "O", point(420.0, 240.0)),
+        atom("neighbor", "O", point(320.0, 190.0)),
+    ];
+    let plain = scene_pixels(&scene, &render_reaction_scene(&scene).unwrap());
+    scene.highlights.push(ReactionSceneHighlight::Accent {
+        first: "left".to_owned(),
+        second: "right".to_owned(),
+        phase: ReactionAccent::Burst(0.25),
+        intensity: 1.0,
+    });
+    let accented = scene_pixels(&scene, &render_reaction_scene(&scene).unwrap());
+    assert_ne!(plain, accented);
+    // Include the empty counter inside the O, where a ray can look like a dot.
+    for y in 176..=204 {
+        let start = (y * scene.width as usize + 306) * 4;
+        assert_eq!(
+            plain[start..start + 28 * 4],
+            accented[start..start + 28 * 4]
+        );
+    }
+}
+
+#[test]
 fn a_bridge_stays_open_when_the_crossing_bond_breaks() {
     let mut scene = scene();
     scene.arrows.clear();
@@ -463,6 +494,30 @@ fn curved_glyph_scene() -> ReactionScene {
     scene.atoms[1] = atom("two/oxygen", "O", point(270.0, 240.0));
     scene.bonds[0].second = "two/oxygen".to_owned();
     scene
+}
+
+#[test]
+fn entity_clips_to_the_whole_bold_label_and_rejects_attached_hydrogens() {
+    let mut scene = curved_glyph_scene();
+    scene.bonds[0].order = 1;
+    let original = scene_bond_lines(&scene);
+    scene.atoms[1].entity = Some("AMP".into());
+    let labeled = scene_bond_lines(&scene);
+    assert_eq!(original[0].start(), labeled[0].start());
+    assert!(labeled[0].end().x() < original[0].end().x() - 15.0);
+    let plan = render_reaction_scene(&scene).unwrap();
+    let DocumentRenderOutcomeV1::Root(root) = &plan.outcomes()[2] else {
+        panic!("missing molecule")
+    };
+    let DocumentRenderContentV1::Molecule(molecule) = root.content() else {
+        panic!("missing molecule content")
+    };
+    let RenderBatchContentV4::Atom(atom) = molecule.batches()[2].content() else {
+        panic!("missing entity")
+    };
+    assert!(atom.label().text().face().is_entity_label());
+    scene.atoms[1].explicit_hydrogens = 1;
+    assert!(reaction_hydrogen_sides(&scene).is_err());
 }
 
 fn line_length(line: &LineOp) -> f64 {

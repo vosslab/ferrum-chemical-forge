@@ -37,7 +37,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let prepared = prepare_reaction(input, &ReactionSources::new(&read))?;
     println!("{} ms", inspect_reaction(&prepared).duration_ms);
-    let split = sample_reaction(&prepared, 360)?;
+    let split = sample_reaction(&prepared, 720)?;
     fs::write("frame.svg", render_reaction_svg(&split)?)?;
     Ok(())
 }
@@ -135,6 +135,23 @@ Formation approaches, grows inward from both clipped ends, connects and
 settles. During a change between a single and a multiple bond, one centered stroke
 remains until the parallel lanes can leave a full stroke width of background between them.
 Double-to-triple changes grow or retract the center lane. Chemistry stays discrete throughout.
+
+### Bond accents
+
+An energetic break sends a brief burst outward when the stroke disappears.
+For formation, blue strokes draw inward as the gap closes. The bond connects
+about two thirds of the way from the start of growth to the step endpoint,
+leaving time for a single glint to fade. A routed hydrogen follows its own
+stroke timing. The chemical commit and the final hold stay at their authored times.
+
+During these effects, a sampled frame includes `accents`. Each entry identifies
+the two atoms in `bond`, the `phase` (`burst`, `gather` or `snap`), the fraction
+of that phase elapsed in `progress`, and the step's `intensity`. A burst can
+outlast the bond it marks. Use `bonds` for connectivity. The renderer draws
+accents behind highlights and molecular ink. It scales them down near labels
+and canvas edges. A bond order change alone has no accent.
+Use `smooth` for unaccented interpolation or set `intensity` to zero to keep
+energetic stroke easing without accents or automatic fragment offsets.
 
 ### Move a fragment
 

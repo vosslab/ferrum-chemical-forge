@@ -190,6 +190,30 @@ impl AtomNumberLabelFacts {
     }
 }
 impl AtomLabelFacts {
+    /// A short, single-line entity name. Charges are separate superscript runs.
+    #[must_use]
+    pub fn is_entity_label(label: &str) -> bool {
+        (1..=12).contains(&label.len())
+            && label.as_bytes()[0].is_ascii_alphabetic()
+            && label
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+    }
+
+    pub(crate) fn entity(label: &str, formal_charge: i8) -> Result<Self, RenderError> {
+        if !Self::is_entity_label(label) {
+            return Err(RenderError::InvalidRequest(
+                "invalid reaction entity label".into(),
+            ));
+        }
+        Ok(Self {
+            element: label.to_owned(),
+            isotope_mass_number: None,
+            formal_charge,
+            explicit_hydrogens: 0,
+        })
+    }
+
     /// Construct validated atom-label facts.
     pub fn new(
         element: impl Into<String>,

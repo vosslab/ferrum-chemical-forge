@@ -174,7 +174,12 @@ impl VerifiedMoleculeLabelGlyphMetrics {
         scale: PositiveFinite,
         glyphs: &[GlyphPlacement],
     ) -> Result<(), RenderError> {
-        if !is_admitted_text_run(text, script) {
+        let admitted = if self.entity && script == TextScript::Baseline {
+            crate::AtomLabelFacts::is_entity_label(text)
+        } else {
+            is_admitted_text_run(text, script)
+        };
+        if !admitted {
             return Err(RenderError::InvalidRequest(
                 "text run is outside the closed atom-label, compact-group, or plus grammar"
                     .to_owned(),

@@ -48,6 +48,7 @@ impl<'a> AtomChoices<'a> {
         let corridors = visible_atom_attachment_corridors(atom, request)?;
         let clearance = request.normal_single_clip_policy.clearance();
         let font = atom.font.as_ref().unwrap_or(&request.font);
+        let metrics = metrics.for_face(font.face())?;
         let movable = atom.label.explicit_hydrogens() > 0 && atom.hydrogen_side.is_none();
         let layout = match metrics.layout_atom_label(&atom.label, font) {
             Ok(layout) => layout,
@@ -90,6 +91,7 @@ impl<'a> AtomChoices<'a> {
                     kind: RecordKind::Atom,
                     position: render_point_to_geometry(atom.position)?,
                     clipping: EndpointClipGeometry::AtomLabelInk {
+                        entity: font.face().is_entity_label(),
                         core_outline_support: built.core_outline_support.clone(),
                         label_mask_ink_bounds: built.mask,
                     },

@@ -56,6 +56,7 @@ fn label_ink(
         };
         let anchor = atom.atom_local_anchor();
         let text = atom.label().text();
+        let metrics = metrics.for_face(text.face())?;
         for run in text.runs() {
             let ink = metrics.run_ink_bounds_at(text.origin(), text.size(), run)?;
             rectangles.push(GlyphBounds::new(

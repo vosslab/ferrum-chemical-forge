@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ferrum_render::{
-    AtomMarkRenderFacts, AtomMarkRenderKind, DocumentRenderPlanV1, PositiveFinite,
+    AtomMarkRenderFacts, AtomMarkRenderKind, DocumentRenderPlanV1, PositiveFinite, ReactionAccent,
     ReactionBondStyle, ReactionBondTransition, ReactionHydrogenSide, ReactionScene,
     ReactionSceneArrow, ReactionSceneAtom, ReactionSceneBond, ReactionSceneHighlight,
     RenderPaintV3, RenderPoint, Rgb24, render_reaction_scene,
@@ -13,7 +13,7 @@ use super::arrows::resolve_frame_arrows;
 use super::engine::{admitted_color, validate_render_frame};
 use super::error::render_error;
 use super::{
-    BondTransition, FrameAtom, FrameMark, HaworthEdge, Highlight, HydrogenSide, Point,
+    AccentPhase, BondTransition, FrameAtom, FrameMark, HaworthEdge, Highlight, HydrogenSide, Point,
     ReactionError, ReactionFrame,
 };
 
@@ -80,7 +80,7 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
         ));
     }
     super::stereo::project(frame, &mut bonds)?;
-    let highlights = frame
+    let mut highlights = frame
         .highlights
         .iter()
         .map(|highlight| match highlight {
@@ -94,7 +94,22 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
                 color: scene_color(color, "bond highlight color")?,
             }),
         })
-        .collect::<Result<_, ReactionError>>()?;
+        .collect::<Result<Vec<_>, ReactionError>>()?;
+    highlights.extend(
+        frame
+            .accents
+            .iter()
+            .map(|accent| ReactionSceneHighlight::Accent {
+                first: accent.bond.a.0.clone(),
+                second: accent.bond.b.0.clone(),
+                phase: match accent.phase {
+                    AccentPhase::Burst => ReactionAccent::Burst(accent.progress),
+                    AccentPhase::Gather => ReactionAccent::Gather(accent.progress),
+                    AccentPhase::Snap => ReactionAccent::Snap(accent.progress),
+                },
+                intensity: accent.intensity,
+            }),
+    );
     let arrow_color = Rgb24::new(ELECTRON_ARROW_COLOR).map_err(render_error)?;
     let arrows = resolve_frame_arrows(frame)?
         .into_iter()
@@ -107,7 +122,7 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
             })
         })
         .collect::<Result<_, ReactionError>>()?;
-    Ok(ReactionScene {
+    let mut scene = ReactionScene {
         width: frame.canvas.width,
         height: frame.canvas.height,
         background: scene_color(&frame.canvas.background, "canvas background")?,
@@ -115,7 +130,9 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
         bonds,
         highlights,
         arrows,
-    })
+    };
+    super::entities::project(frame, &mut scene)?;
+    Ok(scene)
 }
 
 fn transition_map(
@@ -170,6 +187,7 @@ fn scene_atom(atom: &FrameAtom, ring: bool) -> Result<ReactionSceneAtom, Reactio
         && atom.isotope.is_none()
         && atom.marks.is_empty();
     Ok(ReactionSceneAtom {
+        entity: None,
         skeletal,
         id: atom.id.0.clone(),
         element: atom.element.clone(),

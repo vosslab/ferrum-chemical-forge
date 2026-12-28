@@ -64,7 +64,7 @@ pub fn sample_reaction(
         let trajectory = &prepared.trajectory;
         let changes = &prepared.changes;
         trajectory::apply(trajectory, &mut frame, before, after, step, elapsed_ms)?;
-        frame.transitions = transitions(&changes.bonds, step, elapsed_ms, trajectory);
+        sample_bonds(&mut frame, &changes.bonds, step, elapsed_ms, trajectory);
         frame.highlights = global_highlights(&frame, &plan.input().highlights);
         frame
             .highlights
@@ -94,39 +94,46 @@ fn global_highlights(frame: &ReactionFrame, highlights: &[Highlight]) -> Vec<Hig
         .collect()
 }
 
-fn transitions(
+fn sample_bonds(
+    frame: &mut ReactionFrame,
     changes: &[super::ReactionBondChange],
     step: &ReactionStep,
     elapsed_ms: u32,
     trajectory: &trajectory::Trajectory,
-) -> Vec<BondTransition> {
-    changes
-        .iter()
-        .filter_map(|change| {
-            let from_order = change.before.unwrap_or_default();
-            let to_order = change.after.unwrap_or_default();
-            let visible = match (from_order == 0, to_order == 0) {
-                (false, true) => elapsed_ms < step.commit_ms(),
-                (true, false) => elapsed_ms >= step.commit_ms(),
-                (false, false) => true,
-                (true, true) => false,
-            };
-            let stroke_time = trajectory.stroke_time(step, &change.bond, from_order == 0);
-            visible.then(|| BondTransition {
+) {
+    for change in changes {
+        let from_order = change.before.unwrap_or_default();
+        let to_order = change.after.unwrap_or_default();
+        let visible = match (from_order == 0, to_order == 0) {
+            (false, true) => elapsed_ms < step.commit_ms(),
+            (true, false) => elapsed_ms >= step.commit_ms(),
+            (false, false) => true,
+            (true, true) => false,
+        };
+        let stroke_time = trajectory.stroke_time(step, &change.bond, from_order == 0);
+        let timing = choreography::AccentTiming::new(step, change, stroke_time);
+        if let Some(accent) = timing.and_then(|t| t.sample(step, change, elapsed_ms)) {
+            frame.accents.push(accent);
+        }
+        if visible {
+            frame.transitions.push(BondTransition {
                 bond: change.bond.clone(),
                 from_order,
                 to_order,
                 progress: choreography::transition_progress(
                     step.animation.style,
                     elapsed_ms,
-                    step.duration_ms,
+                    // Finish growth at contact so the glint sits on a continuous line.
+                    timing
+                        .filter(|_| from_order == 0)
+                        .map_or(step.duration_ms, |t| t.impact),
                     stroke_time,
                     from_order,
                     to_order,
                 ),
-            })
-        })
-        .collect()
+            });
+        }
+    }
 }
 
 /// Solve jointly for one side per stable atom across the playback samples.
@@ -267,6 +274,8 @@ mod tests {
             }],
             stereo: Vec::new(),
             transitions: Vec::new(),
+            entities: Vec::new(),
+            accents: Vec::new(),
             highlights: Vec::new(),
             arrows: Vec::new(),
             bounds: FrameBounds {
@@ -332,6 +341,7 @@ mod tests {
         final_frame.at_ms = 200;
         let plan = PreparedReaction {
             input: ReactionDocument {
+                entities: Vec::new(),
                 schema: REACTION_SCHEMA_V2.to_owned(),
                 initial: StructureSource::Smiles {
                     smiles: "O".to_owned(),
@@ -455,6 +465,7 @@ mod tests {
         let prepared = prepared_step(&before, &after, &step);
         let mut plan = PreparedReaction {
             input: ReactionDocument {
+                entities: Vec::new(),
                 schema: REACTION_SCHEMA_V2.to_owned(),
                 initial: StructureSource::Smiles {
                     smiles: "O".to_owned(),

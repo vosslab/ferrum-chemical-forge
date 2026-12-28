@@ -1,5 +1,6 @@
 //! One transient reaction frame lowered through Ferrum's native document renderer.
 
+mod accents;
 mod arrows;
 mod highlights;
 mod molecule;
@@ -44,6 +45,8 @@ pub struct ReactionScene {
 /// One atom in the active reaction frame.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReactionSceneAtom {
+    /// Bold abbreviation for a group drawn at this atom's position.
+    pub entity: Option<String>,
     /// Join bonds at a plain carbon vertex without any printed label or marks.
     pub skeletal: bool,
     /// Stable, unique scene ID supplied by the reaction evaluator.
@@ -113,6 +116,17 @@ pub struct ReactionBondTransition {
 /// A highlight anchored to measured atom or bond ink.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ReactionSceneHighlight {
+    /// A short-lived accent between two atoms, independent of bond presence.
+    Accent {
+        /// First scene atom ID.
+        first: String,
+        /// Second scene atom ID.
+        second: String,
+        /// Motion and elapsed fraction of the current phase.
+        phase: ReactionAccent,
+        /// Strength in the unit interval.
+        intensity: f64,
+    },
     /// Halo behind one atom label.
     Atom {
         /// Scene atom ID.
@@ -129,6 +143,17 @@ pub enum ReactionSceneHighlight {
         /// Opaque halo color.
         color: Rgb24,
     },
+}
+
+/// Bond accent with normalized time within its phase.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ReactionAccent {
+    /// A breaking bond scatters rays.
+    Burst(f64),
+    /// A forming bond draws strokes together.
+    Gather(f64),
+    /// The connected bond glints once.
+    Snap(f64),
 }
 
 /// One electron-pair arrow with exact quadratic control geometry.

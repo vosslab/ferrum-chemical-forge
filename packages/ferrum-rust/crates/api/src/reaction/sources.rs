@@ -308,6 +308,8 @@ fn frame_from_smiles(
         highlights: Vec::new(),
         arrows: Vec::new(),
         transitions: Vec::new(),
+        entities: Vec::new(),
+        accents: Vec::new(),
         bounds: FrameBounds {
             min: origin,
             max: origin,

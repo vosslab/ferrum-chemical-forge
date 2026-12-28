@@ -3,7 +3,103 @@
 //! Fragment motion and stroke splitting share one clock. The renderer clips
 //! the resulting strokes against the glyphs at each sampled pose.
 
-use super::{AnimationStyle, ReactionStep};
+use super::{
+    AccentPhase, AnimationStyle, BondAccent, ReactionBondChange, ReactionStep, types::PreparedStep,
+};
+
+/// Follow the visible stroke, including early release and delayed arrival on
+/// routed hydrogen paths. Leave time for the glint to clear before the hold.
+#[derive(Clone, Copy)]
+pub(super) struct AccentTiming {
+    start: u32,
+    pub(super) impact: u32,
+    end: u32,
+}
+
+impl AccentTiming {
+    pub(super) fn new(
+        step: &ReactionStep,
+        change: &ReactionBondChange,
+        stroke: u32,
+    ) -> Option<Self> {
+        if step.animation.style != AnimationStyle::Energetic || step.animation.intensity == 0.0 {
+            return None;
+        }
+        let tail = step.duration_ms - stroke;
+        match (change.before, change.after) {
+            (Some(_), None) if stroke > 0 => Some(Self {
+                start: stroke,
+                impact: stroke,
+                end: stroke + tail.min(220),
+            }),
+            (None, Some(_)) if tail >= 3 => {
+                let impact = step.duration_ms - tail / 3;
+                Some(Self {
+                    start: impact - (impact - stroke).min(180),
+                    impact,
+                    end: impact + (tail / 3).min(180),
+                })
+            }
+            _ => None,
+        }
+    }
+
+    pub(super) fn sample(
+        self,
+        step: &ReactionStep,
+        change: &ReactionBondChange,
+        elapsed: u32,
+    ) -> Option<BondAccent> {
+        if !(self.start..self.end).contains(&elapsed)
+            || (elapsed == self.start && elapsed < self.impact)
+        {
+            return None;
+        }
+        let (phase, start, end) = if elapsed < self.impact {
+            (AccentPhase::Gather, self.start, self.impact)
+        } else if change.after.is_none() {
+            (AccentPhase::Burst, self.impact, self.end)
+        } else {
+            (AccentPhase::Snap, self.impact, self.end)
+        };
+        Some(BondAccent {
+            bond: change.bond.clone(),
+            phase,
+            progress: f64::from(elapsed - start) / f64::from(end - start),
+            intensity: step.animation.intensity,
+        })
+    }
+}
+
+/// Keep the impact and its follow-through visible even between slow frame ticks.
+pub(super) fn accent_landmarks<'a>(
+    step: &'a ReactionStep,
+    prepared: &'a PreparedStep,
+) -> impl Iterator<Item = u32> + 'a {
+    prepared
+        .changes
+        .bonds
+        .iter()
+        .filter_map(|change| {
+            let stroke =
+                prepared
+                    .trajectory
+                    .stroke_time(step, &change.bond, change.before.is_none());
+            AccentTiming::new(step, change, stroke)
+        })
+        .flat_map(|timing| {
+            let lead = timing.impact - timing.start;
+            let tail = timing.end - timing.impact;
+            [
+                timing.start,
+                timing.start + lead / 2,
+                timing.impact,
+                timing.impact + tail / 4,
+                timing.impact + tail * 2 / 3,
+                timing.end,
+            ]
+        })
+}
 
 /// Milliseconds relative to the step start. Keep the stroke whole through
 /// the hold and the first half of the push, while the clipped bond may

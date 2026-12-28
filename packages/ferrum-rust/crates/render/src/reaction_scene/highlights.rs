@@ -12,7 +12,7 @@ pub(super) fn lower_highlights(
     plan: &MoleculeRenderPlanV4,
     scale: f64,
 ) -> Result<Vec<DocumentVectorOpV1>, ReactionSceneError> {
-    let mut operations = Vec::new();
+    let mut operations = super::accents::lower(scene, plan, scale)?;
     for highlight in &scene.highlights {
         if let ReactionSceneHighlight::Bond {
             first,

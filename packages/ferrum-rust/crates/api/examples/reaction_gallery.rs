@@ -99,7 +99,7 @@ const EXAMPLES: &[Example] = &[
         name: "enolase",
         svg_ms: 4880,
         duration_ms: 9000,
-        proof_ms: &[0, 1960, 2640, 3880, 4880, 7000],
+        proof_ms: &[0, 1960, 2640, 3320, 3680, 3880, 4880, 7000],
         verify: check_enolase,
     },
     Example {
@@ -111,16 +111,16 @@ const EXAMPLES: &[Example] = &[
     },
     Example {
         name: "hcl_cleavage",
-        svg_ms: 360,
+        svg_ms: 805,
         duration_ms: 2400,
-        proof_ms: &[0, 360, 720, 760, 1500],
+        proof_ms: &[0, 360, 720, 760, 805, 1500],
         verify: check_target_transition,
     },
     Example {
         name: "association",
-        svg_ms: 1080,
+        svg_ms: 1250,
         duration_ms: 2400,
-        proof_ms: &[0, 720, 760, 1080, 1500],
+        proof_ms: &[0, 720, 760, 1080, 1200, 1250, 1500],
         verify: check_target_transition,
     },
     Example {
