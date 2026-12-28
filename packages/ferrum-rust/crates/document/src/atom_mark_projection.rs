@@ -2,12 +2,12 @@
 
 use std::collections::{HashMap, HashSet};
 
+use ferrum_geometry::parse_length_pt;
+
 use crate::{
     AtomMarkKindV1, AtomMarkProjectionV1, Point3V1, PositiveFiniteV1, ProjectionIssueCodeV1,
     ProjectionIssueV1, TypedClass, TypedRecord, VisibilityV1,
 };
-
-const POINTS_PER_CENTIMETRE: f64 = 72.0 / 2.54;
 
 pub(crate) fn atom_marks(
     molecule: &TypedRecord,
@@ -118,11 +118,11 @@ fn geometry(
             return (0.0, 12.0);
         }
     };
-    let Some(x) = scene_coordinate(x) else {
+    let Some(x) = parse_length_pt(x) else {
         invalid(issues, mark, "atom mark x coordinate is invalid");
         return (0.0, 12.0);
     };
-    let Some(y) = scene_coordinate(y) else {
+    let Some(y) = parse_length_pt(y) else {
         invalid(issues, mark, "atom mark y coordinate is invalid");
         return (0.0, 12.0);
     };
@@ -158,14 +158,6 @@ fn circle(record: &TypedRecord, issues: &mut Vec<ProjectionIssueV1>) -> bool {
     }
 }
 
-fn scene_coordinate(value: &str) -> Option<f64> {
-    let (raw, scale) = value
-        .strip_suffix("cm")
-        .map_or((value, 1.0), |raw| (raw, POINTS_PER_CENTIMETRE));
-    let value = raw.parse::<f64>().ok()? * scale;
-    value.is_finite().then_some(value)
-}
-
 fn default_size(kind: AtomMarkKindV1) -> f64 {
     match kind {
         AtomMarkKindV1::Plus | AtomMarkKindV1::Minus | AtomMarkKindV1::Electronpair => 10.0,
@@ -184,7 +176,7 @@ fn positive(
 ) -> PositiveFiniteV1 {
     let parsed = record
         .attribute(field)
-        .and_then(|value| value.parse::<f64>().ok())
+        .and_then(parse_length_pt)
         .and_then(PositiveFiniteV1::new);
     if record.attribute(field).is_some() && parsed.is_none() {
         invalid(

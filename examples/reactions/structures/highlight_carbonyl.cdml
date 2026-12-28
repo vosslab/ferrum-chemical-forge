@@ -2,7 +2,7 @@
   <molecule id="acetaldehyde">
     <atom id="methyl" name="C" explicit_hydrogens="3"><point x="576" y="320"/></atom>
     <atom id="carbonyl_carbon" name="C" explicit_hydrogens="0"><point x="694" y="320"/></atom>
-    <atom id="aldehyde_hydrogen" name="H" explicit_hydrogens="0"><point x="753" y="422"/></atom>
+    <atom id="aldehyde_hydrogen" name="H" explicit_hydrogens="0"><point x="738.25" y="396.5"/></atom>
     <atom id="carbonyl_oxygen" name="O" explicit_hydrogens="0"><point x="753" y="218"/></atom>
     <bond id="acetaldehyde_b1" start="methyl" end="carbonyl_carbon" type="n1"/>
     <bond id="acetaldehyde_b2" start="carbonyl_carbon" end="aldehyde_hydrogen" type="n1"/>

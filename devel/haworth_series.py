@@ -10,6 +10,9 @@ import re
 import lxml.etree
 import yaml
 
+# Local modules
+import gallery_ink
+
 SUGAR_CODES = pathlib.Path(__file__).resolve().parents[1] / "data/sugar_codes.yaml"
 RING_CARBONS = {"pyranose": 5, "furanose": 4}
 
@@ -131,13 +134,6 @@ def _bond_between(bonds: list[lxml.etree._Element], first: str, second: str) -> 
 
 
 #============================================
-def _point(atom: lxml.etree._Element) -> tuple[float, float]:
-	"""Read a CDML atom point in centimetres."""
-	point = atom.find("{*}point")
-	return tuple(float(point.attrib[axis].removesuffix("cm")) for axis in "xy")
-
-
-#============================================
 def _closing_marker(case: GalleryCase, ring_last_carbon: int) -> str:
 	"""Find the Fischer center that fixes the ring closure direction."""
 	for position in range(ring_last_carbon, 1, -1):
@@ -201,8 +197,8 @@ def _verify_tail_stereochemistry(
 
 
 #============================================
-def check_projection(case: GalleryCase, document: pathlib.Path) -> None:
-	"""Recover ring and tail stereo from CDML connectivity rather than source order."""
+def check_projection(case: GalleryCase, document: pathlib.Path) -> lxml.etree._Element:
+	"""Verify ring and tail stereo and return the checked CDML document."""
 	parser = lxml.etree.XMLParser(resolve_entities=False, no_network=True)
 	root = lxml.etree.fromstring(document.read_bytes(), parser=parser)
 	atoms = {atom.attrib["id"]: atom for atom in root.findall(".//{*}atom")}
@@ -218,7 +214,7 @@ def check_projection(case: GalleryCase, document: pathlib.Path) -> None:
 			ring.update((first, second))
 	if len(ring) != RING_CARBONS[case.form] + 1:
 		raise ValueError(f"{case.title} has the wrong ring size")
-	coordinates = {key: _point(atom) for key, atom in atoms.items()}
+	coordinates = {key: gallery_ink.atom_point_pt(atom) for key, atom in atoms.items()}
 	oxygen, = (key for key in ring if names[key] == "O")
 	first_carbon = 2 if case.code.startswith("MK") else 1
 	path = []
@@ -262,7 +258,7 @@ def check_projection(case: GalleryCase, document: pathlib.Path) -> None:
 		if actual != expected:
 			raise ValueError(f"{case.title} C{position} faces (down): {actual}, expected {expected}")
 	if last_carbon == len(case.code):
-		return
+		return root
 	parent = path[-1]
 	current, = (neighbours[parent] - ring)
 	for position in range(last_carbon + 1, len(case.code)):
@@ -281,4 +277,5 @@ def check_projection(case: GalleryCase, document: pathlib.Path) -> None:
 		raise ValueError(f"{case.title} terminal CH2OH is not condensed")
 	if len(neighbours[current]) != 2 or names[terminal_oxygen] != "O":
 		raise ValueError(f"{case.title} has an invalid terminal CH2OH")
+	return root
 

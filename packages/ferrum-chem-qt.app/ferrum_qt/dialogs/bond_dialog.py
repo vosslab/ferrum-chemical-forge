@@ -7,6 +7,7 @@ from ferrum_qt.dialogs.accessibility import FerrumAccessibleDialog
 
 # local repo modules
 import ferrum_qt.bond_presentation
+import ferrum_qt.ferrum.drawing_standard
 
 
 # -- bond order labels indexed by value --
@@ -51,9 +52,9 @@ class BondDialog(FerrumAccessibleDialog):
 			"line_width": bond_model.line_width,
 			"bond_width": bond_model.bond_width,
 			"wedge_width": bond_model.wedge_width,
-			"color": bond_model.line_color,
+			"line_color": bond_model.line_color,
 		}
-		self._color = self._initial_values["color"]
+		self._color = self._initial_values["line_color"]
 		self.setWindowTitle("Bond Properties")
 		self.setMinimumWidth(300)
 		self._build_ui()
@@ -82,24 +83,21 @@ class BondDialog(FerrumAccessibleDialog):
 		form.addRow("Center double bond:", self._center_check)
 
 		# line width
-		self._line_width_spin = PySide6.QtWidgets.QDoubleSpinBox()
-		self._line_width_spin.setRange(0.1, 20.0)
-		self._line_width_spin.setSingleStep(0.5)
-		self._line_width_spin.setDecimals(1)
+		self._line_width_spin = ferrum_qt.ferrum.drawing_standard.drawing_width_editor(
+			"Line width", self._initial_values["line_width"], step=0.5,
+		)
 		form.addRow("Line width:", self._line_width_spin)
 
 		# bond width
-		self._bond_width_spin = PySide6.QtWidgets.QDoubleSpinBox()
-		self._bond_width_spin.setRange(0.1, 40.0)
-		self._bond_width_spin.setSingleStep(0.5)
-		self._bond_width_spin.setDecimals(1)
+		self._bond_width_spin = ferrum_qt.ferrum.drawing_standard.drawing_width_editor(
+			"Bond width", self._initial_values["bond_width"], step=0.5,
+		)
 		form.addRow("Bond width:", self._bond_width_spin)
 
 		# wedge width
-		self._wedge_width_spin = PySide6.QtWidgets.QDoubleSpinBox()
-		self._wedge_width_spin.setRange(0.1, 40.0)
-		self._wedge_width_spin.setSingleStep(0.5)
-		self._wedge_width_spin.setDecimals(1)
+		self._wedge_width_spin = ferrum_qt.ferrum.drawing_standard.drawing_width_editor(
+			"Wedge width", self._initial_values["wedge_width"], step=0.5,
+		)
 		form.addRow("Wedge width:", self._wedge_width_spin)
 
 		# color button
@@ -109,6 +107,10 @@ class BondDialog(FerrumAccessibleDialog):
 		form.addRow("Color:", self._color_button)
 
 		layout.addLayout(form)
+		self._error = PySide6.QtWidgets.QLabel()
+		self._error.setWordWrap(True)
+		self._error.setStyleSheet("color: #b00020;")
+		layout.addWidget(self._error)
 
 		# ok / cancel buttons
 		button_box = PySide6.QtWidgets.QDialogButtonBox(
@@ -121,6 +123,14 @@ class BondDialog(FerrumAccessibleDialog):
 		self._order_combo.currentIndexChanged.connect(self._refresh_capability_controls)
 		self._type_combo.currentIndexChanged.connect(self._refresh_capability_controls)
 		self._refresh_capability_controls()
+
+	#============================================
+	def accept(self) -> None:
+		"""Keep the dialog open when an edited width falls outside its authoring range."""
+		error = ferrum_qt.ferrum.drawing_standard.width_authoring_error(self.changes())
+		self._error.setText(error)
+		if not error:
+			super().accept()
 
 	#============================================
 	def _type_choices(self) -> tuple[tuple[str, str], ...]:
@@ -190,12 +200,8 @@ class BondDialog(FerrumAccessibleDialog):
 		# center
 		center_val = self._initial_values["center"]
 		self._center_check.setChecked(bool(center_val))
-		# widths
-		self._line_width_spin.setValue(self._initial_values["line_width"])
-		self._bond_width_spin.setValue(self._initial_values["bond_width"])
-		self._wedge_width_spin.setValue(self._initial_values["wedge_width"])
 		# color
-		self._color = self._initial_values["color"]
+		self._color = self._initial_values["line_color"]
 		self._update_color_button()
 
 	#============================================
@@ -240,20 +246,16 @@ class BondDialog(FerrumAccessibleDialog):
 	def changes(self) -> tuple[tuple[str, object], ...]:
 		"""Return only deliberate value changes using backend CDML field names."""
 		values = self.get_values()
-		current = {
-			"presentation": (values["order"], values["type"]),
-			"center": values["center"], "line_width": values["line_width"],
-			"bond_width": values["bond_width"], "wedge_width": values["wedge_width"],
-			"color": values["line_color"],
-		}
+		presentation = (values["order"], values["type"])
 		initial_presentation = (
 			self._initial_values["order"], self._initial_values["type"],
 		)
 		changes = []
-		if current["presentation"] != initial_presentation:
-			changes.append(("presentation", current["presentation"]))
-		changes.extend(
-			(name, value) for name, value in current.items()
-			if name != "presentation" and value != self._initial_values[name]
-		)
+		if presentation != initial_presentation:
+			changes.append(("presentation", presentation))
+		for field in ("center", "line_width", "bond_width", "wedge_width", "line_color"):
+			value = values[field]
+			if value != self._initial_values[field]:
+				name = "color" if field == "line_color" else field
+				changes.append((name, value))
 		return tuple(changes)

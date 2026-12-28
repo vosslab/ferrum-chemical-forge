@@ -15,7 +15,7 @@ SOURCE = (
     '<atom id="b" name="O"><point x="0" y="0"/></atom>'
     '<bond id="ab" start="a" end="b" type="n1"/></molecule></cdml>'
 )
-HALF_AUTHORED_UNIT_POINTS = (0.001 * 72.0 / 2.54) / 2.0
+HALF_AUTHORED_UNIT_POINTS = ferrum_chem.cm_to_points_v1(0.0005)
 
 
 def _repair_live_molecule(session: object, kind: object, spacing: float) -> object:

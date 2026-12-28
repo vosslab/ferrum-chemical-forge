@@ -9,16 +9,21 @@ import lxml.etree
 import numpy
 import resvg_py
 
+import ferrum_chem
+
 
 SAMPLE_SCALE = 4.0
-PAGE_WIDTH = 595.2755905511812
-PAGE_HEIGHT = 841.8897637795277
+PAGE_WIDTH = 210.0 * ferrum_chem.POINTS_PER_MILLIMETRE
+PAGE_HEIGHT = 297.0 * ferrum_chem.POINTS_PER_MILLIMETRE
 
 
 #============================================
 def coordinate_points(raw: str) -> float:
-	"""Read portable CDML centimeters or a native editor point value."""
-	return float(raw[:-2]) * (72.0 / 2.54) if raw.endswith("cm") else float(raw)
+	"""Read one CDML length in scene points."""
+	points = ferrum_chem.parse_length_pt(raw)
+	if points is None:
+		raise ValueError(f"Invalid CDML length: {raw!r}")
+	return points
 
 
 #============================================
@@ -72,7 +77,10 @@ def require_page_fit(root: lxml.etree._Element, label: str) -> None:
 	width, height = PAGE_WIDTH, PAGE_HEIGHT
 	paper = root.find("{*}paper")
 	if paper is not None and paper.attrib["type"] == "custom":
-		width, height = (float(paper.attrib[name]) * 72 / 25.4 for name in ("size_x", "size_y"))
+		width, height = (
+			float(paper.attrib[name]) * ferrum_chem.POINTS_PER_MILLIMETRE
+			for name in ("size_x", "size_y")
+		)
 	outside = [
 		index for index, (x, y) in enumerate(positions)
 		if not (0.0 < x < width and 0.0 < y < height)

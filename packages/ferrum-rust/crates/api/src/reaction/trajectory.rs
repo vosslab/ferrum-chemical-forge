@@ -719,6 +719,7 @@ mod tests {
     fn frame(atoms: Vec<FrameAtom>) -> ReactionFrame {
         ReactionFrame {
             at_ms: 0,
+            label_size: ferrum_geometry::drawing_standard::LABEL_SIZE_PT,
             canvas: ReactionCanvas::default(),
             atoms,
             bonds: Vec::new(),
@@ -790,7 +791,7 @@ mod tests {
         let mut sampled = before.clone();
         apply(&trajectory, &mut sampled, &before, &after, &step, 500).expect("apply");
         assert!(sampled.atoms[0].position.y.abs() >= 24.0);
-        // The route reserves 48 document units plus its one-unit margin.
+        // The route reserves 48 points plus its one-point margin.
         assert!(sampled.atoms[0].position.y.abs() <= 49.0);
         assert_eq!(sampled.atoms[1].position, Point { x: 50.0, y: 0.0 });
     }

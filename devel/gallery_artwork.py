@@ -63,20 +63,20 @@ def render(document: lxml.etree._Element) -> lxml.etree._Element:
 
 
 #============================================
-def label(x: float, y: float, text: str, size: int, color: str = INK, anchor: str = "start") -> str:
+def label(x: float, y: float, text: str, label_size: int, color: str = INK, anchor: str = "start") -> str:
 	"""Typeset captions only. Atom labels are always the CLI's vector outlines."""
 	element = (
-		f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}" text-anchor="{anchor}" '
+		f'<text x="{x}" y="{y}" font-size="{label_size}" fill="{color}" text-anchor="{anchor}" '
 		f'font-family="Atkinson Hyperlegible Next" font-weight="700">{html.escape(text)}</text>'
 	)
 	return element
 
 
 #============================================
-def place(svg: lxml.etree._Element, x: float, y: float, scale: float) -> str:
+def place(svg: lxml.etree._Element, x: float, y: float, pixels_per_point: float) -> str:
 	"""Move the complete Ferrum scene as one unit with a uniform magnification."""
 	ink = "".join(lxml.etree.tostring(group, encoding="unicode") for group in svg)
-	group = f'<g transform="translate({x} {y}) scale({scale})">{ink}</g>'
+	group = f'<g transform="translate({x} {y}) scale({pixels_per_point})">{ink}</g>'
 	return group
 
 

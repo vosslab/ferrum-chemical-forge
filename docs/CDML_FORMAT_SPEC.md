@@ -257,20 +257,19 @@ independent of root `cdml@version` and may have a different value.
 
 ## `<standard>`
 
-Drawing defaults apply when per-object values are absent. The authoritative
-drawing adapter reads the first direct core record and leaves explicit object
-values as overrides. It converts `cm`, `mm`, and `in` widths to PostScript
-points at 72 points per inch; bare and `px` widths retain their legacy numeric
-scene value. Explicit patches write portable centimetre widths and preserve
-unrequested, malformed, foreign, and later-standard content. A standard is
-saved with the document and may also be stored separately as a personal
-standard. Paper dimensions remain separately defined in millimetres.
+Drawing defaults apply when per-object values are absent. The drawing adapter
+reads the first direct core record and leaves explicit object values as
+overrides. Length values use the common reader described below; `px` has the
+same numeric meaning as points. Explicit patches write point widths and
+preserve unrequested, malformed, foreign, and later-standard content. A
+standard is saved with the document and may also be stored separately as a
+personal standard. Paper dimensions remain separately defined in millimetres.
 
 ### Attributes
 
 | Attribute | Type | Default | Notes |
 |-----------|------|---------|-------|
-| `line_width` | string (with units) | `"1px"` | Retained default; use `cm` for portable authored conversion where a delivered typed adapter converts the value |
+| `line_width` | length string | `"1"` | Stroke width |
 | `font_size` | int | `12` | Point size |
 | `font_family` | string | `"helvetica"` | Font family name |
 | `line_color` | hex color | `"#000"` | Default line/stroke color |
@@ -282,15 +281,14 @@ standard. Paper dimensions remain separately defined in millimetres.
 
 ### Children
 
-**`<bond>`** -- bond drawing defaults. Unit-bearing entries follow the
-`<standard>` unit policy above; their listed historical defaults are not a
-claim of a shared `px` or `mm` conversion.
+**`<bond>`** -- bond drawing defaults. Length fields use the shared coordinate
+and width policy. See [Coordinate system and units](#coordinate-system-and-units).
 
 | Attribute | Type | Default | Notes |
 |-----------|------|---------|-------|
-| `length` | string (with units) | `"0.7cm"` | Standard bond length |
-| `width` | string (with units) | `"6px"` | Double bond line spacing |
-| `wedge-width` | string (with units) | `"5px"` | Wedge bond width |
+| `length` | length string | `"24"` | Standard bond length |
+| `width` | length string | `"4"` | Double bond line spacing at the default stroke width |
+| `wedge-width` | length string | `"5"` | Wedge bond width |
 | `double-ratio` | float | `0.75` | Length ratio for double bond inner line |
 | `min_wedge_angle` | float | `0.3927` (~pi/8) | Minimum wedge angle in radians |
 
@@ -363,16 +361,26 @@ The `viewport` attribute is a space-separated string of 4 float coordinates.
 
 ### Coordinate values
 
-Portable authored coordinates and shape bounds use a `cm` suffix, for example
-`"1.500cm"`. Ferrum-Chem writers emit `cm` using `POINTS_PER_CM = 72.0 / 2.54`
-(~28.3465 points per cm).
+Ferrum geometry uses PostScript points. CDML readers accept a bare number or
+one of five case-sensitive suffixes: `pt`, `px`, `cm`, `mm`, and `in`. Bare
+numbers, `pt`, and legacy `px` all mean points; `px` does not mean a raster
+pixel. `cm`, `mm`, and `in` convert to points at the shared length-parser
+boundary. Thus `72`, `72pt`, `72px`, `2.54cm`, `25.4mm`, and `1in` describe the
+same length.
 
-Bare numeric coordinates and `px` values are compatibility input for legacy
-documents and the current Qt projection. They are not portable authored form.
-`mm` and `in` remain legacy-Tk compatibility values only until a future shared,
-frontend-neutral conversion rule is implemented. Paper dimensions are a
-separate case: recognized paper sizes and custom paper dimensions use
-millimetres by definition.
+Ferrum writes generated coordinates and lengths as bare point values. Reading
+and saving an existing document preserves its authored values when those
+records are untouched, including a coordinate written with a physical-unit
+suffix. A changed value is serialized in the writer's canonical bare-point
+form. This lets authored coordinates remain authored while keeping newly
+generated CDML uniform.
+
+Paper dimensions are a separate contract: named paper sizes and custom paper
+width and height are authored in millimetres, then converted to scene points
+for display and rendering. Raster output is measured in pixels; reaction and
+PNG output use one pixel per scene point. A gallery may name a different
+explicit `PIXELS_PER_POINT` density. Ratios, including clearance expressed
+as a fraction of label size or stroke width, are dimensionless.
 
 ### Y-axis convention
 
@@ -383,12 +391,26 @@ versioned migration says otherwise.
 
 ### Width and length values
 
-Unit-bearing `<standard>` defaults, such as bond length and arrow length, are
-not interchangeable with per-bond depiction fields. Per-bond `line_width`,
-`bond_width`, `wedge_width`, and `double_ratio` are numeric depiction values;
-authors must not attach a unit suffix unless that field's established reader
-supports one. This distinction prevents a document from claiming portable
-geometry that its typed chemistry adapter cannot consume.
+Length-valued `<standard>` defaults and depiction widths share the CDML length
+reader and are interpreted in points after parsing. Ferrum writes their
+generated or changed values as bare points. `double_ratio` is dimensionless;
+it does not take a length suffix.
+
+The Rust owner is `ferrum_geometry::parse_length_pt`. PyO3 exposes that parser
+as `ferrum_chem.parse_length_pt`; it also exposes the explicit conversion
+helpers `cdml_points_per_cm_v1`, `cm_to_points_v1`, and `points_to_cm_v1`, plus
+`POINTS_PER_MILLIMETRE` for paper dimensions. These names are the public
+boundary; Qt does not implement another CDML unit parser.
+
+Generated chemical drawing defaults belong to
+`ferrum_geometry::drawing_standard`. PyO3 exports the same constant names on
+`ferrum_chem`: `LABEL_SIZE_PT`, `BOND_TO_LABEL_RATIO`, `BOND_LENGTH_PT`,
+`COVALENT_H_BOND_LENGTH_PT`, `HYDROGEN_BOND_CONTACT_PT`, `BOND_STROKE_PT`,
+`LANE_SPACING_IN_STROKES`, and `WEDGE_WIDTH_PT`. Clients read these
+values from PyO3. The shared
+bond-to-label ranges govern example audits. CDML can preserve authored
+scales and explicit drawing defaults. See the
+[drawing standard](DESIGN_DECISIONS.md#generated-chemistry-uses-one-bond-to-label-ratio).
 
 ---
 
@@ -919,7 +941,7 @@ order, so later duplicate compatible marks remain persistent content. A
 selected-mark remove may use `matching_mark_index`, a nonnegative exact
 integer ordinal among direct core same-type mark children; malformed or
 out-of-range selectors reject atomically. The operation always
-writes `auto="0"` and paired `x`/`y` centimetre coordinates derived from the
+writes `auto="0"` and paired `x`/`y` point coordinates derived from the
 authoritative atom's one direct core point. Plus and minus use a 12-point
 45-degree offset, size `10`, and `draw_circle="yes"`; radical and biradical
 use a 12-point 90-degree offset and size `4`; electronpair and
@@ -981,9 +1003,9 @@ ambiguous historical shapes, as read-only document content.
 The backend-authored narrow `linear_form` grammar is exactly a `fragment` with
 only `id` and `type="linear_form"`, a direct `<name>linear_form</name>`, path-
 ordered direct `bond` IDREF children, path-ordered direct `vertex` IDREF
-children, and one final `<property name="bond_length" value="40"
+children, and one final `<property name="bond_length" value="24"
 type="IntType"/>`. Only whitespace character data may surround direct child
-elements. This fixed 40 PostScript-point layout is persistent molecule geometry,
+elements. This fixed 24 PostScript-point layout is persistent molecule geometry,
 not a renderer spacing promise. `LinearFormBondLength::NATIVE` is the single
 domain owner used for both planned coordinates and this exact integral token.
 Richer or differently shaped imported linear forms remain preservation-only.
@@ -1485,7 +1507,8 @@ If you generate CDML outside of Ferrum:
 5. Provide `<point>` children for all atoms with `x` and `y` attributes.
 6. Give every atom a unique `id` attribute.
 7. Reference atoms by `id` in bond `start` and `end` attributes.
-8. Use a `cm` unit suffix for portable authored coordinates and shape bounds.
+8. Write coordinates and shape bounds as bare point values; readers also accept
+   `pt`, legacy `px` (also points), `cm`, `mm`, and `in` suffixes.
 9. Prefer the current `<standard>` attribute names and children.
 10. Preserve the full direct-child sequence. Persistent drawable records keep
     their relative paint order; metadata/default records remain unpainted.

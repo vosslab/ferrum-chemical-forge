@@ -55,6 +55,7 @@ fn scene() -> ReactionScene {
     ReactionScene {
         width: 1280,
         height: 640,
+        label_size: 40.0,
         background: rgb("fdf6f0"),
         atoms: vec![
             oxygen,
@@ -777,6 +778,7 @@ fn order_transitions_keep_clear_channels_or_one_native_centered_stroke_at_every_
             let mut scene = curved_glyph_scene();
             scene.width = width;
             scene.height = height;
+            scene.label_size *= scale;
             scene.bonds[0].order = from.max(to);
             scene.bonds[0].transition = Some(ReactionBondTransition {
                 from_order: from,

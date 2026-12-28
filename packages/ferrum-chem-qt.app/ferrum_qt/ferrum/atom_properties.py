@@ -73,10 +73,10 @@ def property_changes_from_dialog(changes: tuple[tuple[str, object], ...]) -> tup
 def _dialog_font_values(font: object, extension: object) -> tuple[int, str]:
 	"""Return the exact label-font values that the integer visual control can show."""
 	if font is None:
-		return 12, "#000000"
+		return int(extension.LABEL_SIZE_PT), "#000000"
 	if type(font) is not extension.FontFactsV1:
 		raise TypeError("selected Rust atom label font must be exact Ferrum font facts")
-	size = 12 if font.size is None else font.size
+	size = extension.LABEL_SIZE_PT if font.size is None else font.size
 	color = "#000000" if font.color is None else font.color
 	if type(size) is not float or not size.is_integer():
 		raise ValueError("selected Rust atom font size is not representable by AtomDialog")

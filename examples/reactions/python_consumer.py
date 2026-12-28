@@ -55,6 +55,8 @@ def run_reaction(
 
 
 def check_pose(frame: dict, carbon: tuple[float, float], oxygen: tuple[float, float]) -> None:
+	if frame["label_size"] != 20.0:
+		raise ValueError("Expected a fixed 20 pt label size from the 40 pt bond")
 	positions = {
 		atom["id"]: (atom["position"]["x"], atom["position"]["y"])
 		for atom in frame["atoms"]

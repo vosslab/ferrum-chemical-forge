@@ -1,14 +1,9 @@
 //! Shared persistent CDML coordinate parsing and canonical authored precision.
 
-const POINTS_PER_CENTIMETRE: f64 = 72.0 / 2.54;
+use ferrum_geometry::parse_length_pt;
 
 pub(crate) fn parse_coordinate(value: &str) -> Result<f64, ()> {
-    let (raw, scale) = value.strip_suffix("cm").map_or_else(
-        || (value.strip_suffix("px").unwrap_or(value), 1.0),
-        |raw| (raw, POINTS_PER_CENTIMETRE),
-    );
-    let value = raw.parse::<f64>().map_err(|_| ())? * scale;
-    normalize_finite_coordinate(value)
+    normalize_finite_coordinate(parse_length_pt(value).ok_or(())?)
 }
 
 pub(crate) fn coordinate_changes(old_points: f64, new_points: f64) -> bool {

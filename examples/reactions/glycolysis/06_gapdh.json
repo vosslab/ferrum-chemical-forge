@@ -1,7 +1,7 @@
 {
   "schema": "ferrum-reaction-v2",
   "initial": {"cdml_file": "06_gapdh_initial.cdml"},
-  "canvas": {"width": 1480, "height": 790, "background": "#ffffff"},
+  "canvas": {"width": 1400, "height": 760, "background": "#ffffff"},
   "timing": {"fps": 25, "end_hold_ms": 1600},
   "entities": [
     {"label": "NAD", "anchor": "reaction/methyl"}
@@ -22,12 +22,12 @@
           "atoms": [
             "reaction/pi", "reaction/pio", "reaction/pia", "reaction/pib", "reaction/pih"
           ],
-          "by": {"x": 92, "y": -116}
+          "by": {"x": 100, "y": -210}
         },
         {
           "kind": "move_atom",
           "atom": "reaction/hydride",
-          "to": {"x": 880, "y": 300}
+          "to": {"x": 895.5, "y": 300}
         }
       ],
       "edits": [

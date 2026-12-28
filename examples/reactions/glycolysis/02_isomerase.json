@@ -1,6 +1,6 @@
 {
   "schema": "ferrum-reaction-v2",
-  "canvas": {"width": 1540, "height": 720, "background": "#ffffff"},
+  "canvas": {"width": 1090, "height": 680, "background": "#ffffff"},
   "timing": {"fps": 25, "end_hold_ms": 1600},
   "initial": {"cdml_file": "02_glucopyranose_6p.cdml"},
   "highlights": [

@@ -1,16 +1,16 @@
 {
   "schema": "ferrum-reaction-v2",
   "initial": {"cdml_file": "04_fbp_ring.cdml"},
-  "canvas": {"width": 1520, "height": 700, "background": "#ffffff"},
+  "canvas": {"width": 1824, "height": 840, "background": "#ffffff"},
   "timing": {"fps": 25, "end_hold_ms": 2000},
   "highlights": [
     {
       "kind": "region", "atom": "sugar/c6", "color": "#bff4ff",
-      "offsets": [[-366,-152], [314,-152], [314,61], [214,116], [214,484], [-366,484]]
+      "offsets": [[-439,-182], [377,-182], [377,73], [257,139], [257,581], [-439,581]]
     },
     {
       "kind": "region", "atom": "sugar/c1", "color": "#ffdaed",
-      "offsets": [[-114,-428], [366,-428], [366,208], [-214,208], [-214,-160], [-114,-215]]
+      "offsets": [[-137,-514], [439,-514], [439,250], [-257,250], [-257,-192], [-137,-258]]
     }
   ],
   "steps": [
@@ -25,9 +25,9 @@
         {"kind": "set_bond_order", "bond": {"a": "sugar/c2", "b": "sugar/o2"}, "order": 2}
       ],
       "motions": [
-        {"kind": "move_atom", "atom": "sugar/o2", "to": {"x": 1052, "y": 218}},
-        {"kind": "move_atom", "atom": "sugar/o5", "to": {"x": 694, "y": 248}},
-        {"kind": "move_atom", "atom": "sugar/h5", "to": {"x": 694, "y": 152}}
+        {"kind": "move_atom", "atom": "sugar/o2", "to": {"x": 1262.4, "y": 297.6}},
+        {"kind": "move_atom", "atom": "sugar/o5", "to": {"x": 781.2, "y": 337.2}},
+        {"kind": "move_atom", "atom": "sugar/h5", "to": {"x": 781.2, "y": 235.2}}
       ]
     },
     {
@@ -46,9 +46,9 @@
         {"kind": "set_bond_order", "bond": {"a": "sugar/c4", "b": "sugar/o4"}, "order": 2}
       ],
       "motions": [
-        {"kind": "translate_group", "atoms": {"fragment": "sugar/c4"}, "by": {"x": -128, "y": 0}},
-        {"kind": "translate_group", "atoms": {"fragment": "sugar/c3"}, "by": {"x": 128, "y": 0}},
-        {"kind": "move_atom", "atom": "sugar/h4", "to": {"x": 921, "y": 509}}
+        {"kind": "translate_group", "atoms": {"fragment": "sugar/c4"}, "by": {"x": -153.6, "y": 0}},
+        {"kind": "translate_group", "atoms": {"fragment": "sugar/c3"}, "by": {"x": 153.6, "y": 0}},
+        {"kind": "move_atom", "atom": "sugar/h4", "to": {"x": 1105.2, "y": 610.8}}
       ]
     }
   ]

@@ -3,7 +3,8 @@
 use crate::{
     InterchangePropertyInsertionV1, InterchangeRecordBatchInsertionV1,
     InterchangeRecordInsertionV1, InterchangeRecordInsertionV1Error, MoleculeInsertionRequestV1,
-    MoleculeInsertionV1, PreparedDocumentMoleculeV2, ProjectionError,
+    MoleculeInsertionV1, PaperLayoutProjectionV1, PreparedDocumentMoleculeV2, ProjectionError,
+    page_growth_v1::center_on_page,
 };
 use ferrum_chemistry::{ChemEngine, ChemistryError, InterchangeRecordV1};
 use ferrum_geometry::{GeometryError, MoleculePlacementV1, Point2};
@@ -71,16 +72,25 @@ pub fn build_interchange_record_batch_insertion_v1<E: ChemEngine + ?Sized>(
 /// Position the final repaired molecules together without preparing a second graph.
 pub(crate) fn place_record_batch(
     batch: InterchangeRecordBatchInsertionV1,
-    quarter_turn: bool,
-    delta_x: f64,
-    delta_y: f64,
+    paper: &PaperLayoutProjectionV1,
 ) -> Result<InterchangeRecordBatchInsertionV1, InterchangeRecordBuildErrorV1> {
+    let positions = batch
+        .records()
+        .iter()
+        .flat_map(|record| record.request().molecule().atoms())
+        .map(|atom| (atom.position().x(), atom.position().y()));
+    // Preserve the horizontal order of multi-record imports.
+    let (quarter_turn, translation, growth) =
+        center_on_page(positions, paper, batch.records().len() == 1)?;
     let records = batch
         .records()
         .iter()
         .map(|record| {
             let request = record.request();
-            let molecule = request.molecule().placed(quarter_turn, delta_x, delta_y)?;
+            let molecule =
+                request
+                    .molecule()
+                    .placed(quarter_turn, translation.x(), translation.y())?;
             let request = MoleculeInsertionRequestV1::with_stereo_reports(
                 molecule,
                 request.stereo_semantics().cloned(),
@@ -91,7 +101,7 @@ pub(crate) fn place_record_batch(
                 .map_err(Into::into)
         })
         .collect::<Result<Vec<_>, InterchangeRecordBuildErrorV1>>()?;
-    InterchangeRecordBatchInsertionV1::new(records).map_err(Into::into)
+    Ok(InterchangeRecordBatchInsertionV1::new(records)?.with_page_placement(paper, growth))
 }
 
 fn arrange_record_row(

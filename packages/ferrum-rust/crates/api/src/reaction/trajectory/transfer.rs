@@ -4,7 +4,6 @@
 use std::collections::BTreeMap;
 
 use ferrum_geometry::Point2;
-use ferrum_render::reaction_label_size;
 
 use super::{
     AtomTrajectory, Point, ReactionError, ReactionFrame, ReactionStep, Trajectory, choreography,
@@ -54,8 +53,8 @@ pub(super) fn route(
     // the same points in time, even if their curves cross on the page.
     moving.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(b.1)));
     let canvas = &before.canvas;
-    let em = reaction_label_size(canvas.width, canvas.height);
-    let mut obstacles = Obstacles::sample(before, after, step, trajectory, &moving, em)?;
+    let label_size = before.label_size;
+    let mut obstacles = Obstacles::sample(before, after, step, trajectory, &moving, label_size)?;
     for (_, id) in moving {
         let motion = trajectory.atoms.get_mut(id).expect("mapped hydrogen");
         let charged = before
@@ -63,7 +62,7 @@ pub(super) fn route(
             .iter()
             .chain(&after.atoms)
             .any(|atom| &atom.id == id && atom.charge != 0);
-        if let Some(offset) = obstacles.detour(motion, canvas, em, charged)? {
+        if let Some(offset) = obstacles.detour(motion, canvas, label_size, charged)? {
             motion.route = offset;
             motion.transfer = true;
         }
@@ -97,7 +96,7 @@ impl Obstacles {
         step: &ReactionStep,
         trajectory: &Trajectory,
         moving: &[(f64, &AtomId)],
-        em: f64,
+        label_size: f64,
     ) -> Result<Self, ReactionError> {
         let fixed = before
             .atoms
@@ -122,7 +121,7 @@ impl Obstacles {
         let distance = moving.last().expect("transfer").0;
         let (release, arrival) = choreography::transfer_window(step);
         let limit = (arrival - release).min(crate::reaction::engine::MAX_FRAMES as u32 - 1);
-        let count = ((4.0 * distance / em.max(1.0)).ceil() as u32)
+        let count = ((4.0 * distance / label_size.max(1.0)).ceil() as u32)
             .max(2)
             .min(limit);
         let mut poses = Vec::new();
@@ -144,7 +143,7 @@ impl Obstacles {
         &self,
         motion: &AtomTrajectory,
         canvas: &ReactionCanvas,
-        em: f64,
+        label_size: f64,
         charged: bool,
     ) -> Result<Option<Point>, ReactionError> {
         let mut candidate = motion.clone();
@@ -153,10 +152,10 @@ impl Obstacles {
         let clear = |motion: &AtomTrajectory| -> Result<bool, ReactionError> {
             for (time, atoms) in &self.poses {
                 let p = point2(position(motion, *time))?;
-                if p.x() < em * 0.5
-                    || p.x() > width - em * 0.5
-                    || p.y() < em * 0.5
-                    || p.y() > height - em * 0.5
+                if p.x() < label_size * 0.5
+                    || p.x() > width - label_size * 0.5
+                    || p.y() < label_size * 0.5
+                    || p.y() > height - label_size * 0.5
                     // A proton's superscript extends into the upper corner
                     // outside the ordinary H clearance circle.
                     || atoms.iter().any(|atom| {
@@ -165,12 +164,12 @@ impl Obstacles {
                         } else {
                             p.distance_to(*atom)
                         };
-                        separation < em * 1.1
+                        separation < label_size * 1.1
                     })
                     || self
                         .bonds
                         .iter()
-                        .any(|&(a, b)| distance_to_segment(p, atoms[a], atoms[b]) < em * 0.65)
+                        .any(|&(a, b)| distance_to_segment(p, atoms[a], atoms[b]) < label_size * 0.65)
                 {
                     return Ok(false);
                 }
@@ -183,7 +182,7 @@ impl Obstacles {
         }
 
         // Search by increasing bend so the first clear arc is compact.
-        let mut bend = em.max(1.0);
+        let mut bend = label_size.max(1.0);
         while bend <= width.max(height) {
             for offset in [
                 Point { x: bend, y: 0.0 },
@@ -196,7 +195,7 @@ impl Obstacles {
                     return Ok(Some(offset));
                 }
             }
-            bend += em.max(1.0);
+            bend += label_size.max(1.0);
         }
         // The geometric screen is conservative. If no arc fits, keep the
         // normal trajectory and let the native ink check decide.

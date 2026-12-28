@@ -1,12 +1,12 @@
 //! Graph-derived Fischer projection planning for open-chain aldoses and 2-ketoses.
 
 use ferrum_chemistry::{BondOrder, MolGraph};
+use ferrum_geometry::drawing_standard::{BOND_LENGTH_PT, COVALENT_H_BOND_LENGTH_PT};
 
 use super::{Layout, bond_order, clockwise, element, neighbors};
 
 const CARBON: u8 = 6;
 const OXYGEN: u8 = 8;
-const BOND: f64 = 40.0;
 
 /// Return a conventional Fischer layout for one open-chain aldose or 2-ketose.
 ///
@@ -26,7 +26,7 @@ pub fn fischer(graph: &MolGraph) -> Result<Layout, String> {
     let mut placed = vec![false; graph.atoms().len()];
     let mut hydrogens = Vec::new();
     for (row, &carbon) in chain.iter().enumerate() {
-        points[carbon] = [0.0, row as f64 * BOND];
+        points[carbon] = [0.0, row as f64 * BOND_LENGTH_PT];
         placed[carbon] = true;
     }
 
@@ -48,9 +48,9 @@ pub fn fischer(graph: &MolGraph) -> Result<Layout, String> {
         "carbonyl carbon",
     )?;
     points[carbonyl_oxygen] = if carbonyl_row == 0 {
-        [0.0, -BOND]
+        [0.0, -BOND_LENGTH_PT]
     } else {
-        [BOND, BOND]
+        [BOND_LENGTH_PT, BOND_LENGTH_PT]
     };
     placed[carbonyl_oxygen] = true;
 
@@ -63,7 +63,7 @@ pub fn fischer(graph: &MolGraph) -> Result<Layout, String> {
             BondOrder::Single,
             "top primary alcohol carbon",
         )?;
-        points[oxygen] = [BOND, 0.0];
+        points[oxygen] = [BOND_LENGTH_PT, 0.0];
         placed[oxygen] = true;
     }
 
@@ -77,10 +77,11 @@ pub fn fischer(graph: &MolGraph) -> Result<Layout, String> {
             "Fischer stereocenter",
         )?;
         let right = oxygen_on_right(graph, carbon, chain[row - 1], chain[row + 1], oxygen)?;
-        let x = if right { BOND } else { -BOND };
-        points[oxygen] = [x, row as f64 * BOND];
+        let direction = if right { 1.0 } else { -1.0 };
+        let y = row as f64 * BOND_LENGTH_PT;
+        points[oxygen] = [direction * BOND_LENGTH_PT, y];
         placed[oxygen] = true;
-        hydrogens.push((carbon, [-x, row as f64 * BOND]));
+        hydrogens.push((carbon, [-direction * COVALENT_H_BOND_LENGTH_PT, y]));
     }
 
     let terminal = *chain.last().expect("carbon chain is nonempty");
@@ -91,7 +92,7 @@ pub fn fischer(graph: &MolGraph) -> Result<Layout, String> {
         BondOrder::Single,
         "terminal alcohol carbon",
     )?;
-    points[terminal_oxygen] = [BOND, (chain.len() - 1) as f64 * BOND];
+    points[terminal_oxygen] = [BOND_LENGTH_PT, (chain.len() - 1) as f64 * BOND_LENGTH_PT];
     placed[terminal_oxygen] = true;
     if placed.iter().any(|is_placed| !is_placed) {
         return Err("Fischer projection cannot place every source atom".to_owned());
@@ -372,6 +373,10 @@ mod tests {
             [7, 8, 9, 10].map(|oxygen| layout.points[oxygen][0] > 0.0),
             [true, false, true, true]
         );
+        for &(carbon, [x, y]) in &layout.hydrogens {
+            let [center_x, center_y] = layout.points[carbon];
+            assert_eq!((x - center_x).hypot(y - center_y), 18.0);
+        }
     }
 
     #[test]
@@ -390,16 +395,16 @@ mod tests {
             [8, 9, 10].map(|oxygen| layout.points[oxygen][0] > 0.0),
             [false, true, true]
         );
-        assert_eq!(layout.points[7], [40.0, 40.0]);
+        assert_eq!(layout.points[7], [24.0, 24.0]);
     }
 
     #[test]
     fn dihydroxyacetone_places_both_terminal_alcohols_without_chiral_arms() {
         let layout = fischer(&dihydroxyacetone()).expect("dihydroxyacetone layout");
         assert_eq!(layout.hydrogens, []);
-        assert_eq!(layout.points[3], [40.0, 0.0]);
-        assert_eq!(layout.points[4], [40.0, 40.0]);
-        assert_eq!(layout.points[5], [40.0, 80.0]);
+        assert_eq!(layout.points[3], [24.0, 0.0]);
+        assert_eq!(layout.points[4], [24.0, 24.0]);
+        assert_eq!(layout.points[5], [24.0, 48.0]);
     }
 
     #[test]

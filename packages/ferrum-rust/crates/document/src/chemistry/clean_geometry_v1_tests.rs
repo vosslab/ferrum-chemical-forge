@@ -8,11 +8,11 @@ use ferrum_chemistry::{
     BondStereo, ChemEngine, ChemistryError, Coordinates, KekulizeOptions, MolGraph,
     Point2 as ChemistryPoint2, SmilesMolecule,
 };
-use ferrum_geometry::Point2;
+use ferrum_geometry::{CDML_POINTS_PER_CENTIMETRE_V1, Point2};
 
 use super::{CleanGeometryBuildError, build_clean_geometry_update_v1};
 
-const HALF_AUTHORED_UNIT_POINTS: f64 = (0.001 * 72.0 / 2.54) / 2.0;
+const HALF_AUTHORED_UNIT_POINTS: f64 = (0.001 * CDML_POINTS_PER_CENTIMETRE_V1) / 2.0;
 
 fn assert_authored_close(actual: f64, expected: f64) {
     let floating_point_slack = f64::EPSILON * actual.abs().max(expected.abs()).max(1.0);

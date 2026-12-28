@@ -13,11 +13,12 @@ use super::{
 };
 use crate::{
     CDML_NAMESPACE, DocumentBondOrderV1, DocumentBondPresentationV1 as Presentation,
-    MoleculeInsertionAtomV1, MoleculeInsertionBondV1, MoleculeInsertionV1, PersistentId, Point3V1,
-    SessionOperationError, TypedDocument, TypedDocumentError, XmlDocument,
+    DocumentSession, MoleculeInsertionAtomV1, MoleculeInsertionBondV1, MoleculeInsertionV1,
+    PersistentId, Point3V1, SessionOperationError, TypedDocument, TypedDocumentError, XmlDocument,
     generated_ids::GeneratedMoleculeIdentities,
+    page_growth_v1::{PageGrowthV1, center_on_page},
     typed_molecule_insertion::{
-        InsertionCoordinates, InsertionNames, append_atom, append_stereo_semantics,
+        InsertionNames, PointDepthAttribute, append_atom, append_stereo_semantics,
     },
 };
 
@@ -87,8 +88,9 @@ pub fn sugar_projection_graph_cdml_v1(
         SugarProjectionStyleV1::Chair => chair::chair(graph),
     }
     .map_err(SugarProjectionCdmlErrorV1::Layout)?;
-    let mut xml = XmlDocument::parse(r#"<cdml xmlns="urn:ferrum:cdml" version="26.07"/>"#)
-        .expect("the empty carbohydrate document is well formed");
+    const EMPTY_CDML: &str = r#"<cdml xmlns="urn:ferrum:cdml" version="26.07"/>"#;
+    let mut xml =
+        XmlDocument::parse(EMPTY_CDML).expect("the empty carbohydrate document is well formed");
     let ids = GeneratedMoleculeIdentities {
         molecule: PersistentId::new("sugar").expect("valid molecule ID"),
         atoms: (0..graph.atoms().len() + layout.hydrogens.len())
@@ -98,9 +100,24 @@ pub fn sugar_projection_graph_cdml_v1(
             .map(|index| PersistentId::new(format!("b{index}")).expect("prefixed bond ID"))
             .collect(),
     };
-    let transform = ProjectionTransform::new(&layout.points, &layout.hydrogens);
+    let (transform, page_growth) = match style {
+        SugarProjectionStyleV1::Haworth => (
+            ProjectionTransform::new(&layout.points, &layout.hydrogens),
+            None,
+        ),
+        SugarProjectionStyleV1::Fischer | SugarProjectionStyleV1::Chair => {
+            ProjectionTransform::center_at_native_scale(&layout, EMPTY_CDML)?
+        }
+    };
     append_projection(&mut xml, &ids, graph, style, &layout, transform)?;
-    Ok(xml.to_xml().map_err(TypedDocumentError::from)?)
+    let cdml = xml.to_xml().map_err(TypedDocumentError::from)?;
+    match page_growth {
+        Some(growth) => Ok(TypedDocument::parse(&cdml)?
+            .with_paper_properties(&growth.patch())?
+            .to_xml()
+            .map_err(TypedDocumentError::from)?),
+        None => Ok(cdml),
+    }
 }
 
 impl TypedDocument {
@@ -265,7 +282,7 @@ fn append_projection(
             &names,
             &ids.atoms[index],
             atom,
-            InsertionCoordinates::Portable,
+            PointDepthAttribute::NonZero,
         )?;
         if atom.element() == "C"
             && (layout.rings.iter().any(|cycle| cycle.contains(&index))
@@ -412,6 +429,30 @@ struct ProjectionTransform {
 }
 
 impl ProjectionTransform {
+    fn center_at_native_scale(
+        layout: &Layout,
+        empty_cdml: &str,
+    ) -> Result<(Self, Option<PageGrowthV1>), SugarProjectionCdmlErrorV1> {
+        let session =
+            DocumentSession::load(empty_cdml).expect("the empty carbohydrate document loads");
+        let observation = session
+            .observe(0)
+            .expect("the empty carbohydrate document has a paper projection");
+        let positions = layout
+            .points
+            .iter()
+            .chain(layout.hydrogens.iter().map(|(_, point)| point))
+            .map(|&[x, y]| (x, y));
+        let (_, offset, growth) =
+            center_on_page(positions, observation.projection().paper_layout(), false)
+                .map_err(DocumentMoleculePreparationErrorV2::from)?;
+        let transform = Self {
+            origin: [offset.x(), offset.y(), 0.0],
+            scale: 1.0,
+        };
+        Ok((transform, growth))
+    }
+
     fn new(points: &[[f64; 2]], hydrogens: &[(usize, [f64; 2])]) -> Self {
         let mut left = f64::INFINITY;
         let mut right = f64::NEG_INFINITY;

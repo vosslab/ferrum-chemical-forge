@@ -2,6 +2,21 @@
 
 This topic owns the Qt contract for selection, authoring interaction, and bond-presentation editing.
 
+Qt scene coordinates, lengths, and widths are PostScript points. CDML string
+lengths cross the Rust-owned `ferrum_geometry::parse_length_pt` boundary; the
+matching Python API is `ferrum_chem.parse_length_pt`, with explicit
+`ferrum_chem.cm_to_points_v1` and `ferrum_chem.points_to_cm_v1` conversions
+available to adapters that handle authored centimetres. The parser accepts
+bare points and `pt`, `px`, `cm`, `mm`, or `in` suffixes; legacy `px` means
+points. Qt writes changed CDML lengths as bare points and retains untouched
+authored values. Paper dimensions remain millimetres, and Qt projects them
+with `ferrum_chem.POINTS_PER_MILLIMETRE`. Raster density is a separate
+pixels-per-point choice.
+
+Qt gets the 24-point authoring grid pitch and default label, stroke, lane
+spacing and wedge values from the shared `ferrum_chem` drawing constants.
+See [the drawing standard](DESIGN_DECISIONS.md#generated-chemistry-uses-one-bond-to-label-ratio).
+
 ## Selection and interaction
 
 Selection has two projection-local maps rebuilt after every accepted
@@ -184,7 +199,7 @@ an empty-space endpoint remains carbon in this bounded route.
 closed native detached-ring outcome. At an empty finite page location, its
 press captures the active tab/revision/digest and resolves the centre once with
 `snap_authored_scene_point`. Rust's private `DetachedRegularRingInsertionV1`
-request supplies the canonical 40-point-side-length C6 flat-top vertices in
+request supplies the canonical 24-point-side-length C6 flat-top vertices in
 y-down coordinates; Qt copies only those exact vertices into a disposable
 preview. On release, the tab commits the one-use Rust prepared receipt and
 installs its authoritative projection and selected created atoms. An atom hit

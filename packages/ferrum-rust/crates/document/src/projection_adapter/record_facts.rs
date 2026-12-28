@@ -5,10 +5,9 @@ use ferrum_document_projection::{
     PositiveFiniteV1, PresentationLengthV1, ProjectionError, ProjectionIssueCodeV1,
     ProjectionIssueV1, Rgb24V1, TransparentOrRgb24V1, VisibilityV1,
 };
+use ferrum_geometry::{LengthParseError, parse_length_pt, try_parse_length_pt};
 
 use crate::{TypedClass, TypedRecord};
-
-const POINTS_PER_CENTIMETRE: f64 = 72.0 / 2.54;
 
 pub(crate) fn point(record: &TypedRecord) -> Result<Point3V1, ProjectionError> {
     Point3V1::new(
@@ -29,17 +28,14 @@ fn coordinate(record: &TypedRecord, field: &'static str) -> Result<f64, Projecti
             field,
             value: "<absent>".to_owned(),
         })?;
-    let (raw, scale) = value
-        .strip_suffix("cm")
-        .map(|raw| (raw, POINTS_PER_CENTIMETRE))
-        .unwrap_or((value, 1.0));
-    raw.parse::<f64>()
-        .map(|value| value * scale)
-        .map_err(|_| ProjectionError::InvalidValue {
+    try_parse_length_pt(value).map_err(|error| match error {
+        LengthParseError::Invalid => ProjectionError::InvalidValue {
             context: context(record),
             field,
             value: value.to_owned(),
-        })
+        },
+        LengthParseError::NonFinite => ProjectionError::NonFiniteCoordinate { axis: field },
+    })
 }
 pub(super) fn optional_scalar<T: std::str::FromStr>(
     record: &TypedRecord,
@@ -85,10 +81,7 @@ pub(super) fn drawing_standard(
             .map(|bond| optional_positive(bond, "wedge-width", issues))
             .transpose()?
             .flatten(),
-        bond_standard
-            .map(|bond| optional_ratio(bond, "double-ratio", issues))
-            .transpose()?
-            .flatten(),
+        bond_standard.and_then(|bond| optional_ratio(bond, "double-ratio", issues)),
         optional_positive(record, "font_size", issues)?,
         record.attribute("font_family").map(str::to_owned),
         optional_color(record, "line_color", issues)?,
@@ -101,17 +94,26 @@ fn optional_ratio(
     record: &TypedRecord,
     field: &'static str,
     issues: &mut Vec<ProjectionIssueV1>,
-) -> Result<Option<PositiveFiniteV1>, ProjectionError> {
-    let value = optional_positive(record, field, issues)?;
-    if value.is_some_and(|value| value.value() > 1.0) {
-        issues.push(projection_issue_from_record_v1(
-            ProjectionIssueCodeV1::InvalidPresentationFact,
-            record,
-            format!("{field} must be at most 1"),
-        ));
-        return Ok(None);
-    }
-    Ok(value)
+) -> Option<PositiveFiniteV1> {
+    let value = record.attribute(field)?;
+    // Preserve the legacy spelling accepted when this field used the length parser.
+    let ratio = value
+        .strip_suffix("px")
+        .unwrap_or(value)
+        .parse()
+        .ok()
+        .and_then(PositiveFiniteV1::new);
+    let issue = match ratio {
+        Some(ratio) if ratio.value() <= 1.0 => return Some(ratio),
+        Some(_) => format!("{field} must be at most 1"),
+        None => format!("{field} must be positive and finite"),
+    };
+    issues.push(projection_issue_from_record_v1(
+        ProjectionIssueCodeV1::InvalidPresentationFact,
+        record,
+        issue,
+    ));
+    None
 }
 
 pub(super) fn optional_signed_spacing(
@@ -120,12 +122,7 @@ pub(super) fn optional_signed_spacing(
     issues: &mut Vec<ProjectionIssueV1>,
 ) -> Option<NonZeroFiniteV1> {
     let value = record.attribute(field)?;
-    let number = value
-        .strip_suffix("px")
-        .unwrap_or(value)
-        .parse::<f64>()
-        .ok();
-    let spacing = number.and_then(NonZeroFiniteV1::new);
+    let spacing = parse_length_pt(value).and_then(NonZeroFiniteV1::new);
     if spacing.is_none() {
         issues.push(projection_issue_from_record_v1(
             ProjectionIssueCodeV1::InvalidPresentationFact,

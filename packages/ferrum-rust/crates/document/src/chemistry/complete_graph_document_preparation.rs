@@ -5,7 +5,7 @@ use super::{
     DocumentDoubleBondCarrierMarkV1, DocumentDoubleBondConfigurationV1, DocumentDoubleBondStereoV1,
     DocumentStereoDepictionReportV1, DocumentStereoLigandV1, DocumentStereoSemanticReportV1,
     DocumentTetrahedralParityV1, DocumentTetrahedralStereoV1, PreparedDocumentMoleculeV2,
-    canonical_tetrahedral_stereo_v1,
+    canonical_tetrahedral_stereo_v1, hydrogen_placement::place_molecule_with_terminal_hydrogens,
     native_depiction_cleanup_v1::repair_crowded_native_depiction_v1,
     stereo_placement::validate_alkenes,
 };
@@ -17,7 +17,7 @@ use crate::{
 use ferrum_chemistry::{
     AtomChirality, BondDirection, BondOrder, BondStereo, ChemEngine, KekulizeOptions, MolGraph,
 };
-use ferrum_geometry::{GeometryError, MoleculePlacementV1, Point2, place_molecule_depiction_v1};
+use ferrum_geometry::{GeometryError, MoleculePlacementV1, Point2};
 use thiserror::Error;
 
 /// Resolve, validate, and prepare one complete graph without mutating a document session.
@@ -455,7 +455,7 @@ fn build_document_insertion_v2(
         .iter()
         .map(|bond| (bond.start(), bond.end()))
         .collect::<Vec<_>>();
-    let placed = place_molecule_depiction_v1(&source_points, &edges, placement)?;
+    let placed = place_molecule_with_terminal_hydrogens(graph, &source_points, placement)?;
     validate_alkenes(double_bonds, &edges, &placed)
         .map_err(|_| DocumentMoleculePreparationErrorV2::CoordinateRegenerationFailed)?;
     for depiction in directed_depictions.iter_mut() {

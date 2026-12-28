@@ -15,6 +15,7 @@ pub(super) enum Poses {
     },
     Depart {
         timing: BreakTiming,
+        extended_by: u32,
         compressed: Point,
         extended: Point,
         follow: Point,
@@ -41,6 +42,7 @@ impl Poses {
             Self::Hold { .. } => rest,
             Self::Depart {
                 timing,
+                extended_by,
                 compressed,
                 extended,
                 follow,
@@ -51,7 +53,7 @@ impl Poses {
                     between(
                         compressed,
                         extended,
-                        ramp(elapsed, timing.release, timing.peak),
+                        ramp(elapsed, timing.release, extended_by),
                     )
                 } else {
                     // A quadratic arc rounds the turn without another bounce.
@@ -167,8 +169,17 @@ pub(super) fn prepare(
                     commit,
                 }
             } else {
+                let timing = BreakTiming::new(commit, step.duration_ms);
+                // A routed hydrogen releases its stroke before the graph commit.
+                // Finish stretching the short bond before drawing its split.
+                let extended_by = if commit < step.commit_ms() {
+                    BreakTiming::split_start(commit)
+                } else {
+                    timing.peak
+                };
                 Poses::Depart {
-                    timing: BreakTiming::new(commit, step.duration_ms),
+                    timing,
+                    extended_by,
                     compressed: along(-0.25, 0.0),
                     extended: along(0.12, 0.0),
                     follow: along(0.06, 0.16),
@@ -218,6 +229,7 @@ mod tests {
     fn frame(atoms: Vec<FrameAtom>, bonds: Vec<FrameBond>) -> ReactionFrame {
         ReactionFrame {
             at_ms: 0,
+            label_size: ferrum_geometry::drawing_standard::LABEL_SIZE_PT,
             canvas: ReactionCanvas {
                 width: 200,
                 height: 100,

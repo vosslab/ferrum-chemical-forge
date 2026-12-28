@@ -63,6 +63,6 @@ pub use presentation::{
     PresentationTextFontV1, PresentationTextRunV1, PresentationTextStyleV1, TextProjectionV1,
 };
 pub use style::{
-    DrawingStandardV1, FontFactsV1, PositiveFiniteV1, PresentationLengthUnitV1,
-    PresentationLengthV1, Rgb24V1, RichTextV1, TransparentOrRgb24V1, VisibilityV1,
+    DrawingStandardV1, FontFactsV1, PositiveFiniteV1, PresentationLengthV1, Rgb24V1, RichTextV1,
+    TransparentOrRgb24V1, VisibilityV1,
 };

@@ -16,6 +16,7 @@ use ferrum_document::{
     PresentationGesturePoint2V1, PresentationGestureSnapPolicyV1, PresentationGestureStyleV1,
     PresentationRecordKindV1, SessionOperationResultV1, TopLevelRootKindV1,
 };
+use ferrum_geometry::drawing_standard::BOND_LENGTH_PT;
 use ferrum_render::{
     DocumentRenderContentV1, DocumentRenderOutcomeV1, PathOpV3, PresentationRenderPlanV1,
     PresentationRenderRootV1, RenderOp, ScenePathCommandV3, compose_document_render_plan_v1,
@@ -24,7 +25,7 @@ use ferrum_render::{
 use thiserror::Error;
 
 const HIT_SLOP_PT_V1: f64 = 6.0;
-const VIEW_HEX_GRID_SPACING_PT_V1: f64 = 40.0;
+pub(crate) const VIEW_HEX_GRID_SPACING_PT_V1: f64 = BOND_LENGTH_PT;
 static NEXT_ORIGIN: AtomicU64 = AtomicU64::new(1);
 static NEXT_CAPABILITY: AtomicU64 = AtomicU64::new(1);
 

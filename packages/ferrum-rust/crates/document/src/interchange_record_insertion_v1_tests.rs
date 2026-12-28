@@ -1,10 +1,11 @@
 use xot::{Node, Xot};
 
 use super::{
-    DocumentSession, INTERCHANGE_IMPORT_NAMESPACE_V1, InterchangePropertyInsertionV1,
-    InterchangeRecordBatchInsertionV1, InterchangeRecordInsertionV1,
-    InterchangeRecordInsertionV1Error, MoleculeInsertionAtomV1, MoleculeInsertionV1, Point3V1,
-    SessionOperation, SessionOperationOutcomeV1, SessionOperationTransitionRequestV1,
+    DocumentSession, DocumentSessionError, INTERCHANGE_IMPORT_NAMESPACE_V1,
+    InterchangePropertyInsertionV1, InterchangeRecordBatchInsertionV1,
+    InterchangeRecordInsertionV1, InterchangeRecordInsertionV1Error, MoleculeInsertionAtomV1,
+    MoleculeInsertionV1, PaperPropertiesPatchV1, PaperPropertyChangeV1, Point3V1, SessionOperation,
+    SessionOperationError, SessionOperationOutcomeV1, SessionOperationTransitionRequestV1,
     SessionOperationV1, TransitionAuthorizationV1, element_name,
 };
 
@@ -117,6 +118,13 @@ fn generic_interchange_batch_rejects_invalid_and_stale_requests_without_mutation
     let batch = InterchangeRecordBatchInsertionV1::new(vec![record("O", 1.0, "Oxygen", &[])])
         .expect("nonempty batch");
     let mut session = DocumentSession::create_empty_document_v1().expect("session creates");
+    let observation = session.observe(0).expect("source projects");
+    let paper = observation.projection().paper_layout();
+    let centered = batch
+        .clone()
+        .centered_on_page(paper)
+        .expect("one atom fits on the page");
+    assert!(matches!(centered.page_placement(), Some((_, None))));
     let mut first = session
         .prepare_session_operation_transition_v1(request(0, batch.clone()))
         .expect("first batch prepares");
@@ -126,10 +134,36 @@ fn generic_interchange_batch_rejects_invalid_and_stale_requests_without_mutation
     let before = session.snapshot().expect("committed snapshot");
     assert!(
         session
-            .prepare_session_operation_transition_v1(request(0, batch))
+            .prepare_session_operation_transition_v1(request(0, batch.clone()))
             .is_err()
     );
     assert_eq!(session.snapshot().expect("stale request is inert"), before);
+
+    let patch = PaperPropertiesPatchV1::new(vec![PaperPropertyChangeV1::Type("A5".to_owned())])
+        .expect("A5 is a supported paper type");
+    let changed = session
+        .apply_document_operation_v1(
+            1,
+            SessionOperation::V1(SessionOperationV1::SetPaperProperties { patch }),
+        )
+        .expect("page changes");
+    let current = changed.observation().snapshot();
+    assert_ne!(
+        changed.observation().projection().paper_layout().page(),
+        paper.page()
+    );
+    let error =
+        session.prepare_session_operation_transition_v1(request(current.revision(), centered));
+    assert!(matches!(
+        error,
+        Err(DocumentSessionError::Operation(
+            SessionOperationError::InterchangeRecordBatchPaperMismatch
+        ))
+    ));
+    assert_eq!(&session.snapshot().expect("stale center is inert"), current);
+    session
+        .prepare_session_operation_transition_v1(request(current.revision(), batch))
+        .expect("an uncentered batch works on the changed page");
 }
 
 fn assert_interchange_metadata(source: &str) {

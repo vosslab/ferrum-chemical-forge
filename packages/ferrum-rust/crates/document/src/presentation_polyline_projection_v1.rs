@@ -9,8 +9,8 @@ use ferrum_document_projection::{
     PresentationProjectionIssueCodeV1, PresentationProjectionIssueV1, PresentationStrokeV1,
     PresentationTargetV1,
 };
+use ferrum_geometry::{LengthParseError, parse_length_pt, try_parse_length_pt};
 
-const POINTS_PER_CENTIMETRE: f64 = 72.0 / 2.54;
 const BUILTIN_LINE_COLOR: &str = "#000000";
 const BUILTIN_LINE_WIDTH: f64 = 1.0;
 
@@ -147,18 +147,10 @@ pub(crate) fn coordinate(record: &TypedRecord, field: &'static str) -> Result<f6
     let value = record
         .attribute(field)
         .ok_or_else(|| format!("{field} is absent"))?;
-    let (raw, scale) = value.strip_suffix("cm").map_or_else(
-        || (value.strip_suffix("px").unwrap_or(value), 1.0),
-        |raw| (raw, POINTS_PER_CENTIMETRE),
-    );
-    let value = raw
-        .parse::<f64>()
-        .map_err(|_| format!("{field} value {value:?} is invalid"))?
-        * scale;
-    value
-        .is_finite()
-        .then_some(value)
-        .ok_or_else(|| format!("{field} is not finite"))
+    try_parse_length_pt(value).map_err(|error| match error {
+        LengthParseError::Invalid => format!("{field} value {value:?} is invalid"),
+        LengthParseError::NonFinite => format!("{field} is not finite"),
+    })
 }
 
 pub(crate) fn stroke(
@@ -249,7 +241,7 @@ fn width(
         issues.push(PresentationProjectionIssueV1::new(
             target.clone(),
             PresentationProjectionIssueCodeV1::InvalidStrokeFact,
-            format!("{field} must be a positive finite bare or px length"),
+            format!("{field} must be a positive finite length"),
         ));
     }
     (
@@ -259,6 +251,5 @@ fn width(
 }
 
 pub(crate) fn parse_width(value: &str) -> Option<PositiveFiniteV1> {
-    let value = value.strip_suffix("px").unwrap_or(value);
-    PositiveFiniteV1::new(value.parse().ok()?)
+    parse_length_pt(value).and_then(PositiveFiniteV1::new)
 }

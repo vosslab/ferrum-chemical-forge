@@ -295,7 +295,11 @@ impl AtomLabelFacts {
             }
         }
         if self.formal_charge != 0 {
-            let sign = if self.formal_charge > 0 { '+' } else { '-' };
+            let sign = if self.formal_charge > 0 {
+                '+'
+            } else {
+                '\u{2212}'
+            };
             let magnitude = self.formal_charge.unsigned_abs();
             let charge = if magnitude == 1 {
                 sign.to_string()
@@ -424,7 +428,7 @@ pub(super) fn build_atom_batch(
     original: &LaidOutAtomLabel,
 ) -> Result<Result<BuiltAtomBatch, RenderIssueKind>, RenderError> {
     let natural = side.is_none_or(|side| side == HydrogenLabelSide::Right);
-    let layout = if attachment_corridors.is_empty() && natural {
+    let layout = if attachment_corridors.is_empty() && natural && atom.label.formal_charge() == 0 {
         original.clone()
     } else {
         match original

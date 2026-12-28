@@ -1,10 +1,12 @@
+use ferrum_geometry::CDML_POINTS_PER_CENTIMETRE_V1;
+
 use crate::{
     DocumentSession, DocumentSessionError, GeometryRepairKindV1, GeometryRepairV1,
     GeometryRepairV1Error, SessionOperation, SessionOperationError, SessionOperationV1,
     TypedDocumentError,
 };
 
-const HALF_AUTHORED_UNIT_POINTS: f64 = (0.001 * 72.0 / 2.54) / 2.0;
+const HALF_AUTHORED_UNIT_POINTS: f64 = (0.001 * CDML_POINTS_PER_CENTIMETRE_V1) / 2.0;
 
 fn operation(repair: GeometryRepairV1) -> SessionOperation {
     SessionOperation::V1(SessionOperationV1::RepairGeometry { repair })
@@ -220,7 +222,7 @@ fn hex_snap_is_one_sparse_history_entry_and_preserves_unowned_content() {
         "<bond id=\"ab\" start=\"a\" end=\"b\" type=\"n1\"/>",
         "<fragment id=\"owned\" type=\"linear_form\"><name>linear_form</name>",
         "<bond id=\"ab\"/><vertex id=\"a\"/><vertex id=\"b\"/>",
-        "<property name=\"bond_length\" value=\"40\" type=\"IntType\"/></fragment>",
+        "<property name=\"bond_length\" value=\"24\" type=\"IntType\"/></fragment>",
         "<fragment id=\"richer\" type=\"linear_form\" retained=\"opaque\"><extension/>",
         "</fragment></molecule></cdml>",
     );
@@ -349,7 +351,7 @@ fn straighten_bonds_moves_only_terminal_endpoint_with_lexical_two_atom_anchor() 
             "<bond id=\"az\" start=\"a\" end=\"z\" type=\"n1\"/>",
             "<fragment id=\"owned\" type=\"linear_form\"><name>linear_form</name>",
             "<bond id=\"az\"/><vertex id=\"a\"/><vertex id=\"z\"/>",
-            "<property name=\"bond_length\" value=\"40\" type=\"IntType\"/></fragment>",
+            "<property name=\"bond_length\" value=\"24\" type=\"IntType\"/></fragment>",
             "</molecule></cdml>"
         ),
         half_slot.cos(),
@@ -396,7 +398,7 @@ fn normalize_lengths_preserves_directions_and_authored_content() {
         "<bond id=\"bc\" start=\"b\" end=\"c\" type=\"n1\"/>",
         "<fragment id=\"owned\" type=\"linear_form\"><name>linear_form</name>",
         "<bond id=\"ab\"/><bond id=\"bc\"/><vertex id=\"a\"/><vertex id=\"b\"/>",
-        "<vertex id=\"c\"/><property name=\"bond_length\" value=\"40\" ",
+        "<vertex id=\"c\"/><property name=\"bond_length\" value=\"24\" ",
         "type=\"IntType\"/></fragment></molecule></cdml>",
     );
     let mut session = DocumentSession::load(source).expect("fixture loads");

@@ -55,7 +55,35 @@ fn glucose(c1: AtomChirality) -> MolGraph {
 
 #[test]
 fn beta_glucose_places_every_nonhydrogen_ring_substituent_equatorial() {
-    let layout = chair(&glucose(AtomChirality::TetrahedralCcw)).unwrap();
+    let graph = glucose(AtomChirality::TetrahedralCcw);
+    let mut atoms = graph.atoms().to_vec();
+    let deuterium = atoms.len();
+    atoms.push(
+        MolAtom::new(
+            AtomicNumber::try_from(1).unwrap(),
+            None,
+            Some(2),
+            None,
+            false,
+        )
+        .unwrap(),
+    );
+    let mut bonds = graph.bonds().to_vec();
+    bonds.push(bond(6, deuterium));
+    let graph = MolGraph::new(atoms, bonds, None).unwrap();
+    let layout = chair(&graph).unwrap();
+    for bond in graph.bonds() {
+        let [x1, y1] = layout.points[bond.start()];
+        let [x2, y2] = layout.points[bond.end()];
+        let expected = if bond.end() == deuterium { 18.0 } else { 24.0 };
+        let length = (x2 - x1).hypot(y2 - y1);
+        assert!(
+            (length - expected).abs() < 1e-10,
+            "bond {} to {} measures {length} pt, expected {expected}",
+            bond.start(),
+            bond.end(),
+        );
+    }
     let vertices = chair_points();
     for (position, attachment) in (1..=5).zip(6..=10) {
         let center = vertices[position];

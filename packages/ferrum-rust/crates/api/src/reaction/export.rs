@@ -32,7 +32,7 @@ pub fn render_reaction_svg(frame: &ReactionFrame) -> Result<Vec<u8>, ReactionErr
     Ok(svg.into_artifact().into_string().into_bytes())
 }
 
-/// Render one frame to top-down, tightly packed RGBA8 pixels.
+/// Render one frame to top-down, tightly packed RGBA8 at one pixel per point.
 ///
 /// # Errors
 ///
@@ -51,7 +51,7 @@ pub fn render_reaction_rgba(frame: &ReactionFrame) -> Result<Vec<u8>, ReactionEr
     Ok(rgba.into_artifact())
 }
 
-/// Render one frame to PNG at its exact canvas dimensions.
+/// Render one frame to PNG at one pixel per point.
 ///
 /// # Errors
 ///
@@ -70,7 +70,7 @@ pub fn render_reaction_png(frame: &ReactionFrame) -> Result<Vec<u8>, ReactionErr
     Ok(png.into_artifact().into_bytes())
 }
 
-/// Encode the admitted fixed-canvas animation as lossless, infinitely looping WebP.
+/// Encode lossless, infinitely looping WebP at one pixel per point.
 ///
 /// # Errors
 ///

@@ -8,9 +8,10 @@ use crate::{
     TypedDocumentError,
 };
 use ferrum_chemistry::ChemEngine;
-use ferrum_geometry::{GeometryError, MoleculePlacementV1, Point2, place_molecule_depiction_v1};
+use ferrum_geometry::{GeometryError, MoleculePlacementV1, Point2};
 use thiserror::Error;
 
+use super::hydrogen_placement::place_molecule_with_terminal_hydrogens;
 use super::molecule_coordinate_generation_v1::{
     MoleculeCoordinateBuildError, regeneration_coordinate_graph, require_ordinary_layout,
 };
@@ -54,11 +55,11 @@ pub fn build_clean_geometry_update_v1<E: ChemEngine>(
                     object_id: molecule_id.as_str().to_owned(),
                 });
             }
-            Ok((molecule_id.clone(), graph, current_points, edges))
+            Ok((molecule_id.clone(), graph, current_points))
         })
         .collect::<Result<Vec<_>, CleanGeometryBuildError>>()?;
     let mut molecules = Vec::with_capacity(targets.len());
-    for (molecule_id, graph, current_points, edges) in targets {
+    for (molecule_id, graph, current_points) in targets {
         let generated = engine.generate_2d_coordinates(&graph).map_err(|source| {
             CleanGeometryBuildError::Target {
                 object_id: molecule_id.as_str().to_owned(),
@@ -85,7 +86,8 @@ pub fn build_clean_geometry_update_v1<E: ChemEngine>(
             .collect::<Result<Vec<_>, _>>()?;
         let anchor = centroid(&current_points)?;
         let placement = MoleculePlacementV1::new(target_spacing_points, anchor)?;
-        let positions = place_molecule_depiction_v1(&generated_points, &edges, placement)?;
+        let positions =
+            place_molecule_with_terminal_hydrogens(&graph, &generated_points, placement)?;
         molecules.push(CleanGeometryMoleculeV1::new(molecule_id, positions)?);
     }
     CleanGeometryUpdateV1::new(

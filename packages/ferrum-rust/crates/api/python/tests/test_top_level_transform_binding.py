@@ -10,7 +10,7 @@ SOURCE = (
     '<cdml xmlns="urn:ferrum:cdml"><molecule id="m"><atom id="a" name="C"><point x="1" y="2"/>'
     '</atom></molecule><plus id="p"><point x="5" y="7"/></plus></cdml>'
 )
-AUTHORED_HALF_UNIT_POINTS = (0.001 * 72.0 / 2.54) / 2.0
+AUTHORED_HALF_UNIT_POINTS = ferrum_chem.cm_to_points_v1(0.0005)
 
 
 def _selector(identifier: str, kind: object) -> object:

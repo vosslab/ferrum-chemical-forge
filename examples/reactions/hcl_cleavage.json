@@ -3,5 +3,5 @@
   "initial": {"cdml_file": "structures/hcl_cleavage.cdml"},
   "canvas": {"width": 1280, "height": 640, "background": "#ffffff"},
   "timing": {"fps": 25, "end_hold_ms": 900},
-  "steps": [{"duration_ms": 1500, "to": {"cdml_file": "structures/hcl_cleavage_product.cdml"}, "animation": {"style": "energetic", "intensity": 1.0, "commit_ms": 750}}]
+  "steps": [{"duration_ms": 1500, "to": {"cdml_file": "structures/hcl_cleavage_product.cdml"}, "animation": {"style": "energetic", "intensity": 0.8, "commit_ms": 750}}]
 }

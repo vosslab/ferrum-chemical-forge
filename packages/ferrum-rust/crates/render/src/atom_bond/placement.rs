@@ -35,7 +35,7 @@ pub(super) struct Label<'a> {
     envelope: LabelInkEnvelope,
     anchor: crate::RenderPoint,
     runs: Vec<GlyphBounds>,
-    em: f64,
+    label_size: f64,
     cost: f64,
 }
 
@@ -175,7 +175,7 @@ impl<'a> Label<'a> {
         atom: &'a AtomRenderTarget,
         built: BuiltAtomBatch,
         clearance: BondInkClearance,
-        em: f64,
+        label_size: f64,
         cost: f64,
     ) -> Result<Self, RenderError> {
         let endpoint = EndpointLabelInkExclusions::from_local_bounds(
@@ -197,7 +197,7 @@ impl<'a> Label<'a> {
             envelope,
             anchor: atom.position,
             runs,
-            em,
+            label_size,
             cost,
         })
     }
@@ -249,9 +249,9 @@ impl<'a> Label<'a> {
     }
 
     fn crowding(&self, other: &Self) -> f64 {
-        // Keep whitespace under a superscript usable. Beyond one em
+        // Keep whitespace under a superscript usable. Beyond one label size
         // the neighboring labels no longer compete for local space.
-        let reach = self.em.max(other.em);
+        let reach = self.label_size.max(other.label_size);
         let mut closest = reach;
         let x = other.anchor.x() - self.anchor.x();
         let y = other.anchor.y() - self.anchor.y();

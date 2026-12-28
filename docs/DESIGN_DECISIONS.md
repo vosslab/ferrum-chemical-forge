@@ -39,7 +39,7 @@ feasibility from the search for a more readable arrangement. Search moves use
 precomputed costs and touch only the changed label's neighbors.
 
 **Consequence.** Overlapping runs on distinct atoms and collisions with final bond
-ink exclude candidates. The score favors open space within one em, short attachment
+ink exclude candidates. The score favors open space within one label size, short attachment
 distances, and orientations away from incoming bonds and fixed annotations. Equal
 local costs favor the conventional right side. Static drawings solve per molecule.
 Reactions combine costs across playback samples before assigning sides, keeping
@@ -71,31 +71,35 @@ joins. Rust already owns label meaning, verified font metrics, and final style
 lowering, so one constraint boundary can serve Qt, SVG, PDF, and PNG.
 
 **Consequence.** Isotope mass stays at the upper left. A hydrogen and its
-count move together along the baseline. Charges prefer upper right, above,
-upper left, then below. This keeps a charge beside its atom when an angled
-bond occupies the usual superscript position. The solver uses glyph ink
-and all incident bond widths to calculate displacements.
+count move together along the baseline. Charges use the plus and U+2212 minus
+glyphs in the drawing. The solver tries upper right, upper left, lower right
+and lower left, then calculated slides of those corners, then centered
+positions above and below with at least 15 percent of the label size as
+clearance. A sign on the same side as a displayed hydrogen group goes after
+the entire group. The solver uses glyph ink and incident bond widths to
+calculate displacements. It discards positions where the charge is separated
+from the label by a gap at least as large as the element's ink height.
 
 The core outline sets the clipping distance along the bond. Ordinary
-strokes reserve 0.10 em at the label, or 1.2 default stroke widths.
+strokes reserve one tenth of the label size, or 1.2 default stroke widths.
 Placement and final admission reserve half that gap around endpoint
 decorations. A quarter gap crowded the minus against the bond on a phosphate.
 The full gap left no valid position for a decorated phosphorus next to a
 diagonal double bond. An oblique single bond can approach a recessed
 face more closely when the outline segment boxes prove that the full terminal
 has room. The correction cannot exceed the smaller projected half-extent
-of the core and leaves at least 1/16 em beyond the outline projection.
+of the core and leaves at least 1/16 of the label size beyond the outline projection.
 This keeps the gap at the open side of a horizontal C while avoiding a
 detached diagonal at a narrow I. Double and triple bonds share a clip at
 each end. The span of the outer lanes including the round caps sets a gap
 between 105 and 110 percent of the ordinary gap.
 
 At 640 by 360, antialiasing crowded parallel ends against aromatic carbon
-labels. Reaction frames use the smaller of 2.5 pixels and 0.125 em as
-a floor for the parallel gap. Applying 0.125 em at every size detached a rotating
-phosphate in four frames and left too little room to split a short triple
-bond. The pixel allowance leaves full-size frames and document geometry
-unchanged.
+labels. Reaction frames use the smaller of 2.5 points and one eighth of the
+label size as a floor for the parallel gap. At one pixel per point this keeps
+antialiased caps clear. Applying the full one-eighth floor at every size
+detached a rotating phosphate in four frames and left too little room to
+split a short triple bond.
 
 Rust reserves the round cap radius when clipping each molecular stroke.
 Qt, exports and reaction frames use the issued cap. Measure clearance from
@@ -263,10 +267,10 @@ and `packages/ferrum-rust/crates/document/src/session/renderer_admitted_pending.
 
 ### Native linear-form spacing has one domain owner
 
-**Decision.** The unversioned `LinearFormBondLength::NATIVE` value owns the
-40-PostScript-point bond length for Ferrum-generated linear forms. The planner
-uses it for coordinates and the document adapter writes and recognizes exactly
-`<property name="bond_length" value="40" type="IntType"/>`.
+**Decision.** The unversioned `LinearFormBondLength::NATIVE` value uses the
+24-point drawing standard for Ferrum-generated linear forms. The planner uses
+it for coordinates and the document adapter writes and recognizes exactly
+`<property name="bond_length" value="24" type="IntType"/>`.
 
 **Why.** The previous duplicated 10-point constants produced generated
 hydrogen-bearing forms whose labels and bonds could not be rendered completely.
@@ -281,44 +285,84 @@ through planning, metadata, validation, history, and save/reopen.
 **Owner.** `packages/ferrum-rust/crates/domain/src/linear_form/types.rs` and
 `packages/ferrum-rust/crates/document/src/typed_linear_form_metadata.rs`.
 
-### Native chemistry proportions use one point-space scale
+### Chemical drawing lengths use points
 
-**Decision.** Ferrum's built-in chemistry presentation uses the same 40-point
-bond and 12-point atom-label scale as the local BKChem/OASA Qt reference.
-The default line width is one point. Reaction frames preserve that same
-1:12 stroke-to-font ratio as the canvas scales. The built-in lane spacing
-parameter is four times the resolved line width. Triple bonds use 70 percent
-of that parameter between adjacent lanes. An explicit CDML `bond width`
-remains authoritative. Ordinary
-documentation structures begin as exact SMILES and use the active UI's
-40-point canonical bond scale. An oversized depiction receives a typed paper
-or view change, not a private molecular scale change.
+**Decision.** Geometry, labels, strokes and canvas dimensions use PostScript
+points (1/72 inch). The common CDML reader accepts bare values and the
+suffixes `pt`, `px`, `cm`, `mm`, and `in`. Legacy `px` denotes points.
+Ferrum writes generated and changed lengths as bare points. Paper dimensions
+use millimetres and convert on projection. PNG and reaction raster output
+use one pixel per point. Gallery captures can specify a different
+`PIXELS_PER_POINT` density.
 
-**Why.** The OASA default lane spacing is 6 px with a 1.5 px stroke, a
-four-stroke proportion. Carrying 6 into Ferrum beside its 1-point stroke made
-parallel lanes six stroke widths apart. Documentation fixtures separately used
-200- and 220-point bonds, which made ordinary atom labels look implausibly
-small even though native Ferrum authoring already used 40-point spacing. A
-second documentation-only 22-point scale would similarly decouple glyph
-spacing from the UI drawing standard rather than solve page framing.
+**Why.** Coordinates and style widths travel through the same drawing code.
+One conversion boundary makes equivalent CDML spellings resolve to equivalent
+geometry. A separate raster density makes image magnification explicit.
 
-**Consequence.** Default multiple bonds remain legible without a wide empty
-channel, native and captured chemistry share one bond-to-label scale, and
-authored imported widths remain unchanged. The PubChem YAML is the source for
-ordinary documented molecules when it contains the requested CID; the exact
-user-provided CID 65146 SMILES remains its source because the YAML's CID 94190
-record is a different stereospecific compound. RDKit deterministically derives
-coordinates and wedges from isomeric SMILES, Rust uniformly places the graph
-and owns document semantics, and Qt replays that issued geometry without a
-visual correction. Explicit placement scales remain legitimate for editor and
-import behavior; this decision fixes the documentation depiction profile, not
-every Ferrum placement globally.
+**Consequence.** Opening and saving keeps untouched authored length values.
+Widths with `cm`, `mm`, or `in` suffixes now resolve at their physical size.
+Qt reads point values through PyO3. The
+[CDML specification](CDML_FORMAT_SPEC.md#coordinate-system-and-units)
+defines the file boundary.
 
-**Owner.** `devel/documentation_biomolecule_sources.py`,
-`devel/documentation_biomolecule_geometry.py`,
-`packages/ferrum-chem-qt.app/ferrum_qt/config/geometry_units.py`,
-`packages/ferrum-rust/crates/chemistry/native/ferrum_chem_adapter.cpp`, and
-`packages/ferrum-rust/crates/geometry/src/molecule_placement.rs`.
+**Owner.** `packages/ferrum-rust/crates/geometry/src/units.rs`.
+
+### Generated chemistry uses one bond-to-label ratio
+
+**Decision.** The bond-to-label ratio is the distance between atom centers
+divided by the atom-label font size. The drawing standard uses 24-point
+bonds and 12-point labels for a ratio of 2.0. Single, double and triple
+bonds between non-hydrogen atoms have the same target length. Generated
+terminal covalent bonds to H use 18 points, or 0.75 times the ordinary
+length. A drawn hydrogen-bond contact targets 36 points from H to the
+acceptor. The default line width is 1 point and the wedge width is 5 points.
+The built-in lane spacing is four times the resolved stroke width. Triple
+bonds use 70 percent of that spacing between adjacent lanes.
+
+**Why.** The accepted gallery drawings clustered between 1.78 and 2.00.
+Before the change, the native sweep rendered all 402 inputs and the 399
+structures with non-hydrogen bonds had a mean bond length of 40 points.
+All 402 also rendered in the feasibility check after scaling to 24 points.
+These were the proportions measured before the change.
+
+| Drawing | Bond length (pt) | Label size (pt) | Bond-to-label ratio |
+| --- | --- | --- | --- |
+| Haworth side bonds | 21.3 | 12 | 1.78 |
+| Fatty acid chains | 22 | 12 | 1.83 |
+| Beta sheet backbone | 24 | 12 | 2.00 |
+| Steroids and ordinary SMILES imports | 40 | 12 | 3.33 |
+| Reactions from SMILES | Varies | Varies | 2.00 |
+| Reactions from CDML, median per file | 101 to 160 | 27.5 to 45 | 2.36 to 4.36 |
+| Reactions from CDML, individual bonds | 58 to 250 | 27.5 to 45 | 1.51 to 5.89 |
+
+**Consequence.** RDKit supplies the molecular shape. Ferrum sets the generated
+scale and preserves authored CDML coordinates and explicit `<standard>`
+overrides on open. Import and coordinate regeneration grow the page for an
+oversized drawing at the selected scale. Coordinate regeneration retains a
+usable existing bond scale of at least 18 points and otherwise uses 24 points.
+The Qt authoring grid uses 24 points. Bond Properties displays effective widths,
+including inherited defaults, and writes only the values the user changes.
+Bundled recipes use the standard where they normalize geometry. Saved user
+templates keep their authored scale on insertion. Haworth ring edges follow
+the projection silhouette and are excluded from bond-to-label ratio
+measurements.
+
+Bundled examples use a 20 percent tolerance on either side of the standard
+covalent bond ratios. Gallery capture checks medians and the reaction audit
+checks each authored endpoint bond. The steroid and fatty acid plates had
+median ratios of 2.0, as did the ethanol SMILES control. The beta sheet plates
+had a median covalent H-bond ratio of 1.5. Their H-to-acceptor contacts measure
+36 points vertically and about 41.57 points on the slant. The Haworth
+side-bond medians fell between 1.778 and 1.917. The generated adenine-thymine
+document places the donors and acceptors 54 points apart with implicit H,
+the sum of the 18-point covalent H bond and 36-point contact. Dashed guides
+leave room at both ends for the atom labels.
+
+Documentation captures use the PubChem YAML source for the requested CID.
+The DSPC capture uses the exact supplied CID 65146 SMILES, which differs
+in stereochemical specification from the YAML's CID 94190 entry.
+
+**Owner.** [ferrum_geometry::drawing_standard](../packages/ferrum-rust/crates/geometry/src/drawing_standard.rs).
 
 ### Rust owns the local File/Open catalog
 

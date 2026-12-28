@@ -3,10 +3,11 @@
 use std::collections::{BTreeSet, VecDeque};
 
 use ferrum_chemistry::MolGraph;
+use ferrum_geometry::drawing_standard::{BOND_LENGTH_PT, COVALENT_H_BOND_LENGTH_PT};
 
 use super::{Layout, clockwise, element, neighbors};
 
-const BOND: f64 = 40.0;
+const HYDROGEN: u8 = 1;
 const CARBON: u8 = 6;
 const OXYGEN: u8 = 8;
 
@@ -208,8 +209,14 @@ fn place_branch(
         if !placed.insert(atom) {
             continue;
         }
-        points[atom] = offset(points[parent], ray);
-        for neighbor in neighbors(graph, atom)? {
+        let adjacent = neighbors(graph, atom)?;
+        let length = if adjacent.len() == 1 && element(graph, atom)? == HYDROGEN {
+            COVALENT_H_BOND_LENGTH_PT
+        } else {
+            BOND_LENGTH_PT
+        };
+        points[atom] = offset(points[parent], ray, length);
+        for neighbor in adjacent {
             if neighbor != parent && !placed.contains(&neighbor) {
                 queue.push_back((neighbor, atom, ray));
             }
@@ -219,16 +226,19 @@ fn place_branch(
 }
 
 fn chair_points() -> [[f64; 2]; 6] {
+    // The two paths from C4 to C1 take the same three steps in reverse
+    // order. Each step preserves the conventional chair edge angle.
+    let c4 = [0.0, 0.0];
+    let c5 = offset(c4, [35.0, 19.0], BOND_LENGTH_PT);
+    let o5 = offset(c5, [55.0, -13.0], BOND_LENGTH_PT);
+    let c1 = offset(o5, [22.0, 55.0], BOND_LENGTH_PT);
+    let c3 = offset(c4, [22.0, 55.0], BOND_LENGTH_PT);
+    let c2 = offset(c3, [55.0, -13.0], BOND_LENGTH_PT);
     [
         // O5, C1, C2, C3, C4, C5.  C2-C3 forms the foreground edge,
         // while C5-O5 is the rear edge.  The alternating raised and lowered
         // vertices are the conventional 4C1 chair viewed with C1 at right.
-        [90.0, 6.0],
-        [112.0, 61.0],
-        [77.0, 42.0],
-        [22.0, 55.0],
-        [0.0, 0.0],
-        [35.0, 19.0],
+        o5, c1, c2, c3, c4, c5,
     ]
 }
 
@@ -248,16 +258,17 @@ fn equatorial_direction(position: usize) -> [f64; 2] {
         1 => [0.90, -0.435],
         2 => [0.45, 0.89],
         3 => [-0.97, -0.24],
-        4 => [-0.90, 0.435],
+        4 => [-0.96, 0.27],
         5 => [0.45, -0.89],
-        _ => [0.0, 0.0],
+        _ => unreachable!("a pyranose ring has five carbon vertices"),
     }
 }
 
-fn offset(point: [f64; 2], direction: [f64; 2]) -> [f64; 2] {
+fn offset(point: [f64; 2], direction: [f64; 2], length: f64) -> [f64; 2] {
+    let scale = length / direction[0].hypot(direction[1]);
     [
-        point[0] + BOND * direction[0],
-        point[1] + BOND * direction[1],
+        point[0] + scale * direction[0],
+        point[1] + scale * direction[1],
     ]
 }
 

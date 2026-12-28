@@ -2,9 +2,9 @@
 
 use serde::Serialize;
 
-use crate::PositiveFiniteV1;
+use ferrum_geometry::POINTS_PER_MILLIMETRE;
 
-const SCENE_POINTS_PER_MILLIMETRE: f64 = 72.0 / 25.4;
+use crate::PositiveFiniteV1;
 
 /// Stable schema identifier for one paper-layout projection.
 pub const PAPER_LAYOUT_PROJECTION_SCHEMA_V1: &str = "ferrum-document-paper-layout-v1";
@@ -79,8 +79,8 @@ impl PaperPageV1 {
             PaperOrientationV1::Portrait => (width_mm, height_mm),
             PaperOrientationV1::Landscape => (height_mm, width_mm),
         };
-        let scene_right = width_mm * SCENE_POINTS_PER_MILLIMETRE;
-        let scene_bottom = height_mm * SCENE_POINTS_PER_MILLIMETRE;
+        let scene_right = width_mm * POINTS_PER_MILLIMETRE;
+        let scene_bottom = height_mm * POINTS_PER_MILLIMETRE;
         if !scene_right.is_finite() || !scene_bottom.is_finite() {
             return None;
         }

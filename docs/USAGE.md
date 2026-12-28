@@ -21,6 +21,11 @@ build/bin/ferrum-qt
 build/bin/ferrum-qt drawing.cdml
 ```
 
+Ferrum Qt starts with a blank US Letter portrait page when opened without a
+file. **File > New** uses the same 8.5 by 11 inch page (612 by 792 points).
+An existing CDML document without paper settings opens with the A4 portrait
+fallback.
+
 For repository Python tools or tests, first select the staged extension from
 the same local program:
 
@@ -125,19 +130,24 @@ See [FILE_FORMATS.md](FILE_FORMATS.md) for the authoritative file contract.
 
 Start from isomeric SMILES when the configuration matters. `convert` records
 the configured centers, named alkene ligands and wedge or hash marks in CDML.
-It centers the finished drawing at a mean bond length of 40 points. A long
+It centers the finished drawing at a mean non-hydrogen bond length of 24 points,
+with the 12-point atom-label default (a 2:1 bond-to-label ratio). Explicit
+terminal covalent bonds to H are 18 points at that scale. A long
 molecule can turn a quarter turn to fit the portrait page. Ferrum enlarges
 the page if needed to leave room for labels. For separate ions with no bonds,
 the closest pair sets the drawing scale.
 
-`coords` regenerates ordinary drawings within the existing page. It checks the
-relative sides of the named ligands on every configured double bond. A wedge
-and a hash can switch when the new layout reverses the order of ligands on
-the page. The chemical configuration stays the same.
+`coords` regenerates ordinary drawings at their existing usable bond scale.
+If that scale is below 18 points, it uses the 24-point standard. Ferrum
+grows the page when the regenerated geometry needs more room at that scale.
+It checks the relative sides of the named ligands on every configured double
+bond. A wedge and a hash can switch when the new layout reverses the order of
+ligands on the page. The chemical configuration stays the same.
 
 Ferrum tries rigid moves around single bonds to separate crossing branches.
 On regeneration it also tries to unfold terminal chains with multiple cis
 bends. A move can lengthen the end-to-end span without stretching the bonds.
+
 The search spends fewer trials on larger graphs and skips these optional
 moves above 999 atoms or bonds. Stereo validation still applies. A branch
 attached to a bridged ring can still cross a ring bond in the projection.
@@ -146,6 +156,13 @@ one single-bond stroke to show a bridge rather than a junction. The gap is a
 depiction treatment, not a chemical break. Both bond ends and both atoms stay
 in place. Multiple bonds keep their continuous lanes.
 For a specific arrangement, supply [mapped coordinates](#matched-and-slide-scale-structures).
+
+Ferrum uses PostScript points for geometry, labels, strokes, and scene sizes.
+CDML accepts bare values and `pt`, `px`, `cm`, `mm`, or `in` suffixes for
+lengths. Legacy `px` means points. Ferrum writes generated or changed lengths
+as bare points and preserves authored values on untouched records. Paper
+dimensions use millimetres. PNG and reaction raster output use one pixel per
+point. Gallery capture may set a named `PIXELS_PER_POINT` density.
 
 ```bash
 printf '%s\n' 'OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O' > beta_d_glucose.smi

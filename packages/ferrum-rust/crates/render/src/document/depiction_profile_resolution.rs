@@ -4,9 +4,7 @@ use super::depiction_profile::{
     AtomLabelModeV1, DepictionIssueCodeV1, DepictionIssueV1, DepictionProfileV1,
 };
 use crate::atom_bond::bond::NormalBondEndpointClipPolicy;
-use crate::atom_bond::{
-    DEFAULT_ATOM_FONT_SIZE, DEFAULT_BOND_STROKE, DEFAULT_WEDGE_WIDTH, LANE_SPACING_IN_STROKES,
-};
+use crate::atom_bond::{BOND_STROKE_PT, LABEL_SIZE_PT, LANE_SPACING_IN_STROKES, WEDGE_WIDTH_PT};
 use crate::render_target::RenderPlanEntryContextV1;
 use crate::{
     AtomLabelFacts, AtomLabelFontProfile, AtomMarkRenderFacts, AtomMarkRenderKind,
@@ -653,7 +651,7 @@ pub(super) fn resolved_font(
                 .and_then(|standard| standard.font_size())
         })
         .map(|value| value.value())
-        .unwrap_or(DEFAULT_ATOM_FONT_SIZE);
+        .unwrap_or(LABEL_SIZE_PT);
     let paint = local
         .and_then(|font| font.color())
         .or_else(|| {
@@ -679,7 +677,7 @@ pub(super) fn resolved_line_width(
         projection
             .drawing_standard()
             .and_then(|standard| standard.line_width())
-            .map_or(DEFAULT_BOND_STROKE, |value| value.value()),
+            .map_or(BOND_STROKE_PT, |value| value.value()),
     )
 }
 pub(super) fn resolved_line_paint(
@@ -737,7 +735,7 @@ fn resolved_bond_wedge_width(
                     .and_then(|standard| standard.wedge_width())
                     .map(|value| value.value())
             })
-            .unwrap_or(DEFAULT_WEDGE_WIDTH),
+            .unwrap_or(WEDGE_WIDTH_PT),
     )
 }
 fn resolved_bond_paint(

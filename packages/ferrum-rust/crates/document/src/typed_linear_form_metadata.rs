@@ -566,11 +566,11 @@ mod tests {
       xmlns:vendor="urn:vendor">
   <molecule id="m">
     <atom id="a"><point x="0" y="0"/></atom>
-    <atom id="b"><point x="40" y="0"/></atom>
+    <atom id="b"><point x="24" y="0"/></atom>
     <bond id="ab" start="a" end="b"/>
     <fragment id="source-fragment" type="linear_form" object:id="ferrum-document-object-v1/0123456789abcdef0123456789abcdef">
       <name>linear_form</name><bond id="ab"/><vertex id="a"/><vertex id="b"/>
-      <property name="bond_length" value="40" type="IntType"/>
+      <property name="bond_length" value="24" type="IntType"/>
     </fragment>
     <vendor:opaque retained="yes"/>
   </molecule>
@@ -610,8 +610,8 @@ mod tests {
     #[test]
     fn matching_generated_linear_form_rejects_foreign_fragment_content() {
         let source = SOURCE.replace(
-            "<property name=\"bond_length\" value=\"40\" type=\"IntType\"/>",
-            "<vendor:opaque retained=\"yes\"/><property name=\"bond_length\" value=\"40\" type=\"IntType\"/>",
+            "<property name=\"bond_length\" value=\"24\" type=\"IntType\"/>",
+            "<vendor:opaque retained=\"yes\"/><property name=\"bond_length\" value=\"24\" type=\"IntType\"/>",
         );
         let mut tree = Xot::new();
         let document = tree.parse(&source).expect("source parses");
@@ -631,13 +631,13 @@ mod tests {
     }
 
     #[test]
-    fn native_generated_ownership_requires_the_40_point_token_and_geometry() {
+    fn native_generated_ownership_requires_the_24_point_token_and_geometry() {
         let atom_ids = vec!["a".to_owned(), "b".to_owned()];
         let bond_ids = vec!["ab".to_owned()];
-        for (property, second_x) in [("10", "10"), ("40", "10")] {
+        for (property, second_x) in [("40", "40"), ("40", "24"), ("24", "10")] {
             let source = SOURCE
-                .replace("value=\"40\"", &format!("value=\"{property}\""))
-                .replace("x=\"40\" y=\"0\"", &format!("x=\"{second_x}\" y=\"0\""));
+                .replace("value=\"24\"", &format!("value=\"{property}\""))
+                .replace("x=\"24\" y=\"0\"", &format!("x=\"{second_x}\" y=\"0\""));
             let mut tree = Xot::new();
             let document = tree.parse(&source).expect("source parses");
             assert!(

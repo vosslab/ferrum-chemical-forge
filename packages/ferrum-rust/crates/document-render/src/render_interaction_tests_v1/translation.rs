@@ -1,3 +1,5 @@
+use ferrum_geometry::drawing_standard::BOND_LENGTH_PT;
+
 use super::*;
 
 #[test]
@@ -323,9 +325,12 @@ fn view_hex_grid_snaps_the_mixed_root_anchor_after_an_off_lattice_drag() {
     let preview = session
         .preview_render_interaction_translation_v1(&snapped, release.0, release.1)
         .expect("preview snapped gesture");
-    let expected_delta = (20.0 * 3.0_f64.sqrt() - 11.0, 11.0);
-    assert!((preview.dx() - expected_delta.0).abs() < f64::EPSILON);
-    assert_eq!(preview.dy(), expected_delta.1);
+    // The authored anchor (11, 9) moves to (35, 21) before snapping.
+    // Its nearest vertex on the standard grid has lattice index (2, 0).
+    let expected_dx = BOND_LENGTH_PT * 3.0_f64.sqrt() - 11.0;
+    let expected_dy = BOND_LENGTH_PT - 9.0;
+    assert!((preview.dx() - expected_dx).abs() < 1.0e-9);
+    assert_eq!(preview.dy(), expected_dy);
 }
 
 #[test]

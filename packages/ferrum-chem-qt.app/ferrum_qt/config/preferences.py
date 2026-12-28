@@ -3,6 +3,9 @@
 # PIP3 modules
 import PySide6.QtCore
 
+# local repo modules
+import ferrum_qt.ferrum.engine as engine
+
 
 #============================================
 # Keep persistent preferences under the same product identity that users see.
@@ -50,7 +53,7 @@ class Preferences:
 		KEY_GRID_SNAP_ENABLED: True,
 		KEY_RECENT_FILES: [],
 		KEY_ZOOM_LEVEL: 100.0,
-		KEY_BOND_LENGTH_PT: 40.0,
+		KEY_BOND_LENGTH_PT: engine.BOND_LENGTH_PT,
 		KEY_LOGGING_LEVEL: "Warnings",
 	}
 

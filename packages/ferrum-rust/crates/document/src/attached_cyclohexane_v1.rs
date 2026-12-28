@@ -5,11 +5,11 @@
 //! document identity, history, or XML mutation is attempted.  A later session
 //! capability will own those stateful concerns.
 
+use ferrum_geometry::drawing_standard::BOND_LENGTH_PT;
 use thiserror::Error;
 
 use crate::Point3V1;
 
-const SIDE_LENGTH: f64 = 40.0;
 const EPSILON: f64 = 1.0e-10;
 
 /// Minimal resolved facts required to decide whether an atom can share C6 vertex zero.
@@ -121,15 +121,15 @@ pub(crate) fn attached_cyclohexane_candidate_v1(
     if !distance.is_finite() || distance <= EPSILON {
         return Err(AttachedCyclohexaneErrorV1::InvalidPose);
     }
-    let center_x = anchor.position.x() + SIDE_LENGTH * dx / distance;
-    let center_y = anchor.position.y() + SIDE_LENGTH * dy / distance;
+    let center_x = anchor.position.x() + BOND_LENGTH_PT * dx / distance;
+    let center_y = anchor.position.y() + BOND_LENGTH_PT * dy / distance;
     let theta = dy.atan2(dx) + std::f64::consts::PI;
     let mut vertices = [anchor.position; 6];
     for (index, vertex) in vertices.iter_mut().enumerate() {
         let angle = theta + std::f64::consts::TAU * index as f64 / 6.0;
         *vertex = Point3V1::new(
-            center_x + SIDE_LENGTH * angle.cos(),
-            center_y + SIDE_LENGTH * angle.sin(),
+            center_x + BOND_LENGTH_PT * angle.cos(),
+            center_y + BOND_LENGTH_PT * angle.sin(),
             anchor.position.z(),
         )
         .map_err(|_| AttachedCyclohexaneErrorV1::InvalidPose)?;
@@ -272,7 +272,7 @@ mod tests {
             for (index, start) in vertices.iter().enumerate() {
                 let end = vertices[(index + 1) % vertices.len()];
                 assert!(
-                    ((start.x() - end.x()).hypot(start.y() - end.y()) - SIDE_LENGTH).abs()
+                    ((start.x() - end.x()).hypot(start.y() - end.y()) - BOND_LENGTH_PT).abs()
                         < EPSILON
                 );
                 assert!(
@@ -284,8 +284,8 @@ mod tests {
             }
             let center_x = vertices.iter().map(|vertex| vertex.x()).sum::<f64>() / 6.0;
             let center_y = vertices.iter().map(|vertex| vertex.y()).sum::<f64>() / 6.0;
-            assert!((center_x - SIDE_LENGTH * x).abs() < 1.0e-9);
-            assert!((center_y - SIDE_LENGTH * y).abs() < 1.0e-9);
+            assert!((center_x - BOND_LENGTH_PT * x).abs() < 1.0e-9);
+            assert!((center_y - BOND_LENGTH_PT * y).abs() < 1.0e-9);
             let signed_turn = (vertices[1].x() - vertices[0].x())
                 * (vertices[2].y() - vertices[1].y())
                 - (vertices[1].y() - vertices[0].y()) * (vertices[2].x() - vertices[1].x());

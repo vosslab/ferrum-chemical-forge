@@ -164,7 +164,7 @@ impl TypedDocument {
                 &names,
                 id,
                 &atom.atom,
-                super::typed_molecule_insertion::InsertionCoordinates::Scene,
+                super::typed_molecule_insertion::PointDepthAttribute::Always,
             )?;
         }
         for (id, bond) in bond_ids.iter().zip(&insertion.bonds) {

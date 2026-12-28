@@ -1,3 +1,5 @@
+use ferrum_geometry::CDML_POINTS_PER_CENTIMETRE_V1;
+
 use super::{
     DocumentSession, PRESENTATION_STACK_PROJECTION_SCHEMA_V1, PresentationFactProvenanceV1,
     PresentationProjectionIssueCodeV1, PresentationRecordKindV1, PresentationRootProjectionV1,
@@ -84,7 +86,7 @@ fn drawing_only_document_projects_one_direct_root_multisegment_polyline() {
     let [first, second, third, last] = polyline.path().points() else {
         panic!("expected every authored polyline point");
     };
-    assert_eq!(first.x(), 72.0 / 2.54);
+    assert_eq!(first.x(), CDML_POINTS_PER_CENTIMETRE_V1);
     assert_eq!((second.x(), third.x(), last.x()), (3.0, 5.0, 7.0));
     assert_eq!(polyline.stroke().color().as_str(), "#aabbcc");
     assert_eq!(polyline.stroke().width().value(), 2.0);
@@ -284,7 +286,10 @@ fn plus_projects_anchor_and_resolved_appearance_without_font_layout() {
         1,
         PresentationRecordKindV1::Plus,
     );
-    assert_eq!((plus.anchor().x(), plus.anchor().y()), (72.0 / 2.54, 2.0));
+    assert_eq!(
+        (plus.anchor().x(), plus.anchor().y()),
+        (CDML_POINTS_PER_CENTIMETRE_V1, 2.0)
+    );
     assert_eq!(plus.font().font_face().id(), "molecule_label");
     assert_eq!(
         plus.font().font_face_provenance(),
@@ -319,7 +324,10 @@ fn text_projects_normalized_rich_runs_multiline_content_and_resolved_appearance(
         1,
         PresentationRecordKindV1::Text,
     );
-    assert_eq!((text.anchor().x(), text.anchor().y()), (72.0 / 2.54, 2.0));
+    assert_eq!(
+        (text.anchor().x(), text.anchor().y()),
+        (CDML_POINTS_PER_CENTIMETRE_V1, 2.0)
+    );
     assert_eq!(text.font().size().value(), 18.0);
     assert_eq!(
         text.font().size_provenance(),

@@ -608,7 +608,7 @@ def test_presentation_polyline_is_frozen_revision_bound_and_durable() -> None:
 	)
 	assert (root.kind, root.polyline.path.points[0].x, root.polyline.path.points[1].y) == (
 		"polyline",
-		72.0 / 2.54,
+		ferrum_chem.cm_to_points_v1(1.0),
 		4.0,
 	)
 	assert (root.polyline.stroke.color, root.polyline.stroke.width) == ("#aabbcc", 2.0)

@@ -140,6 +140,7 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
     let mut scene = ReactionScene {
         width: frame.canvas.width,
         height: frame.canvas.height,
+        label_size: frame.label_size,
         background: scene_color(&frame.canvas.background, "canvas background")?,
         atoms,
         bonds,

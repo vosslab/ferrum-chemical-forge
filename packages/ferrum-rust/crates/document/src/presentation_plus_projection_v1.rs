@@ -5,12 +5,12 @@ use ferrum_document_projection::{
     PresentationFontV1, PresentationProjectionIssueCodeV1, PresentationProjectionIssueV1,
     PresentationTargetV1,
 };
+use ferrum_geometry::{drawing_standard::PLUS_ANNOTATION_FONT_SIZE_PT, parse_length_pt};
 
 use super::presentation_polyline_projection_v1::{RootStrokeDefaultsV1, point};
 use super::presentation_stack_projection_v1::presentation_target_from_child_v1;
 use super::{PositiveFiniteV1, Rgb24V1, TypedChild, TypedClass, TypedRecord};
 
-const BUILTIN_PLUS_FONT_SIZE: f64 = 14.0;
 const BUILTIN_PLUS_COLOR: &str = "#000000";
 
 pub(crate) fn plus(
@@ -126,7 +126,7 @@ fn size(
         let Some(value) = record.and_then(|record| record.attribute(field)) else {
             continue;
         };
-        if let Some(size) = value.parse().ok().and_then(PositiveFiniteV1::new) {
+        if let Some(size) = parse_length_pt(value).and_then(PositiveFiniteV1::new) {
             return (size, provenance);
         }
         issues.push(PresentationProjectionIssueV1::new(
@@ -136,7 +136,7 @@ fn size(
         ));
     }
     (
-        PositiveFiniteV1::new(BUILTIN_PLUS_FONT_SIZE).expect("closed built-in size is valid"),
+        PositiveFiniteV1::new(PLUS_ANNOTATION_FONT_SIZE_PT).expect("closed built-in size is valid"),
         PresentationFactProvenanceV1::Builtin,
     )
 }

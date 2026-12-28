@@ -18,7 +18,8 @@ def test_capture_insertion_placement_returns_finite_plain_worker_values() -> Non
 		object(),
 	)
 
-	assert bond_length > 0.0 and all(math.isfinite(value) for value in anchor)
+	assert bond_length == ferrum_chem.BOND_LENGTH_PT
+	assert all(math.isfinite(value) for value in anchor)
 
 
 #============================================

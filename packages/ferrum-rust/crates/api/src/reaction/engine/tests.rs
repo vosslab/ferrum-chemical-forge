@@ -49,6 +49,72 @@ fn document(initial: &str, steps: Vec<ReactionStep>) -> ReactionDocument {
 }
 
 #[test]
+fn authored_bond_median_sets_one_label_size_across_canvases_and_frames() {
+    let short = r#"<cdml xmlns="urn:ferrum:cdml" version="26.07"><molecule id="m">
+        <atom id="c" name="C"><point x="80" y="100"/></atom>
+        <atom id="o" name="O"><point x="112" y="100"/></atom>
+        <bond id="co" start="c" end="o" type="n1"/>
+    </molecule></cdml>"#;
+    let long = short.replace("x=\"112\"", "x=\"120\"");
+    let sources = sources(&[("short.cdml", short), ("long.cdml", &long)]);
+    let to_long = ReactionStep {
+        duration_ms: 300,
+        to: Some(StructureSource::Cdml {
+            cdml_file: "long.cdml".into(),
+        }),
+        ..ReactionStep::default()
+    };
+    let computed = ReactionStep {
+        duration_ms: 300,
+        motions: vec![Motion::MoveAtom {
+            atom: atom("m/o"),
+            to: Point { x: 116.0, y: 100.0 },
+            control: None,
+        }],
+        ..ReactionStep::default()
+    };
+    for width in [320, 640] {
+        let mut input = document(
+            "short.cdml",
+            vec![to_long.clone(), computed.clone(), to_long.clone()],
+        );
+        input.canvas.width = width;
+        input.canvas.height = width;
+        let plan = prepare_reaction(input, &ReactionSources::new(&sources)).unwrap();
+        // The repeated 40 pt target counts twice. The 36 pt motion-only end is excluded.
+        assert_eq!(plan.label_size(), 20.0);
+        for at_ms in plan
+            .sample_times_ms()
+            .into_iter()
+            .chain([plan.duration_ms()])
+        {
+            let frame = frames::sample_reaction(&plan, at_ms).unwrap();
+            assert_eq!(frame.label_size, plan.label_size());
+            let render = scene::render_plan(&frame).unwrap();
+            let molecule = render
+                .outcomes()
+                .iter()
+                .find_map(|outcome| {
+                    let ferrum_render::DocumentRenderOutcomeV1::Root(root) = outcome else {
+                        return None;
+                    };
+                    let ferrum_render::DocumentRenderContentV1::Molecule(molecule) = root.content()
+                    else {
+                        return None;
+                    };
+                    Some(molecule)
+                })
+                .expect("rendered molecule");
+            for batch in molecule.plan().batches() {
+                if let ferrum_render::RenderBatchContentV4::Atom(atom) = batch.content() {
+                    assert_eq!(atom.label().text().size().get(), 20.0);
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn entity_follows_its_mapped_anchor_without_changing_the_chemical_frame() {
     let sources = sources(&[("initial.cdml", CARBON), ("target.cdml", RENAMED_CARBON)]);
     let mut input = document(
@@ -148,6 +214,7 @@ fn target_derives_proton_transfer_with_stable_identity() {
         }],
     );
     let plan = prepare_reaction(input, &ReactionSources::new(&sources)).expect("target prepares");
+    assert_eq!(plan.label_size(), 25.0); // Median 37.5 pt H bond at 1.5 times label size.
     let [start, product] = plan.endpoints() else {
         panic!("two endpoints")
     };

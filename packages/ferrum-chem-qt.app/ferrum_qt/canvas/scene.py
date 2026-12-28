@@ -12,10 +12,9 @@ import ferrum_qt.ferrum.engine as engine
 import ferrum_qt.bridge.display_geometry
 import ferrum_qt.bridge.paper_catalog
 import ferrum_qt.canvas.graphics_disposal
-import ferrum_qt.config.geometry_units
 import ferrum_qt.themes.theme_loader
 
-# -- default scene dimensions in pixels --
+# -- default scene dimensions in points --
 DEFAULT_SCENE_WIDTH = 4000
 DEFAULT_SCENE_HEIGHT = 3000
 
@@ -25,7 +24,6 @@ PAPER_HEIGHT = 1500
 PAPER_Z_VALUE = -200
 
 # -- grid defaults (scene-space points) --
-DEFAULT_GRID_SPACING_PT = ferrum_qt.config.geometry_units.DEFAULT_BOND_LENGTH_PT
 GRID_Z_VALUE = -100
 
 _PAPER_NUMBER_RE = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)")
@@ -150,7 +148,7 @@ class ChemScene(PySide6.QtWidgets.QGraphicsScene):
 
 	#============================================
 	def __init__(self, parent: PySide6.QtCore.QObject = None,
-			theme_name: str = "dark", grid_spacing_pt: float = DEFAULT_GRID_SPACING_PT,
+			theme_name: str = "dark", grid_spacing_pt: float = engine.BOND_LENGTH_PT,
 			grid_snap_enabled: bool = True) -> None:
 		"""Initialize the scene with default rect, paper, and grid.
 
@@ -284,8 +282,8 @@ class ChemScene(PySide6.QtWidgets.QGraphicsScene):
 		orientation = attributes.get("orientation", "portrait").lower()
 		if orientation == "landscape":
 			width_mm, height_mm = height_mm, width_mm
-		width = width_mm * 72.0 / 25.4
-		height = height_mm * 72.0 / 25.4
+		width = width_mm * engine.POINTS_PER_MILLIMETRE
+		height = height_mm * engine.POINTS_PER_MILLIMETRE
 		scene_rect = self.sceneRect()
 		paper_x = (scene_rect.width() - width) / 2.0
 		paper_y = (scene_rect.height() - height) / 2.0

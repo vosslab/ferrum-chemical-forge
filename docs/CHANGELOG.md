@@ -23,6 +23,25 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
+- Made US Letter portrait (612 by 792 points) the default for new Ferrum Qt
+  documents at startup and through **File > New**. CDML documents without
+  paper settings use the A4 portrait fallback. See [USAGE.md](USAGE.md#quick-start).
+- Unified [CDML lengths](CDML_FORMAT_SPEC.md#coordinate-system-and-units)
+  in points. Generated and changed values use bare points, and untouched
+  values retain their authored spelling. Widths with `cm`, `mm`, or `in`
+  now convert to points. Reaction and PNG output use one pixel per point.
+- Sized [reaction labels](REACTION_API.md#bond-to-label-ratio) from the
+  median eligible bond length in the initial and explicit target drawings.
+  Sampled frames report one `label_size` in points throughout playback. Short
+  bonds to routed hydrogen atoms finish stretching before splitting, leaving
+  room for both attached strokes and their center gap.
+- Corrected 59 distinct bond-length outliers across 19 authored reaction
+  sources while preserving charges, stereochemistry, atom maps and the
+  Haworth ring silhouettes. Rotated the `h2c` endpoint in `02_f6p.cdml` by
+  13 degrees to clear the C1-H label in the isomerase animation, preserving
+  the timing and chemistry. Lowered the accent intensity in the
+  [HCl example](REACTION_COOKBOOK.md#start-with-a-target-transition) to make
+  the split visible at its existing timing.
 - The [gather phase](REACTION_API.md#bond-accents) can start before a direct
   join commits. Steps that also break a bond wait until the graph changes.
   The existing `intensity` control sets the size and color strength of the helix.
@@ -38,8 +57,31 @@ archive navigation continues chronologically back through 2026-08-11.
   separately from the chemical graph. The existing `intensity` controls their
   size. Smooth and instant steps stay unaccented.
 
+### Fixes and Maintenance
+
+- Rendered negative atomic charges with the true minus glyph using the ASCII
+  Rust escape `\u{2212}`. Charge layout tries the four label corners first
+  and leaves more clearance when a crowded atom needs a centered sign. The
+  solver rejects shifts that would place a sign as far from its label as the
+  element's ink height.
+
+### Decisions and Failures
+
+- Replaced the 40-point bond default with the
+  [shared drawing standard](DESIGN_DECISIONS.md#generated-chemistry-uses-one-bond-to-label-ratio).
+  The old 3.33 bond-to-label ratio left too much space between 12-point labels.
+  The compact reference drawings measured 1.78 to 2.00. All 402 feasibility
+  inputs rendered at the new 24-point target. At that scale, terminal H bonds
+  are 18 points and hydrogen-bond contacts target 36 points. Imports and
+  `coords` can grow the page at the selected scale.
+  Repeated `coords` runs retain an 18-point bond scale on large pages. Qt uses
+  a 24-point grid and shows exact inherited bond widths separately from overrides.
+
 ### Developer Tests and Notes
 
+- Applied the shared authored-pose bond-to-label checks to every standalone
+  CDML reaction study before rendering the gallery. See
+  [REACTION_COOKBOOK.md](REACTION_COOKBOOK.md#check-a-full-animation).
 - Documented [direct Rust scene rendering](REACTION_API.md#direct-rust-scene-rendering)
   for callers that construct the visible atoms, highlights and bond transitions themselves.
 - Expanded the [reaction API reference](REACTION_API.md#choosing-a-visual-cue),
@@ -48,8 +90,14 @@ archive navigation continues chronologically back through 2026-08-11.
   and a Rust example that reads an accent after bond cleavage.
 - Extended the playback checks to measure all letters in a bold label together,
   excluding the superscript charge from the bond attachment calculation.
-- Updated the reaction gallery proof frames and the
-  [ten glycolysis loops](GLYCOLYSIS_GALLERY.md). Added checks for impact
+- Added [shared bond-to-label checks](GLYPH_BOND_MEASUREMENT.md#regression-checks-for-default-drawings)
+  to gallery capture and authored reaction endpoints. Refreshed the static
+  galleries, 14 Qt tour scenes, the reaction accent proof sheet and all
+  [ten glycolysis loops](GLYCOLYSIS_GALLERY.md). The generated adenine-thymine
+  document places donors and acceptors 54 points apart when hydrogen is
+  implicit. `measure_stack.reaction_playback` verified 1,485 scheduled samples
+  and 805 encoded frames, including 202 samples for the updated isomerase loop.
+- Updated the reaction gallery proof frames and added checks for impact
   timing at low frame rates and for rays clearing neighboring atom labels.
 
 ## 2026-12-27

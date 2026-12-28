@@ -137,6 +137,27 @@ fn generated_schema_admits_v2_and_excludes_v1_operations() {
                 .expect("request JSON")
         )
     );
+
+    let inspect = execute_operation_with_reaction_resolver_v2(
+        &request("reaction.inspect.v2", &animation()),
+        &NoRuntime,
+        &resolver(),
+    )
+    .expect("inspection completes");
+    let wire = serde_json::to_value(inspect).expect("inspection serializes");
+    let mut initial = wire["outcome"]["inspection"]["initial"].clone();
+    assert_eq!(initial["label_size"], 40.0);
+    let frame_schema = json!({
+        "$schema": protocol["$schema"],
+        "$defs": protocol["$defs"],
+        "$ref": "#/$defs/ReactionFrame"
+    });
+    let validator = jsonschema::validator_for(&frame_schema).expect("frame schema compiles");
+    assert!(validator.is_valid(&initial));
+    initial["label_size"] = json!(0.0);
+    assert!(!validator.is_valid(&initial));
+    initial.as_object_mut().unwrap().remove("label_size");
+    assert!(!validator.is_valid(&initial));
 }
 
 #[test]

@@ -2854,7 +2854,7 @@
       "properties": {
         "control": {
           "$ref": "#/$defs/Point",
-          "description": "Absolute quadratic Bézier control point in document coordinates."
+          "description": "Absolute quadratic Bézier control point in points."
         },
         "from": {
           "$ref": "#/$defs/ArrowSource",
@@ -2927,7 +2927,7 @@
         },
         "position": {
           "$ref": "#/$defs/Point",
-          "description": "Position in document coordinates."
+          "description": "Position in points."
         }
       },
       "required": [
@@ -2974,7 +2974,7 @@
     },
     "FrameBounds": {
       "additionalProperties": false,
-      "description": "Axis-aligned bounds in document coordinates.",
+      "description": "Axis-aligned bounds in points.",
       "properties": {
         "max": {
           "$ref": "#/$defs/Point",
@@ -3033,15 +3033,15 @@
         },
         "offset": {
           "$ref": "#/$defs/Point",
-          "description": "Displacement from the atom center, in document coordinates."
+          "description": "Displacement from the atom center in points."
         },
         "size": {
-          "description": "Mark size in document units.",
+          "description": "Mark size in points.",
           "format": "double",
           "type": "number"
         },
         "stroke_width": {
-          "description": "Mark stroke width in document units.",
+          "description": "Mark stroke width in points.",
           "format": "double",
           "type": "number"
         }
@@ -3168,7 +3168,7 @@
               "type": "string"
             },
             "offsets": {
-              "description": "Ordered list of 3 to 32 integer pixel offsets `[dx, dy]` from the atom.\nPositive values point right and down.",
+              "description": "Ordered list of 3 to 32 integer offsets `[dx, dy]` in points from the atom.\nPositive values point right and down.",
               "items": {
                 "items": {
                   "format": "int32",
@@ -3706,7 +3706,7 @@
             },
             "to": {
               "$ref": "#/$defs/Point",
-              "description": "Absolute destination in document coordinates."
+              "description": "Absolute destination in points."
             }
           },
           "required": [
@@ -3761,7 +3761,7 @@
             },
             "center": {
               "$ref": "#/$defs/Point",
-              "description": "Fixed center in document coordinates."
+              "description": "Fixed center in points."
             },
             "degrees": {
               "description": "Signed rotation angle in degrees.",
@@ -5741,7 +5741,7 @@
     },
     "Point": {
       "additionalProperties": false,
-      "description": "A two-dimensional point or vector in document coordinates.",
+      "description": "A two-dimensional point or vector in points.",
       "properties": {
         "x": {
           "description": "Horizontal component.",
@@ -7106,7 +7106,7 @@
     },
     "ReactionCanvas": {
       "additionalProperties": false,
-      "description": "Pixel dimensions and background of the output canvas.",
+      "description": "Canvas dimensions in points and background color. Raster export uses one pixel per point.",
       "properties": {
         "background": {
           "default": "#ffffff",
@@ -7115,14 +7115,14 @@
         },
         "height": {
           "default": 640,
-          "description": "Canvas height in pixels.",
+          "description": "Canvas height in points.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
         },
         "width": {
           "default": 1280,
-          "description": "Canvas width in pixels.",
+          "description": "Canvas width in points.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -7283,7 +7283,7 @@
         },
         "bounds": {
           "$ref": "#/$defs/FrameBounds",
-          "description": "Tight bounds of the atom centers in document coordinates."
+          "description": "Tight bounds of the atom centers in points."
         },
         "canvas": {
           "$ref": "#/$defs/ReactionCanvas",
@@ -7303,6 +7303,12 @@
           },
           "type": "array"
         },
+        "label_size": {
+          "description": "Atom label font size in points, fixed for the whole reaction.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
         "stereo": {
           "description": "Configured centers and alkenes, relative to persistent atom IDs.",
           "items": {
@@ -7321,6 +7327,7 @@
       "required": [
         "at_ms",
         "canvas",
+        "label_size",
         "atoms",
         "bonds",
         "highlights",
@@ -7864,12 +7871,12 @@
           "type": "integer"
         },
         "x": {
-          "description": "Absolute horizontal document coordinate.",
+          "description": "Absolute horizontal coordinate in points.",
           "format": "double",
           "type": "number"
         },
         "y": {
-          "description": "Absolute vertical document coordinate.",
+          "description": "Absolute vertical coordinate in points.",
           "format": "double",
           "type": "number"
         }

@@ -2,12 +2,15 @@
 
 use std::collections::BTreeSet;
 
+use ferrum_geometry::GeometryError;
 use thiserror::Error;
 
 use super::chemistry::canonicalize_stereo_reports_for_molecule;
 use super::{DocumentBondPresentationV1, Point3V1};
 use super::{
-    DocumentStereoDepictionReportV1, DocumentStereoSemanticReportV1, DocumentStereoSemanticsErrorV1,
+    DocumentStereoDepictionReportV1, DocumentStereoSemanticReportV1,
+    DocumentStereoSemanticsErrorV1, PaperLayoutProjectionV1, PaperPropertiesPatchV1,
+    page_growth_v1::center_on_page,
 };
 
 /// One atom in a complete detached molecule insertion.
@@ -331,6 +334,25 @@ impl MoleculeInsertionV1 {
             atom.position = Point3V1::new(x + dx, y + dy, point.z())?;
         }
         Ok(copy)
+    }
+
+    /// Center this detached drawing on a fresh page, widening or lengthening it when needed.
+    pub fn centered_on_page(
+        &self,
+        paper: &PaperLayoutProjectionV1,
+    ) -> Result<(Self, Option<PaperPropertiesPatchV1>), GeometryError> {
+        let positions = self
+            .atoms
+            .iter()
+            .map(|atom| (atom.position.x(), atom.position.y()));
+        let (quarter_turn, translation, growth) = center_on_page(positions, paper, true)?;
+        let molecule = self
+            .placed(quarter_turn, translation.x(), translation.y())
+            .map_err(|_| GeometryError::UnrepresentableGeometry)?;
+        Ok((
+            molecule,
+            growth.map(crate::page_growth_v1::PageGrowthV1::patch),
+        ))
     }
 
     /// Return atoms in their durable source order.

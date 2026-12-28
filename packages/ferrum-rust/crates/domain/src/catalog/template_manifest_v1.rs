@@ -221,7 +221,7 @@ const D_GLUCOSE: CatalogCategoryV1 = CatalogCategoryV1 {
     order: 100,
 };
 // Semantic/topology and geometry source: independently authored canonical regular
-// polygons plus the explicitly documented 40-point fused purine graph below.
+// polygons plus the fused purine graph below.
 const FERRUM_AUTHORED: CatalogProvenanceV1 = CatalogProvenanceV1 {
     source_kind: "curated_ferrum",
     source_id: "ferrum-authored-regular-ring-recipes-v1",

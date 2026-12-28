@@ -18,6 +18,7 @@ import numpy
 import resvg_py
 
 # Local modules
+import gallery_ink
 import haworth_series as series
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -70,20 +71,25 @@ def capture(case: series.GalleryCase, staging: pathlib.Path, ferrum: pathlib.Pat
 	"""Require both the configured faces and the rendered ink before publication."""
 	svg = staging / f"{case.slug}.svg"
 	document = staging / f"{case.slug}.cdml"
-	check_cdml(case, staging, ferrum)
+	ratios = check_cdml(case, staging, ferrum)
 	render_case(case, False, svg, ferrum)
 	result = audit.inspect_ink(svg, document)
+	result.update(ratios)
 	result["image"] = f"docs/screenshots/haworth_{case.plate_slug}.webp"
 	result.update(code=case.code, form=case.form, anomer=case.anomer)
 	return result
 
 
 #============================================
-def check_cdml(case: series.GalleryCase, staging: pathlib.Path, ferrum: pathlib.Path) -> None:
-	"""Verify one CDML projection without rendering or publishing an image."""
+def check_cdml(case: series.GalleryCase, staging: pathlib.Path, ferrum: pathlib.Path) -> dict[str, float]:
+	"""Verify one CDML projection and report its side-bond proportions."""
 	document = staging / f"{case.slug}.cdml"
 	render_case(case, True, document, ferrum)
-	series.check_projection(case, document)
+	projection = series.check_projection(case, document)
+	try:
+		return gallery_ink.verify_bond_to_label_ratios(projection)
+	except ValueError as error:
+		raise ValueError(f"{case.title}: {error}") from error
 
 
 #============================================

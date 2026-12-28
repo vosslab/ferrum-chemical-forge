@@ -6,6 +6,7 @@ use super::super::{
     CDML_NAMESPACE, INTERCHANGE_IMPORT_NAMESPACE_V1, InterchangeRecordInsertionV1,
     MoleculeInsertionAtomV1, PersistentId, TypedDocumentError,
 };
+use crate::typed_coordinate::canonical_authored_coordinate;
 
 pub(crate) fn valid_cdml_namespace(namespace: String) -> String {
     if namespace == CDML_NAMESPACE {
@@ -109,23 +110,11 @@ fn element_name_id(tree: &mut Xot, local_name: &str, namespace: &str) -> xot::Na
     }
 }
 
-/// Distinguish imported scene geometry from authored, portable CDML points.
+/// Choose when to emit the depth attribute of an inserted point.
 #[derive(Clone, Copy)]
-pub(crate) enum InsertionCoordinates {
-    Scene,
-    Portable,
-}
-
-impl InsertionCoordinates {
-    fn encode(self, points: f64) -> String {
-        match self {
-            Self::Scene => points.to_string(),
-            Self::Portable => format!(
-                "{}cm",
-                points / ferrum_geometry::CDML_POINTS_PER_CENTIMETRE_V1
-            ),
-        }
-    }
+pub(crate) enum PointDepthAttribute {
+    Always,
+    NonZero,
 }
 
 pub(crate) fn append_atom(
@@ -134,7 +123,7 @@ pub(crate) fn append_atom(
     names: &InsertionNames,
     atom_id: &PersistentId,
     atom: &MoleculeInsertionAtomV1,
-    coordinates: InsertionCoordinates,
+    depth_attribute: PointDepthAttribute,
 ) -> Result<Node, TypedDocumentError> {
     let atom_node = tree.new_element(names.atom);
     tree.set_attribute(atom_node, names.id, atom_id.as_str());
@@ -157,10 +146,22 @@ pub(crate) fn append_atom(
     );
     let point_node = tree.new_element(names.point);
     let position = atom.position();
-    tree.set_attribute(point_node, names.x, coordinates.encode(position.x()));
-    tree.set_attribute(point_node, names.y, coordinates.encode(position.y()));
-    if position.z() != 0.0 || matches!(coordinates, InsertionCoordinates::Scene) {
-        tree.set_attribute(point_node, names.z, coordinates.encode(position.z()));
+    tree.set_attribute(
+        point_node,
+        names.x,
+        canonical_authored_coordinate(position.x()),
+    );
+    tree.set_attribute(
+        point_node,
+        names.y,
+        canonical_authored_coordinate(position.y()),
+    );
+    if position.z() != 0.0 || matches!(depth_attribute, PointDepthAttribute::Always) {
+        tree.set_attribute(
+            point_node,
+            names.z,
+            canonical_authored_coordinate(position.z()),
+        );
     }
     tree.append(atom_node, point_node)
         .map_err(TypedDocumentError::Mutation)?;

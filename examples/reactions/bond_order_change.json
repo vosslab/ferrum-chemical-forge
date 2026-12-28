@@ -100,14 +100,14 @@
           "atom": "ethene/left_top_hydrogen",
           "to": {
             "x": 541,
-            "y": 177
+            "y": 202
           }
         },
         {
           "kind": "move_atom",
           "atom": "ethene/left_bottom_hydrogen",
           "to": {
-            "x": 423,
+            "x": 448,
             "y": 295
           }
         },
@@ -116,14 +116,14 @@
           "atom": "ethene/right_top_hydrogen",
           "to": {
             "x": 665,
-            "y": 177
+            "y": 202
           }
         },
         {
           "kind": "move_atom",
           "atom": "ethene/right_bottom_hydrogen",
           "to": {
-            "x": 783,
+            "x": 758,
             "y": 295
           }
         },
@@ -132,7 +132,7 @@
           "atom": "hydrogen/left_hydrogen",
           "to": {
             "x": 541,
-            "y": 413
+            "y": 388
           }
         },
         {
@@ -140,7 +140,7 @@
           "atom": "hydrogen/right_hydrogen",
           "to": {
             "x": 665,
-            "y": 413
+            "y": 388
           }
         }
       ],

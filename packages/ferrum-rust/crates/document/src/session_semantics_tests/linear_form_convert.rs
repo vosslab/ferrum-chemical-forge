@@ -169,7 +169,7 @@ fn repair_keeps_its_existing_id_without_installing_a_fragment_sequence() {
         .observation()
         .snapshot()
         .cdml()
-        .replace("x=\"40\"", "x=\"44\"");
+        .replace("x=\"24\"", "x=\"44\"");
     let mut repaired = DocumentSession::load(&damaged).expect("damaged source loads");
     let (molecule, atoms) = request(&repaired, 0);
     let PreparedLinearFormConvertResultV1::Pending(mut repair) = repaired

@@ -1,7 +1,7 @@
 {
   "schema": "ferrum-reaction-v2",
   "initial": {"cdml_file": "10_pyruvate_kinase_initial.cdml"},
-  "canvas": {"width": 1400, "height": 550, "background": "#ffffff"},
+  "canvas": {"width": 1350, "height": 590, "background": "#ffffff"},
   "timing": {"fps": 25, "end_hold_ms": 1600},
   "entities": [
     {
@@ -31,7 +31,7 @@
       ],
       "motions": [
         {"kind": "translate_group", "atoms": {"fragment": "reaction/gamma_p"}, "by": {"x": 170, "y": 0}},
-        {"kind": "move_atom", "atom": "reaction/proton", "to": {"x": 435, "y": 457}}
+        {"kind": "move_atom", "atom": "reaction/proton", "to": {"x": 384, "y": 420}}
       ],
       "highlights": [
         {"kind": "bond", "bond": {"a": "reaction/enol_oxygen", "b": "reaction/gamma_p"}, "color": "#f08479"},

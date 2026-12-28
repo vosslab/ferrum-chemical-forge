@@ -8,7 +8,6 @@ import math
 import ferrum_chem
 
 # local repo modules
-import ferrum_qt.config.geometry_units
 from documentation_biomolecule_sources import (
 	ADENINE_SMILES, DISTEAROYLPHOSPHATIDYLCHOLINE_SMILES, SUCROSE_SMILES,
 	THYMINE_SMILES,
@@ -50,7 +49,7 @@ def _insert_smiles(session: ferrum_chem.DocumentSession, smiles: str) -> object:
 	"""Insert one source molecule via Ferrum's direct native SMILES operation."""
 	anchor_x, anchor_y = _document_center(session)
 	placement = ferrum_chem.validate_insertion_placement_v1(
-		ferrum_qt.config.geometry_units.DEFAULT_BOND_LENGTH_PT, anchor_x, anchor_y,
+		ferrum_chem.BOND_LENGTH_PT, anchor_x, anchor_y,
 	)
 	# The typed operation parses and validates the exact bounded source SMILES.
 	# Do not canonicalize first: that would parse a second time and could replace
@@ -128,7 +127,7 @@ def _validate_canonical_scale(molecule: object) -> None:
 	if not lengths:
 		raise CaptureError("SMILES depiction has no bonds")
 	mean_length = sum(lengths) / len(lengths)
-	target = ferrum_qt.config.geometry_units.DEFAULT_BOND_LENGTH_PT
+	target = ferrum_chem.BOND_LENGTH_PT
 	tolerance = target * 0.02
 	minimum = min(lengths)
 	maximum = max(lengths)
@@ -183,6 +182,18 @@ def _rotate_molecule(session: ferrum_chem.DocumentSession, molecule: object, ang
 	session.rotate_live_document_atoms_v1(
 		snapshot.revision, snapshot.digest, targets, center_x, center_y, angle,
 	)
+
+#============================================
+def _mirror_molecule_across_horizontal_axis(
+		session: ferrum_chem.DocumentSession, molecule: object,
+		) -> None:
+	"""Reverse a planar base's vertical order while keeping its contact edge facing inward."""
+	target = ferrum_chem.DocumentTopLevelRootSelectorV1.create(
+		molecule.document_object_id, ferrum_chem.DocumentTopLevelRootKindV1.molecule,
+	)
+	_commit(session, ferrum_chem.DocumentOperationV1.mirror_top_level_roots(
+		(target,), ferrum_chem.DocumentTopLevelMirrorV1.horizontal,
+	))
 
 #============================================
 def _translate_molecule(session: ferrum_chem.DocumentSession, molecule: object,
@@ -305,26 +316,37 @@ def _edge_midpoint(first: object, second: object) -> tuple[float, float]:
 	)
 
 #============================================
-def _append_hydrogen_bond_guides(cdml: str, lanes: tuple[tuple[object, object], ...]) -> str:
+def _append_hydrogen_bond_guides(
+		cdml: str, lanes: tuple[tuple[object, object], ...], contact_distance: float,
+		) -> str:
 	"""Append presentation dashes from the final topology-derived anchor positions."""
 	if not cdml.endswith("</cdml>"):
 		raise CaptureError("Ferrum geometry operation did not return complete CDML")
+	stroke = ferrum_chem.BOND_STROKE_PT
+	# Allow half an atom label plus two strokes of space at each end.
+	end_clearance = ferrum_chem.LABEL_SIZE_PT / 2.0 + 2.0 * stroke
+	tolerance = stroke / 10.0
+	dash_count = 4
 	guides = []
 	for lane_index, (left, right) in enumerate(lanes, start=1):
-		if right.position.x - left.position.x < 80.0:
+		delta_x = right.position.x - left.position.x
+		delta_y = right.position.y - left.position.y
+		if abs(delta_x - contact_distance) > tolerance or abs(delta_y) > tolerance:
+			raise CaptureError("Watson-Crick anchors do not align at the standard contact distance")
+		dash_length = (delta_x - 2.0 * end_clearance) / (2 * dash_count - 1)
+		if dash_length <= stroke:
 			raise CaptureError("Watson-Crick anchors are too close for readable guides")
-		for dash_index in range(4):
-			fraction = dash_index / 4.0
-			start_x = left.position.x + 8.0 + (right.position.x - left.position.x - 16.0) * fraction
-			end_x = start_x + (right.position.x - left.position.x - 16.0) * 0.14
-			start_y = left.position.y + (right.position.y - left.position.y) * fraction
-			end_y = left.position.y + (right.position.y - left.position.y) * (fraction + 0.14)
+		guide_y = (left.position.y + right.position.y) / 2.0
+		for dash_index in range(dash_count):
+			start_x = left.position.x + end_clearance + 2 * dash_index * dash_length
+			end_x = start_x + dash_length
 			guides.append(
 				f"<polyline id='hbond-{lane_index}-{dash_index + 1}' line_color='#5f6f8f' "
-				f"width='1.5'><point x='{start_x}' y='{start_y}'/>"
-				f"<point x='{end_x}' y='{end_y}'/></polyline>",
+				f"width='{stroke}'><point x='{start_x}' y='{guide_y}'/>"
+				f"<point x='{end_x}' y='{guide_y}'/></polyline>",
 			)
-	return f"{cdml[:-7]}{'\\n'.join(guides)}\\n</cdml>"
+	completed_cdml = "\n".join((cdml.removesuffix("</cdml>"), *guides, "</cdml>"))
+	return completed_cdml
 
 #============================================
 def dna_base_pair_source() -> str:
@@ -341,9 +363,6 @@ def dna_base_pair_source() -> str:
 		session, thymine,
 		_edge_rotation_for_face(thymine, left_acceptor, left_donor, face_right=True),
 	)
-	observation = session.observe(session.snapshot().revision)
-	thymine, adenine = observation.projection.molecules
-	left_acceptor, left_donor, right_acceptor, right_donor = _base_pair_anchors(thymine, adenine)
 	_rotate_molecule(
 		session, adenine,
 		_edge_rotation_for_face(adenine, right_acceptor, right_donor, face_right=False),
@@ -351,26 +370,32 @@ def dna_base_pair_source() -> str:
 	observation = session.observe(session.snapshot().revision)
 	thymine, adenine = observation.projection.molecules
 	left_acceptor, left_donor, right_acceptor, right_donor = _base_pair_anchors(thymine, adenine)
+	left_acceptor_first = left_acceptor.position.y < left_donor.position.y
+	right_acceptor_first = right_acceptor.position.y < right_donor.position.y
+	if left_acceptor_first == right_acceptor_first:
+		_mirror_molecule_across_horizontal_axis(session, adenine)
+		observation = session.observe(session.snapshot().revision)
+		thymine, adenine = observation.projection.molecules
+		left_acceptor, left_donor, right_acceptor, right_donor = _base_pair_anchors(thymine, adenine)
 	page_center_x, page_center_y = _document_center(session)
-	inter_base_gap = 150.0
+	contact_distance = ferrum_chem.COVALENT_H_BOND_LENGTH_PT + ferrum_chem.HYDROGEN_BOND_CONTACT_PT
 	left_mid_x, left_mid_y = _edge_midpoint(left_acceptor, left_donor)
-	_translate_molecule(
-		session, thymine,
-		page_center_x - inter_base_gap / 2.0 - left_mid_x,
-		page_center_y - left_mid_y,
-	)
-	observation = session.observe(session.snapshot().revision)
-	thymine, adenine = observation.projection.molecules
-	left_acceptor, left_donor, right_acceptor, right_donor = _base_pair_anchors(thymine, adenine)
 	right_mid_x, right_mid_y = _edge_midpoint(right_acceptor, right_donor)
 	_translate_molecule(
+		session, thymine,
+		page_center_x - contact_distance / 2.0 - left_mid_x,
+		page_center_y - left_mid_y,
+	)
+	_translate_molecule(
 		session, adenine,
-		page_center_x + inter_base_gap / 2.0 - right_mid_x,
+		page_center_x + contact_distance / 2.0 - right_mid_x,
 		page_center_y - right_mid_y,
 	)
 	observation = session.observe(session.snapshot().revision)
 	thymine, adenine = observation.projection.molecules
 	left_acceptor, left_donor, right_acceptor, right_donor = _base_pair_anchors(thymine, adenine)
 	return _append_hydrogen_bond_guides(
-		observation.snapshot.cdml, ((left_acceptor, right_donor), (left_donor, right_acceptor)),
+		observation.snapshot.cdml,
+		((left_acceptor, right_donor), (left_donor, right_acceptor)),
+		contact_distance,
 	)

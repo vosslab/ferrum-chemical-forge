@@ -5,6 +5,7 @@ use ferrum_chemistry::{
     AtomicNumber, BondDirection, BondOrder, BondStereo, ChemEngine, ChemistryError, Coordinates,
     KekulizeOptions, MolAtom, MolBond, MolGraph, Point2 as ChemistryPoint2, SmilesMolecule,
 };
+use ferrum_geometry::drawing_standard::{BOND_LENGTH_PT, COVALENT_H_BOND_LENGTH_PT};
 use ferrum_geometry::{MoleculePlacementV1, Point2};
 
 use super::{
@@ -118,6 +119,61 @@ fn aromatic_exocyclic_alkene_graph(aromatic: bool) -> MolGraph {
 fn placement() -> MoleculePlacementV1 {
     MoleculePlacementV1::new(40.0, Point2::new(100.0, 200.0).expect("finite anchor"))
         .expect("positive placement")
+}
+
+#[test]
+fn smiles_import_uses_the_standard_heavy_and_terminal_hydrogen_lengths() {
+    let smiles = "[2H]CCO[2H]";
+    let atoms = ["H", "C", "C", "O", "H"]
+        .into_iter()
+        .map(|element| {
+            MolAtom::new(
+                AtomicNumber::from_symbol(element).unwrap(),
+                None,
+                (element == "H").then_some(2),
+                None,
+                false,
+            )
+            .unwrap()
+        })
+        .collect();
+    let bonds = (0..4)
+        .map(|start| MolBond::new(start, start + 1, BondOrder::Single, false))
+        .collect();
+    let coordinates = [(0.0, -1.0), (0.0, 0.0), (1.0, 0.0), (4.0, 0.0), (4.0, 1.0)]
+        .into_iter()
+        .map(|(x, y)| ChemistryPoint2::new(x, y).unwrap())
+        .collect();
+    let parsed = MolGraph::new(atoms, bonds, Some(Coordinates::new(coordinates))).unwrap();
+    let engine = FixedEngine {
+        parsed: SmilesMolecule::new(smiles, parsed).unwrap(),
+        kekulized: None,
+        kekulize_calls: Cell::new(0),
+    };
+    let anchor = Point2::new(100.0, 200.0).unwrap();
+    let placement = MoleculePlacementV1::new(BOND_LENGTH_PT, anchor).unwrap();
+    let prepared = prepare_smiles_molecule_for_document_v2(&engine, smiles, placement).unwrap();
+    let points = prepared
+        .molecule_insertion()
+        .atoms()
+        .iter()
+        .map(|atom| {
+            let point = atom.position();
+            Point2::new(point.x(), point.y()).unwrap()
+        })
+        .collect::<Vec<_>>();
+    let heavy_mean = (points[1].distance_to(points[2]) + points[2].distance_to(points[3])) / 2.0;
+    assert!((heavy_mean - BOND_LENGTH_PT).abs() < 1e-9);
+    for (hydrogen, parent, y_direction) in [(0, 1, 1.0), (4, 3, -1.0)] {
+        assert!((points[hydrogen].x() - points[parent].x()).abs() < 1e-9);
+        let distance = (points[hydrogen].y() - points[parent].y()) * y_direction;
+        assert!((distance - COVALENT_H_BOND_LENGTH_PT).abs() < 1e-9);
+    }
+    let count = points.len() as f64;
+    let centroid_x = points.iter().map(|point| point.x()).sum::<f64>() / count;
+    let centroid_y = points.iter().map(|point| point.y()).sum::<f64>() / count;
+    assert!((centroid_x - anchor.x()).abs() < 1e-9);
+    assert!((centroid_y - anchor.y()).abs() < 1e-9);
 }
 
 #[test]

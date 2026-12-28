@@ -3,7 +3,7 @@
 import math
 
 import PySide6.QtCore
-import ferrum_qt.config.geometry_units
+import ferrum_qt.ferrum.engine as engine
 
 
 REGULAR_RING_NAMES = {
@@ -31,5 +31,5 @@ def insert_regular_ring(tab: object, size: int,
 		raise ValueError("Choose a finite empty page location to insert a separate ring.")
 	return tab.insert_regular_ring(
 		size, float(center.x()), float(center.y()),
-		ferrum_qt.config.geometry_units.DEFAULT_BOND_LENGTH_PT,
+		engine.BOND_LENGTH_PT,
 	)

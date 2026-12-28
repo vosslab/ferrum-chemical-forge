@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use ferrum_geometry::parse_length_pt;
+
 /// A validated positive finite scalar used in presentation facts.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct PositiveFiniteV1(f64);
@@ -72,42 +74,22 @@ impl TransparentOrRgb24V1 {
     }
 }
 
-/// The explicit unit used by a positive presentation length.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-pub enum PresentationLengthUnitV1 {
-    /// Bare CDML presentation lengths use Ferrum scene points.
-    Point,
-    /// Existing CDML `px` lengths use Ferrum scene points in V1.
-    Pixel,
-}
-
-/// A parsed positive presentation length with an explicit source unit.
+/// A parsed positive presentation length normalized to points.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct PresentationLengthV1 {
     value: PositiveFiniteV1,
-    unit: PresentationLengthUnitV1,
 }
 
 impl PresentationLengthV1 {
-    /// Parse a V1 width. Only bare values and `px` are accepted as scene points.
+    /// Parse a CDML presentation length using Ferrum's shared point converter.
     pub fn parse(value: &str) -> Option<Self> {
-        let (number, unit) = match value.strip_suffix("px") {
-            Some(number) => (number, PresentationLengthUnitV1::Pixel),
-            None => (value, PresentationLengthUnitV1::Point),
-        };
-        PositiveFiniteV1::new(number.parse().ok()?).map(|value| Self { value, unit })
+        PositiveFiniteV1::new(parse_length_pt(value)?).map(|value| Self { value })
     }
 
     /// Return the normalized scene-point value.
     #[must_use]
     pub fn value(self) -> PositiveFiniteV1 {
         self.value
-    }
-
-    /// Return the explicit source unit.
-    #[must_use]
-    pub fn unit(self) -> PresentationLengthUnitV1 {
-        self.unit
     }
 }
 

@@ -1,3 +1,5 @@
+use ferrum_geometry::CDML_POINTS_PER_CENTIMETRE_V1;
+
 use crate::{
     DocumentObjectIdV1, DocumentSession, PresentationRootProjectionV1, SessionOperation,
     SessionOperationV1, TopLevelRootKindV1, TopLevelRootSelectorV1, TopLevelRootTranslationV1,
@@ -60,7 +62,7 @@ fn submit_translation(
 
 #[test]
 fn canonical_coordinates_round_trip_finite_point_space_values() {
-    let centimetre_derived = 0.001 * 72.0 / 2.54;
+    let centimetre_derived = 0.001 * CDML_POINTS_PER_CENTIMETRE_V1;
     for points in [
         -f64::MAX,
         -47.0,

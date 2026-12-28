@@ -8,12 +8,12 @@ import sys
 
 # Third-party modules
 import lxml.etree
+import ferrum_chem
 
 # Local modules
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tests/e2e"))
 import stereo_geometry
 
-LENGTH = 22.0
 HEAD = (70.0, 180.0)
 
 
@@ -81,10 +81,11 @@ def lay_out(document: lxml.etree._Element) -> Chain:
 	if set(alkenes.values()) != set(stereo) or not set(stereo.values()) <= {"Z", "E"}:
 		raise ValueError("Each carbon-carbon double bond needs a defined E/Z configuration")
 	x, y = HEAD
+	bond_length = ferrum_chem.BOND_LENGTH_PT
 	points = {
 		path[0]: HEAD,
-		oh: (x - LENGTH * math.cos(math.pi / 6), y + LENGTH / 2),
-		carbonyl: (x, y - LENGTH),
+		oh: (x - bond_length * math.cos(math.pi / 6), y + bond_length / 2),
+		carbonyl: (x, y - bond_length),
 	}
 	# The usual zigzag expresses trans geometry. A cis pair turns in the same
 	# direction twice, so the bond following C=C runs vertically for one step.
@@ -92,12 +93,12 @@ def lay_out(document: lxml.etree._Element) -> Chain:
 		angle = 30 if i % 2 else -30
 		if i - 1 in alkenes and stereo[alkenes[i - 1]] == "Z":
 			angle *= -3
-		x += LENGTH * math.cos(math.radians(angle))
-		y += LENGTH * math.sin(math.radians(angle))
+		x += bond_length * math.cos(math.radians(angle))
+		y += bond_length * math.sin(math.radians(angle))
 		points[atom] = (x, y)
 	for index, (x, y) in points.items():
 		point = atoms[index].find("{*}point")
-		point.attrib.update({"x": f"{x:.3f}", "y": f"{y:.3f}"})
+		point.attrib.update({"x": str(x), "y": str(y)})
 	stereo_geometry.require_page_fit(document, "fatty acid")
 	stereo_geometry.require_double_bond_geometry(document, stereo, "fatty acid")
 	chain = Chain(

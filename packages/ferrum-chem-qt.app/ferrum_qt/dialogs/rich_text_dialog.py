@@ -7,7 +7,10 @@ import dataclasses
 import PySide6.QtCore
 import PySide6.QtGui
 import PySide6.QtWidgets
+
+# local repo modules
 from ferrum_qt.dialogs.accessibility import FerrumAccessibleDialog
+import ferrum_qt.ferrum.engine as engine
 
 
 #============================================
@@ -44,7 +47,7 @@ class RichTextDialog(FerrumAccessibleDialog):
 	#============================================
 	def __init__(
 			self, runs: tuple[tuple[str, tuple[str, ...]], ...],
-			font_size: int = 12, font_color: str = "#000000",
+			font_size: int = int(engine.LABEL_SIZE_PT), font_color: str = "#000000",
 			parent: PySide6.QtWidgets.QWidget | None = None,
 			*, capabilities: RichTextDialogCapabilities | None = None,
 			initial_text_selected: bool = False,

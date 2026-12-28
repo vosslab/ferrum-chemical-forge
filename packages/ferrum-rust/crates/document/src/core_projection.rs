@@ -6,11 +6,10 @@ use ferrum_core::{
     Atom, Bond, BondOrder, BondStyle, Identifier, ModelError, Molecule, NonAtomVertex, Position,
     RecordId, RecordKind, VertexRef,
 };
+use ferrum_geometry::{LengthParseError, try_parse_length_pt};
 use thiserror::Error;
 
 use super::{DocumentObjectIdV1, TypedClass, TypedDocument, TypedRecord};
-
-const POINTS_PER_CENTIMETRE: f64 = 72.0 / 2.54;
 
 /// A core-model view of all typed molecule records in one CDML document.
 #[derive(Clone, Debug, PartialEq)]
@@ -361,18 +360,17 @@ fn coordinate(
     record: &TypedRecord,
     field: &'static str,
 ) -> Result<f64, CoreProjectionError> {
-    let (number, scale) = value
-        .strip_suffix("cm")
-        .map(|number| (number, POINTS_PER_CENTIMETRE))
-        .unwrap_or((value, 1.0));
-    number
-        .parse::<f64>()
-        .map(|parsed| parsed * scale)
-        .map_err(|_| CoreProjectionError::InvalidValue {
+    try_parse_length_pt(value).map_err(|error| match error {
+        LengthParseError::Invalid => CoreProjectionError::InvalidValue {
             context: record_context(record),
             field,
             value: value.to_owned(),
-        })
+        },
+        LengthParseError::NonFinite => CoreProjectionError::Model {
+            context: record_context(record),
+            source: ModelError::NonFiniteCoordinate { axis: field },
+        },
+    })
 }
 
 fn validate_structural_source_ids(root: &TypedRecord) -> Result<(), CoreProjectionError> {

@@ -25,6 +25,12 @@ build/bin/ferrum reaction validate - --base-dir examples/reactions < "$reaction_
 
 Use `inspect --at-ms` to see the sampled frame. It reports positions, active overlays, and partial-bond transition facts. Use `inspect --json` without a time to inspect committed chemical keyframes.
 
+Author CDML positions, canvas dimensions and waypoints in points. Raster
+output uses one pixel per point. Read `label_size` in a sampled frame to
+check the label size used throughout the animation. A median 24-point bond
+between non-hydrogen atoms gives 12-point labels. See
+[Bond-to-label ratio](REACTION_API.md#bond-to-label-ratio).
+
 ## Start with a target transition
 
 Start with the [HCl molecule](../examples/reactions/structures/hcl_cleavage.cdml)
@@ -37,8 +43,9 @@ the examples directory.
   "schema":"ferrum-reaction-v2",
   "initial":{"cdml_file":"structures/hcl_cleavage.cdml"},
   "steps":[{
-    "duration_ms":2400,
-    "to":{"cdml_file":"structures/hcl_cleavage_product.cdml"}
+    "duration_ms":1500,
+    "to":{"cdml_file":"structures/hcl_cleavage_product.cdml"},
+    "animation":{"style":"energetic","intensity":0.8,"commit_ms":750}
   }]
 }
 ```
@@ -51,6 +58,12 @@ build/bin/ferrum reaction animate - --base-dir examples/reactions \
 ```
 
 Ferrum uses stable CDML atom IDs to derive the chemical difference and movement. Use the same molecule and atom IDs in both drawings when possible. Supply `atom_map` when the target has deliberately different IDs. Keep mapped H atoms explicit for proton transfer.
+
+For bundled examples, keep authored bonds between non-hydrogen atoms within
+1.6 to 2.4 times the label size. Use 1.2 to 1.8 for covalent bonds to H.
+Measure between atom centers and skip marked Haworth ring edges. The gallery
+and audit commands check both ranges against the label size chosen for the
+entire animation. See [Check a full animation](#check-a-full-animation).
 
 ## Direct the choreography
 
@@ -238,10 +251,13 @@ for reaction_input in examples/reactions/*.json; do
 done
 ```
 
-The Rust example renders 13 CDML-backed studies, decodes their WebPs, and checks declared
-landmarks. A successful run writes `output_reactions/summary.json` with artifact paths,
-sample times and decoded frame counts. The staged CLI verifies `smiles_pose.json` with
-the native chemistry adapter.
+The Rust `reaction_gallery` example checks every study's initial and explicit
+target CDML poses against the shared bond-to-label ranges before writing any
+SVG, WebP or proof frames. It renders 13 CDML-backed studies, decodes their
+WebPs and checks declared landmarks. A successful run writes
+`output_reactions/summary.json` with artifact paths, sample times and decoded
+frame counts. The staged CLI verifies `smiles_pose.json` with the native
+chemistry adapter.
 
 ```bash
 (cd packages/ferrum-rust && cargo run --release --locked -p ferrum-api \
@@ -249,14 +265,23 @@ the native chemistry adapter.
 source source_me.sh && python3 tests/test_reaction_smiles_v2.py
 ```
 
-The animation audit measures ink at every sample, including partial bonds, and fails
-on any glyph-terminal alignment violation.
+The Rust `reaction_audit` example checks the initial and explicit target CDML
+poses against the shared bond-to-label ranges and captures each playback sample.
+Its `capture_summary.json` reports bond counts, minima and maxima by type and
+the number of exempt Haworth edges. The Python animation audit checks painted
+ink at every sample, including partial bonds and glyph-terminal alignment.
 
 ```bash
 audit_output=$(mktemp -d /private/tmp/ferrum_reaction_audit.XXXXXX)
+(cd packages/ferrum-rust && cargo run --release --locked -p ferrum-api \
+  --example reaction_audit -- ../../examples/reactions "$audit_output/frames")
 source source_me.sh && python3 -m measure_stack.reaction_animation_audit \
-  --input-dir examples/reactions --output-dir "$audit_output"
+  --input-dir examples/reactions --capture-dir "$audit_output/frames" \
+  --output-dir "$audit_output/ink"
 ```
+
+The Rust capture skips inline SMILES sources. The Python audit uses the CLI
+for those samples.
 
 The audit accepts an omitted transition stroke only at exact zero extent. Every positive partial
 stroke keeps both native glyph-facing terminals. Each half is at least 2.5 stroke widths long and

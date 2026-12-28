@@ -1,3 +1,5 @@
+use ferrum_geometry::CDML_POINTS_PER_CENTIMETRE_V1;
+
 use super::{DocumentSession, DocumentSessionError, SessionOperationError};
 use crate::{
     AtomMarkActionV1, AtomMarkKindV1, SessionOperation, SessionOperationV1, TypedDocumentError,
@@ -43,7 +45,7 @@ fn add_and_remove_charge_mark_are_one_atomic_semantic_edit() {
     assert_eq!(mark.same_type_ordinal(), 0);
     // Each authored axis is rounded to 0.001 cm. Two half-quanta produce at
     // most sqrt(2) * 0.0005 cm of radial error from the requested 12 points.
-    let radial_error_bound = f64::sqrt(2.0) * 0.0005 * 72.0 / 2.54;
+    let radial_error_bound = f64::sqrt(2.0) * 0.0005 * CDML_POINTS_PER_CENTIMETRE_V1;
     assert!((mark.radial_offset() - 12.0).abs() <= radial_error_bound);
     assert!(
         added

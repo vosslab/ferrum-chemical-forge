@@ -12,6 +12,16 @@ impl DocumentSession {
         batch: &InterchangeRecordBatchInsertionV1,
     ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
         self.require_current(expected_revision)?;
+        let page_growth = if let Some((source, growth)) = batch.page_placement() {
+            if source.revision() != expected_revision
+                || &source.digest() != self.current_state_v1().digest()
+            {
+                return Err(SessionOperationError::InterchangeRecordBatchPaperMismatch.into());
+            }
+            growth
+        } else {
+            None
+        };
         let (identities, effects) =
             self.reserve_generated_ids_for_transition_v1(|mut ids, indexed| {
                 let mut identities = Vec::with_capacity(batch.records().len());
@@ -48,6 +58,12 @@ impl DocumentSession {
         }
         let candidate =
             candidate.expect("validated interchange batches contain at least one record");
+        let candidate = match page_growth {
+            Some(growth) => candidate
+                .with_paper_properties(&growth.patch())
+                .map_err(SessionOperationError::Candidate)?,
+            None => candidate,
+        };
         let state = RevisionState::from_document(revision, candidate)
             .map_err(DocumentSessionError::Load)?;
         self.prepare_changed_session_transition_with_interchange_batch_outcome_v1(

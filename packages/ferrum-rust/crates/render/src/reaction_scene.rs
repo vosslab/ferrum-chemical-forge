@@ -23,13 +23,15 @@ use crate::{
 pub use crate::glyph_metrics::HydrogenLabelSide as ReactionHydrogenSide;
 pub use molecule::{ReactionHydrogenLayout, reaction_hydrogen_sides};
 
-/// Exact pixel coordinates and chemistry facts for one transient frame.
+/// Geometry in points and chemistry facts for one transient frame.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReactionScene {
-    /// Canvas width in pixels.
+    /// Canvas width in points.
     pub width: u32,
-    /// Canvas height in pixels.
+    /// Canvas height in points.
     pub height: u32,
+    /// Atom label font size in points, fixed for playback.
+    pub label_size: f64,
     /// Opaque canvas background.
     pub background: Rgb24,
     /// Visible atoms, in source order.
@@ -60,9 +62,9 @@ pub struct ReactionSceneAtom {
     pub formal_charge: i8,
     /// Source mass number, when specified.
     pub isotope_mass_number: Option<u16>,
-    /// Core element ink center in canvas pixels.
+    /// Core element ink center in canvas points.
     pub position: RenderPoint,
-    /// Native atom-local mark facts, in canvas pixel units.
+    /// Native atom-local mark facts in points.
     pub marks: Vec<AtomMarkRenderFacts>,
     /// Optional stable side for the hydrogen label during animation.
     pub hydrogen_side: Option<ReactionHydrogenSide>,
@@ -123,7 +125,7 @@ pub enum ReactionSceneHighlight {
     Region {
         /// The atom whose position defines the polygon origin.
         atom_id: String,
-        /// Three to 32 ordered pixel offsets from the origin. The polygon closes
+        /// Three to 32 ordered offsets in points from the origin. The polygon closes
         /// automatically and every vertex must lie on the canvas.
         offsets: Vec<[i32; 2]>,
         /// Opaque background fill.
@@ -215,9 +217,9 @@ pub enum ReactionSceneError {
     /// A complete scene cannot fit its fixed canvas.
     #[error("reaction scene ink extends beyond the fixed {width}x{height} canvas")]
     OutsideCanvas {
-        /// Fixed canvas width in pixels.
+        /// Fixed canvas width in points.
         width: u32,
-        /// Fixed canvas height in pixels.
+        /// Fixed canvas height in points.
         height: u32,
     },
     /// The native draw stream could not measure painted ink.
@@ -230,22 +232,21 @@ pub enum ReactionSceneError {
 
 /// Compose one complete scene for the ordinary Ferrum SVG and raster sinks.
 ///
-/// Coordinates remain in canvas pixels. The background, highlights, native
-/// molecule, and arrows paint in that order. Invalid geometry returns a
-/// diagnostic before a sink can publish a partial frame.
+/// The canvas is in points and rasterizes at one pixel per point. The background,
+/// highlights, native molecule, and arrows paint in that order. Invalid geometry
+/// returns a diagnostic before a sink can publish a partial frame.
 pub fn render_reaction_scene(
     scene: &ReactionScene,
 ) -> Result<DocumentRenderPlanV1, ReactionSceneError> {
     let width = f64::from(scene.width);
     let height = f64::from(scene.height);
     let page = RenderViewportV1::new(0.0, 0.0, width, height)?;
-    let scale = scene_scale(scene);
     let metrics = molecule::scene_glyph_metrics()?;
-    let depiction = molecule::DepictionProfile::new(scale)?;
+    let depiction = molecule::DepictionProfile::new(scene.label_size)?;
     let molecule = molecule::depict_molecule(scene, &depiction, metrics)?;
 
-    let highlights = highlights::lower_highlights(scene, &molecule, scale)?;
-    let arrows = arrows::lower_arrows(&scene.arrows, &molecule, metrics, scale)?;
+    let highlights = highlights::lower_highlights(scene, &molecule)?;
+    let arrows = arrows::lower_arrows(&scene.arrows, &molecule, metrics, scene.label_size)?;
 
     let mut outcomes = vec![vector_root(0, background(scene, page)?)?];
     if !highlights.is_empty() {
@@ -270,22 +271,6 @@ pub fn render_reaction_scene(
         });
     }
     Ok(plan)
-}
-
-fn scene_scale(scene: &ReactionScene) -> f64 {
-    canvas_scale(scene.width, scene.height)
-}
-
-fn canvas_scale(width: u32, height: u32) -> f64 {
-    (f64::from(width) / 1280.0).min(f64::from(height) / 640.0)
-}
-
-const BASE_LABEL_SIZE: f64 = 40.0;
-
-/// Em size in page pixels used for atom labels on this reaction canvas.
-#[must_use]
-pub fn reaction_label_size(width: u32, height: u32) -> f64 {
-    BASE_LABEL_SIZE * canvas_scale(width, height)
 }
 
 fn object_id(sequence: u128) -> DocumentObjectIdV1 {

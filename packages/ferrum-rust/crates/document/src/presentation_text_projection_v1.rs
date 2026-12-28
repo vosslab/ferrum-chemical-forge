@@ -5,13 +5,14 @@ use ferrum_document_projection::{
     PresentationProjectionIssueCodeV1, PresentationProjectionIssueV1, PresentationTargetV1,
     PresentationTextFontV1, PresentationTextRunV1, PresentationTextStyleV1, TextProjectionV1,
 };
+use ferrum_geometry::drawing_standard::LABEL_SIZE_PT;
+use ferrum_geometry::parse_length_pt;
 use xmlparser::{ElementEnd, Reference, Stream, Token, Tokenizer};
 
 use super::presentation_polyline_projection_v1::{RootStrokeDefaultsV1, point};
 use super::presentation_stack_projection_v1::presentation_target_from_child_v1;
 use super::{PositiveFiniteV1, Rgb24V1, TypedChild, TypedClass, TypedRecord};
 
-const BUILTIN_TEXT_FONT_SIZE: f64 = 12.0;
 const BUILTIN_TEXT_COLOR: &str = "#000000";
 
 pub(crate) fn text(
@@ -170,7 +171,7 @@ fn size(
         let Some(value) = record.and_then(|record| record.attribute(field)) else {
             continue;
         };
-        if let Some(size) = value.parse().ok().and_then(PositiveFiniteV1::new) {
+        if let Some(size) = parse_length_pt(value).and_then(PositiveFiniteV1::new) {
             return (size, provenance);
         }
         issues.push(PresentationProjectionIssueV1::new(
@@ -180,7 +181,7 @@ fn size(
         ));
     }
     (
-        PositiveFiniteV1::new(BUILTIN_TEXT_FONT_SIZE).expect("closed built-in Text size is valid"),
+        PositiveFiniteV1::new(LABEL_SIZE_PT).expect("closed built-in Text size is valid"),
         PresentationFactProvenanceV1::Builtin,
     )
 }

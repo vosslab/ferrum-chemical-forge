@@ -428,6 +428,10 @@ impl SessionOperation {
                         .expect("coordinate target was retained in the detached candidate"),
                     None => candidate,
                 };
+                let candidate = match update.page_growth() {
+                    Some(growth) => candidate.with_paper_properties(&growth.patch())?,
+                    None => candidate,
+                };
                 if candidate.to_xml()? == current.to_xml()? {
                     Ok(Candidate::NoChange)
                 } else {
@@ -494,6 +498,14 @@ impl SessionOperation {
                     candidate = candidate
                         .with_molecule_stereo_depictions(&molecule_id, depictions)?
                         .expect("coordinate target was retained in the detached candidate");
+                }
+                if let Some(growth) = update
+                    .updates()
+                    .iter()
+                    .filter_map(MoleculeCoordinateUpdateV1::page_growth)
+                    .reduce(crate::page_growth_v1::PageGrowthV1::including)
+                {
+                    candidate = candidate.with_paper_properties(&growth.patch())?;
                 }
                 if candidate.to_xml()? == current.to_xml()? {
                     Ok(Candidate::NoChange)

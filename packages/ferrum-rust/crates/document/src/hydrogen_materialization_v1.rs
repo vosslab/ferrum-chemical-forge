@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use ferrum_core::{BondOrder, BondStyle, Position, VertexRef};
+use ferrum_geometry::drawing_standard::COVALENT_H_BOND_LENGTH_PT;
 use thiserror::Error;
 use xot::Node;
 
@@ -13,7 +14,6 @@ use crate::{
 
 const MAX_ATOMS: usize = 256;
 const MAX_BONDS: usize = 512;
-const HYDROGEN_BOND_LENGTH: f64 = 24.0;
 
 /// One fenced request to make a direct root's hydrogen topology explicit.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -348,8 +348,8 @@ fn free_bearing(
     );
     let angle = free_angle(&occupied);
     Position::new(
-        parent.x() + HYDROGEN_BOND_LENGTH * angle.cos(),
-        parent.y() + HYDROGEN_BOND_LENGTH * angle.sin(),
+        parent.x() + COVALENT_H_BOND_LENGTH_PT * angle.cos(),
+        parent.y() + COVALENT_H_BOND_LENGTH_PT * angle.sin(),
         parent.z(),
     )
     .expect("finite parent and bounded trigonometry produce finite coordinates")

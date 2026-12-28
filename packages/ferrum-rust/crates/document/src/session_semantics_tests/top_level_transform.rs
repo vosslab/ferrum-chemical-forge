@@ -5,7 +5,7 @@ use crate::{
     TopLevelRootTranslationV1, TopLevelTransformModeV1, TopLevelTransformV1,
     TopLevelTransformV1Error, TransitionAuthorizationV1, TypedDocumentError,
 };
-use ferrum_geometry::{HexGrid, Point2};
+use ferrum_geometry::{CDML_POINTS_PER_CENTIMETRE_V1, HexGrid, Point2};
 
 const MIXED_SOURCE: &str = concat!(
     "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\"><atom id=\"a\" name=\"C\">",
@@ -14,7 +14,7 @@ const MIXED_SOURCE: &str = concat!(
     "<opaque kept=\"yes\"/></plus></cdml>",
 );
 
-const AUTHORED_HALF_UNIT_POINTS: f64 = (0.001 * 72.0 / 2.54) / 2.0;
+const AUTHORED_HALF_UNIT_POINTS: f64 = (0.001 * CDML_POINTS_PER_CENTIMETRE_V1) / 2.0;
 
 fn assert_authored_close(actual: f64, expected: f64) {
     assert!((actual - expected).abs() <= AUTHORED_HALF_UNIT_POINTS);
@@ -358,14 +358,14 @@ fn scale_uses_aggregate_center_and_removes_invalid_generated_linear_forms_while_
  {
     let source = concat!(
         "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\"><atom id=\"a\" name=\"C\"><point x=\"0\" y=\"0\"/></atom>",
-        "<atom id=\"b\" name=\"C\"><point x=\"40\" y=\"0\"/></atom>",
+        "<atom id=\"b\" name=\"C\"><point x=\"24\" y=\"0\"/></atom>",
         "<bond id=\"ab\" start=\"a\" end=\"b\" type=\"n1\"/>",
         "<fragment id=\"owned\" type=\"linear_form\"><name>linear_form</name>",
         "<bond id=\"ab\"/><vertex id=\"a\"/><vertex id=\"b\"/>",
-        "<property name=\"bond_length\" value=\"40\" type=\"IntType\"/></fragment>",
+        "<property name=\"bond_length\" value=\"24\" type=\"IntType\"/></fragment>",
         "<fragment id=\"richer\" type=\"linear_form\" retained=\"yes\">",
         "<name>linear_form</name><extension/></fragment></molecule>",
-        "<plus id=\"p\"><point x=\"20\" y=\"0\"/></plus></cdml>",
+        "<plus id=\"p\"><point x=\"12\" y=\"0\"/></plus></cdml>",
     );
     let mut session = DocumentSession::load(source).expect("fixture loads");
     let scaled = session
@@ -381,14 +381,14 @@ fn scale_uses_aggregate_center_and_removes_invalid_generated_linear_forms_while_
         )
         .expect("scale succeeds");
     let projection = scaled.observation().projection();
-    assert_authored_close(projection.molecules()[0].atoms()[0].position().x(), -20.0);
-    assert_authored_close(projection.molecules()[0].atoms()[1].position().x(), 60.0);
+    assert_authored_close(projection.molecules()[0].atoms()[0].position().x(), -12.0);
+    assert_authored_close(projection.molecules()[0].atoms()[1].position().x(), 36.0);
     let PresentationRootProjectionV1::Plus { plus } =
         projection.presentation_stack().entries()[0].root()
     else {
         panic!("plus remains projected");
     };
-    assert_authored_close(plus.anchor().x(), 20.0);
+    assert_authored_close(plus.anchor().x(), 12.0);
     let cdml = scaled.observation().snapshot().cdml();
     assert!(!cdml.contains("id=\"owned\""));
     assert!(cdml.contains("id=\"richer\""));
@@ -413,12 +413,12 @@ fn scale_uses_aggregate_center_and_removes_invalid_generated_linear_forms_while_
 fn mirrors_share_one_pivot_and_preserve_valid_generated_linear_form_metadata() {
     let source = concat!(
         "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\"><atom id=\"a\" name=\"C\"><point x=\"0\" y=\"5\"/></atom>",
-        "<atom id=\"b\" name=\"C\"><point x=\"40\" y=\"5\"/></atom>",
+        "<atom id=\"b\" name=\"C\"><point x=\"24\" y=\"5\"/></atom>",
         "<bond id=\"ab\" start=\"a\" end=\"b\" type=\"n1\"/>",
         "<fragment id=\"owned\" type=\"linear_form\"><name>linear_form</name>",
         "<bond id=\"ab\"/><vertex id=\"a\"/><vertex id=\"b\"/>",
-        "<property name=\"bond_length\" value=\"40\" type=\"IntType\"/></fragment>",
-        "</molecule><plus id=\"p\"><point x=\"20\" y=\"15\"/></plus></cdml>",
+        "<property name=\"bond_length\" value=\"24\" type=\"IntType\"/></fragment>",
+        "</molecule><plus id=\"p\"><point x=\"12\" y=\"15\"/></plus></cdml>",
     );
     let mut horizontal = DocumentSession::load(source).expect("fixture loads");
     let mirrored = horizontal
@@ -458,7 +458,7 @@ fn mirrors_share_one_pivot_and_preserve_valid_generated_linear_form_metadata() {
         mirrored.observation().projection().molecules()[0].atoms()[0]
             .position()
             .x(),
-        40.0,
+        24.0,
     );
     assert!(
         mirrored

@@ -27,7 +27,8 @@ SHORT_NAMES = {
 	446284: "EPA", 5497182: "DPA", 445580: "DHA",
 }
 WIDTH = 1824
-SCALE = 3.6
+# Leave room for the longest chain in the saturated ladder.
+PIXELS_PER_POINT = 3.3
 
 
 @dataclasses.dataclass(frozen=True)
@@ -94,7 +95,7 @@ def _plate(path: pathlib.Path, rows: list[Acid], ladder: bool) -> None:
 			parts.append(art.label(42, top + 86, acid.name, 44))
 			parts.append(art.label(42, top + 145, acid.counts, 42, art.TEAL))
 			bottom = top + 204
-			dx, dy = 219, top + 102 - SCALE * (acid.top + acid.bottom) / 2
+			dx, dy = 219, top + 102 - PIXELS_PER_POINT * (acid.top + acid.bottom) / 2
 		else:
 			parts.extend((
 				art.label(48, top + 61, acid.name, 50),
@@ -102,9 +103,9 @@ def _plate(path: pathlib.Path, rows: list[Acid], ladder: bool) -> None:
 				art.label(1100, top + 61, acid.family, 44, art.PURPLE),
 				art.label(1776, top + 61, acid.positions, 44, art.TEAL, "end"),
 			))
-			dx, dy = -91, top + 116 - SCALE * acid.top
-			bottom = round(dy + SCALE * acid.bottom + 46)
-		parts.append(art.place(acid.svg, dx, dy, SCALE))
+			dx, dy = -91, top + 116 - PIXELS_PER_POINT * acid.top
+			bottom = round(dy + PIXELS_PER_POINT * acid.bottom + 46)
+		parts.append(art.place(acid.svg, dx, dy, PIXELS_PER_POINT))
 		frames.append((top, bottom))
 		top = bottom
 	ink = art.webp(path, WIDTH, top, parts)

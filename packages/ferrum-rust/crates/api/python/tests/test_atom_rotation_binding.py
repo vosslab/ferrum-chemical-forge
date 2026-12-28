@@ -24,7 +24,7 @@ FOREIGN_SOURCE = (
 	'object:id="ferrum-document-object-v1/00000000000000000000000000000014"/>'
 	'</molecule></cdml>'
 )
-HALF_AUTHORED_UNIT_POINTS = (0.001 * 72.0 / 2.54) / 2.0
+HALF_AUTHORED_UNIT_POINTS = ferrum_chem.cm_to_points_v1(0.0005)
 
 
 def _target(molecule_id: str, atom_id: str) -> object:

@@ -1,9 +1,10 @@
 """Rust-authoritative renderable drawing defaults for Ferrum documents."""
 
 # Standard Library
-import dataclasses
-import math
 import re
+import math
+import decimal
+import dataclasses
 
 # PIP3 modules
 import PySide6.QtGui
@@ -12,6 +13,9 @@ from ferrum_qt.dialogs.accessibility import FerrumAccessibleDialog
 
 
 _COLOR = re.compile(r"#[0-9A-Fa-f]{3}(?:[0-9A-Fa-f]{3})?")
+_MIN_WIDTH_PT = 0.01
+_MAX_WIDTH_PT = 1000.0
+_WIDTH_FIELDS = ("line_width", "bond_width", "wedge_width")
 
 
 #============================================
@@ -72,10 +76,10 @@ class FerrumNativeDrawingStandardDialog(FerrumAccessibleDialog):
 			parent: PySide6.QtWidgets.QWidget | None = None) -> None:
 		"""Build a focused form from one immutable Rust-derived model."""
 		super().__init__(parent)
-		self._initial = dataclasses.asdict(model)
 		self.setWindowTitle("Document Drawing Defaults")
 		self.setMinimumWidth(460)
 		self._build_ui(model)
+		self._initial = dict(self._editor_values())
 
 	#============================================
 	def _build_ui(self, model: FerrumNativeDrawingStandardModel) -> None:
@@ -88,7 +92,7 @@ class FerrumNativeDrawingStandardDialog(FerrumAccessibleDialog):
 		intro.setWordWrap(True)
 		layout.addWidget(intro)
 		form = PySide6.QtWidgets.QFormLayout()
-		self._line_width = _width_editor("Default line width", model.line_width)
+		self._line_width = drawing_width_editor("Default line width", model.line_width)
 		form.addRow("Line width:", self._line_width)
 		self._font_size = PySide6.QtWidgets.QSpinBox()
 		self._font_size.setAccessibleName("Default atom-label font size")
@@ -104,9 +108,9 @@ class FerrumNativeDrawingStandardDialog(FerrumAccessibleDialog):
 		self._area_color.setAccessibleName("Default label background color")
 		self._area_color.setPlaceholderText("Empty means transparent")
 		form.addRow("Label background:", self._area_color)
-		self._bond_width = _width_editor("Default multiple-bond spacing", model.bond_width)
+		self._bond_width = drawing_width_editor("Default multiple-bond spacing", model.bond_width)
 		form.addRow("Multiple-bond spacing:", self._bond_width)
-		self._wedge_width = _width_editor("Default wedge width", model.wedge_width)
+		self._wedge_width = drawing_width_editor("Default wedge width", model.wedge_width)
 		form.addRow("Wedge width:", self._wedge_width)
 		self._show_hydrogens = PySide6.QtWidgets.QCheckBox(
 			"Show hydrogens on heteroatoms by default",
@@ -129,7 +133,11 @@ class FerrumNativeDrawingStandardDialog(FerrumAccessibleDialog):
 
 	#============================================
 	def accept(self) -> None:
-		"""Keep invalid color text visible with one actionable explanation."""
+		"""Keep invalid edits visible with an actionable explanation."""
+		error = width_authoring_error(self.changes())
+		if error:
+			self._error.setText(error)
+			return
 		line_color = self._line_color.text().strip()
 		area_color = self._area_color.text().strip()
 		if _COLOR.fullmatch(line_color) is None:
@@ -148,7 +156,15 @@ class FerrumNativeDrawingStandardDialog(FerrumAccessibleDialog):
 	#============================================
 	def changes(self) -> tuple[tuple[str, object], ...]:
 		"""Return only fields intentionally changed by the accepted form."""
-		values = (
+		return tuple(
+			(field, value) for field, value in self._editor_values()
+			if value != self._initial[field]
+		)
+
+	#============================================
+	def _editor_values(self) -> tuple[tuple[str, object], ...]:
+		"""Capture the displayed values at the precision of the controls."""
+		return (
 			("line_width", self._line_width.value()),
 			("font_size", self._font_size.value()),
 			("line_color", self._line_color.text().strip()),
@@ -157,25 +173,29 @@ class FerrumNativeDrawingStandardDialog(FerrumAccessibleDialog):
 			("wedge_width", self._wedge_width.value()),
 			("show_hydrogens", self._show_hydrogens.isChecked()),
 		)
-		return tuple(
-			(field, value) for field, value in values
-			if value != self._initial[field]
-		)
 
 
 #============================================
 def model_from_projection(standard: object | None) -> FerrumNativeDrawingStandardModel:
 	"""Resolve authored values over the exact current Ferrum fallback profile."""
+	values = resolved_drawing_standard_values(standard)
+	_validate_model(values)
+	return FerrumNativeDrawingStandardModel(**values)
+
+
+#============================================
+def resolved_drawing_standard_values(standard: object | None) -> dict[str, object]:
+	"""Resolve document defaults before applying any form's control limits."""
 	import ferrum_qt.ferrum.engine as engine
 	if standard is not None and type(standard) is not engine.DrawingStandardV1:
 		raise TypeError("Ferrum drawing standard requires exact frozen Ferrum facts")
 	values = {
-		"line_width": 1.0,
-		"font_size": 12.0,
+		"line_width": engine.BOND_STROKE_PT,
+		"font_size": engine.LABEL_SIZE_PT,
 		"line_color": "#000000",
 		"area_color": "",
-		"bond_width": 6.0,
-		"wedge_width": 5.0,
+		"bond_width": None,
+		"wedge_width": engine.WEDGE_WIDTH_PT,
 		"show_hydrogens": False,
 	}
 	if standard is not None:
@@ -183,16 +203,17 @@ def model_from_projection(standard: object | None) -> FerrumNativeDrawingStandar
 			value = getattr(standard, field)
 			if value is not None:
 				values[field] = value
-	_validate_model(values)
-	return FerrumNativeDrawingStandardModel(**values)
+	if values["bond_width"] is None:
+		values["bond_width"] = values["line_width"] * engine.LANE_SPACING_IN_STROKES
+	return values
 
 
 #============================================
 def _validate_model(values: dict[str, object]) -> None:
 	"""Reject source facts the closed Qt controls would silently coerce."""
-	for field in ("line_width", "bond_width", "wedge_width"):
+	for field in _WIDTH_FIELDS:
 		value = values[field]
-		if type(value) is not float or not math.isfinite(value) or not 0.0 < value <= 1000.0:
+		if type(value) is not float or not math.isfinite(value) or value <= 0.0:
 			raise ValueError(f"document {field} is not representable by the drawing form")
 	font_size = values["font_size"]
 	if (
@@ -258,11 +279,11 @@ def _on_edit_drawing_standard(window: object) -> None:
 		return
 	try:
 		model = model_from_projection(tab.drawing_standard_projection())
+		dialog = FerrumNativeDrawingStandardDialog(model, window)
 	except Exception as exc:
 		window._refresh_actions()
 		window._show_edit_refusal(window._unavailable_edit_refusal(str(exc)))
 		return
-	dialog = FerrumNativeDrawingStandardDialog(model, window)
 	if dialog.exec() != PySide6.QtWidgets.QDialog.DialogCode.Accepted:
 		return
 	try:
@@ -280,13 +301,30 @@ def _on_edit_drawing_standard(window: object) -> None:
 
 
 #============================================
-def _width_editor(accessible_name: str, value: float) -> PySide6.QtWidgets.QDoubleSpinBox:
-	"""Build one bounded scene-point width editor."""
+def drawing_width_editor(
+		accessible_name: str, value: float, *, step: float = 0.25,
+		) -> PySide6.QtWidgets.QDoubleSpinBox:
+	"""Display a projected width exactly, including values outside the authoring range."""
 	editor = PySide6.QtWidgets.QDoubleSpinBox()
 	editor.setAccessibleName(accessible_name)
-	editor.setRange(0.01, 1000.0)
-	editor.setDecimals(2)
-	editor.setSingleStep(0.25)
+	decimals = -decimal.Decimal(str(value)).as_tuple().exponent
+	editor.setDecimals(max(2, decimals))
+	editor.setRange(min(_MIN_WIDTH_PT, value), max(_MAX_WIDTH_PT, value))
+	editor.setSingleStep(step)
 	editor.setSuffix(" pt")
 	editor.setValue(value)
+	if editor.value() != value:
+		raise ValueError(f"{accessible_name} is too precise to display in the drawing form.")
 	return editor
+
+
+#============================================
+def width_authoring_error(changes: tuple[tuple[str, object], ...]) -> str:
+	"""Keep authored widths within the controls' normal positive range."""
+	for field, value in changes:
+		if field in _WIDTH_FIELDS and not _MIN_WIDTH_PT <= value <= _MAX_WIDTH_PT:
+			return (
+				f"{field.replace('_', ' ').capitalize()} must be between "
+				f"{_MIN_WIDTH_PT:g} and {_MAX_WIDTH_PT:g} pt."
+			)
+	return ""

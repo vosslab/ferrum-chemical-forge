@@ -2,7 +2,11 @@
 
 use thiserror::Error;
 
-use super::MoleculeInsertionRequestV1;
+use super::{
+    DocumentFenceV1, InterchangeRecordBuildErrorV1, MoleculeInsertionRequestV1,
+    PaperLayoutProjectionV1,
+};
+use crate::page_growth_v1::PageGrowthV1;
 
 /// Ferrum-owned extension namespace for lossless imported interchange metadata.
 pub const INTERCHANGE_IMPORT_NAMESPACE_V1: &str = "urn:ferrum-chemical-forge:interchange-import:v1";
@@ -93,6 +97,7 @@ impl InterchangeRecordInsertionV1 {
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterchangeRecordBatchInsertionV1 {
     records: Vec<InterchangeRecordInsertionV1>,
+    page_placement: Option<(DocumentFenceV1, Option<PageGrowthV1>)>,
 }
 
 impl InterchangeRecordBatchInsertionV1 {
@@ -103,13 +108,38 @@ impl InterchangeRecordBatchInsertionV1 {
         if records.is_empty() {
             return Err(InterchangeRecordInsertionV1Error::EmptyBatch);
         }
-        Ok(Self { records })
+        Ok(Self {
+            records,
+            page_placement: None,
+        })
     }
 
     /// Return every source-ordered record.
     #[must_use]
     pub fn records(&self) -> &[InterchangeRecordInsertionV1] {
         &self.records
+    }
+
+    /// Center a fresh import on this document snapshot and grow the page if needed.
+    pub fn centered_on_page(
+        self,
+        paper: &PaperLayoutProjectionV1,
+    ) -> Result<Self, InterchangeRecordBuildErrorV1> {
+        crate::chemistry::place_record_batch(self, paper)
+    }
+
+    pub(crate) fn with_page_placement(
+        mut self,
+        paper: &PaperLayoutProjectionV1,
+        page_growth: Option<PageGrowthV1>,
+    ) -> Self {
+        let source = DocumentFenceV1::new(paper.revision(), *paper.digest());
+        self.page_placement = Some((source, page_growth));
+        self
+    }
+
+    pub(crate) const fn page_placement(&self) -> Option<(DocumentFenceV1, Option<PageGrowthV1>)> {
+        self.page_placement
     }
 }
 

@@ -12,6 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+ferrum-geometry = { path = "../geometry" }
 serde = { workspace = true, features = ["derive"] }
 xmlparser.workspace = true
 thiserror.workspace = true

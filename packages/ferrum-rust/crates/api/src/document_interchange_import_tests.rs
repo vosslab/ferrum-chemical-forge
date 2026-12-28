@@ -133,7 +133,8 @@ fn decoded_native_records_lower_through_the_prepared_document_transaction() {
 
 #[test]
 fn direct_native_conversion_keeps_native_bonds_and_grows_the_page_for_final_bounds() {
-    let atoms = (0..20)
+    let atom_count = 40;
+    let atoms = (0..atom_count)
         .map(|_| {
             MolAtom::new(
                 AtomicNumber::try_from(6).expect("carbon"),
@@ -145,10 +146,10 @@ fn direct_native_conversion_keeps_native_bonds_and_grows_the_page_for_final_boun
             .expect("carbon atom")
         })
         .collect();
-    let bonds = (0..19)
+    let bonds = (0..atom_count - 1)
         .map(|index| MolBond::new(index, index + 1, BondOrder::Single, false))
         .collect();
-    let points = (0..20)
+    let points = (0..atom_count)
         .map(|index| ChemistryPoint2::new(index as f64 * 100.0, 0.0).expect("finite point"))
         .collect();
     let graph =
@@ -161,9 +162,30 @@ fn direct_native_conversion_keeps_native_bonds_and_grows_the_page_for_final_boun
     )
     .expect("long direct graph converts at native scale");
 
-    let session = DocumentSession::load(&cdml).expect("converted document loads");
-    let observation = session.observe(0).expect("converted observation");
+    let prepared = prepare_records(
+        descriptor("sdf"),
+        records,
+        &InjectedSdfEngine,
+        provenance("sdf"),
+        Vec::new(),
+    )
+    .expect("prepare a growing page in the same transition as the import");
+    let (mut imported, receipt) = prepared
+        .commit_and_take_session()
+        .expect("commit the import");
+    assert_eq!(receipt.document_revision, 1);
+    let observation = imported.observe(1).expect("imported revision");
     let page = observation.projection().paper_layout().page();
+    let converted = DocumentSession::load(&cdml).expect("converted document loads");
+    assert_eq!(
+        converted
+            .observe(0)
+            .expect("converted observation")
+            .projection()
+            .paper_layout()
+            .page(),
+        page
+    );
     assert_eq!(
         observation
             .projection()
@@ -175,20 +197,34 @@ fn direct_native_conversion_keeps_native_bonds_and_grows_the_page_for_final_boun
     let atoms = observation.projection().molecules()[0].atoms();
     let first_bond = (atoms[1].position().x() - atoms[0].position().x())
         .hypot(atoms[1].position().y() - atoms[0].position().y());
-    assert!((first_bond - 40.0).abs() < 1.0e-9);
+    assert!((first_bond - BOND_LENGTH_PT).abs() < 1.0e-9);
     // Rotate a long chain onto the tall axis before growing the page.
     assert!(page.scene_bottom() > page.scene_right());
     let first = atoms[0].position();
-    let last = atoms[19].position();
+    let last = atoms[atom_count - 1].position();
     assert!((first.y() - last.y()).abs() > (first.x() - last.x()).abs());
     for (a, b, span) in [
         (first.x(), last.x(), page.scene_right()),
         (first.y(), last.y(), page.scene_bottom()),
     ] {
-        assert!(a.min(b) >= 80.0 - 1.0e-9);
-        assert!(a.max(b) <= span - 80.0 + 1.0e-9);
+        let margin = 2.0 * BOND_LENGTH_PT;
+        assert!(a.min(b) >= margin - 1.0e-9);
+        assert!(a.max(b) <= span - margin + 1.0e-9);
         assert!((a + b - span).abs() < 1.0e-9);
     }
+    let undone = imported
+        .undo(1)
+        .expect("one undo removes the molecule and page growth");
+    assert!(undone.observation().projection().molecules().is_empty());
+    assert!(
+        undone
+            .observation()
+            .projection()
+            .paper_layout()
+            .page()
+            .scene_bottom()
+            < page.scene_bottom()
+    );
 }
 
 fn temporary_path(name: &str) -> std::path::PathBuf {

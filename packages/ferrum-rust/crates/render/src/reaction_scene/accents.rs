@@ -11,7 +11,6 @@ use crate::{
 pub(super) fn lower(
     scene: &ReactionScene,
     plan: &MoleculeRenderPlanV4,
-    scale: f64,
 ) -> Result<Vec<DocumentVectorOpV1>, ReactionSceneError> {
     let position = |id: &str| {
         scene
@@ -57,9 +56,9 @@ pub(super) fn lower(
             .min(f64::from(scene.width) - x)
             .min(f64::from(scene.height) - y);
         let mut radius = if winding {
-            (156.0 * scale).min(0.43 * length).min(margin) * intensity.sqrt()
+            (3.9 * scene.label_size).min(0.43 * length).min(margin) * intensity.sqrt()
         } else {
-            (68.0 * scale).min(0.56 * length).min(margin) * intensity
+            (1.7 * scene.label_size).min(0.56 * length).min(margin) * intensity
         };
         if radius < 1.0 {
             continue;
@@ -78,7 +77,7 @@ pub(super) fn lower(
             let nx = local_x - local_x.clamp(bounds.min_x(), bounds.max_x());
             let ny = local_y - local_y.clamp(bounds.min_y(), bounds.max_y());
             let distance = nx.hypot(ny);
-            let clearance = distance - 2.0 * scale;
+            let clearance = distance - 0.05 * scene.label_size;
             if clearance <= 0.0 {
                 radius = 0.0;
                 break;

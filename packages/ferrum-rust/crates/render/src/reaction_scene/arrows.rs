@@ -14,17 +14,22 @@ pub(super) fn lower_arrows(
     arrows: &[ReactionSceneArrow],
     molecule: &MoleculeRenderPlanV4,
     metrics: &VerifiedMoleculeLabelGlyphMetrics,
-    scale: f64,
+    label_size: f64,
 ) -> Result<Vec<DocumentVectorOpV1>, ReactionSceneError> {
     if arrows.is_empty() {
         return Ok(Vec::new());
     }
-    let stroke_width = PositiveFinite::new(2.5 * scale)?;
+    let stroke_width = PositiveFinite::new(0.0625 * label_size)?;
     let head_shape =
-        ArrowHeadShapeV1::new(12.0 * scale, 15.0 * scale, 5.0 * scale).ok_or_else(|| {
-            RenderError::InvalidRequest("reaction arrowhead scale is invalid".to_owned())
-        })?;
-    let ink = label_ink(molecule, metrics, stroke_width.get() / 2.0 + 2.0 * scale)?;
+        ArrowHeadShapeV1::new(0.3 * label_size, 0.375 * label_size, 0.125 * label_size)
+            .ok_or_else(|| {
+                RenderError::InvalidRequest("reaction arrowhead scale is invalid".to_owned())
+            })?;
+    let ink = label_ink(
+        molecule,
+        metrics,
+        stroke_width.get() / 2.0 + 0.05 * label_size,
+    )?;
     let mut operations = Vec::new();
     for (index, arrow) in arrows.iter().enumerate() {
         let geometry_error = |reason| ReactionSceneError::ArrowGeometry { index, reason };

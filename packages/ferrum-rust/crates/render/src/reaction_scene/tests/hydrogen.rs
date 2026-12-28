@@ -14,6 +14,7 @@ fn blank_scene(atoms: Vec<ReactionSceneAtom>) -> ReactionScene {
     ReactionScene {
         width: 400,
         height: 240,
+        label_size: 12.5,
         background: rgb("fdf6f0"),
         atoms,
         bonds: Vec::new(),

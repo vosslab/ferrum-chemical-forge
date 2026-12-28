@@ -4,6 +4,7 @@ use ferrum_document::{
     Point3V1, PresentationGesturePoint2V1,
 };
 use ferrum_domain::{CatalogEntrySummaryV1, CatalogRecipeKindV1, catalog_entry_v1};
+use ferrum_geometry::drawing_standard::BOND_LENGTH_PT;
 
 use crate::CatalogPlacementErrorV1;
 
@@ -145,11 +146,12 @@ pub fn resolve_catalog_molecule_placement_v1(
         content,
     ))
 }
+/// Evaluate the catalog shape in units of one bond length.
 fn local(recipe: Recipe) -> Vec<(f64, f64)> {
     match recipe.shape {
         Shape::Ring => {
             let n = recipe.elements.len() as f64;
-            let radius = 20.0 / (std::f64::consts::PI / n).sin();
+            let radius = 0.5 / (std::f64::consts::PI / n).sin();
             (0..recipe.elements.len())
                 .map(|i| {
                     let a = 2.0 * std::f64::consts::PI * i as f64 / n - std::f64::consts::FRAC_PI_2;
@@ -158,15 +160,15 @@ fn local(recipe: Recipe) -> Vec<(f64, f64)> {
                 .collect()
         }
         Shape::Purine => vec![
-            (32.360_679_774_997_9, -45.84313896971147),
-            (0.0, -69.3545490614104),
-            (-32.360_679_774_997_9, -45.84313896971147),
-            (-20.0, -7.80087831790533),
-            (-40.0, 26.84013783347222),
-            (-20.0, 61.48115398484977),
-            (20.0, 61.48115398484977),
-            (40.0, 26.84013783347222),
-            (20.0, -7.80087831790533),
+            (0.809_016_994_374_947_5, -1.146_078_474_242_786_8),
+            (0.0, -1.733_863_726_535_26),
+            (-0.809_016_994_374_947_5, -1.146_078_474_242_786_8),
+            (-0.5, -0.195_021_957_947_633_25),
+            (-1.0, 0.671_003_445_836_805_5),
+            (-0.5, 1.537_028_849_621_244_3),
+            (0.5, 1.537_028_849_621_244_3),
+            (1.0, 0.671_003_445_836_805_5),
+            (0.5, -0.195_021_957_947_633_25),
         ],
     }
 }
@@ -182,7 +184,12 @@ fn lower_recipe(
     }
     let atom_points = local(recipe)
         .into_iter()
-        .map(|(x, y)| (x + anchor.x(), y + anchor.y()))
+        .map(|(x, y)| {
+            (
+                x * BOND_LENGTH_PT + anchor.x(),
+                y * BOND_LENGTH_PT + anchor.y(),
+            )
+        })
         .collect::<Vec<_>>();
     let atoms = recipe
         .elements

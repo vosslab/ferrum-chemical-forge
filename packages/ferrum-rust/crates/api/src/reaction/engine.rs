@@ -52,7 +52,7 @@ pub fn prepare_reaction(
     chemistry::validate_initial(&Graph::new(&initial.frame)?)?;
 
     let mut endpoints = vec![initial.frame];
-    let mut steps = Vec::with_capacity(input.steps.len());
+    let mut step_changes = Vec::with_capacity(input.steps.len());
     let mut context = PreparationContext {
         source_cache: &mut source_cache,
         unmapped: initial.unmapped,
@@ -62,16 +62,32 @@ pub fn prepare_reaction(
     };
     for (index, (step, at_ms)) in input.steps.iter_mut().zip(&step_times[1..]).enumerate() {
         let before = &endpoints[index];
-        let (after, prepared_step) =
-            prepare_step(before, step, *at_ms, &mut context).map_err(|error| match error {
-                ReactionError::Invalid(detail) => {
-                    ReactionError::Invalid(format!("step {}: {detail}", index + 1))
-                }
-                other => other,
-            })?;
+        let (after, changes) = prepare_endpoint(before, step, *at_ms, &mut context)
+            .map_err(|error| step_error(index, error))?;
         endpoints.push(after);
-        steps.push(prepared_step);
+        step_changes.push(changes);
     }
+
+    // Trajectories use the final label size when routing hydrogen transfers.
+    let label_size = source_cache.label_size(&input);
+    for frame in &mut endpoints {
+        frame.label_size = label_size;
+    }
+    let steps = input
+        .steps
+        .iter()
+        .zip(step_changes)
+        .zip(endpoints.windows(2))
+        .enumerate()
+        .map(|(index, ((step, changes), poses))| {
+            let trajectory = trajectory::prepare(&poses[0], &poses[1], step, &changes.bonds)
+                .map_err(|error| step_error(index, error))?;
+            Ok(PreparedStep {
+                trajectory,
+                changes,
+            })
+        })
+        .collect::<Result<_, ReactionError>>()?;
 
     validate_global_highlights(&endpoints, &input.highlights)?;
     if !input.entities.is_empty() {
@@ -82,6 +98,7 @@ pub fn prepare_reaction(
     }
     let mut prepared = PreparedReaction {
         input,
+        label_size,
         endpoints,
         steps,
     };
@@ -132,12 +149,21 @@ pub fn validate_reaction(plan: &PreparedReaction) -> Result<(), ReactionError> {
     Ok(())
 }
 
-fn prepare_step(
+fn step_error(index: usize, error: ReactionError) -> ReactionError {
+    match error {
+        ReactionError::Invalid(detail) => {
+            ReactionError::Invalid(format!("step {}: {detail}", index + 1))
+        }
+        other => other,
+    }
+}
+
+fn prepare_endpoint(
     before: &ReactionFrame,
     step: &mut ReactionStep,
     at_ms: u32,
     context: &mut PreparationContext<'_, '_, '_, '_>,
-) -> Result<(ReactionFrame, PreparedStep), ReactionError> {
+) -> Result<(ReactionFrame, StepChanges), ReactionError> {
     let before_graph = Graph::new(before)?;
     let mut after = if let Some(source) = &step.to {
         mapped_target(&before_graph, step, source, context)?
@@ -175,14 +201,7 @@ fn prepare_step(
     chemistry::validate_marks(&after.atoms, &orders)?;
     frames::update_bounds(&mut after)?;
     limits::add_endpoint(&after, context.cached_facts)?;
-    let trajectory = trajectory::prepare(before, &after, step, &changes.bonds)?;
-    Ok((
-        after,
-        PreparedStep {
-            trajectory,
-            changes,
-        },
-    ))
+    Ok((after, changes))
 }
 
 /// Expand each fragment selector once after its step graph is known.

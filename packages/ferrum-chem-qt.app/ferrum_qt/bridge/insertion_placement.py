@@ -2,7 +2,6 @@
 
 # local repo modules
 import ferrum_qt.ferrum.engine as engine
-import ferrum_qt.config.geometry_units
 
 
 DEFAULT_INSERTION_ANCHOR = (2000.0, 1500.0)
@@ -11,7 +10,7 @@ DEFAULT_INSERTION_ANCHOR = (2000.0, 1500.0)
 #============================================
 def capture_insertion_placement_v1(target: object) -> object:
 	"""Snapshot scene scale and paper center as one frozen Ferrum value."""
-	bond_length_pt = ferrum_qt.config.geometry_units.DEFAULT_BOND_LENGTH_PT
+	bond_length_pt = engine.BOND_LENGTH_PT
 	anchor = DEFAULT_INSERTION_ANCHOR
 	scene = getattr(target, "scene", None)
 	if scene is not None and hasattr(scene, "grid_spacing_pt"):

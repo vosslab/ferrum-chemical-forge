@@ -1,7 +1,7 @@
 {
   "schema": "ferrum-reaction-v2",
   "initial": {"cdml_file": "dhap.cdml"},
-  "canvas": {"width": 900, "height": 570, "background": "#ffffff"},
+  "canvas": {"width": 820, "height": 510, "background": "#ffffff"},
   "timing": {"fps": 25, "end_hold_ms": 1800},
   "highlights": [
     {"kind": "atom", "atom": "triose/c2", "color": "#ffd580"},

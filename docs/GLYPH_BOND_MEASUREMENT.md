@@ -56,12 +56,26 @@ of the fixed default-style corpus.
 
 ### Regression checks for default drawings
 
-The ordinary gap is 0.10 em and the default stroke is 1/12 em. With the
-bundled Atkinson capitals these are roughly 15 and 12 percent of visible
-cap height. Parallel lanes share a slightly larger gap. Small reaction
-frames use a [pixel allowance](DESIGN_DECISIONS.md#semantic-label-registers-and-bond-owned-attachment-corridors)
-of up to 0.125 em to keep the antialiased caps clear. The native and Qt checks measure the
-following proportions.
+The bond-to-label ratio compares the distance between atom centers with the
+font size, giving 2.0 for the 24-point bond and 12-point label standard.
+Exclude marked Haworth ring edges. The ordinary range is 1.6 to 2.4 between
+non-hydrogen atoms and 1.2 to 1.8 for covalent bonds to H. Both ranges come
+from `ferrum_geometry::drawing_standard::bond_to_label_ratio_range`,
+also exposed by PyO3 as `ferrum_chem.bond_to_label_ratio_range(to_hydrogen)`.
+
+The gallery audit checks the median for each bond type present in a drawing.
+An H-only drawing also reports its equivalent non-hydrogen ratio, computed
+by dividing its H-bond ratio by 0.75. The Rust `reaction_audit` checks every
+eligible bond in each authored CDML endpoint against the animation's fixed
+label size. The ink checks below measure painted glyphs and clipped strokes
+throughout playback. See [Bond-to-label ratio](REACTION_API.md#bond-to-label-ratio).
+
+The ordinary gap is one tenth of the label size and the default stroke is
+one twelfth. With the bundled Atkinson capitals these are roughly 15 and 12
+percent of visible cap height. Parallel lanes share a slightly larger gap.
+Reaction frames use a gap floor of one eighth of the label size capped at
+2.5 points, or 2.5 pixels at the reaction raster density. The native and Qt
+checks measure the following proportions.
 
 - Horizontal single bonds and parallel bonds keep gaps between 12.5 and
   20 percent of the measured core height, allowing half a pixel for sampling.

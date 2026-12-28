@@ -1,6 +1,6 @@
 {
   "schema": "ferrum-reaction-v2",
-  "canvas": {"width": 880, "height": 650, "background": "#ffffff"},
+  "canvas": {"width": 680, "height": 570, "background": "#ffffff"},
   "timing": {"fps": 25, "end_hold_ms": 1600},
   "initial": {"cdml_file": "mutase_3_phosphoglycerate.cdml"},
   "highlights": [
@@ -18,8 +18,8 @@
         {"kind": "form_bond", "bond": {"a": "mutase/oxygen_2", "b": "mutase/phosphorus"}, "order": 1}
       ],
       "motions": [
-        {"kind": "translate_group", "atoms": {"fragment": "mutase/phosphorus"}, "by": {"x": -240, "y": 0}},
-        {"kind": "move_atom", "atom": "mutase/transferred_hydrogen", "to": {"x": 465, "y": 300}}
+        {"kind": "translate_group", "atoms": {"fragment": "mutase/phosphorus"}, "by": {"x": -216, "y": 0}},
+        {"kind": "move_atom", "atom": "mutase/transferred_hydrogen", "to": {"x": 393, "y": 278}}
       ],
       "animation": {"style": "energetic", "intensity": 0.78, "commit_ms": 1100},
       "highlights": [

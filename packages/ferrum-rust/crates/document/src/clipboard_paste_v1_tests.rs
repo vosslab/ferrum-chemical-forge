@@ -8,11 +8,11 @@ const FRAGMENT: &str = concat!(
     "<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.07\" xmlns:vendor=\"urn:vendor\">",
     "<molecule id=\"m\"><atom id=\"a\" name=\"C\"><point x=\"6\" y=\"12\"/>",
     "<vendor:extension link=\"a\"/></atom>",
-    "<atom id=\"b\" name=\"O\"><point x=\"46\" y=\"12\"/></atom>",
+    "<atom id=\"b\" name=\"O\"><point x=\"30\" y=\"12\"/></atom>",
     "<bond id=\"ab\" start=\"a\" end=\"b\" type=\"n1\"/>",
     "<fragment id=\"f\" type=\"linear_form\"><name>linear_form</name>",
     "<bond id=\"ab\"/><vertex id=\"a\"/><vertex id=\"b\"/>",
-    "<property name=\"bond_length\" value=\"40\" type=\"IntType\"/></fragment>",
+    "<property name=\"bond_length\" value=\"24\" type=\"IntType\"/></fragment>",
     "</molecule><plus id=\"p\"><point x=\"186\" y=\"252\"/></plus></cdml>",
 );
 
@@ -54,7 +54,7 @@ fn paste_remaps_every_declaration_and_exact_reference_then_translates_once() {
     let molecule = &projection.molecules()[0];
     assert!((molecule.atoms()[0].position().x() - 26.0).abs() < 0.02);
     assert!((molecule.atoms()[0].position().y() - 32.0).abs() < 0.02);
-    assert!((molecule.atoms()[1].position().x() - 66.0).abs() < 0.02);
+    assert!((molecule.atoms()[1].position().x() - 50.0).abs() < 0.02);
     let super::PresentationRootProjectionV1::Plus { plus } =
         projection.presentation_stack().entries()[0].root()
     else {

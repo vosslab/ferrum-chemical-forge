@@ -392,7 +392,7 @@ fn helix_gathers_before_association_and_tightens_into_the_stroke() {
         let rgba = reaction::render_reaction_rgba(&frame).unwrap();
         let mut strength = 0;
         let mut height = 0;
-        for (index, pixel) in rgba.chunks_exact(4).enumerate() {
+        for (index, pixel) in rgba.as_chunks::<4>().0.iter().enumerate() {
             let blue = pixel[2].saturating_sub(pixel[0]);
             if blue > 8 {
                 let y = index as u32 / EXAMPLE_CANVAS.0;
@@ -571,17 +571,17 @@ fn assert_transfer_ink(before: Pixels<'_>, after: Pixels<'_>) {
     assert_eq!(after.count(157..219, 152..159, dark), 0);
     assert_eq!(before.count(320..380, 152..159, dark), 0);
     assert!(after.count(320..380, 152..159, dark) >= 50);
-    // The upper-right windows sit above the O cap and exclude the attached H.
-    assert_eq!(before.count(114..141, 132..148, dark), 0);
+    // Charge-only windows above the donor O cap and past the acceptor's H group.
+    assert_eq!(before.count(145..151, 112..118, dark), 0);
     assert!(
-        after.count(114..141, 132..148, dark) > 0,
+        after.count(145..151, 112..118, dark) > 0,
         "new negative charge on donor oxygen"
     );
     assert!(
-        before.count(434..461, 132..148, dark) > 0,
+        before.count(535..570, 111..118, dark) > 0,
         "initial negative charge on acceptor oxygen"
     );
-    assert_eq!(after.count(434..461, 132..148, dark), 0);
+    assert_eq!(after.count(535..570, 111..118, dark), 0);
 
     let is_blue = |[red, green, blue, _]: Pixel| {
         blue > red.saturating_add(35) && blue > green.saturating_add(24)
@@ -602,7 +602,7 @@ fn assert_transfer_ink(before: Pixels<'_>, after: Pixels<'_>) {
 
     let background = before.get(0, 0);
     let halo = before.get(430, 155);
-    let dark_glyph = (423..437)
+    let dark_glyph = (395..409)
         .map(|x| before.get(x, 155))
         .find(|&pixel| dark(pixel))
         .expect("oxygen outline remains visible where the highlight lies underneath it");

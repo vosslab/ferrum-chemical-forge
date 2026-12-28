@@ -15,7 +15,7 @@ import gallery_artwork as art
 
 
 WIDTH = 1920
-SCALE = 1.8
+PIXELS_PER_POINT = 3.0
 
 # Five PubChem records outside the local teaching collection, pinned for offline capture.
 EXTERNAL = {
@@ -154,14 +154,14 @@ def _formula_label(x: float, y: float, value: str) -> str:
 def _cell(steroid: Steroid, x: int, y: int, width: int, height: int) -> str:
 	"""Center the molecule in the space between the formula and the comparison cue."""
 	middle = x + width / 2
-	drawing_x = middle - SCALE * (steroid.left + steroid.right) / 2
-	drawing_y = y + (height + 60) / 2 - SCALE * (steroid.top + steroid.bottom) / 2
+	drawing_x = middle - PIXELS_PER_POINT * (steroid.left + steroid.right) / 2
+	drawing_y = y + (height + 60) / 2 - PIXELS_PER_POINT * (steroid.top + steroid.bottom) / 2
 	return "".join((
 		f'<rect x="{x + 10}" y="{y + 10}" width="{width - 20}" height="{height - 20}" '
 		'fill="#f3f7fa" rx="18"/>',
 		art.label(middle, y + 63, steroid.name, 44, anchor="middle"),
 		_formula_label(middle, y + 105, steroid.formula),
-		art.place(steroid.svg, drawing_x, drawing_y, SCALE),
+		art.place(steroid.svg, drawing_x, drawing_y, PIXELS_PER_POINT),
 		art.label(middle, y + height - 36, steroid.caption, 32, art.PURPLE, "middle"),
 	))
 
@@ -173,9 +173,9 @@ def _plate(path: pathlib.Path, rows: list[Steroid]) -> None:
 	y = 0
 	margins = []
 	for left, right in zip(rows[::2], rows[1::2], strict=True):
-		height = round(SCALE * max(left.bottom - left.top, right.bottom - right.top)) + 266
+		height = round(PIXELS_PER_POINT * max(left.bottom - left.top, right.bottom - right.top)) + 266
 		# Preserve equal columns unless a side chain needs the extra space.
-		split = max(WIDTH // 2, round(SCALE * (left.right - left.left)) + 100)
+		split = max(WIDTH // 2, round(PIXELS_PER_POINT * (left.right - left.left)) + 100)
 		parts.append(_cell(left, 0, y, split, height))
 		parts.append(_cell(right, split, y, WIDTH - split, height))
 		margins.append((y, y + height, split))

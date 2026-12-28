@@ -75,7 +75,7 @@ impl NormalBondEndpointClipPolicy {
     }
 
     /// Reaction coordinates map directly to pixels. At small sizes the two
-    /// antialiased lanes need 2.5 px of clearance, bounded at 1/8 em so the
+    /// antialiased lanes need 2.5 px of clearance, bounded at 1/8 label size so the
     /// tips stay attached as the whole drawing shrinks.
     pub(crate) fn on_pixel_canvas(mut self) -> Self {
         self.parallel_floor = (self.clearance.gap().get() * 1.25).min(2.5);

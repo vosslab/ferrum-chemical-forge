@@ -79,16 +79,16 @@
       <point x="951.96" y="394.0"/>
     </atom>
     <atom id="h4" name="H" explicit_hydrogens="0">
-      <point x="544.12" y="412.0"/>
+      <point x="575.59" y="386.45"/>
     </atom>
     <atom id="h3" name="H" explicit_hydrogens="0">
-      <point x="454.12" y="128.0"/>
+      <point x="485.62" y="96.45"/>
     </atom>
     <atom id="h5" name="H" explicit_hydrogens="0">
       <point x="1145.88" y="532.0"/>
     </atom>
     <atom id="hc" name="H" explicit_hydrogens="0">
-      <point x="1055.88" y="248.0"/>
+      <point x="1055.88" y="266.0"/>
     </atom>
     <bond id="c6_c5" start="c6" end="c5" type="n1"/>
     <bond id="c5_c4" start="c5" end="c4" type="n1"/>

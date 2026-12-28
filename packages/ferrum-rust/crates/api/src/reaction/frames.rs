@@ -1,4 +1,4 @@
-//! Owned snapshots evaluated in the authored canvas coordinates.
+//! Owned snapshots evaluated in authored canvas points.
 
 use std::collections::BTreeSet;
 
@@ -14,8 +14,7 @@ use super::{
 /// Each step's motion and annotations begin at its start time. Its graph changes
 /// become visible together at the authored chemistry commit, when its arrows
 /// disappear. An [`AnimationStyle::Instant`] step keeps its initial frame until
-/// its endpoint. Coordinates map to the fixed canvas at one pixel per document
-/// unit.
+/// its endpoint. Coordinates are in points and rasterize at one pixel per point.
 ///
 /// # Errors
 ///
@@ -258,6 +257,7 @@ mod tests {
     fn initial_frame() -> ReactionFrame {
         let mut frame = ReactionFrame {
             at_ms: 0,
+            label_size: ferrum_geometry::drawing_standard::LABEL_SIZE_PT,
             canvas: ReactionCanvas {
                 width: 200,
                 height: 160,
@@ -341,6 +341,7 @@ mod tests {
         let mut final_frame = after.clone();
         final_frame.at_ms = 200;
         let plan = PreparedReaction {
+            label_size: before.label_size,
             input: ReactionDocument {
                 entities: Vec::new(),
                 schema: REACTION_SCHEMA_V2.to_owned(),
@@ -465,6 +466,7 @@ mod tests {
         let step = motion_step(Vec::new());
         let prepared = prepared_step(&before, &after, &step);
         let mut plan = PreparedReaction {
+            label_size: before.label_size,
             input: ReactionDocument {
                 entities: Vec::new(),
                 schema: REACTION_SCHEMA_V2.to_owned(),

@@ -5,16 +5,16 @@ use std::path::{Component, Path};
 
 use ferrum_chemistry::{AtomChirality, ChemEngine, MolGraph};
 use ferrum_document::DocumentBondOrderV1;
+use ferrum_geometry::drawing_standard::{
+    BOND_TO_LABEL_RATIO, COVALENT_H_BOND_FRACTION, LABEL_SIZE_PT,
+};
 use ferrum_geometry::{MoleculePlacementV1, Point2};
 
 use super::{
-    AtomId, BondRef, FrameAtom, FrameBond, FrameBounds, Point, ReactionCanvas, ReactionError,
-    ReactionFrame, StructureSource, input,
+    AtomId, BondRef, FrameAtom, FrameBond, FrameBounds, Point, ReactionCanvas, ReactionDocument,
+    ReactionError, ReactionFrame, StructureSource, input,
 };
 
-// Allow room for two labeled ends and a visible shaft as the canvas scales.
-// Authored CDML supplies its own page coordinates.
-const SMILES_BOND_EM: f64 = 2.0;
 const MAX_SOURCE_BYTES: usize = 1_048_576;
 
 /// Resolve a named CDML asset owned by the caller.
@@ -143,6 +143,33 @@ impl SourceCache {
         Ok(frame)
     }
 
+    /// Set the drawing scale from the initial structure and each authored target.
+    /// Repeated references share resolution but contribute at each occurrence.
+    pub(super) fn label_size(&self, input: &ReactionDocument) -> f64 {
+        let mut heavy = Vec::new();
+        let mut hydrogen = Vec::new();
+        for source in input.structures() {
+            let frame = &self.frames[&source_key(source)].frame;
+            for (_, length, to_hydrogen) in frame.measured_bonds() {
+                if length == 0.0 {
+                    continue;
+                }
+                if to_hydrogen {
+                    hydrogen.push(length);
+                } else {
+                    heavy.push(length);
+                }
+            }
+        }
+        if !heavy.is_empty() {
+            median(&mut heavy) / BOND_TO_LABEL_RATIO
+        } else if !hydrogen.is_empty() {
+            median(&mut hydrogen) / COVALENT_H_BOND_FRACTION / BOND_TO_LABEL_RATIO
+        } else {
+            canvas_placement_label_size(&input.canvas)
+        }
+    }
+
     fn admit_bytes(&mut self, bytes: usize, description: &str) -> Result<(), ReactionError> {
         let total = self.admitted_bytes.checked_add(bytes).ok_or_else(|| {
             ReactionError::Invalid("reaction sources exceed the source byte limit".to_owned())
@@ -155,6 +182,21 @@ impl SourceCache {
         self.admitted_bytes = total;
         Ok(())
     }
+}
+
+fn median(lengths: &mut [f64]) -> f64 {
+    lengths.sort_unstable_by(f64::total_cmp);
+    let middle = lengths.len() / 2;
+    if lengths.len().is_multiple_of(2) {
+        lengths[middle - 1].midpoint(lengths[middle])
+    } else {
+        lengths[middle]
+    }
+}
+
+// Fit 32 label sizes across and 16 down for inline placement and bondless scenes.
+fn canvas_placement_label_size(canvas: &ReactionCanvas) -> f64 {
+    (f64::from(canvas.width) / 32.0).min(f64::from(canvas.height) / 16.0)
 }
 
 fn source_key(source: &StructureSource) -> String {
@@ -236,8 +278,8 @@ fn frame_from_smiles(
         f64::from(canvas.height) / 2.0,
     )
     .map_err(|error| ReactionError::Invalid(format!("reaction canvas: {error}")))?;
-    let label_size = ferrum_render::reaction_label_size(canvas.width, canvas.height);
-    let placement = MoleculePlacementV1::new(SMILES_BOND_EM * label_size, anchor)
+    let bond_length = BOND_TO_LABEL_RATIO * canvas_placement_label_size(canvas);
+    let placement = MoleculePlacementV1::new(bond_length, anchor)
         .map_err(|error| ReactionError::Invalid(format!("reaction SMILES placement: {error}")))?;
     let prepared = ferrum_document::prepare_complete_graph_for_document_v2(
         chemistry,
@@ -302,6 +344,7 @@ fn frame_from_smiles(
     let mut frame = ReactionFrame {
         at_ms: 0,
         canvas: canvas.clone(),
+        label_size: LABEL_SIZE_PT,
         atoms,
         bonds,
         stereo,
@@ -390,7 +433,7 @@ mod tests {
     }
 
     fn ordinary_molecule() -> SmilesMolecule {
-        let atoms = ["C", "C", "O"]
+        let atoms = ["C", "C", "O", "H"]
             .into_iter()
             .map(|symbol| {
                 MolAtom::new(
@@ -406,14 +449,16 @@ mod tests {
         let bonds = vec![
             MolBond::new(0, 1, BondOrder::Single, false),
             MolBond::new(1, 2, BondOrder::Single, false),
+            MolBond::new(2, 3, BondOrder::Single, false),
         ];
         let coordinates = Coordinates::new(vec![
             ChemistryPoint2::new(0.0, 0.0).expect("point"),
             ChemistryPoint2::new(1.0, 0.0).expect("point"),
             ChemistryPoint2::new(2.0, 0.0).expect("point"),
+            ChemistryPoint2::new(3.0, 0.0).expect("point"),
         ]);
         SmilesMolecule::new(
-            "CCO",
+            "CCO[H]",
             MolGraph::new(atoms, bonds, Some(coordinates)).expect("graph"),
         )
         .expect("molecule")
@@ -445,22 +490,23 @@ mod tests {
         };
         let sources = ReactionSources::new(&resolver).with_chemistry(&chemistry);
         let source = StructureSource::Smiles {
-            smiles: "CCO".to_owned(),
+            smiles: "CCO[H]".to_owned(),
         };
         let frame = SourceCache::new()
             .frame(&source, &ReactionCanvas::default(), &sources)
             .expect("ordinary SMILES frame")
             .frame;
-        assert_eq!(frame.atoms.len(), 3);
+        assert_eq!(frame.atoms.len(), 4);
         assert_eq!(frame.atoms[0].id.as_str(), "smiles/1");
         assert_eq!(frame.atoms[2].id.as_str(), "smiles/3");
+        assert_eq!(frame.atoms[3].id.as_str(), "smiles/4");
         assert!(
             frame
                 .atoms
                 .iter()
                 .all(|atom| atom.explicit_hydrogens.is_none())
         );
-        assert_eq!(frame.bonds.len(), 2);
+        assert_eq!(frame.bonds.len(), 3);
         let smaller = ReactionCanvas {
             width: frame.canvas.width / 2,
             height: frame.canvas.height / 2,
@@ -470,12 +516,17 @@ mod tests {
             .frame(&source, &smaller, &sources)
             .expect("half-size SMILES frame")
             .frame;
-        let span = |pose: &ReactionFrame| {
-            let start = pose.atoms[0].position;
-            let end = pose.atoms[2].position;
-            (end.x - start.x).hypot(end.y - start.y)
-        };
-        assert!((span(&frame) - 2.0 * span(&half)).abs() < 1e-6);
+        for pose in [&frame, &half] {
+            let bond_length = BOND_TO_LABEL_RATIO * canvas_placement_label_size(&pose.canvas);
+            for (_, length, to_hydrogen) in pose.measured_bonds() {
+                let expected = if to_hydrogen {
+                    bond_length * COVALENT_H_BOND_FRACTION
+                } else {
+                    bond_length
+                };
+                assert!((length - expected).abs() < 1e-6);
+            }
+        }
     }
 
     #[test]

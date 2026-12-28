@@ -74,7 +74,7 @@ fn deterministic_layout_bounds_describe_the_same_positioned_runs_for_multi_unit_
     assert_eq!(layout.runs().len(), 4);
     assert_eq!(layout.runs()[2].text(), "2");
     assert_eq!(layout.runs()[2].script(), TextScript::Subscript);
-    assert_eq!(layout.runs()[3].text(), "3-");
+    assert_eq!(layout.runs()[3].text(), "3\u{2212}");
     assert_eq!(layout.runs()[3].script(), TextScript::Superscript);
     assert!(layout.bounds().min_x() <= 0.0);
     assert!(layout.bounds().max_x() >= 0.0);

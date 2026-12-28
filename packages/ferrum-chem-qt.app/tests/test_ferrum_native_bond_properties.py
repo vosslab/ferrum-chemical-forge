@@ -15,6 +15,8 @@ import pytest
 # local repo modules
 import ferrum_qt.dialogs.bond_dialog
 import ferrum_qt.ferrum.bond_properties
+import ferrum_qt.ferrum.drawing_standard
+import ferrum_qt.ferrum.engine as engine
 
 
 #============================================
@@ -109,6 +111,10 @@ class _FerrumChem:
 	BondProjectionV1 = _Bond
 	DocumentBondPropertyChangeV1 = _Changes
 	DocumentBondPresentationV1 = _Presentation
+	BOND_STROKE_PT = engine.BOND_STROKE_PT
+	LABEL_SIZE_PT = engine.LABEL_SIZE_PT
+	LANE_SPACING_IN_STROKES = engine.LANE_SPACING_IN_STROKES
+	WEDGE_WIDTH_PT = engine.WEDGE_WIDTH_PT
 
 
 #============================================
@@ -156,13 +162,14 @@ def test_closed_presentations_map_to_exact_dialog_values(
 def test_absent_optional_facts_do_not_become_authored_on_an_unchanged_dialog(
 		qapp: PySide6.QtWidgets.QApplication, monkeypatch: pytest.MonkeyPatch,
 		) -> None:
-	"""Opening then accepting the form leaves all absent CDML facts absent."""
+	"""Show standard widths while leaving all absent CDML facts absent."""
 	del qapp
 	_install_ferrum_module(monkeypatch)
 	model = ferrum_qt.ferrum.bond_properties.dialog_model_from_projection(_Bond())
 	dialog = ferrum_qt.dialogs.bond_dialog.BondDialog(
 		model,
 	)
+	assert (model.line_width, model.bond_width, model.wedge_width) == (1.0, 4.0, 5.0)
 	assert dialog.changes() == ()
 	dialog.deleteLater()
 
@@ -343,12 +350,12 @@ def test_adapter_refuses_invalid_control_combinations(
 #============================================
 @pytest.mark.parametrize(
 	("field", "value"),
-	(("line_width", 20.1), ("bond_width", 0.05), ("wedge_width", 1.23)),
+	(("line_width", -0.01), ("bond_width", 0.0), ("wedge_width", float("inf"))),
 )
-def test_native_adapter_rejects_widths_that_a_spin_box_would_change(
+def test_native_adapter_rejects_invalid_projected_widths(
 		monkeypatch: pytest.MonkeyPatch, field: str, value: float,
 		) -> None:
-	"""Out-of-range and non-tenth facts fail before a dialog can author a rewrite."""
+	"""Reject dimensions that violate the typed Rust width contracts."""
 	_install_ferrum_module(monkeypatch)
 	kwargs = {field: value}
 	with pytest.raises(ValueError, match="width"):
@@ -356,3 +363,53 @@ def test_native_adapter_rejects_widths_that_a_spin_box_would_change(
 
 
 #============================================
+def test_signed_lane_width_is_displayed_exactly_and_new_width_must_be_positive(
+		qapp: PySide6.QtWidgets.QApplication, monkeypatch: pytest.MonkeyPatch,
+		) -> None:
+	"""Preserve an unchanged signed fact and require a positive replacement in the form."""
+	del qapp
+	_install_ferrum_module(monkeypatch)
+	bond = _Bond(_Presentation.normal_double, line_width=2.04, bond_width=-2.045)
+	model = ferrum_qt.ferrum.bond_properties.dialog_model_from_projection(bond)
+	dialog = ferrum_qt.dialogs.bond_dialog.BondDialog(model)
+	buttons = dialog.findChild(PySide6.QtWidgets.QDialogButtonBox)
+	ok = buttons.button(PySide6.QtWidgets.QDialogButtonBox.StandardButton.Ok)
+	assert dialog._line_width_spin.value() == 2.04
+	assert dialog._bond_width_spin.value() == -2.045
+	assert dialog.changes() == ()
+	dialog._bond_width_spin.setValue(-2.0)
+	ok.click()
+	assert dialog.result() == PySide6.QtWidgets.QDialog.DialogCode.Rejected
+	assert "0.01 and 1000 pt" in dialog._error.text()
+	dialog._bond_width_spin.setValue(0.01)
+	ok.click()
+	assert dialog.result() == PySide6.QtWidgets.QDialog.DialogCode.Accepted
+	assert dialog.changes() == (("bond_width", 0.01),)
+	dialog.deleteLater()
+
+
+#============================================
+def test_document_defaults_reopen_with_derived_spacing_above_authoring_limit(
+		qapp: PySide6.QtWidgets.QApplication,
+		) -> None:
+	"""Show the exact inherited lane spacing from a renderer-supported stroke width."""
+	del qapp
+	session = engine.DocumentSession.load(
+		"<cdml xmlns='urn:ferrum:cdml'><standard line_width='251'/></cdml>",
+	)
+	standard = session.observe(0).projection.drawing_standard
+	model = ferrum_qt.ferrum.drawing_standard.model_from_projection(standard)
+	dialog = ferrum_qt.ferrum.drawing_standard.FerrumNativeDrawingStandardDialog(model)
+	buttons = dialog.findChild(PySide6.QtWidgets.QDialogButtonBox)
+	ok = buttons.button(PySide6.QtWidgets.QDialogButtonBox.StandardButton.Ok)
+	assert dialog._bond_width.value() == 1004.0
+	dialog._bond_width.setValue(1002.0)
+	ok.click()
+	assert dialog.result() == PySide6.QtWidgets.QDialog.DialogCode.Rejected
+	assert "0.01 and 1000 pt" in dialog._error.text()
+	dialog._bond_width.setValue(1004.0)
+	ok.click()
+	assert dialog.result() == PySide6.QtWidgets.QDialog.DialogCode.Accepted
+	assert dialog.changes() == ()
+	assert standard.bond_width is None
+	dialog.deleteLater()

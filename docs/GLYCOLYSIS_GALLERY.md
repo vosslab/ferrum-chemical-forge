@@ -157,5 +157,9 @@ the start for a net gain of **2 ATP, 2 NADH and 2 pyruvates per glucose**.
 
 See the [glycolysis reactions](https://www.ncbi.nlm.nih.gov/books/NBK470170/)
 and [carbon tracing diagrams](https://www.bu.edu/aldolase/biochemistry2/7_Glycolysis.pdf#page=9).
-For the Ferrum workflow, see [how to render the gallery](USAGE.md#refresh-the-biochemistry-galleries)
-or [animate the two trioses together](REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5).
+The gallery capture checks that products carry through to the next reaction,
+checks bond-to-label ratios in the authored poses, and compares decoded WebP
+frames with Ferrum's SVG samples. See
+[how to render the gallery](USAGE.md#refresh-the-biochemistry-galleries).
+For a single loop that follows both trioses, see
+[animate the two trioses together](REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5).

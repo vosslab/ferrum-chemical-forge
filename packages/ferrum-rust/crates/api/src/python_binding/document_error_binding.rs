@@ -409,6 +409,7 @@ fn operation_error(py: Python<'_>, error: SessionOperationError) -> PyResult<PyE
         | SessionOperationError::InvalidMoleculeCoordinateTarget(_)
         | SessionOperationError::MoleculeCoordinateRevisionMismatch { .. }
         | SessionOperationError::MoleculeCoordinateDigestMismatch
+        | SessionOperationError::InterchangeRecordBatchPaperMismatch
         | SessionOperationError::CreateBondSelfLoop(_)
         | SessionOperationError::CreateBondAcrossMolecules
         | SessionOperationError::CreateBondDuplicate { .. }

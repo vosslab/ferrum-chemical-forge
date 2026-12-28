@@ -13,6 +13,20 @@ UI-toolkit, or scene-graph implementation.
 Format grammar lives in [CDML_FORMAT_SPEC.md](CDML_FORMAT_SPEC.md); this
 document covers transaction behavior and canonical CDML persistence.
 
+CDML coordinate and width strings use `ferrum_geometry::parse_length_pt` at
+the Rust boundary. `ferrum_chem.parse_length_pt` is the matching PyO3 entry
+point; `ferrum_chem.cdml_points_per_cm_v1`, `cm_to_points_v1`, and
+`points_to_cm_v1` expose explicit centimetre conversion where an adapter needs
+it. These conversions return or accept scene points. Generated and changed
+CDML length values are written as bare points, while untouched authored values
+remain preserved. Paper width and height are authored in millimetres and use
+`ferrum_chem.POINTS_PER_MILLIMETRE` for their scene projection.
+
+When generated import or regenerated molecule geometry needs more room, the
+backend grows the paper at the selected bond scale. The paper change and
+the molecule update commit in one revision. Explicit mapped coordinates
+use the caller's positions.
+
 ## Authority and boundary
 
 - The backend owns the complete persistent CDML document and its chemistry
@@ -311,7 +325,7 @@ Apply drawing standard is a revision-bound backend transaction over the first
 direct core `standard`. A first nonempty patch creates that record before paper,
 viewport, or drawable roots; empty intent preserves absence. The backend
 changes only requested attributes or direct `atom`/`bond` defaults, writes
-portable width values in centimetres, and preserves every other attribute,
+width values in points, and preserves every other attribute,
 child, foreign record, later standard, and root position. Colors normalize to
 six-digit lowercase hexadecimal; widths, font values, the double-line ratio,
 and the hydrogen flag are bounded typed values. `defaults` changes no object
@@ -342,9 +356,9 @@ Insert system template is a bounded composition operation for one named entry
 from the backend's system-template catalog. The backend is the final authority
 for catalog-name resolution, source interpretation, coordinate generation,
 finite placement, and detached proposal construction. It scales a bonded
-template to a 40-point mean bond length and translates its centroid to the
-requested finite scene-point anchor; an atom-only template is centered at that
-anchor without inventing a bond length. The accepted result appends one
+template to the standard 24-point mean bond length and translates its
+centroid to the requested finite scene-point anchor. An atom-only template
+is centered at that anchor. The accepted result appends one
 separate direct-root molecule. An anchor may be derived from a frontend hit,
 but it is not an attachment target: the operation does not fuse, edit, or bond
 to a source molecule. This operation uses the same final atomic acceptance,
@@ -356,9 +370,9 @@ Insert biomolecule template follows the same bounded composition behavior for
 one immutable backend packaged-catalog key. The key joins URL-escaped category,
 subcategory, and name components with slashes; labels remain plain frontend
 display data. The backend resolves fixed SMILES, generates coordinates, scales bonded
-geometry to 40 points, and centers the detached molecule at the finite anchor
-before the ordinary molecule-insertion commit. An atom hit provides only anchor
-coordinates: it creates no attachment, fusion, source mutation, or catalog
+geometry to the drawing standard and centers the detached molecule at the
+finite anchor before the ordinary molecule-insertion commit. An atom hit provides
+only anchor coordinates: it creates no attachment, fusion, source mutation, or catalog
 provenance record in CDML.
 
 Inspect user template is a frontend-neutral pure admission operation for one
@@ -381,8 +395,7 @@ then preserves the accepted molecule subtree, including compatible unknown
 nested extension content, assigns fresh durable IDs only to recognized
 declarations, rewrites recognized molecule-local references, and translates
 recognized geometry so the finite direct-atom centroid reaches the anchor. It
-preserves the authored scale; unlike a system or packaged template, it does not
-normalize bond length. Destination collisions with opaque literal IDs are typed
+preserves the authored bond scale. Destination collisions with opaque literal IDs are typed
 atomic failures. The detached candidate commits through ordinary session
 acceptance, producing one history revision and the authoritative snapshot. A
 stale revision is checked before parsing the frozen payload; every rejection
@@ -470,7 +483,7 @@ typed ambiguity failure. Canonical equality is history-free.
 Convert to linear form is a revision-bound backend operation for one direct-
 root molecule and a nonempty unique selection of direct atoms. The backend
 derives one deterministic induced unbranched path (including a single atom),
-lays it out horizontally at the domain-owned native spacing of 40 PostScript
+lays it out horizontally at the domain-owned native spacing of 24 PostScript
 points, turns selected
 hydrogens on, and translates explicit marks plus each external component that
 has exactly one selected anchor. Invalid geometry, topology, targets, external
@@ -478,7 +491,7 @@ bridges, ambiguity, and stale revisions are typed atomic failures.
 
 The generated metadata is exactly `<fragment id="..." type="linear_form">`
 with `<name>linear_form</name>`, path-ordered bonds then vertices, and final
-`<property name="bond_length" value="40" type="IntType"/>`; richer imported
+`<property name="bond_length" value="24" type="IntType"/>`; richer imported
 forms remain preservation-only. A single matching narrow record is repaired
 under its existing durable ID, while multiple matches are ambiguous and a
 canonical repeat is history-free. Accepted coordinate or topology operations
@@ -635,7 +648,7 @@ exact integer ordinal among direct core marks of that exact type in persistent
 child order. Out-of-range or malformed selectors are typed atomic failures.
 Marks remain ID-less in 26.07, so their operation identity is parent atom,
 exact type, and direct-child order.
-An accepted add derives paired portable centimetre coordinates from exactly one
+An accepted add derives paired point coordinates from exactly one
 direct core atom point, writes `auto="0"`, and applies the documented authored
 defaults. Plus/minus add one charge unit, radical adds one multiplicity unit,
 and biradical adds two multiplicity units; removal applies the inverse delta.
@@ -671,8 +684,8 @@ authoritative snapshot. The backend does not reserve or allocate that value.
 Translate atoms is a bounded backend operation for selected direct core `<atom>`
 records. Its immutable request names an expected revision, ordered unique
 direct-root molecule/direct-core-atom ID pairs, and one finite scene/PostScript
-point delta. The backend converts points with the established `2.54 / 72` centimetres
-per point factor, validates every target and its one direct core point against
+point delta. The backend applies the point delta directly, validates every
+target and its one direct core point against
 the accepted snapshot before detached mutation, and patches only point axes
 whose request delta is nonzero. A numerically zero delta is an early semantic
 no-op. After candidate validation, any coordinate change that serializes to the
@@ -1018,11 +1031,9 @@ Alignment uses selected persistent edges; center alignment uses the midpoint of
 the minimum and maximum individual-root centers. Scale and mirrors use the
 aggregate selected-bounds center. Molecule vertices and explicit mark pairs
 move together, while bonds and all non-coordinate content remain unchanged.
-Output uses the established 0.001 cm coordinate form only for axes whose
-authored-precision value changes. Translate converts its point delta through
-the established PostScript-point-to-centimetre conversion and moves every
-selected persistent coordinate pair by that offset. A numeric zero delta and
-identity scale remain stale-checked, history-free lexical no-ops.
+Output writes changed coordinate axes in bare points. Translate applies its
+point delta directly to every selected persistent coordinate pair. A numeric
+zero delta and identity scale remain stale-checked, history-free lexical no-ops.
 
 The bounded Rust-owned authoring lifecycles, durable presentation-ID
 reservations, and related session contracts continue in

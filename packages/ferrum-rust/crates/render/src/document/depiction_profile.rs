@@ -11,6 +11,7 @@ use ferrum_document_projection::{
     DocumentObjectIdV1, DocumentProjectionV1, MoleculeProjectionV1, PresentationRootProjectionV1,
     ProjectionIssueCodeV1,
 };
+use ferrum_geometry::drawing_standard::WEDGE_WIDTH_PT;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -29,7 +30,6 @@ pub const DEPICTION_PROFILE_SCHEMA_V1: &str = "ferrum-depiction-profile-v1";
 /// Closed schema identifier for a V1 depiction-resolution response.
 pub const DEPICTION_RESOLUTION_SCHEMA_V1: &str = "ferrum-depiction-resolution-v1";
 
-const BUILTIN_DIRECT_GLYCOSIDIC_HAWORTH_WEDGE_WIDTH: f64 = 5.0;
 /// Rust-owned, non-serializable presentation policy for the first Ferrum profile.
 ///
 /// The private representation deliberately prevents a frontend or decoded input from
@@ -93,9 +93,7 @@ pub fn resolve_direct_glycosidic_haworth_style_v1(
             projection
                 .drawing_standard()
                 .and_then(|standard| standard.wedge_width())
-                .map_or(BUILTIN_DIRECT_GLYCOSIDIC_HAWORTH_WEDGE_WIDTH, |value| {
-                    value.value()
-                }),
+                .map_or(WEDGE_WIDTH_PT, |value| value.value()),
         )?,
     })
 }

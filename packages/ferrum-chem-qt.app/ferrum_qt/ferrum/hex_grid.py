@@ -8,7 +8,7 @@ import PySide6.QtWidgets
 # local repo modules
 import ferrum_qt.bridge.display_geometry
 from ferrum_qt.canvas.display_palette_refreshable import DisplayPaletteRefreshable
-import ferrum_qt.config.geometry_units
+import ferrum_qt.ferrum.engine as engine
 import ferrum_qt.themes.document_display_palette
 
 
@@ -99,7 +99,7 @@ def _hex_grid_line_path(paper_rect: PySide6.QtCore.QRectF) -> PySide6.QtGui.QPai
 	path = PySide6.QtGui.QPainterPath()
 	edges = ferrum_qt.bridge.display_geometry.hex_grid_edges(
 		paper_rect.left(), paper_rect.top(), paper_rect.right(), paper_rect.bottom(),
-		ferrum_qt.config.geometry_units.DEFAULT_BOND_LENGTH_PT,
+		engine.BOND_LENGTH_PT,
 	)
 	for (x1, y1), (x2, y2) in edges:
 		path.moveTo(x1, y1)
@@ -113,7 +113,7 @@ def _hex_grid_dot_path(paper_rect: PySide6.QtCore.QRectF) -> PySide6.QtGui.QPain
 	path = PySide6.QtGui.QPainterPath()
 	points = ferrum_qt.bridge.display_geometry.hex_grid_points(
 		paper_rect.left(), paper_rect.top(), paper_rect.right(), paper_rect.bottom(),
-		ferrum_qt.config.geometry_units.DEFAULT_BOND_LENGTH_PT,
+		engine.BOND_LENGTH_PT,
 	)
 	for x, y in points:
 		half_diameter = _GRID_VERTEX_DIAMETER_PT / 2.0

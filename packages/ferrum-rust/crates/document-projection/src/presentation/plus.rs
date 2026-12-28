@@ -7,7 +7,7 @@ use super::{
     PresentationTargetV1,
 };
 use crate::{Point3V1, PositiveFiniteV1, Rgb24V1};
-const BUILTIN_PLUS_FONT_SIZE: f64 = 14.0;
+use ferrum_geometry::drawing_standard::PLUS_ANNOTATION_FONT_SIZE_PT;
 const BUILTIN_PLUS_COLOR: &str = "#000000";
 
 /// Complete resolved font facts for a fixed-content plus sign.
@@ -59,7 +59,7 @@ impl PresentationFontV1 {
         color_provenance: PresentationFactProvenanceV1,
     ) -> Result<Self, PresentationStackProjectionV1Error> {
         if (size_provenance == PresentationFactProvenanceV1::Builtin
-            && size.value() != BUILTIN_PLUS_FONT_SIZE)
+            && size.value() != PLUS_ANNOTATION_FONT_SIZE_PT)
             || (color_provenance == PresentationFactProvenanceV1::Builtin
                 && color.as_str() != BUILTIN_PLUS_COLOR)
         {

@@ -1,5 +1,6 @@
 //! Immutable text projection values and validated wire conversion.
 
+use ferrum_geometry::drawing_standard::LABEL_SIZE_PT;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::{
@@ -7,7 +8,6 @@ use super::{
     PresentationStackProjectionV1Error, PresentationTargetV1,
 };
 use crate::{Point3V1, PositiveFiniteV1, Rgb24V1};
-const BUILTIN_TEXT_FONT_SIZE: f64 = 12.0;
 const BUILTIN_TEXT_COLOR: &str = "#000000";
 
 /// One supported formatting fact carried by a CDML formatted-text run.
@@ -80,7 +80,7 @@ impl PresentationTextFontV1 {
         color_provenance: PresentationFactProvenanceV1,
     ) -> Result<Self, PresentationStackProjectionV1Error> {
         if (size_provenance == PresentationFactProvenanceV1::Builtin
-            && size.value() != BUILTIN_TEXT_FONT_SIZE)
+            && size.value() != LABEL_SIZE_PT)
             || (color_provenance == PresentationFactProvenanceV1::Builtin
                 && color.as_str() != BUILTIN_TEXT_COLOR)
         {

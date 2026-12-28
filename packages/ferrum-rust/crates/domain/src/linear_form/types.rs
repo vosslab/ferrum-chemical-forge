@@ -2,6 +2,7 @@
 
 use ferrum_core::RecordId;
 use ferrum_geometry::Point2;
+use ferrum_geometry::drawing_standard::BOND_LENGTH_PT;
 use thiserror::Error;
 
 /// Native point-space spacing for a Ferrum-generated linear-form bond.
@@ -13,7 +14,11 @@ pub struct LinearFormBondLength(u16);
 
 impl LinearFormBondLength {
     /// Ferrum's canonical native linear-form spacing in PostScript points.
-    pub const NATIVE: Self = Self(40);
+    pub const NATIVE: Self = {
+        let token = BOND_LENGTH_PT as u16;
+        assert!(token as f64 == BOND_LENGTH_PT);
+        Self(token)
+    };
 
     /// Return the point-space spacing used to construct coordinates.
     #[must_use]

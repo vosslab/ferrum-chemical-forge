@@ -10,7 +10,7 @@ import PySide6.QtWidgets
 
 # local repo modules
 import ferrum_qt.bridge.display_geometry
-import ferrum_qt.config.geometry_units
+import ferrum_qt.ferrum.engine as engine
 import ferrum_qt.ferrum.hex_grid
 import ferrum_qt.ferrum.keyboard_canvas
 import ferrum_qt.themes.document_display_palette
@@ -269,7 +269,7 @@ class FerrumNativeGraphicsView(PySide6.QtWidgets.QGraphicsView):
 		if not snap_enabled:
 			return PySide6.QtCore.QPointF(raw)
 		snapped_x, snapped_y = ferrum_qt.bridge.display_geometry.snap_to_hex_grid(
-			x, y, ferrum_qt.config.geometry_units.DEFAULT_BOND_LENGTH_PT,
+			x, y, engine.BOND_LENGTH_PT,
 		)
 		if not math.isfinite(snapped_x) or not math.isfinite(snapped_y):
 			raise ValueError("Ferrum hex-grid snap returned non-finite coordinates")

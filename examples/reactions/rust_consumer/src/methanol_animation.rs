@@ -19,6 +19,7 @@ pub(super) fn run(output_dir: &Path) -> Result<(), Box<dyn Error>> {
     // Inspect reports the initial pose and the committed endpoint of each step.
     assert_eq!(inspection.schema, REACTION_SCHEMA_V2);
     assert_eq!(inspection.duration_ms, 600);
+    assert_eq!(prepared.label_size(), 20.0);
     assert_eq!(inspection.steps.len(), 1);
     let step = &inspection.steps[0];
     assert_eq!((step.start_ms, step.end_ms), (0, 400));
@@ -121,6 +122,7 @@ fn halo_on(atom: &str) -> Highlight {
 }
 
 fn check_pose(frame: &ReactionFrame, carbon_x: f64, oxygen_x: f64, y: f64) {
+    assert_eq!(frame.label_size, 20.0);
     assert_eq!(frame.atoms.len(), 2);
     for (id, x) in [(CARBON, carbon_x), (OXYGEN, oxygen_x)] {
         let position = frame

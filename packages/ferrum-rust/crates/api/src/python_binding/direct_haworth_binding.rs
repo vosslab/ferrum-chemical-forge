@@ -3,7 +3,7 @@
 use ferrum_chemistry::{ChemistryError, NativeChemEngine};
 use ferrum_document::{DocumentSessionError, Point3V1};
 use ferrum_domain::haworth::{
-    DirectGlycosidicHaworthAuthoringReceiptV1, DirectHaworthFromSmilesBuildErrorV1,
+    DirectGlycosidicHaworthAuthoringReceiptV1, DirectHaworthFromSmilesBuildErrorV1, HAWORTH_BOND,
     build_direct_haworth_from_smiles_v1,
 };
 use ferrum_geometry::{MoleculePlacementV1, Point2 as MoleculePlacementPointV1};
@@ -21,7 +21,6 @@ create_exception!(ferrum_chem, DirectHaworthResourceError, DirectHaworthError);
 create_exception!(ferrum_chem, DirectHaworthReceiptError, DirectHaworthError);
 
 const OPERATION: &str = "prepare_direct_haworth_from_smiles_v1";
-const NATIVE_HAWORTH_BOND_LENGTH_PT: f64 = 40.0;
 
 /// Immutable parsed direct-Haworth source, before document transition preparation.
 #[pyclass(
@@ -50,7 +49,7 @@ pub(crate) fn prepare_direct_haworth_from_smiles_v1(
         let engine = NativeChemEngine::load(&worker_path).map_err(|_| PreparationFailure::Load)?;
         let anchor =
             MoleculePlacementPointV1::new(0.0, 0.0).map_err(|_| PreparationFailure::Resource)?;
-        let placement = MoleculePlacementV1::new(NATIVE_HAWORTH_BOND_LENGTH_PT, anchor)
+        let placement = MoleculePlacementV1::new(HAWORTH_BOND, anchor)
             .map_err(|_| PreparationFailure::Resource)?;
         build_direct_haworth_from_smiles_v1(&engine, &smiles, placement)
             .map_err(PreparationFailure::Build)

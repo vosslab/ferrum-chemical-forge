@@ -1,7 +1,7 @@
 {
   "schema": "ferrum-reaction-v2",
   "initial": {"cdml_file": "07_pgk_initial.cdml"},
-  "canvas": {"width": 1800, "height": 620, "background": "#ffffff"},
+  "canvas": {"width": 1590, "height": 520, "background": "#ffffff"},
   "timing": {"fps": 25, "end_hold_ms": 1600},
   "entities": [
     {
@@ -27,7 +27,7 @@
         {"kind": "set_charge", "atom": "reaction/donor_o", "charge": -1}
       ],
       "motions": [
-        {"kind": "translate_group", "atoms": {"fragment": "reaction/gamma_p"}, "by": {"x": 170, "y": 0}}
+        {"kind": "translate_group", "atoms": {"fragment": "reaction/gamma_p"}, "by": {"x": 175, "y": 0}}
       ],
       "highlights": [
         {"kind": "bond", "bond": {"a": "reaction/donor_o", "b": "reaction/gamma_p"}, "color": "#f08479"},

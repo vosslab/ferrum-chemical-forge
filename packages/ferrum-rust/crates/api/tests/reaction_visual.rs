@@ -257,7 +257,7 @@ fn lossless_webp_keeps_glyph_and_bond_geometry_through_rigid_motion() {
 
     // These integer shifts express authored 1:1 placement and linear timing.
     let initial = Pixels::new(frames[0].data(), CANVAS);
-    let initial_methanol = initial.horizontal_ink(65..150);
+    let initial_methanol = initial.horizontal_ink(65..170);
     assert_eq!(initial_methanol.len(), 6, "initial methanol chemistry ink");
     let initial_elemental = initial.horizontal_ink(200..270);
     assert_eq!(
@@ -279,7 +279,7 @@ fn lossless_webp_keeps_glyph_and_bond_geometry_through_rigid_motion() {
             .map(|glyph| glyph.translate(displacement.0, displacement.1))
             .collect::<Vec<_>>();
         assert_eq!(
-            image.horizontal_ink(65..150),
+            image.horizontal_ink(65..170),
             expected,
             "translated ink at decoded frame end {}",
             decoded.timestamp()

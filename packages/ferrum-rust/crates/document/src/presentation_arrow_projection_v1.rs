@@ -6,6 +6,7 @@ pub use ferrum_document_projection::{
 };
 
 use ferrum_document_projection::Point3V1;
+use ferrum_geometry::parse_length_pt;
 
 use super::presentation_polyline_projection_v1::{
     RootStrokeDefaultsV1, points, stroke_with_color_field,
@@ -322,15 +323,14 @@ fn head_shape(record: &TypedRecord) -> Result<ArrowHeadShapeV1, String> {
     let [line_inset, total_length, half_width] = values.as_slice() else {
         return Err("shape must be (line_inset,total_length,half_width)".to_owned());
     };
-    let parse = |value: &str| value.parse::<f64>().ok();
+    let invalid_dimensions =
+        || "shape dimensions must be finite, positive, and total_length >= line_inset".to_owned();
     ArrowHeadShapeV1::new(
-        parse(line_inset).unwrap_or(f64::NAN),
-        parse(total_length).unwrap_or(f64::NAN),
-        parse(half_width).unwrap_or(f64::NAN),
+        parse_length_pt(line_inset).ok_or_else(invalid_dimensions)?,
+        parse_length_pt(total_length).ok_or_else(invalid_dimensions)?,
+        parse_length_pt(half_width).ok_or_else(invalid_dimensions)?,
     )
-    .ok_or_else(|| {
-        "shape dimensions must be finite, positive, and total_length >= line_inset".to_owned()
-    })
+    .ok_or_else(invalid_dimensions)
 }
 
 fn exact_points(

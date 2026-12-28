@@ -2,9 +2,10 @@
 
 use ferrum_document_model::CompactGroupCatalogKeyV1;
 use ferrum_geometry::Vector2;
+use ferrum_geometry::drawing_standard::LABEL_SIZE_PT;
 
 use crate::atom_bond::bond::NormalBondEndpointClipPolicy;
-use crate::compact_group::{GROUP_LABEL_SIZE_PT_V1, compact_group_marker_back_distance};
+use crate::compact_group::compact_group_marker_back_distance;
 use crate::glyph_metrics::GlyphMetrics;
 use crate::{
     AtomLabelFacts, AtomLabelFontProfile, PositiveFinite, RenderPaintV3, RenderPoint,
@@ -64,7 +65,7 @@ pub(crate) fn resolve_attached_compact_group_pose(
     let compact_bounds = metrics
         .layout_centered_compact_group_label(
             catalog_key,
-            PositiveFinite::new(GROUP_LABEL_SIZE_PT_V1)
+            PositiveFinite::new(LABEL_SIZE_PT)
                 .expect("built-in compact-group label size is positive"),
             facts.compact_group_paint.clone(),
         )

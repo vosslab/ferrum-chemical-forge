@@ -498,6 +498,7 @@ version = "26.12.0"
 dependencies = [
  "ferrum-document",
  "ferrum-domain",
+ "ferrum-geometry",
  "thiserror",
 ]
 
@@ -553,6 +554,7 @@ dependencies = [
 name = "ferrum-document-model"
 version = "26.12.0"
 dependencies = [
+ "ferrum-geometry",
  "serde",
  "thiserror",
  "xmlparser",
@@ -564,6 +566,7 @@ version = "26.12.0"
 dependencies = [
  "ferrum-core",
  "ferrum-document-model",
+ "ferrum-geometry",
  "serde",
  "serde_json",
  "thiserror",

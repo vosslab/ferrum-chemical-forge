@@ -15,7 +15,7 @@ use ferrum_document::{
     SessionOperationV1, TransitionAuthorizationV1, build_cdxml_record_batch_insertion,
     build_interchange_record_batch_insertion_v1, read_regular_file_with_origin_with_budget,
 };
-use ferrum_geometry::{MoleculePlacementV1, Point2};
+use ferrum_geometry::{MoleculePlacementV1, Point2, drawing_standard::BOND_LENGTH_PT};
 
 use crate::interchange_import_v1::{
     InterchangeDecoderKeyV1, InterchangeFormatDescriptorV1, InterchangeImportRefusalReasonV1,
@@ -26,8 +26,6 @@ use crate::protocol::{
     DocumentInterchangeImportLossReportV1, DocumentInterchangeImportSummaryV1,
     DocumentInterchangeLossCategoryV1, DocumentInterchangeProvenanceV1,
 };
-
-const IMPORT_BOND_LENGTH_PT_V1: f64 = 40.0;
 
 /// Private capability resolver for descriptor-selected installed-wheel work.
 ///
@@ -482,28 +480,19 @@ where
     let baseline = session.snapshot().map_err(|_| {
         InterchangeImportRefusalV1::for_reason(InterchangeImportRefusalReasonV1::InternalFailure)
     })?;
-    let page = session
-        .observe(baseline.revision())
-        .map_err(|_| {
-            InterchangeImportRefusalV1::for_reason(
-                InterchangeImportRefusalReasonV1::InternalFailure,
-            )
-        })?
-        .projection()
-        .paper_layout()
-        .page();
+    let observation = session.observe(baseline.revision()).map_err(|_| {
+        InterchangeImportRefusalV1::for_reason(InterchangeImportRefusalReasonV1::InternalFailure)
+    })?;
     let placement = MoleculePlacementV1::new(
-        IMPORT_BOND_LENGTH_PT_V1,
-        Point2::new(
-            (page.scene_left() + page.scene_right()) / 2.0,
-            (page.scene_top() + page.scene_bottom()) / 2.0,
-        )
-        .expect("the document projection publishes finite page bounds"),
+        BOND_LENGTH_PT,
+        Point2::new(0.0, 0.0).expect("the coordinate origin is finite"),
     )
     .map_err(|_| {
         InterchangeImportRefusalV1::for_reason(InterchangeImportRefusalReasonV1::InternalFailure)
     })?;
-    let batch = build_batch(placement)?;
+    let batch = build_batch(placement)?
+        .centered_on_page(observation.projection().paper_layout())
+        .map_err(map_record_build_error)?;
     let transition = session
         .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
             baseline.revision(),

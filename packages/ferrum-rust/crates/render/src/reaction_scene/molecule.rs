@@ -4,12 +4,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 
 use ferrum_core::{Identifier, RecordId, RecordKind};
+use ferrum_geometry::drawing_standard::{
+    BOND_STROKE_PT, LABEL_SIZE_PT, LANE_SPACING_IN_STROKES, WEDGE_WIDTH_PT,
+};
 
 use crate::atom_bond::bond::NormalBondEndpointClipPolicy;
-use crate::atom_bond::{
-    DEFAULT_ATOM_FONT_SIZE, DEFAULT_BOND_STROKE, DEFAULT_WEDGE_WIDTH, LANE_SPACING_IN_STROKES,
-    PreparedMolecule, placement::HydrogenLayout, prepare_atom_bond_plan,
-};
+use crate::atom_bond::{PreparedMolecule, placement::HydrogenLayout, prepare_atom_bond_plan};
 use crate::render_target::RenderPlanEntryContextV1;
 use crate::{
     AtomBondRenderRequest, AtomLabelFacts, AtomLabelFontProfile, AtomRenderTarget,
@@ -21,7 +21,7 @@ use crate::{
 
 use super::{
     ReactionBondStyle, ReactionBondTransition, ReactionHydrogenSide, ReactionScene,
-    ReactionSceneBond, ReactionSceneError, invalid_scene, object_id, scene_scale,
+    ReactionSceneBond, ReactionSceneError, invalid_scene, object_id,
 };
 
 /// Discover placements on the chosen hydrogen axis at a key frame.
@@ -36,7 +36,7 @@ pub fn reaction_hydrogen_sides(
     if !scene.atoms.iter().any(|atom| atom.explicit_hydrogens > 0) {
         return Ok(BTreeMap::new());
     }
-    let depiction = DepictionProfile::new(scene_scale(scene))?;
+    let depiction = DepictionProfile::new(scene.label_size)?;
     let metrics = scene_glyph_metrics()?;
     let plan = depict_molecule(scene, &depiction, metrics)?;
     let mut pinned = scene.clone();
@@ -105,7 +105,7 @@ impl ReactionHydrogenLayout {
     /// # Errors
     /// Returns a geometry error if the frame cannot be lowered.
     pub fn observe(&mut self, scene: &ReactionScene) -> Result<(), ReactionSceneError> {
-        let depiction = DepictionProfile::new(scene_scale(scene))?;
+        let depiction = DepictionProfile::new(scene.label_size)?;
         let request = molecule_request(scene, &depiction, SideMode::Explore)?;
         let prepared = prepare_atom_bond_plan(&request, scene_glyph_metrics()?)?;
         if let Some(issue) = prepared.first_issue() {
@@ -150,17 +150,15 @@ pub(super) struct DepictionProfile {
 }
 
 impl DepictionProfile {
-    pub(super) fn new(scale: f64) -> Result<Self, RenderError> {
+    pub(super) fn new(label_size: f64) -> Result<Self, RenderError> {
         let font = AtomLabelFontProfile::new(
             FontFace::molecule_label(),
-            PositiveFinite::new(super::BASE_LABEL_SIZE * scale)?,
+            PositiveFinite::new(label_size)?,
             RenderPaintV3::document_foreground(),
         );
-        let line_width =
-            PositiveFinite::new(font.size().get() * DEFAULT_BOND_STROKE / DEFAULT_ATOM_FONT_SIZE)?;
+        let line_width = PositiveFinite::new(font.size().get() * BOND_STROKE_PT / LABEL_SIZE_PT)?;
         let lane_spacing = PositiveFinite::new(line_width.get() * LANE_SPACING_IN_STROKES)?;
-        let wedge_width =
-            PositiveFinite::new(font.size().get() * DEFAULT_WEDGE_WIDTH / DEFAULT_ATOM_FONT_SIZE)?;
+        let wedge_width = PositiveFinite::new(font.size().get() * WEDGE_WIDTH_PT / LABEL_SIZE_PT)?;
         // Transient frames carry no durable CDML observation. This identity
         // serves the shared draw stream's internal consistency check.
         let provenance = RenderProvenance::new(RenderRevision::new(0)?, [0; 32]);

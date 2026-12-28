@@ -1,5 +1,7 @@
 """Installed-binding checks for native linear-form conversion."""
 
+import math
+
 import lxml.etree
 
 import pytest
@@ -51,7 +53,17 @@ def test_linear_form_converts_observed_durable_atoms() -> None:
 	assert changed.observation.snapshot.revision == 1
 	assert atoms["late"].get("name") == "C" and atoms["late"].get("show_hydrogens") == "on"
 	assert atoms["early"].get("name") == "O" and atoms["early"].get("show_hydrogens") == "on"
-	assert any(node.get("type") == "linear_form" for node in root.iter())
+	bond_length = root.find(
+		".//{*}fragment[@type='linear_form']/{*}property[@name='bond_length']",
+	)
+	assert bond_length is not None
+	assert bond_length.attrib["value"] == str(int(ferrum_chem.BOND_LENGTH_PT))
+	centers = []
+	for identifier in ("late", "early"):
+		point = atoms[identifier].find("{*}point")
+		assert point is not None
+		centers.append((float(point.attrib["x"]), float(point.attrib["y"])))
+	assert math.dist(*centers) == pytest.approx(ferrum_chem.BOND_LENGTH_PT)
 
 
 def test_linear_form_history_reopens_the_changed_document() -> None:

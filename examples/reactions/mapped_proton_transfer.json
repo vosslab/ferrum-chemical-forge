@@ -14,7 +14,7 @@
         "hydronium/oxygen": "products/oxygen"
       },
       "animation": {"style": "energetic", "intensity": 0.8, "commit_ms": 900},
-      "paths": [{"atom": "hydronium/transferred_hydrogen", "waypoints": [{"at_ms": 500, "x": 635, "y": 255}, {"at_ms": 900, "x": 552, "y": 315}]}]
+      "paths": [{"atom": "hydronium/transferred_hydrogen", "waypoints": [{"at_ms": 500, "x": 645, "y": 255}, {"at_ms": 900, "x": 580, "y": 315}]}]
     },
     {
       "duration_ms": 1400,

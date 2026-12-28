@@ -10,8 +10,8 @@ use super::{ReactionScene, ReactionSceneError, ReactionSceneHighlight};
 pub(super) fn lower_highlights(
     scene: &ReactionScene,
     plan: &MoleculeRenderPlanV4,
-    scale: f64,
 ) -> Result<Vec<DocumentVectorOpV1>, ReactionSceneError> {
+    let label_size = scene.label_size;
     let mut operations = Vec::new();
     for highlight in &scene.highlights {
         let ReactionSceneHighlight::Region {
@@ -58,7 +58,7 @@ pub(super) fn lower_highlights(
             Some(RenderPaintV3::authored_rgb24(color.clone())),
         )?);
     }
-    operations.extend(super::accents::lower(scene, plan, scale)?);
+    operations.extend(super::accents::lower(scene, plan)?);
     for highlight in &scene.highlights {
         if let ReactionSceneHighlight::Bond {
             first,
@@ -100,11 +100,11 @@ pub(super) fn lower_highlights(
                             line.end(),
                             line.width(),
                             paint.clone(),
-                            scale,
+                            label_size,
                         )?);
                     }
                     BondRenderOpV1::Path(path) => {
-                        operations.push(highlight_path(path, paint.clone(), scale)?);
+                        operations.push(highlight_path(path, paint.clone(), label_size)?);
                     }
                     BondRenderOpV1::DoubleBondCarrierMark(_) => {}
                 }
@@ -124,7 +124,7 @@ pub(super) fn lower_highlights(
                 })?;
             let source = &scene.atoms[index];
             if source.skeletal {
-                let radius = PositiveFinite::new(super::BASE_LABEL_SIZE * 0.55 * scale)?;
+                let radius = PositiveFinite::new(0.55 * label_size)?;
                 operations.push(DocumentVectorOpV1::ellipse(
                     source.position,
                     radius,
@@ -158,9 +158,9 @@ pub(super) fn lower_highlights(
                 atom.atom_local_anchor().y() + ink_center.y(),
             )?;
             let x_radius =
-                PositiveFinite::new((bounds.max_x() - bounds.min_x()) * 0.6 + 9.0 * scale)?;
+                PositiveFinite::new((bounds.max_x() - bounds.min_x()) * 0.6 + 0.225 * label_size)?;
             let y_radius =
-                PositiveFinite::new((bounds.max_y() - bounds.min_y()) * 0.6 + 9.0 * scale)?;
+                PositiveFinite::new((bounds.max_y() - bounds.min_y()) * 0.6 + 0.225 * label_size)?;
             operations.push(DocumentVectorOpV1::ellipse(
                 center,
                 x_radius,
@@ -178,9 +178,9 @@ fn highlight_line(
     end: RenderPoint,
     width: PositiveFinite,
     paint: RenderPaintV3,
-    scale: f64,
+    label_size: f64,
 ) -> Result<DocumentVectorOpV1, RenderError> {
-    let stroke = StrokeV1::new(paint, PositiveFinite::new(width.get() + 12.0 * scale)?);
+    let stroke = StrokeV1::new(paint, PositiveFinite::new(width.get() + 0.3 * label_size)?);
     DocumentVectorOpV1::path(
         vec![PathCommandV1::MoveTo(start), PathCommandV1::LineTo(end)],
         Some(stroke),
@@ -191,7 +191,7 @@ fn highlight_line(
 fn highlight_path(
     path: &crate::PathOpV3,
     paint: RenderPaintV3,
-    scale: f64,
+    label_size: f64,
 ) -> Result<DocumentVectorOpV1, RenderError> {
     let commands = path
         .commands()
@@ -216,7 +216,7 @@ fn highlight_path(
         Some(StrokeV1::new(
             paint.clone(),
             PositiveFinite::new(
-                path.stroke().map_or(0.0, |stroke| stroke.width().get()) + 12.0 * scale,
+                path.stroke().map_or(0.0, |stroke| stroke.width().get()) + 0.3 * label_size,
             )?,
         )),
         path.fill().map(|_| paint),

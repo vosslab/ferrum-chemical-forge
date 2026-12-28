@@ -4,24 +4,18 @@ use ferrum_chemistry::{
     ChemEngine, ChemistryError, InterchangeCodecErrorV1 as ChemistryInterchangeCodecErrorV1,
     decode_non_cdml_interchange_v1, encode_non_cdml_interchange_v1,
 };
-use ferrum_geometry::{MoleculePlacementV1, Point2};
+use ferrum_geometry::{MoleculePlacementV1, Point2, drawing_standard::BOND_LENGTH_PT};
 use thiserror::Error;
 
 use crate::{
     CDML_NAMESPACE, CoreProjectionError, DocumentMoleculeGraphError, DocumentSession,
-    INTERCHANGE_IMPORT_NAMESPACE_V1, InterchangeRecordBatchInsertionV1, PaperDimensionsMmV1,
-    PaperPropertiesPatchV1, PaperPropertyChangeV1, SessionOperation, SessionOperationV1,
-    TypedClass, TypedDocument, UnrecognizedNode, build_interchange_record_batch_insertion_v1,
+    INTERCHANGE_IMPORT_NAMESPACE_V1, SessionOperation, SessionOperationV1, TypedClass,
+    TypedDocument, UnrecognizedNode, build_interchange_record_batch_insertion_v1,
     document_molecule_coordinate_stereo_graph_v1, observe_interchange_record_metadata_v1,
 };
 
 pub use ferrum_chemistry::INTERCHANGE_MAX_TEXT_BYTES_V1;
 pub use ferrum_chemistry::{InterchangeFormatV1, InterchangePropertyV1, InterchangeRecordV1};
-
-const CDML_BOND_LENGTH_PT: f64 = 40.0;
-/// Room for ordinary labels and strokes beyond a generated atom-center envelope.
-const CDML_EDGE_MARGIN_PT: f64 = CDML_BOND_LENGTH_PT * 2.0;
-const SCENE_POINTS_PER_MILLIMETRE: f64 = 72.0 / 25.4;
 
 /// Decode bounded text into complete, owned chemistry records.
 pub fn decode_interchange_v1(
@@ -166,62 +160,15 @@ fn encode_cdml(
 ) -> Result<String, InterchangeCodecErrorV1> {
     let mut session = DocumentSession::create_empty_document_v1()?;
     let baseline = session.snapshot()?;
-    let page = session
-        .observe(baseline.revision())?
-        .projection()
-        .paper_layout()
-        .page();
+    let observation = session.observe(baseline.revision())?;
     let placement = MoleculePlacementV1::new(
-        CDML_BOND_LENGTH_PT,
+        BOND_LENGTH_PT,
         Point2::new(0.0, 0.0).expect("the coordinate origin is finite"),
     )?;
-    let batch = build_interchange_record_batch_insertion_v1(engine, records, placement)?;
-    let (left, right, top, bottom) = record_batch_bounds(&batch)?;
-    // Keep a long molecule on the long axis of the portrait page before
-    // enlarging it. Preserve the horizontal order of multi-record imports.
-    let quarter_turn = records.len() == 1
-        && right - left + 2.0 * CDML_EDGE_MARGIN_PT > page.scene_right()
-        && right - left > bottom - top;
-    let (left, right, top, bottom) = if quarter_turn {
-        (-bottom, -top, left, right)
-    } else {
-        (left, right, top, bottom)
-    };
-    let page_width = page
-        .scene_right()
-        .max(right - left + 2.0 * CDML_EDGE_MARGIN_PT);
-    let page_height = page
-        .scene_bottom()
-        .max(bottom - top + 2.0 * CDML_EDGE_MARGIN_PT);
-    let revision = if page_width > page.scene_right() || page_height > page.scene_bottom() {
-        let dimensions = PaperDimensionsMmV1::try_new(
-            page_width / SCENE_POINTS_PER_MILLIMETRE,
-            page_height / SCENE_POINTS_PER_MILLIMETRE,
-        )?;
-        session
-            .apply_document_operation_v1(
-                baseline.revision(),
-                SessionOperation::V1(SessionOperationV1::SetPaperProperties {
-                    patch: PaperPropertiesPatchV1::new(vec![
-                        PaperPropertyChangeV1::Type("custom".to_owned()),
-                        PaperPropertyChangeV1::Dimensions(dimensions),
-                    ])?,
-                }),
-            )?
-            .observation()
-            .snapshot()
-            .revision()
-    } else {
-        baseline.revision()
-    };
-    let batch = crate::chemistry::place_record_batch(
-        batch,
-        quarter_turn,
-        (page_width - left - right) / 2.0,
-        (page_height - top - bottom) / 2.0,
-    )?;
+    let batch = build_interchange_record_batch_insertion_v1(engine, records, placement)?
+        .centered_on_page(observation.projection().paper_layout())?;
     session.apply_document_operation_v1(
-        revision,
+        baseline.revision(),
         SessionOperation::V1(SessionOperationV1::InsertInterchangeRecordBatchV1(batch)),
     )?;
     let snapshot = session.snapshot()?;
@@ -236,38 +183,6 @@ fn encode_cdml(
         return Err(InterchangeCodecErrorV1::CdmlRenderRefused);
     }
     Ok(snapshot.cdml().to_owned())
-}
-
-fn record_batch_bounds(
-    batch: &InterchangeRecordBatchInsertionV1,
-) -> Result<(f64, f64, f64, f64), InterchangeCodecErrorV1> {
-    let mut positions = batch
-        .records()
-        .iter()
-        .flat_map(|record| record.request().molecule().atoms())
-        .map(|atom| atom.position());
-    let first = positions
-        .next()
-        .ok_or(InterchangeCodecErrorV1::CdmlEmptyPreparedBatch)?;
-    let (minimum_x, maximum_x, minimum_y, maximum_y) = positions.fold(
-        (first.x(), first.x(), first.y(), first.y()),
-        |(minimum_x, maximum_x, minimum_y, maximum_y), position| {
-            (
-                minimum_x.min(position.x()),
-                maximum_x.max(position.x()),
-                minimum_y.min(position.y()),
-                maximum_y.max(position.y()),
-            )
-        },
-    );
-    if [minimum_x, maximum_x, minimum_y, maximum_y]
-        .into_iter()
-        .all(f64::is_finite)
-    {
-        Ok((minimum_x, maximum_x, minimum_y, maximum_y))
-    } else {
-        Err(InterchangeCodecErrorV1::CdmlUnrepresentableGeometry)
-    }
 }
 
 /// A refused source, unsupported target projection, or chemistry codec failure.

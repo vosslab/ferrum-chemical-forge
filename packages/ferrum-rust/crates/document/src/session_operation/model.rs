@@ -258,6 +258,9 @@ pub enum SessionOperationError {
     /// Interchange batch insertion must be prepared by the session transition core.
     #[error("interchange batch insertion must be prepared by the session transition core")]
     InterchangeRecordBatchInsertionRequiresTransitionCore,
+    /// The batch enlargement was calculated from a different paper observation.
+    #[error("interchange batch page growth was prepared from a different document snapshot")]
+    InterchangeRecordBatchPaperMismatch,
     /// A closed presentation request must be prepared by the session transition core.
     #[error("presentation creation must be prepared by the session transition core")]
     PresentationCreateRequiresTransitionCore,

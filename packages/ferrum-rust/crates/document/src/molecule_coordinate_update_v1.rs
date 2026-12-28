@@ -3,6 +3,7 @@
 use thiserror::Error;
 
 use super::{DocumentObjectIdV1, DocumentStereoDepictionReportV1, Point3V1};
+use crate::page_growth_v1::PageGrowthV1;
 
 /// Immutable atom-order-aligned coordinates prepared from one document revision.
 ///
@@ -16,6 +17,7 @@ pub struct MoleculeCoordinateUpdateV1 {
     molecule_id: DocumentObjectIdV1,
     positions: Vec<Point3V1>,
     stereo_depictions: Option<DocumentStereoDepictionReportV1>,
+    page_growth: Option<PageGrowthV1>,
 }
 
 impl MoleculeCoordinateUpdateV1 {
@@ -35,6 +37,7 @@ impl MoleculeCoordinateUpdateV1 {
             molecule_id,
             positions,
             stereo_depictions: None,
+            page_growth: None,
         })
     }
 
@@ -79,6 +82,15 @@ impl MoleculeCoordinateUpdateV1 {
     #[must_use]
     pub fn stereo_depictions(&self) -> Option<&DocumentStereoDepictionReportV1> {
         self.stereo_depictions.as_ref()
+    }
+
+    pub(crate) fn with_page_growth(mut self, page_growth: Option<PageGrowthV1>) -> Self {
+        self.page_growth = page_growth;
+        self
+    }
+
+    pub(crate) const fn page_growth(&self) -> Option<PageGrowthV1> {
+        self.page_growth
     }
 }
 

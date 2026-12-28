@@ -4,6 +4,7 @@
 //! never by an independently interpreted display label. The same closed key
 //! determines its label and valid exterior attachment sites everywhere.
 
+use ferrum_geometry::drawing_standard::BOND_LENGTH_PT;
 use serde::Serialize;
 
 /// One immutable local atom fact used only by closed compact materialization.
@@ -86,7 +87,7 @@ const ETHYL_ATOMS: [CompactGroupRecipeAtomV1; 2] = [
         role: "terminal_carbon",
         element: "C",
         formal_charge: None,
-        x: 24.0,
+        x: BOND_LENGTH_PT,
         y: 0.0,
     },
 ];
@@ -110,7 +111,7 @@ const METHOXY_ATOMS: [CompactGroupRecipeAtomV1; 2] = [
         role: "methyl_carbon",
         element: "C",
         formal_charge: None,
-        x: 24.0,
+        x: BOND_LENGTH_PT,
         y: 0.0,
     },
 ];
@@ -134,7 +135,7 @@ const HYDROXYMETHYL_ATOMS: [CompactGroupRecipeAtomV1; 2] = [
         role: "hydroxyl_oxygen",
         element: "O",
         formal_charge: None,
-        x: 24.0,
+        x: BOND_LENGTH_PT,
         y: 0.0,
     },
 ];
@@ -158,15 +159,15 @@ const CARBOXYL_ATOMS: [CompactGroupRecipeAtomV1; 3] = [
         role: "carbonyl_oxygen",
         element: "O",
         formal_charge: None,
-        x: 24.0,
-        y: 18.0,
+        x: 0.8 * BOND_LENGTH_PT,
+        y: 0.6 * BOND_LENGTH_PT,
     },
     CompactGroupRecipeAtomV1 {
         role: "hydroxyl_oxygen",
         element: "O",
         formal_charge: None,
-        x: 24.0,
-        y: -18.0,
+        x: 0.8 * BOND_LENGTH_PT,
+        y: -0.6 * BOND_LENGTH_PT,
     },
 ];
 
@@ -197,15 +198,15 @@ const ACYL_CHLORIDE_ATOMS: [CompactGroupRecipeAtomV1; 3] = [
         role: "carbonyl_oxygen",
         element: "O",
         formal_charge: None,
-        x: 24.0,
-        y: 18.0,
+        x: 0.8 * BOND_LENGTH_PT,
+        y: 0.6 * BOND_LENGTH_PT,
     },
     CompactGroupRecipeAtomV1 {
         role: "chlorine",
         element: "Cl",
         formal_charge: None,
-        x: 24.0,
-        y: -18.0,
+        x: 0.8 * BOND_LENGTH_PT,
+        y: -0.6 * BOND_LENGTH_PT,
     },
 ];
 
@@ -236,7 +237,7 @@ const CYANO_ATOMS: [CompactGroupRecipeAtomV1; 2] = [
         role: "terminal_nitrogen",
         element: "N",
         formal_charge: None,
-        x: 24.0,
+        x: BOND_LENGTH_PT,
         y: 0.0,
     },
 ];
@@ -247,6 +248,8 @@ const CYANO_BONDS: [CompactGroupRecipeBondV1; 1] = [CompactGroupRecipeBondV1 {
     order: CompactGroupRecipeBondOrderV1::Triple,
     presentation: CompactGroupRecipeBondPresentationV1::Normal,
 }];
+
+const SIN_60: f64 = 0.866_025_403_784_438_6;
 
 const PHENYL_ATOMS: [CompactGroupRecipeAtomV1; 6] = [
     CompactGroupRecipeAtomV1 {
@@ -260,36 +263,36 @@ const PHENYL_ATOMS: [CompactGroupRecipeAtomV1; 6] = [
         role: "ortho_upper_carbon",
         element: "C",
         formal_charge: None,
-        x: 12.0,
-        y: -20.784609690826528,
+        x: 0.5 * BOND_LENGTH_PT,
+        y: -SIN_60 * BOND_LENGTH_PT,
     },
     CompactGroupRecipeAtomV1 {
         role: "meta_upper_carbon",
         element: "C",
         formal_charge: None,
-        x: 36.0,
-        y: -20.784609690826528,
+        x: 1.5 * BOND_LENGTH_PT,
+        y: -SIN_60 * BOND_LENGTH_PT,
     },
     CompactGroupRecipeAtomV1 {
         role: "para_carbon",
         element: "C",
         formal_charge: None,
-        x: 48.0,
+        x: 2.0 * BOND_LENGTH_PT,
         y: 0.0,
     },
     CompactGroupRecipeAtomV1 {
         role: "meta_lower_carbon",
         element: "C",
         formal_charge: None,
-        x: 36.0,
-        y: 20.784609690826528,
+        x: 1.5 * BOND_LENGTH_PT,
+        y: SIN_60 * BOND_LENGTH_PT,
     },
     CompactGroupRecipeAtomV1 {
         role: "ortho_lower_carbon",
         element: "C",
         formal_charge: None,
-        x: 12.0,
-        y: 20.784609690826528,
+        x: 0.5 * BOND_LENGTH_PT,
+        y: SIN_60 * BOND_LENGTH_PT,
     },
 ];
 
@@ -344,15 +347,15 @@ const NITRO_ATOMS: [CompactGroupRecipeAtomV1; 3] = [
         role: "double_oxygen",
         element: "O",
         formal_charge: None,
-        x: 24.0,
-        y: 18.0,
+        x: 0.8 * BOND_LENGTH_PT,
+        y: 0.6 * BOND_LENGTH_PT,
     },
     CompactGroupRecipeAtomV1 {
         role: "single_oxygen",
         element: "O",
         formal_charge: Some(-1),
-        x: 24.0,
-        y: -18.0,
+        x: 0.8 * BOND_LENGTH_PT,
+        y: -0.6 * BOND_LENGTH_PT,
     },
 ];
 

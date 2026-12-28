@@ -2,6 +2,7 @@
 
 use ferrum_core::{Identifier, RecordId, RecordKind};
 use ferrum_document_projection::{CompactGroupProjectionV1, DocumentObjectIdV1};
+use ferrum_geometry::drawing_standard::{BOND_STROKE_PT, LABEL_SIZE_PT};
 use ferrum_geometry::{Point2, Vector2};
 
 use crate::glyph_metrics::GlyphBounds;
@@ -11,9 +12,7 @@ use crate::{
     RenderError, RenderPaintV3, RenderPoint, RenderTarget, VerifiedMoleculeLabelGlyphMetrics,
 };
 
-pub(crate) const GROUP_LABEL_SIZE_PT_V1: f64 = 14.0;
 pub(crate) const GROUP_LABEL_ATTACHMENT_MARKER_LENGTH_PT_V1: f64 = 7.0;
-const GROUP_GLYPH_WIDTH_PT_V1: f64 = 1.0;
 
 /// One rendered compact-group label and its attachment-direction marker.
 ///
@@ -166,7 +165,7 @@ impl CompactGroupRenderPrimitiveV1 {
             Some(owner_molecule_object_id.clone()),
         );
         let anchor = RenderPoint::new(group.anchor().x(), group.anchor().y())?;
-        let size = PositiveFinite::new(GROUP_LABEL_SIZE_PT_V1)?;
+        let size = PositiveFinite::new(LABEL_SIZE_PT)?;
         let layout = metrics.layout_centered_compact_group_label(
             group.catalog_key(),
             size,
@@ -178,7 +177,7 @@ impl CompactGroupRenderPrimitiveV1 {
         let glyph = LineOp::new(
             marker_start,
             marker_end,
-            PositiveFinite::new(GROUP_GLYPH_WIDTH_PT_V1)?,
+            PositiveFinite::new(BOND_STROKE_PT)?,
             paint,
             10,
         )?;
@@ -337,7 +336,7 @@ fn union_bounds(
     marker_start: RenderPoint,
     marker_end: RenderPoint,
 ) -> Result<GlyphBounds, RenderError> {
-    let half = GROUP_GLYPH_WIDTH_PT_V1 / 2.0;
+    let half = BOND_STROKE_PT / 2.0;
     GlyphBounds::new(
         label
             .min_x()

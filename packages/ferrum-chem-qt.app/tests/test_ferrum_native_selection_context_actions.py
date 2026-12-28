@@ -14,6 +14,7 @@ import pytest
 import ferrum_qt.themes.theme_loader
 import ferrum_qt.actions.context_menu
 import ferrum_qt.declarative_resources
+import ferrum_qt.dialogs.bond_dialog
 import ferrum_qt.ferrum.document_tab
 import ferrum_qt.ferrum.close_decision
 import ferrum_qt.ferrum.document_tab_errors
@@ -46,13 +47,14 @@ def _selected_atom_tab(
 #============================================
 def _selected_bond_tab(
 		qapp: PySide6.QtWidgets.QApplication, window: object, name: str,
+		standard: str = "", bond_attributes: str = "type='n1'",
 		) -> ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab:
 	"""Return one active tab with its bond selected through the Rust canvas route."""
 	tab = ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab(
-		"<cdml xmlns='urn:ferrum:cdml'><molecule id='mol-1'><atom id='a1' "
+		f"<cdml xmlns='urn:ferrum:cdml'>{standard}<molecule id='mol-1'><atom id='a1' "
 		"name='C'><point x='10' y='10'/></atom><atom id='a2' name='O'>"
 		"<point x='50' y='10'/></atom><bond id='b1' start='a1' end='a2' "
-		"type='n1'/></molecule></cdml>", name,
+		f"{bond_attributes}/></molecule></cdml>", name,
 	ferrum_qt.themes.theme_loader.get_document_display_palette("light"))
 	window._register_native_tab(tab, activate=True)
 	window.show()
@@ -208,6 +210,59 @@ def test_rust_bond_selection_bridge_enables_bond_properties(
 	tab = _selected_bond_tab(qapp, main_window, "selection-bond-bridge.cdml")
 	assert tab.has_one_selected_bond()
 	assert main_window._action_registry.get_qt_action("edit.bond.properties").isEnabled()
+
+
+#============================================
+@pytest.mark.parametrize(("standard", "bond_attributes", "expected"), (
+	("", "type='n1'", (1.0, 4.0, 5.0, "#000000")),
+	(
+		"<standard line_width='2.04' line_color='#123456' font_size='12.5'>"
+		"<bond width='6.0' wedge-width='7.0'/></standard>",
+		"type='n2'",
+		(2.04, 6.0, 7.0, "#123456"),
+	),
+	("<standard line_width='0.01'/>", "type='n1'", (0.01, 0.04, 5.0, "#000000")),
+	("<standard line_width='12'/>", "type='n3'", (12.0, 48.0, 5.0, "#000000")),
+	(
+		"<standard line_width='2.0' line_color='#123456'><bond width='6.0'/></standard>",
+		"type='n2' line_width='1.5' bond_width='3.0' color='#654321'",
+		(1.5, 3.0, 5.0, "#654321"),
+	),
+	(
+		"<standard line_width='1.28' line_color='#123456'><bond wedge-width='7.2'/></standard>",
+		"type='w1' line_width='2.0' wedge_width='6.0'",
+		(2.0, 5.12, 6.0, "#123456"),
+	),
+))
+def test_bond_properties_displays_current_default_and_override_values(
+		qapp: PySide6.QtWidgets.QApplication, main_window: object,
+		monkeypatch: pytest.MonkeyPatch, standard: str, bond_attributes: str,
+		expected: tuple[float, float, float, str],
+		) -> None:
+	"""Accepting the action's inherited values leaves the Rust document untouched."""
+	tab = _selected_bond_tab(qapp, main_window, "bond-defaults.cdml", standard, bond_attributes)
+	observed_fields = ("line_width", "bond_width", "wedge_width", "line_color")
+	displayed = []
+	refusals = []
+
+	def accept_unchanged() -> None:
+		"""Capture the active form, then click its actual OK button."""
+		dialog = qapp.activeModalWidget()
+		if not isinstance(dialog, ferrum_qt.dialogs.bond_dialog.BondDialog):
+			return
+		values = dialog.get_values()
+		displayed.append(tuple(values[field] for field in observed_fields))
+		buttons = dialog.findChild(PySide6.QtWidgets.QDialogButtonBox)
+		buttons.button(PySide6.QtWidgets.QDialogButtonBox.StandardButton.Ok).click()
+
+	monkeypatch.setattr(main_window, "_show_edit_refusal", refusals.append)
+	before = tab.current_snapshot
+	PySide6.QtCore.QTimer.singleShot(0, accept_unchanged)
+	main_window._action_registry.get_qt_action("edit.bond.properties").trigger()
+	assert refusals == []
+	assert displayed == [expected]
+	assert tab.current_snapshot.revision == before.revision
+	assert tab.current_snapshot.cdml == before.cdml
 
 
 #============================================

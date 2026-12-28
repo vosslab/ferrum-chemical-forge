@@ -140,7 +140,7 @@ impl BreakTiming {
         }
     }
 
-    fn split_start(commit: u32) -> u32 {
+    pub(super) fn split_start(commit: u32) -> u32 {
         commit - commit / 8
     }
 

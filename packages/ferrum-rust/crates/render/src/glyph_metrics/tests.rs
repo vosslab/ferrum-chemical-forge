@@ -127,7 +127,7 @@ fn decorated_label_selects_a_clear_parallel_terminal_layout() {
     assert_eq!(placed.runs()[1].origin(), canonical.runs()[1].origin());
     assert!(placed.runs()[2].origin().x() < placed.runs()[1].origin().x());
     assert!(placed.runs()[3].origin().x() < placed.runs()[1].origin().x());
-    assert!(placed.runs()[4].origin().y() < canonical.runs()[4].origin().y());
+    assert!(decorations[3].max_x() < decorations[1].min_x().min(decorations[2].min_x()));
     assert_eq!(
         placed.core_outline_support(),
         canonical.core_outline_support()

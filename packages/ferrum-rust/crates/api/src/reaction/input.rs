@@ -13,6 +13,7 @@ use ferrum_document_projection::{
     AtomMarkKindV1, AtomProjectionV1, BondEndpointKindV1, BondProjectionV1,
     DocumentHaworthPositionV1,
 };
+use ferrum_geometry::drawing_standard::LABEL_SIZE_PT;
 
 use super::{
     AtomId, BondRef, FrameAtom, FrameBond, FrameBounds, FrameMark, HaworthEdge, Point,
@@ -108,6 +109,7 @@ pub(super) fn frame_from_cdml(
     let mut frame = ReactionFrame {
         at_ms: 0,
         canvas: canvas.clone(),
+        label_size: LABEL_SIZE_PT,
         atoms,
         bonds,
         stereo,

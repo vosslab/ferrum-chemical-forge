@@ -59,13 +59,13 @@ pub struct ReactionEntity {
     pub members: Vec<AtomId>,
 }
 
-/// Pixel dimensions and background of the output canvas.
+/// Canvas dimensions in points and background color. Raster export uses one pixel per point.
 #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ReactionCanvas {
-    /// Canvas width in pixels.
+    /// Canvas width in points.
     pub width: u32,
-    /// Canvas height in pixels.
+    /// Canvas height in points.
     pub height: u32,
     /// Opaque `#rgb` or `#rrggbb` background with at least 5.5:1 contrast against black.
     pub background: String,
@@ -179,9 +179,9 @@ pub struct AtomPath {
 pub struct Waypoint {
     /// Milliseconds after this step starts.
     pub at_ms: u32,
-    /// Absolute horizontal document coordinate.
+    /// Absolute horizontal coordinate in points.
     pub x: f64,
-    /// Absolute vertical document coordinate.
+    /// Absolute vertical coordinate in points.
     pub y: f64,
 }
 
@@ -279,7 +279,7 @@ impl BondRef {
     }
 }
 
-/// A two-dimensional point or vector in document coordinates.
+/// A two-dimensional point or vector in points.
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Point {
@@ -329,7 +329,7 @@ pub enum Motion {
     MoveAtom {
         /// Atom to move.
         atom: AtomId,
-        /// Absolute destination in document coordinates.
+        /// Absolute destination in points.
         to: Point,
         /// Absolute quadratic Bézier control point. Omit for straight motion.
         control: Option<Point>,
@@ -347,7 +347,7 @@ pub enum Motion {
     RotateGroup {
         /// Explicit atoms, or one anchor selecting its conserved fragment.
         atoms: MotionAtoms,
-        /// Fixed center in document coordinates.
+        /// Fixed center in points.
         center: Point,
         /// Signed rotation angle in degrees.
         degrees: f64,
@@ -397,7 +397,7 @@ pub enum Highlight {
     Region {
         /// Visible anchor, which can be an entity anchor but cannot be a hidden member.
         atom: AtomId,
-        /// Ordered list of 3 to 32 integer pixel offsets `[dx, dy]` from the atom.
+        /// Ordered list of 3 to 32 integer offsets `[dx, dy]` in points from the atom.
         /// Positive values point right and down.
         #[schemars(length(min = 3, max = 32))]
         offsets: Vec<[i32; 2]>,
@@ -467,7 +467,7 @@ pub struct ElectronArrow {
     pub from: ArrowSource,
     /// Ending anchor.
     pub to: ArrowTarget,
-    /// Absolute quadratic Bézier control point in document coordinates.
+    /// Absolute quadratic Bézier control point in points.
     pub control: Point,
 }
 
@@ -485,7 +485,7 @@ pub struct FrameAtom {
     pub charge: i32,
     /// Isotope mass number, when specified.
     pub isotope: Option<u32>,
-    /// Position in document coordinates.
+    /// Position in points.
     pub position: Point,
     /// Electron-pair marks attached to this atom.
     pub marks: Vec<FrameMark>,
@@ -514,11 +514,11 @@ pub enum HydrogenSide {
 pub struct FrameMark {
     /// Stable identifier local to the atom.
     pub id: String,
-    /// Displacement from the atom center, in document coordinates.
+    /// Displacement from the atom center in points.
     pub offset: Point,
-    /// Mark size in document units.
+    /// Mark size in points.
     pub size: f64,
-    /// Mark stroke width in document units.
+    /// Mark stroke width in points.
     pub stroke_width: f64,
     /// Draw the pair as two dots.
     pub dotted: bool,
@@ -594,7 +594,7 @@ pub enum AccentPhase {
     Snap,
 }
 
-/// Axis-aligned bounds in document coordinates.
+/// Axis-aligned bounds in points.
 #[derive(Clone, Copy, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct FrameBounds {
@@ -615,6 +615,9 @@ pub struct ReactionFrame {
     pub at_ms: u32,
     /// Canvas for rendering the frame.
     pub canvas: ReactionCanvas,
+    /// Atom label font size in points, fixed for the whole reaction.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub label_size: f64,
     /// Atoms present in the frame.
     pub atoms: Vec<FrameAtom>,
     /// Bonds present in the frame.
@@ -632,8 +635,28 @@ pub struct ReactionFrame {
     pub highlights: Vec<Highlight>,
     /// Electron arrows visible in the frame.
     pub arrows: Vec<ElectronArrow>,
-    /// Tight bounds of the atom centers in document coordinates.
+    /// Tight bounds of the atom centers in points.
     pub bounds: FrameBounds,
+}
+
+impl ReactionFrame {
+    /// Return each measurable bond, its center-to-center length in points, and
+    /// whether it connects to hydrogen. Haworth ring edges are excluded.
+    pub fn measured_bonds(&self) -> impl Iterator<Item = (&BondRef, f64, bool)> {
+        let atoms: BTreeMap<_, _> = self.atoms.iter().map(|atom| (&atom.id, atom)).collect();
+        self.bonds
+            .iter()
+            .filter(|bond| bond.haworth.is_none())
+            .filter_map(move |bond| {
+                let a = atoms.get(&bond.bond.a)?;
+                let b = atoms.get(&bond.bond.b)?;
+                let length = (a.position.x - b.position.x).hypot(a.position.y - b.position.y);
+                let to_hydrogen = a.element == "H" || b.element == "H";
+                length
+                    .is_finite()
+                    .then_some((&bond.bond, length, to_hydrogen))
+            })
+    }
 }
 
 /// The trajectory and net chemistry for one interval between endpoints.
@@ -647,11 +670,18 @@ pub(super) struct PreparedStep {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PreparedReaction {
     pub(crate) input: ReactionDocument,
+    pub(super) label_size: f64,
     pub(crate) endpoints: Vec<ReactionFrame>,
     pub(super) steps: Vec<PreparedStep>,
 }
 
 impl PreparedReaction {
+    /// Return the atom label font size in points shared by all frames.
+    #[must_use]
+    pub fn label_size(&self) -> f64 {
+        self.label_size
+    }
+
     /// Borrow the admitted reaction document with normalized colors.
     #[must_use]
     pub fn input(&self) -> &ReactionDocument {

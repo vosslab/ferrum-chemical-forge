@@ -294,7 +294,8 @@ fn is_admitted_text_run(text: &str, script: TextScript) -> bool {
             let Some(sign) = text.chars().last() else {
                 return false;
             };
-            if sign != '+' && sign != '-' {
+            // Older render plans used an ASCII hyphen for charge ink.
+            if !matches!(sign, '+' | '-' | '\u{2212}') {
                 return false;
             }
             let magnitude = &text[..text.len() - sign.len_utf8()];

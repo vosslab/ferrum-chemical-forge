@@ -3,6 +3,8 @@ use super::{
     MoleculeCoordinateBatchUpdateV1Error, MoleculeCoordinateUpdateV1, Point3V1, SessionOperation,
     SessionOperationV1,
 };
+use crate::page_growth_v1::{GENERATED_PAGE_MARGIN_PT, keep_placement_on_page};
+use ferrum_geometry::Point2;
 
 const SOURCE: &str = concat!(
     "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"first\">",
@@ -66,8 +68,38 @@ fn batch(session: &DocumentSession) -> MoleculeCoordinateBatchUpdateV1 {
 
 #[test]
 fn point3_coordinate_batch_commits_all_targets_in_one_history_transition() {
-    let mut session = DocumentSession::load(SOURCE).expect("fixture must load");
-    let prepared = batch(&session);
+    let source = SOURCE.replace("<molecule id=\"first\"", r#"<paper type="custom" orientation="landscape" size_x="20" size_y="20"/><molecule id="first""#);
+    let mut session = DocumentSession::load(&source).expect("fixture must load");
+    let baseline = session.observe(0).expect("fixture projects");
+    let paper = baseline.projection().paper_layout();
+    let anchor = Point2::new(25.0, 25.0).expect("finite anchor");
+    let updates = [[(12.0, 20.0), (112.0, 20.0)], [(25.0, 12.0), (25.0, 142.0)]]
+        .into_iter()
+        .enumerate()
+        .map(|(index, coordinates)| {
+            let molecule = &baseline.projection().molecules()[index];
+            let points = coordinates
+                .into_iter()
+                .map(|(x, y)| Point2::new(x, y).expect("finite position"))
+                .collect();
+            let (points, growth) = keep_placement_on_page(points, anchor, paper)
+                .expect("generated points can grow the page");
+            let positions = points
+                .into_iter()
+                .zip(molecule.atoms())
+                .map(|(xy, atom)| point(xy.x(), xy.y(), atom.position().z()))
+                .collect();
+            update(
+                0,
+                *baseline.snapshot().digest(),
+                molecule.document_object_id().clone(),
+                positions,
+            )
+            .with_page_growth(growth)
+        })
+        .collect();
+    let prepared = MoleculeCoordinateBatchUpdateV1::new(0, *baseline.snapshot().digest(), updates)
+        .expect("targets are unique and share a source");
 
     let result = session
         .apply_document_operation_v1(
@@ -80,22 +112,37 @@ fn point3_coordinate_batch_commits_all_targets_in_one_history_transition() {
 
     assert_eq!(result.observation().snapshot().revision(), 1);
     let molecules = result.observation().projection().molecules();
-    assert_eq!(molecules[0].atoms()[0].position(), point(0.0, 2.0, 1.0));
-    assert_eq!(molecules[1].atoms()[0].position(), point(3.0, 0.0, 7.0));
+    assert_eq!(molecules[0].atoms()[0].position(), point(12.0, 20.0, 1.0));
+    assert_eq!(molecules[1].atoms()[0].position(), point(25.0, 12.0, 7.0));
+    let grown_paper = result.observation().projection().paper_layout();
+    assert_eq!(
+        grown_paper.paper_attributes().orientation(),
+        Some("landscape")
+    );
+    let grown_page = grown_paper.page();
+    assert!((grown_page.scene_right() - 112.0 - GENERATED_PAGE_MARGIN_PT).abs() < 1e-10);
+    assert!((grown_page.scene_bottom() - 142.0 - GENERATED_PAGE_MARGIN_PT).abs() < 1e-10);
 
     let first = molecules[0].atoms();
     let first_centroid = (
         (first[0].position().x() + first[1].position().x()) / 2.0,
         (first[0].position().y() + first[1].position().y()) / 2.0,
     );
-    assert_eq!(first_centroid, (1.0, 2.0));
+    assert_eq!(first_centroid, (62.0, 20.0));
     let first_bond_length = ((first[1].position().x() - first[0].position().x()).powi(2)
         + (first[1].position().y() - first[0].position().y()).powi(2))
     .sqrt();
-    assert_eq!(first_bond_length, 2.0);
+    assert_eq!(first_bond_length, 100.0);
     assert_eq!(
         (first[0].position().z(), first[1].position().z()),
         (1.0, 3.0)
+    );
+    let undone = session
+        .undo(1)
+        .expect("one history entry restores both targets and page");
+    assert_eq!(
+        undone.observation().snapshot().digest(),
+        baseline.snapshot().digest()
     );
 }
 

@@ -8,7 +8,7 @@ use ferrum_document::{
     SessionOperationV1, TransitionAuthorizationV1, prepare_complete_graph_for_document_v2,
     render_document_session_to_svg_v1,
 };
-use ferrum_geometry::{MoleculePlacementV1, Point2, place_molecule_depiction_v1};
+use ferrum_geometry::{MoleculePlacementV1, Point2, drawing_standard::BOND_LENGTH_PT};
 use ferrum_render::{LOCAL_SVG_COMPLETED_BYTES_V1, SvgOutputBudgetV1, SvgRenderError};
 use thiserror::Error;
 
@@ -94,10 +94,29 @@ pub fn render_coordination_graph_svg_v1(
 ) -> Result<String, CoordinationErrorV1> {
     validate(graph, specification)?;
     let mut session = DocumentSession::create_empty_document_v1()?;
-    let page = session.observe(0)?.projection().paper_layout().page();
-    let placement = fit_placement(graph, page)?;
+    let observation = session.observe(0)?;
+    let placement = MoleculePlacementV1::new(
+        BOND_LENGTH_PT,
+        Point2::new(0.0, 0.0).expect("the coordinate origin is finite"),
+    )
+    .map_err(|error| CoordinationErrorV1::Transition(error.to_string()))?;
     let prepared = prepare_complete_graph_for_document_v2(engine, graph, placement)?;
-    let insertion = temporary_insertion(&prepared, specification, page)?;
+    let (insertion, paper_growth) = temporary_insertion(&prepared, specification)?
+        .centered_on_page(observation.projection().paper_layout())
+        .map_err(|error| CoordinationErrorV1::Transition(error.to_string()))?;
+    let revision = observation.snapshot().revision();
+    let revision = if let Some(patch) = paper_growth {
+        session
+            .apply_document_operation_v1(
+                revision,
+                SessionOperation::V1(SessionOperationV1::SetPaperProperties { patch }),
+            )?
+            .observation()
+            .snapshot()
+            .revision()
+    } else {
+        revision
+    };
     let request = ferrum_document::MoleculeInsertionRequestV1::with_stereo_reports(
         insertion,
         prepared.stereo_semantics().cloned(),
@@ -105,121 +124,46 @@ pub fn render_coordination_graph_svg_v1(
     )
     .map_err(|error| CoordinationErrorV1::Transition(error.to_string()))?;
     let operation = SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(request));
-    let transition =
-        SessionOperationTransitionRequestV1::new(0, operation, TransitionAuthorizationV1::none());
+    let transition = SessionOperationTransitionRequestV1::new(
+        revision,
+        operation,
+        TransitionAuthorizationV1::none(),
+    );
     let mut staged = session.prepare_session_operation_transition_v1(transition)?;
     session
         .commit_session_operation_transition_v1(&mut staged)
         .map_err(|error| CoordinationErrorV1::Transition(format!("{error:?}")))?;
     let budget = SvgOutputBudgetV1::new(LOCAL_SVG_COMPLETED_BYTES_V1)?;
-    Ok(render_document_session_to_svg_v1(&session, 1, budget)?
-        .into_artifact()
-        .into_string())
-}
-
-/// Fit native coordinates to the authoritative empty-document page at normal scale.
-fn fit_placement(
-    graph: &MolGraph,
-    page: ferrum_document_projection::PaperPageV1,
-) -> Result<MoleculePlacementV1, CoordinationErrorV1> {
-    const BOND_LENGTH: f64 = 40.0;
-    const EDGE_MARGIN: f64 = 20.0;
-    let anchor = Point2::new(
-        (page.scene_left() + page.scene_right()) / 2.0,
-        (page.scene_top() + page.scene_bottom()) / 2.0,
+    let committed_revision = session.snapshot()?.revision();
+    Ok(
+        render_document_session_to_svg_v1(&session, committed_revision, budget)?
+            .into_artifact()
+            .into_string(),
     )
-    .map_err(|error| CoordinationErrorV1::Transition(error.to_string()))?;
-    let initial = MoleculePlacementV1::new(BOND_LENGTH, anchor)
-        .map_err(|error| CoordinationErrorV1::Transition(error.to_string()))?;
-    let Some(native_points) = graph.coordinates() else {
-        return Ok(initial);
-    };
-    let points = native_points
-        .points()
-        .iter()
-        .map(|point| Point2::new(point.x(), point.y()))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| CoordinationErrorV1::Transition(error.to_string()))?;
-    let bonds = graph
-        .bonds()
-        .iter()
-        .map(|bond| (bond.start(), bond.end()))
-        .collect::<Vec<_>>();
-    let placed = place_molecule_depiction_v1(&points, &bonds, initial)
-        .map_err(|error| CoordinationErrorV1::Transition(error.to_string()))?;
-    let (left, right, top, bottom) = bounds(&placed)?;
-    let width = right - left;
-    let height = bottom - top;
-    let available_width = page.scene_right() - page.scene_left() - 2.0 * EDGE_MARGIN;
-    let available_height = page.scene_bottom() - page.scene_top() - 2.0 * EDGE_MARGIN;
-    let scale = fit_factor(width, height, available_width, available_height);
-    MoleculePlacementV1::new(BOND_LENGTH * scale, anchor)
-        .map_err(|error| CoordinationErrorV1::Transition(error.to_string()))
-}
-
-fn bounds(points: &[Point2]) -> Result<(f64, f64, f64, f64), CoordinationErrorV1> {
-    let first = points
-        .first()
-        .ok_or_else(|| CoordinationErrorV1::Transition("graph has no coordinates".to_owned()))?;
-    Ok(points.iter().skip(1).fold(
-        (first.x(), first.x(), first.y(), first.y()),
-        |(left, right, top, bottom), point| {
-            (
-                left.min(point.x()),
-                right.max(point.x()),
-                top.min(point.y()),
-                bottom.max(point.y()),
-            )
-        },
-    ))
-}
-
-fn fit_factor(width: f64, height: f64, available_width: f64, available_height: f64) -> f64 {
-    let horizontal = if width > 0.0 {
-        available_width / width
-    } else {
-        1.0
-    };
-    let vertical = if height > 0.0 {
-        available_height / height
-    } else {
-        1.0
-    };
-    horizontal.min(vertical).min(1.0)
 }
 
 fn temporary_insertion(
     prepared: &ferrum_document::PreparedDocumentMoleculeV2,
     specification: &CoordinationSpecV1,
-    page: ferrum_document_projection::PaperPageV1,
 ) -> Result<MoleculeInsertionV1, CoordinationErrorV1> {
     let source = prepared.molecule_insertion();
     let center = center(source.atoms(), &specification.donors);
-    let positions = source
+    let atoms = source
         .atoms()
         .iter()
         .enumerate()
         .map(|(index, atom)| {
-            if index == specification.metal.0 {
-                center
-            } else {
-                atom.position()
+            if index != specification.metal.0 {
+                return Ok(atom.clone());
             }
-        })
-        .collect::<Vec<_>>();
-    let positions = fit_positions_to_page(&positions, page);
-    let atoms = source
-        .atoms()
-        .iter()
-        .zip(positions)
-        .map(|(atom, position)| {
             MoleculeInsertionAtomV1::new(
                 atom.element(),
-                position,
+                center,
                 atom.formal_charge(),
                 atom.isotope(),
                 atom.explicit_hydrogens(),
             )
+            .map(|moved| moved.with_radical_electrons(atom.radical_electrons()))
         })
         .collect::<Result<Vec<_>, _>>()?;
     let mut bonds = source.bonds().to_vec();
@@ -231,46 +175,6 @@ fn temporary_insertion(
         )
     }));
     Ok(MoleculeInsertionV1::new(atoms, bonds)?)
-}
-
-/// Recenter the final temporary depiction, including moved Mg, with room for glyph ink.
-fn fit_positions_to_page(
-    positions: &[Point3V1],
-    page: ferrum_document_projection::PaperPageV1,
-) -> Vec<Point3V1> {
-    const GLYPH_SAFE_MARGIN: f64 = 40.0;
-    let first = positions.first().expect("prepared molecule has atoms");
-    let (left, right, top, bottom) = positions.iter().skip(1).fold(
-        (first.x(), first.x(), first.y(), first.y()),
-        |(left, right, top, bottom), point| {
-            (
-                left.min(point.x()),
-                right.max(point.x()),
-                top.min(point.y()),
-                bottom.max(point.y()),
-            )
-        },
-    );
-    let width = right - left;
-    let height = bottom - top;
-    let available_width = page.scene_right() - page.scene_left() - 2.0 * GLYPH_SAFE_MARGIN;
-    let available_height = page.scene_bottom() - page.scene_top() - 2.0 * GLYPH_SAFE_MARGIN;
-    let scale = fit_factor(width, height, available_width, available_height);
-    let source_x = (left + right) / 2.0;
-    let source_y = (top + bottom) / 2.0;
-    let destination_x = (page.scene_left() + page.scene_right()) / 2.0;
-    let destination_y = (page.scene_top() + page.scene_bottom()) / 2.0;
-    positions
-        .iter()
-        .map(|point| {
-            Point3V1::new(
-                destination_x + (point.x() - source_x) * scale,
-                destination_y + (point.y() - source_y) * scale,
-                point.z(),
-            )
-            .expect("prepared positions are finite")
-        })
-        .collect()
 }
 
 fn center(atoms: &[MoleculeInsertionAtomV1], donors: &[CoordinationAtomIndexV1]) -> Point3V1 {

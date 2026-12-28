@@ -12,4 +12,5 @@ workspace = true
 [dependencies]
 ferrum-document = { path = "../document" }
 ferrum-domain = { path = "../domain" }
+ferrum-geometry = { path = "../geometry" }
 thiserror.workspace = true

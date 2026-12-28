@@ -1,11 +1,16 @@
-//! Frozen Python boundary for finite Ferrum canvas geometry.
+//! Python boundary for Ferrum canvas geometry and drawing defaults.
 //!
-//! The Qt frontend receives owned scalar tuples or a frozen placement DTO.  This
-//! module never accepts a Qt value, Python sequence, callback, or mutable mapping.
+//! This boundary accepts scalar inputs and returns scalar values, owned tuples,
+//! or a frozen placement DTO.
 
+use ferrum_geometry::drawing_standard;
+use ferrum_geometry::drawing_standard::{
+    BOND_LENGTH_PT, BOND_STROKE_PT, BOND_TO_LABEL_RATIO, COVALENT_H_BOND_LENGTH_PT,
+    HYDROGEN_BOND_CONTACT_PT, LABEL_SIZE_PT, LANE_SPACING_IN_STROKES, WEDGE_WIDTH_PT,
+};
 use ferrum_geometry::{
     CDML_POINTS_PER_CENTIMETRE_V1, CdmlLength, GeometryError as RustGeometryError, HexGrid,
-    MoleculePlacementV1, Point2, ScenePoints,
+    MoleculePlacementV1, POINTS_PER_MILLIMETRE, Point2, ScenePoints,
 };
 use pyo3::create_exception;
 use pyo3::prelude::*;
@@ -46,6 +51,22 @@ impl PyInsertionPlacementV1 {
     fn anchor_y(&self) -> f64 {
         self.placement.anchor().y()
     }
+}
+
+/// Parse a bare CDML length or one with a pt, px, cm, mm, or in suffix.
+///
+/// Return the length in points, or None if the value is invalid or non-finite.
+#[pyfunction]
+fn parse_length_pt(raw: &str) -> Option<f64> {
+    ferrum_geometry::parse_length_pt(raw)
+}
+
+/// Return the inclusive bond-to-label ratio range for generated drawing audits.
+///
+/// Pass True for a covalent bond with a hydrogen endpoint.
+#[pyfunction]
+fn bond_to_label_ratio_range(to_hydrogen: bool) -> (f64, f64) {
+    drawing_standard::bond_to_label_ratio_range(to_hydrogen)
 }
 
 /// Return the exact CDML points-per-centimetre scale used by this V1 boundary.
@@ -219,10 +240,21 @@ pub(crate) fn geometry_error(_py: Python<'_>, message: String) -> PyErr {
     GeometryError::new_err(message)
 }
 
-/// Register the public finite-geometry V1 boundary.
+/// Register the public geometry functions and drawing constants.
 pub(crate) fn initialize(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("GeometryError", module.py().get_type::<GeometryError>())?;
     module.add_class::<PyInsertionPlacementV1>()?;
+    module.add("POINTS_PER_MILLIMETRE", POINTS_PER_MILLIMETRE)?;
+    module.add("LABEL_SIZE_PT", LABEL_SIZE_PT)?;
+    module.add("BOND_TO_LABEL_RATIO", BOND_TO_LABEL_RATIO)?;
+    module.add("BOND_LENGTH_PT", BOND_LENGTH_PT)?;
+    module.add("COVALENT_H_BOND_LENGTH_PT", COVALENT_H_BOND_LENGTH_PT)?;
+    module.add("HYDROGEN_BOND_CONTACT_PT", HYDROGEN_BOND_CONTACT_PT)?;
+    module.add("BOND_STROKE_PT", BOND_STROKE_PT)?;
+    module.add("LANE_SPACING_IN_STROKES", LANE_SPACING_IN_STROKES)?;
+    module.add("WEDGE_WIDTH_PT", WEDGE_WIDTH_PT)?;
+    module.add_function(wrap_pyfunction!(parse_length_pt, module)?)?;
+    module.add_function(wrap_pyfunction!(bond_to_label_ratio_range, module)?)?;
     module.add_function(wrap_pyfunction!(cdml_points_per_cm_v1, module)?)?;
     module.add_function(wrap_pyfunction!(cm_to_points_v1, module)?)?;
     module.add_function(wrap_pyfunction!(points_to_cm_v1, module)?)?;

@@ -378,9 +378,8 @@ impl LaidOutAtomLabel {
     ///
     /// The structural element stays invariant. Isotope placement remains in
     /// the upper-left semantic register, explicit hydrogen prefers the
-    /// baseline, and formal charge prefers the upper-right before the
-    /// open space above, upper-left, or below the core. These are semantic
-    /// placements, not molecule-specific pixel offsets.
+    /// baseline, and formal charge tries the upper and lower corners before
+    /// centered positions above and below.
     pub(crate) fn place_decorations_around_attachment_corridors(
         self,
         corridors: &[AtomLabelAttachmentCorridor],
@@ -437,11 +436,24 @@ impl LaidOutAtomLabel {
             .run_roles
             .iter()
             .position(|role| *role == AtomLabelRunRole::FormalCharge);
-        let charge_candidates =
-            charge_translations(charge_index, &run_bounds, core_bounds, spacing, corridors)?;
+        let hydrogen_group = hydrogen_index
+            .zip(hydrogen_end)
+            .map(|(start, end)| union_bounds(run_bounds[start], run_bounds[end]))
+            .transpose()?;
         for isotope_translation in isotope_candidates {
             for hydrogen_translation in &hydrogen_candidates {
-                for charge_translation in &charge_candidates {
+                let hydrogen_bounds = hydrogen_group
+                    .map(|bounds| translated_bounds(bounds, *hydrogen_translation))
+                    .transpose()?;
+                let charge_candidates = charge_translations(
+                    charge_index.map(|index| run_bounds[index]),
+                    core_bounds,
+                    hydrogen_bounds,
+                    size,
+                    spacing,
+                    corridors,
+                )?;
+                for charge_translation in charge_candidates {
                     let mut translations = vec![RunTranslation::default(); self.runs.len()];
                     if let Some(index) = isotope_index {
                         translations[index] = isotope_translation;
@@ -450,7 +462,7 @@ impl LaidOutAtomLabel {
                         translations[start..=end].fill(*hydrogen_translation);
                     }
                     if let Some(index) = charge_index {
-                        translations[index] = *charge_translation;
+                        translations[index] = charge_translation;
                     }
                     if decoration_candidate_is_clear(
                         &run_bounds,
@@ -610,53 +622,74 @@ fn hydrogen_translations(
 }
 
 fn charge_translations(
-    index: Option<usize>,
-    run_bounds: &[GlyphBounds],
+    charge: Option<GlyphBounds>,
     core_bounds: GlyphBounds,
+    hydrogen: Option<GlyphBounds>,
+    label_size: PositiveFinite,
     spacing: PositiveFinite,
     corridors: &[AtomLabelAttachmentCorridor],
 ) -> Result<Vec<RunTranslation>, RenderError> {
-    let Some(index) = index else {
+    let Some(charge) = charge else {
         return Ok(vec![RunTranslation::default()]);
     };
-    let charge = run_bounds[index];
-    let charge_center_x = (charge.min_x() + charge.max_x()) / 2.0;
-    let preferred_gap = spacing.get() * 0.25;
-    semantic_translations(
+    let corner_gap = spacing.get() * 0.25;
+    let right_edge = hydrogen
+        .filter(|h| h.min_x() >= core_bounds.max_x())
+        .map_or(core_bounds.max_x(), |h| h.max_x());
+    let left_edge = hydrogen
+        .filter(|h| h.max_x() <= core_bounds.min_x())
+        .map_or(core_bounds.min_x(), |h| h.min_x());
+    let right = right_edge + corner_gap - charge.min_x();
+    let left = left_edge - corner_gap - charge.max_x();
+    // The font supplies the upper register. Mirror its ink about the atom
+    // center for the lower register.
+    let lower = -charge.min_y() - charge.max_y();
+    let mut candidates = semantic_translations(
+        charge,
+        &[
+            (RunTranslation { x: right, y: 0.0 }, movement(1.0, -1.0)?),
+            (RunTranslation { x: left, y: 0.0 }, movement(-1.0, -1.0)?),
+            (RunTranslation { x: right, y: lower }, movement(1.0, 1.0)?),
+            (RunTranslation { x: left, y: lower }, movement(-1.0, 1.0)?),
+        ],
+        corridors,
+        spacing,
+    )?;
+    let label = hydrogen.map_or(Ok(core_bounds), |h| union_bounds(core_bounds, h))?;
+    let center = -(charge.min_x() + charge.max_x()) / 2.0;
+    let vertical_gap = label_size.get() * 0.15;
+    candidates.extend(semantic_translations(
         charge,
         &[
             (
                 RunTranslation {
-                    x: core_bounds.max_x() + preferred_gap - charge.min_x(),
-                    y: 0.0,
-                },
-                movement(1.0, -1.0)?,
-            ),
-            (
-                RunTranslation {
-                    x: -charge_center_x,
-                    y: core_bounds.min_y() - spacing.get() - charge.max_y(),
+                    x: center,
+                    y: label.min_y() - vertical_gap - charge.max_y(),
                 },
                 movement(0.0, -1.0)?,
             ),
             (
                 RunTranslation {
-                    x: core_bounds.min_x() - preferred_gap - charge.max_x(),
-                    y: 0.0,
-                },
-                movement(-1.0, -1.0)?,
-            ),
-            (
-                RunTranslation {
-                    x: -charge_center_x,
-                    y: core_bounds.max_y() + spacing.get() - charge.min_y(),
+                    x: center,
+                    y: label.max_y() + vertical_gap - charge.min_y(),
                 },
                 movement(0.0, 1.0)?,
             ),
         ],
         corridors,
         spacing,
-    )
+    )?);
+    // Grazing a bond can drive the transverse correction arbitrarily far.
+    // A gap large enough for another core glyph separates the charge from its label.
+    let core_height = core_bounds.max_y() - core_bounds.min_y();
+    candidates.retain(|translation| {
+        let right_gap = charge.min_x() + translation.x - label.max_x();
+        let left_gap = label.min_x() - charge.max_x() - translation.x;
+        let below_gap = charge.min_y() + translation.y - label.max_y();
+        let above_gap = label.min_y() - charge.max_y() - translation.y;
+        right_gap.max(left_gap).max(above_gap).max(below_gap) < core_height
+    });
+    Ok(candidates)
 }
 
 fn movement(x: f64, y: f64) -> Result<Vector2, RenderError> {

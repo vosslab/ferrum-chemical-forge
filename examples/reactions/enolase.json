@@ -1,8 +1,8 @@
 {
   "schema": "ferrum-reaction-v2",
   "canvas": {
-    "width": 1280,
-    "height": 640,
+    "width": 800,
+    "height": 590,
     "background": "#ffffff"
   },
   "timing": {
@@ -46,12 +46,12 @@
           "kind": "move_atom",
           "atom": "phosphoglycerate/transferred_hydrogen",
           "to": {
-            "x": 535,
-            "y": 440
+            "x": 330,
+            "y": 478
           },
           "control": {
-            "x": 521,
-            "y": 435
+            "x": 244,
+            "y": 441
           }
         }
       ],
@@ -126,12 +126,12 @@
             "phosphoglycerate/transferred_hydrogen"
           ],
           "by": {
-            "x": 282,
-            "y": -24
+            "x": 250,
+            "y": 7
           },
           "control": {
-            "x": 148,
-            "y": 65
+            "x": 124,
+            "y": 31
           }
         }
       ],

@@ -172,6 +172,7 @@ mod tests {
     fn frame(ids: &[&str]) -> ReactionFrame {
         ReactionFrame {
             at_ms: 0,
+            label_size: ferrum_geometry::drawing_standard::LABEL_SIZE_PT,
             canvas: ReactionCanvas::default(),
             atoms: ids
                 .iter()

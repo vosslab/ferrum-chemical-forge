@@ -1,20 +1,20 @@
 <cdml xmlns="urn:ferrum:cdml" version="26.07">
   <molecule id="triose">
-    <atom id="c1" name="C" explicit_hydrogens="0"><point x="241" y="225"/></atom>
-    <atom id="o1" name="O" explicit_hydrogens="0"><point x="137" y="285"/></atom>
-    <atom id="h7" name="H" explicit_hydrogens="0"><point x="153" y="172"/></atom>
-    <atom id="c2" name="C" explicit_hydrogens="0"><point x="345" y="285"/></atom>
-    <atom id="o2" name="O" explicit_hydrogens="0"><point x="345" y="405"/></atom>
-    <atom id="h4" name="H" explicit_hydrogens="0"><point x="261" y="123"/></atom>
-    <atom id="h3" name="H" explicit_hydrogens="0"><point x="137" y="389"/></atom>
-    <atom id="c3" name="C" explicit_hydrogens="0"><point x="449" y="225"/></atom>
-    <atom id="ha" name="H" explicit_hydrogens="0"><point x="501" y="135"/></atom>
-    <atom id="hb" name="H" explicit_hydrogens="0"><point x="397" y="135"/></atom>
-    <atom id="ester3" name="O" explicit_hydrogens="0"><point x="553" y="285"/></atom>
-    <atom id="p1" name="P" explicit_hydrogens="0"><point x="657" y="225"/></atom>
-    <atom id="ox1" name="O" explicit_hydrogens="0"><point x="717" y="329"/></atom>
-    <atom id="oa1" name="O" explicit_hydrogens="0" charge="-1"><point x="597" y="121"/></atom>
-    <atom id="ob1" name="O" explicit_hydrogens="0" charge="-1"><point x="761" y="165"/></atom>
+    <atom id="c1" name="C" explicit_hydrogens="0"><point x="201" y="195"/></atom>
+    <atom id="o1" name="O" explicit_hydrogens="0"><point x="97" y="255"/></atom>
+    <atom id="h7" name="H" explicit_hydrogens="0"><point x="113" y="142"/></atom>
+    <atom id="c2" name="C" explicit_hydrogens="0"><point x="305" y="255"/></atom>
+    <atom id="o2" name="O" explicit_hydrogens="0"><point x="305" y="375"/></atom>
+    <atom id="h4" name="H" explicit_hydrogens="0"><point x="221" y="93"/></atom>
+    <atom id="h3" name="H" explicit_hydrogens="0"><point x="97" y="359"/></atom>
+    <atom id="c3" name="C" explicit_hydrogens="0"><point x="409" y="195"/></atom>
+    <atom id="ha" name="H" explicit_hydrogens="0"><point x="461" y="105"/></atom>
+    <atom id="hb" name="H" explicit_hydrogens="0"><point x="357" y="105"/></atom>
+    <atom id="ester3" name="O" explicit_hydrogens="0"><point x="513" y="255"/></atom>
+    <atom id="p1" name="P" explicit_hydrogens="0"><point x="617" y="195"/></atom>
+    <atom id="ox1" name="O" explicit_hydrogens="0"><point x="677" y="299"/></atom>
+    <atom id="oa1" name="O" explicit_hydrogens="0" charge="-1"><point x="557" y="91"/></atom>
+    <atom id="ob1" name="O" explicit_hydrogens="0" charge="-1"><point x="721" y="135"/></atom>
     <bond id="b0" start="c1" end="c2" type="n1"/>
     <bond id="b1" start="c2" end="o2" type="n2"/>
     <bond id="b2" start="c2" end="c3" type="n1"/>

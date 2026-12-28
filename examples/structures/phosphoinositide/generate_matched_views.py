@@ -167,7 +167,7 @@ def check_layout(
 		molecule: ferrum_chem.MoleculeProjectionV1, page_mm: tuple[float, float], bond_length: float,
 		) -> None:
 	"""Keep labels on the page and separate nonbonded atoms at the requested scale."""
-	width, height = (dimension * 72.0 / 25.4 for dimension in page_mm)
+	width, height = (dimension * ferrum_chem.POINTS_PER_MILLIMETRE for dimension in page_mm)
 	points = atom_points(molecule)
 	bonded = bond_pairs(molecule)
 	for first, (x, y) in enumerate(points):

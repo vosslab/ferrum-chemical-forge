@@ -4,12 +4,10 @@
 import dataclasses
 
 # local repo modules
-import ferrum_qt.config.geometry_units
+import ferrum_qt.ferrum.engine as engine
 
 
-KEYBOARD_CURSOR_GRID_INCREMENT_PT = (
-	ferrum_qt.config.geometry_units.DEFAULT_BOND_LENGTH_PT
-)
+KEYBOARD_CURSOR_GRID_INCREMENT_PT = engine.BOND_LENGTH_PT
 """Normal Arrow-key cursor increment in document-space points."""
 
 KEYBOARD_CURSOR_FINE_INCREMENT_PT = KEYBOARD_CURSOR_GRID_INCREMENT_PT / 4.0

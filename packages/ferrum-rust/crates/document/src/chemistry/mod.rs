@@ -14,6 +14,7 @@ mod document_molecule_graph_v1;
 mod document_molecule_inspection_v1;
 mod document_molecules_sdf_v2;
 mod document_stereo_semantics_v1;
+mod hydrogen_placement;
 mod inchi_molecule_insertion_v1;
 mod interchange_record_insertion_v1;
 mod molblock_molecule_insertion_v1;

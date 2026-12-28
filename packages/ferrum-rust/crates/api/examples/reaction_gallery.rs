@@ -3,6 +3,9 @@
 //! From the Rust workspace, run `cargo run --release --locked -p ferrum-api
 //! --example reaction_gallery -- ../../examples/reactions ../../output_reactions`.
 
+#[path = "support/authored_pose_audit.rs"]
+mod authored_pose_audit;
+
 use std::{collections::BTreeSet, error::Error, fs, io, path::Path, time::Instant};
 
 use ferrum_api::reaction::{
@@ -13,6 +16,8 @@ use resvg::tiny_skia::{IntSize, Pixmap, Transform};
 use resvg::usvg::{Options, Resolvers, Tree};
 use serde::Serialize;
 use webp_animation::Decoder;
+
+use authored_pose_audit::audit_authored_poses;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -146,17 +151,18 @@ fn main() -> Result<()> {
             io::Error::other("usage: reaction_gallery INPUT_DIRECTORY OUTPUT_DIRECTORY").into(),
         );
     };
+    let input = Path::new(input);
     let output = Path::new(output);
-    fs::create_dir_all(output)?;
     let summary_path = output.join("summary.json");
     if summary_path.exists() {
         fs::remove_file(&summary_path)?;
     }
-    let mut examples = Vec::with_capacity(EXAMPLES.len());
-    for example in EXAMPLES {
-        eprintln!("Checking {}", example.name);
-        examples.push(write_example(example, Path::new(input), output)?);
-    }
+    let prepared = prepare_examples(input)?;
+    fs::create_dir_all(output)?;
+    let examples = prepared
+        .iter()
+        .map(|(example, reaction)| write_example(example, reaction, output))
+        .collect::<Result<_>>()?;
     let summary = GallerySummary {
         schema: "ferrum-reaction-gallery-summary-v1",
         examples,
@@ -165,29 +171,50 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-fn write_example(example: &Example, input: &Path, output: &Path) -> Result<ExampleSummary> {
-    let start = Instant::now();
-    let json = fs::read(input.join(format!("{}.json", example.name)))?;
-    let document: ReactionDocument = serde_json::from_slice(&json)?;
+fn prepare_examples(input: &Path) -> Result<Vec<(&'static Example, PreparedReaction)>> {
     let read = |name: &str| {
         fs::read_to_string(input.join(name))
             .map_err(|error| reaction::ReactionError::Invalid(format!("{name}: {error}")))
     };
     let sources = ReactionSources::new(&read);
-    let reaction = reaction::prepare_reaction(document, &sources)?;
-    reaction::validate_reaction(&reaction)?;
-    let inspection = reaction::inspect_reaction(&reaction);
+    let mut prepared = Vec::with_capacity(EXAMPLES.len());
+    let mut violations = 0;
+    for example in EXAMPLES {
+        eprintln!("Checking {}", example.name);
+        let json = fs::read(input.join(format!("{}.json", example.name)))?;
+        let document: ReactionDocument = serde_json::from_slice(&json)?;
+        let reaction = reaction::prepare_reaction(document, &sources)?;
+        let (_, outliers) = audit_authored_poses(example.name, input, &reaction);
+        violations += outliers;
+        prepared.push((example, reaction));
+    }
+    if violations != 0 {
+        return Err(
+            io::Error::other(format!("{violations} authored bond ratios outside range")).into(),
+        );
+    }
+    Ok(prepared)
+}
+
+fn write_example(
+    example: &Example,
+    reaction: &PreparedReaction,
+    output: &Path,
+) -> Result<ExampleSummary> {
+    let start = Instant::now();
+    reaction::validate_reaction(reaction)?;
+    let inspection = reaction::inspect_reaction(reaction);
     assert_eq!(inspection.duration_ms, example.duration_ms);
     assert_eq!(inspection.canvas.background, "#ffffff");
     assert_eq!(inspection.timing.fps, 25);
-    check_atom_conservation(&reaction);
-    (example.verify)(&reaction)?;
+    check_atom_conservation(reaction);
+    (example.verify)(reaction)?;
 
-    let frame = reaction::sample_reaction(&reaction, example.svg_ms)?;
+    let frame = reaction::sample_reaction(reaction, example.svg_ms)?;
     let svg = reaction::render_reaction_svg(&frame)?;
     let independent_svg = rasterize_svg(&svg)?;
-    let webp = reaction::encode_reaction_webp(&reaction)?;
-    let frames = decode_proof_frames(example, &reaction, &webp, &independent_svg, output)?;
+    let webp = reaction::encode_reaction_webp(reaction)?;
+    let frames = decode_proof_frames(example, reaction, &webp, &independent_svg, output)?;
     fs::write(output.join(format!("{}.svg", example.name)), svg)?;
     fs::write(output.join(format!("{}.webp", example.name)), webp)?;
     println!(

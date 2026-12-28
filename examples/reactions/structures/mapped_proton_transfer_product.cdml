@@ -2,7 +2,7 @@
   <molecule id="products">
     <atom id="methyl" name="C" explicit_hydrogens="3"><point x="420" y="340"/></atom>
     <atom id="alkoxide_oxygen" name="O" explicit_hydrogens="0"><point x="546" y="340"/></atom>
-    <atom id="transferred_hydrogen" name="H" explicit_hydrogens="0"><point x="622" y="340"/></atom>
+    <atom id="transferred_hydrogen" name="H" explicit_hydrogens="0"><point x="650" y="340"/></atom>
     <atom id="oxygen" name="O" explicit_hydrogens="2"><point x="880" y="220"/></atom>
     <bond id="methanol_bond" start="methyl" end="alkoxide_oxygen" type="n1"/>
     <bond id="oxygen_hydrogen" start="alkoxide_oxygen" end="transferred_hydrogen" type="n1"/>

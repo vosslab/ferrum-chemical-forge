@@ -63,7 +63,7 @@ fn source_order_controls_direction_and_native_spacing() {
     );
     assert_eq!(
         plan.selected_replacements()[1].point(),
-        Point2::new(130.0, 12.0).expect("finite")
+        Point2::new(114.0, 12.0).expect("finite")
     );
     assert_eq!(plan.bond_length(), LinearFormBondLength::NATIVE);
     assert_eq!(plan.metadata().atom_members(), plan.ordered_atoms());
@@ -144,11 +144,11 @@ fn uniquely_anchored_exterior_component_translates_with_its_path_atom() {
     .expect("plan");
     assert_eq!(
         plan.exterior_replacements()[0].point(),
-        Point2::new(40.0, 5.0).expect("finite")
+        Point2::new(24.0, 5.0).expect("finite")
     );
     assert_eq!(
         plan.exterior_replacements()[1].point(),
-        Point2::new(43.0, 5.0).expect("finite")
+        Point2::new(27.0, 5.0).expect("finite")
     );
 }
 

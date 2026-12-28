@@ -12,6 +12,8 @@ import tempfile
 
 import lxml.etree
 
+import ferrum_chem
+
 
 ALPHA = "OC[C@H]1O[C@H](O)[C@H](O)[C@@H](O)[C@@H]1O"
 BETA = "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O"
@@ -286,10 +288,11 @@ def check_stereo_roundtrip(ferrum: Path, directory: Path) -> None:
 
 #============================================
 def coordinate_points(raw: str) -> float:
-	"""Read portable CDML centimeters or a native editor point value."""
-	if raw.endswith("cm"):
-		return float(raw[:-2]) * (72.0 / 2.54)
-	return float(raw)
+	"""Read one CDML length in scene points."""
+	points = ferrum_chem.parse_length_pt(raw)
+	if points is None:
+		raise StereoDepictionE2eError(f"Invalid CDML length: {raw!r}")
+	return points
 
 
 #============================================
@@ -318,8 +321,12 @@ def check_coordinate_scale(
 	atoms, bonds = atoms_and_bonds(contents)
 	distances = sorted(math.dist(atoms[first], atoms[second]) for first, second in bonds)
 	median = distances[len(distances) // 2]
-	if not 25.0 <= median <= 75.0:
-		raise StereoDepictionE2eError(f"{label} coordinate bond scale {median} is outside drawing scale")
+	target = ferrum_chem.BOND_LENGTH_PT
+	if not math.isclose(median, target, rel_tol=0.0, abs_tol=1e-6):
+		raise StereoDepictionE2eError(
+			f"{label} coordinate bond scale {median} is not the shared "
+			f"{target}-point standard"
+		)
 	if any(x < 12.0 or x > 583.0 or y < 12.0 or y > 829.0 for x, y in atoms.values()):
 		raise StereoDepictionE2eError(f"{label} coordinate generation left page margins")
 	parity = stereochemical_facts(contents, 5, f"coordinated {label}")

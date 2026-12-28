@@ -87,16 +87,43 @@ until the input or its sources change.
 
 Use `sample_reaction(&prepared, at_ms)` or `reaction inspect --at-ms` for the
 pose at an absolute time. Read `atoms` and `bonds` for chemical identity,
-charge and connectivity. Use `transitions` for partial strokes and `accents`
+charge and connectivity. The required `label_size` field gives the animation's
+atom-label font size in points. Use `transitions` for partial strokes and `accents`
 for emphasis. A transition uses order zero on the absent side of a break or
 join. Its `progress` measures the change from `from_order` to `to_order`.
 An accent has its own phase clock. Frame JSON omits empty `entities`,
 `transitions` and `accents` arrays. Treat missing arrays as empty.
 
-For Rust struct literals, initialize `ReactionDocument::entities`,
+For Rust struct literals, supply `ReactionFrame::label_size` in points and
+initialize `ReactionDocument::entities`,
 `ReactionFrame::entities` and `ReactionFrame::accents` with `Vec::new()` when
 unused. Exhaustive matches on `Highlight` must handle `Highlight::Region`.
 Existing V2 scripts can omit all presentation settings.
+
+### Bond-to-label ratio
+
+The bond-to-label ratio divides the distance between atom centers by the
+atom-label font size. Preparation pools bond lengths from the initial drawing
+and each explicit `to` drawing, counting each occurrence. It uses positive
+lengths between non-hydrogen atoms and excludes marked Haworth ring edges.
+If only positive covalent bond lengths to H remain, it divides each by 0.75
+to get the equivalent non-hydrogen bond length. Half the median of the
+resulting lengths is the label size in points. A 24-point median gives
+12-point labels.
+
+`PreparedReaction::label_size()` returns this value. Every frame uses it,
+including edit-only and motion-only steps. The canvas determines how inline
+SMILES drawings are placed. For a reaction with no eligible bonds, the
+label size is the smaller of canvas width divided by 32 and canvas height
+divided by 16.
+
+For scripts that use only CDML sources, `reaction_audit` checks each eligible
+bond in the authored initial and explicit target poses against the shared
+drawing standard. Bonds between non-hydrogen atoms must have ratios from 1.6
+to 2.4 and covalent bonds to H from 1.2 to 1.8. Playback checks use the
+sampled frames to measure ink and stroke clearance. The CLI supplies the
+chemistry runtime for auditing playback in scripts with inline SMILES. See
+[the audit recipe](REACTION_COOKBOOK.md#check-a-full-animation).
 
 ## Structure sources and identity
 
@@ -242,7 +269,7 @@ The graph already has zero bonds. Resolve the two IDs against `atoms`.
 [
   {
     "bond": {"a": "hcl/chlorine", "b": "hcl/hydrogen"},
-    "phase": "burst", "progress": 0.25, "intensity": 1.0
+    "phase": "burst", "progress": 0.25, "intensity": 0.8
   }
 ]
 ```
@@ -340,7 +367,7 @@ bond gains it. Step highlights end when the next step or final hold begins.
 ### Moving color regions
 
 Use a `region` highlight to carry a background color with an atom. Each
-pair in `offsets` gives the horizontal and vertical distance in pixels
+pair in `offsets` gives the horizontal and vertical distance in points
 from that atom. Positive values point right and down.
 
 ```json
@@ -385,6 +412,8 @@ The `ferrum_api::reaction` render functions translate a sampled frame into
 a visible scene. If you construct `ferrum_render::ReactionScene` yourself,
 apply these rules before measuring labels.
 
+- Set `ReactionScene::label_size` in points. Use the same value across the
+  sequence so the molecular ink keeps its proportions.
 - Set `ReactionSceneAtom::entity` to `None` for ordinary atoms. For an
   abbreviation, set it to `Some(label)` on the anchor, supply the group's
   total `formal_charge`, clear isotope and hydrogen decorations and set
@@ -435,19 +464,23 @@ existing static thresholds remain in force for every completed bond.
 
 Atkinson Hyperlegible Next Regular provides molecule labels as bundled outlines. A viewer does not need that font installed.
 
-The default stroke is 1/12 of the atom font size. A single bond aimed straight at
-a label uses a nominal 0.10 em gap. At 640 by 320 the 20 px font gives a 1.67 px
-stroke and a 2 px gap. Parallel strokes share a 2.5 px gap at this size so their
-round caps stay clear of the label. Measured gaps vary with the outline, angle,
+The default stroke is 1/12 of the atom-label size. A single bond aimed straight
+at a label uses a nominal gap of one tenth of that size. With 12-point labels
+this gives a 1-point stroke and a 1.2-point gap. Parallel strokes use a floor
+of one eighth of the label size capped at 2.5 points so their round caps
+stay clear of the label. Measured gaps vary with the outline, angle,
 decorations and raster sampling. See [the measurement guide](GLYPH_BOND_MEASUREMENT.md).
 
 ## Timing, output, and limits
 
-The default canvas is 1280 by 640 with an opaque white background. Coordinates are pixels, with x increasing rightward and y downward. Default playback is 25 fps followed by a 1,000 ms final hold.
+The default canvas is 1280 by 640 points with an opaque white background.
+Coordinates are in points, with x increasing rightward and y downward. Raster
+output uses one pixel per point. Default playback is 25 fps followed by a
+1,000 ms final hold.
 
 The export schedule contains regular frame-grid times, every step boundary, every authored waypoint, and each choreography landmark. This preserves a short split, connection, or settling event. WebP loops continuously. SVG, PNG, RGBA, and WebP all use the same sampled frame and native renderer.
 
-The current limits include 4,096 pixels per canvas axis, 60 fps, 60,000 ms final hold, 512 steps, 1,024 atoms, 3,072 bonds, 3,600 unique sample times, 512 million total sampled pixels, and 64 MiB output artifacts. The generated schema and validation diagnostic are authoritative when a limit changes.
+The current limits include 4,096 points per canvas axis, 60 fps, 60,000 ms final hold, 512 steps, 1,024 atoms, 3,072 bonds, 3,600 unique sample times, 512 million total sampled pixels, and 64 MiB output artifacts. The generated schema and validation diagnostic are authoritative when a limit changes.
 
 ## Errors and protocol
 

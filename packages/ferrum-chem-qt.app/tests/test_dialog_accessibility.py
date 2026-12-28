@@ -58,9 +58,7 @@ DIALOG_FACTORY_METADATA: dict[str, DialogFactory] = {
 	),
 	"FerrumNativeDrawingStandardDialog": lambda: (
 		ferrum_qt.ferrum.drawing_standard.FerrumNativeDrawingStandardDialog(
-			ferrum_qt.ferrum.drawing_standard.FerrumNativeDrawingStandardModel(
-				1.0, 12, "#000000", "#ffffff", 6.0, 8.0, True,
-			),
+			ferrum_qt.ferrum.drawing_standard.model_from_projection(None),
 		)
 	),
 }

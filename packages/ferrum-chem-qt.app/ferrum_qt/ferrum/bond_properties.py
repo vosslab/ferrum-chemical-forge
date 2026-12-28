@@ -1,6 +1,7 @@
 """Typed BondDialog adaptation for the Ferrum editor."""
 
 # Standard Library
+import math
 import dataclasses
 
 # PIP3 modules
@@ -8,6 +9,7 @@ import PySide6.QtWidgets
 
 # local repo modules
 import ferrum_qt.dialogs.bond_dialog
+import ferrum_qt.ferrum.drawing_standard
 
 
 _PRESENTATION_DETAILS = {
@@ -49,8 +51,10 @@ def can_edit_selected_bond_properties(tab: object | None) -> bool:
 
 
 #============================================
-def dialog_model_from_projection(bond: object) -> FerrumNativeBondDialogModel:
-	"""Copy one exact Rust DTO into values faithfully representable by BondDialog.
+def dialog_model_from_projection(
+		bond: object, standard: object | None = None,
+		) -> FerrumNativeBondDialogModel:
+	"""Resolve effective bond properties for display from the frozen Rust DTOs.
 
 	Rust owns the closed presentation: Qt derives its order/style controls exactly
 	once for display and never accepts split transport facts.
@@ -60,10 +64,13 @@ def dialog_model_from_projection(bond: object) -> FerrumNativeBondDialogModel:
 		raise TypeError("Ferrum bond properties require an exact Ferrum bond projection")
 	order, bond_type = _dialog_presentation(bond.presentation, engine)
 	center = False if bond.center is None else bond.center
-	line_width = _optional_width(bond.line_width, 2.0, 20.0, "line width")
-	bond_width = _optional_width(bond.bond_width, 6.0, 40.0, "bond width")
-	wedge_width = _optional_width(bond.wedge_width, 9.2, 40.0, "wedge width")
-	line_color = "#000000" if bond.color is None else bond.color
+	defaults = ferrum_qt.ferrum.drawing_standard.resolved_drawing_standard_values(standard)
+	line_width = _resolved_width(bond.line_width, defaults["line_width"], "line width")
+	bond_width = _resolved_width(
+		bond.bond_width, defaults["bond_width"], "bond width", signed=True,
+	)
+	wedge_width = _resolved_width(bond.wedge_width, defaults["wedge_width"], "wedge width")
+	line_color = defaults["line_color"] if bond.color is None else bond.color
 	if type(center) is not bool:
 		raise TypeError("selected Rust bond center fact must be a boolean")
 	if type(line_color) is not str:
@@ -102,12 +109,12 @@ def property_changes_from_dialog(
 #============================================
 def _dialog_presentation(value: object, extension: object) -> tuple[int, str]:
 	"""Return one display pair from the one Rust-owned closed presentation fact."""
-	if type(value) is not extension.DocumentBondPresentationV1:
-		raise ValueError("selected Rust bond presentation is not representable by BondDialog")
-	name = getattr(value, "name", None)
-	if type(name) is not str or name not in _PRESENTATION_DETAILS:
-		raise ValueError("selected Rust bond presentation is not representable by BondDialog")
-	return _PRESENTATION_DETAILS[name]
+	presentation_type = extension.DocumentBondPresentationV1
+	if type(value) is presentation_type:
+		for name, detail in _PRESENTATION_DETAILS.items():
+			if value == getattr(presentation_type, name):
+				return detail
+	raise ValueError("selected Rust bond presentation is not representable by BondDialog")
 
 
 #============================================
@@ -177,15 +184,14 @@ def _inapplicable_field_clears(
 
 
 #============================================
-def _optional_width(value: object, default: float, maximum: float, label: str) -> float:
-	"""Return a width only when the matching Qt spin box can preserve it exactly."""
-	if value is None:
-		return default
+def _resolved_width(
+		value: object, default: float, label: str, *, signed: bool = False,
+		) -> float:
+	"""Resolve a width without imposing Qt authoring limits on Rust facts."""
+	value = default if value is None else value
 	if (
-		type(value) is not float
-		or value < 0.1
-		or value > maximum
-		or not (value * 10.0).is_integer()
+		type(value) is not float or not math.isfinite(value) or value == 0.0
+		or (value < 0.0 and not signed)
 	):
 		raise ValueError(f"selected Rust bond {label} is not representable by BondDialog")
 	return value
@@ -225,18 +231,19 @@ def run_bond_properties_dialog(window: object) -> None:
 		return
 	try:
 		bond = tab.selected_bond_projection()
-		model = dialog_model_from_projection(bond)
+		model = dialog_model_from_projection(bond, tab.drawing_standard_projection())
+		dialog = ferrum_qt.dialogs.bond_dialog.BondDialog(model, window)
 	except Exception as exc:
 		_refresh_window_actions(window)
 		window._show_edit_refusal(window._unavailable_edit_refusal(str(exc)))
 		return
-	dialog = ferrum_qt.dialogs.bond_dialog.BondDialog(model, window)
 	if dialog.exec() != PySide6.QtWidgets.QDialog.DialogCode.Accepted:
 		return
 	try:
 		changes = property_changes_from_dialog(bond, dialog.changes())
-		if changes:
-			tab.apply_selected_bond_properties(changes)
+		if not changes:
+			return
+		tab.apply_selected_bond_properties(changes)
 	except Exception as exc:
 		_refresh_window_actions(window)
 		window._show_edit_refusal(window._unavailable_edit_refusal(str(exc)))

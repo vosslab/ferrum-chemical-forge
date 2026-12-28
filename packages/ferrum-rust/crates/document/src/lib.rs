@@ -82,6 +82,7 @@ mod molecule_coordinate_batch_update_v1;
 mod molecule_coordinate_update_v1;
 mod molecule_insertion_v1;
 mod operations;
+mod page_growth_v1;
 mod paper_properties_v1;
 mod paper_size_v1;
 mod plus_properties_patch_v1;
@@ -284,7 +285,7 @@ pub use ferrum_document_projection::{
     FontFactsV1, MoleculeProjectionV1, MoleculeProjectionV1Error,
     PAPER_LAYOUT_PROJECTION_SCHEMA_V1, PaperAttributesV1, PaperLayoutProjectionV1,
     PaperOrientationV1, PaperPageIssueV1, PaperPageV1, Point3V1, PositiveFiniteV1,
-    PresentationLengthUnitV1, PresentationLengthV1, ProjectionError, ProjectionLocalObjectKeyV1,
+    PresentationLengthV1, ProjectionError, ProjectionLocalObjectKeyV1,
     ProjectionLocalObjectKeyV1Error, Rgb24V1, RichTextV1, TransparentOrRgb24V1,
     ViewportAttributesV1, VisibilityV1,
 };
