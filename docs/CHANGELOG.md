@@ -129,6 +129,9 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
+- Gave CML, CDXML and SDF descriptors stable addresses across File/Open
+  catalog lookups. Optimized builds could give the same route two addresses,
+  causing its identity check to fail.
 - Spread the oxygens of phosphate groups along separate bearings in generated
   Haworth sugar projections. The native regression checks glucose 6-phosphate.
 - Sampled generated hydrogen transfer routes against the retimed fragments,

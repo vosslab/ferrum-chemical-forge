@@ -424,7 +424,10 @@ impl InterchangeFormatRegistryV1 {
     /// Return every enabled descriptor in deterministic API order.
     #[must_use]
     pub const fn descriptors() -> &'static [InterchangeFormatDescriptorV1] {
-        &[CML_DESCRIPTOR_V1, CDXML_DESCRIPTOR_V1, SDF_DESCRIPTOR_V1]
+        // File/Open handles compare descriptor addresses across catalog snapshots.
+        static DESCRIPTORS: [InterchangeFormatDescriptorV1; 3] =
+            [CML_DESCRIPTOR_V1, CDXML_DESCRIPTOR_V1, SDF_DESCRIPTOR_V1];
+        &DESCRIPTORS
     }
 
     /// Resolve one exact lower-case input alias without guessing or suffix fallback.
