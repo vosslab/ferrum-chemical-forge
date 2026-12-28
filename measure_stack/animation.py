@@ -70,10 +70,17 @@ def expected_bond_styles(frame: dict[str, object]) -> dict[frozenset[str], str]:
 			style = _HAWORTH_STYLES[haworth]
 			haworth_atoms.update(key)
 		styles[key] = style
-	moving = {
-		atom for change in frame.get("transitions", [])
-		if transition_visibility(change) != "full" for atom in pair(change)
-	}
+	# An order change preserves connectivity, but its own lanes cannot
+	# carry a wedge. A partial attachment interrupts the entire site.
+	disconnected = set()
+	changing_order = set()
+	for change in frame.get("transitions", []):
+		if transition_visibility(change) == "full":
+			continue
+		if change["from_order"] and change["to_order"]:
+			changing_order.add(pair(change))
+		else:
+			disconnected.update(pair(change))
 	positions = {atom["id"]: atom["position"] for atom in frame["atoms"]}
 	for site in frame.get("stereo", []):
 		if site["kind"] != "tetrahedral":
@@ -83,7 +90,7 @@ def expected_bond_styles(frame: dict[str, object]) -> dict[frozenset[str], str]:
 		# tetrahedral carrier at these centers would draw a second wedge.
 		if center in haworth_atoms:
 			continue
-		if center in moving:
+		if center in disconnected:
 			continue
 		neighbors = [
 			ligand["atom"] if isinstance(ligand, dict) else center
@@ -98,6 +105,8 @@ def expected_bond_styles(frame: dict[str, object]) -> dict[frozenset[str], str]:
 				- (b["y"] - a["y"]) * (c["x"] - a["x"]))
 			if area == 0:
 				continue
+			if key in changing_order:
+				break
 			clockwise = site["parity"] == "clockwise"
 			solid = (area > 0) == (clockwise != bool(slot % 2))
 			styles[key] = "solid-wedge" if solid else "hashed-wedge"

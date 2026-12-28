@@ -224,6 +224,45 @@ mod tests {
     use crate::reaction::{AtomId, BondRef};
 
     #[test]
+    fn wedge_survives_adjacent_order_change_until_its_own_stroke_splits() {
+        use crate::reaction::{ReactionCanvas, input::frame_from_cdml};
+
+        for (parity, style) in [
+            ("clockwise", ReactionBondStyle::SolidWedge),
+            ("counterClockwise", ReactionBondStyle::HashedWedge),
+        ] {
+            let source = format!(
+                r#"<cdml xmlns="urn:ferrum:cdml" version="26.07"><molecule id="m">
+                <atom id="c" name="C" explicit_hydrogens="1"><point x="200" y="200"/></atom>
+                <atom id="f" name="F"><point x="200" y="320"/></atom>
+                <atom id="o" name="O"><point x="100" y="140"/></atom>
+                <atom id="r" name="C"><point x="300" y="140"/></atom>
+                <bond id="cf" start="c" end="f" type="n1"/>
+                <bond id="co" start="c" end="o" type="n1"/>
+                <bond id="cr" start="c" end="r" type="n1"/>
+                <stereoSemantics><tetrahedral center="0" ligands="1,2,3,H" parity="{parity}"/></stereoSemantics>
+                </molecule></cdml>"#
+            );
+            let mut frame = frame_from_cdml(&source, &ReactionCanvas::default()).unwrap();
+            let transition = |i: usize, to_order| BondTransition {
+                bond: frame.bonds[i].bond.clone(),
+                from_order: 1,
+                to_order,
+                progress: 0.0,
+            };
+            frame.transitions = vec![transition(0, 0), transition(1, 2)];
+            frame.transitions[1].progress = 0.25;
+            let intact = scene_from_frame(&frame).unwrap();
+            assert_eq!(intact.bonds[0].style, Some(style));
+            assert_eq!(intact.bonds[1].transition.unwrap().progress, 0.25);
+            frame.transitions[0].progress = 0.1;
+            let split = scene_from_frame(&frame).unwrap();
+            assert!(split.bonds.iter().all(|bond| bond.style.is_none()));
+            assert_eq!(split.bonds[0].transition.unwrap().progress, 0.1);
+        }
+    }
+
+    #[test]
     fn transition_bridge_rejects_invalid_visual_states() {
         let bond = BondRef {
             a: AtomId("m/a".to_owned()),

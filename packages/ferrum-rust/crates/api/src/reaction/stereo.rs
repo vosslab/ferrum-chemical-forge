@@ -239,7 +239,7 @@ pub(super) fn project(
         let p = frame.atoms[graph.atom_index(id)?].position;
         Point2::new(p.x, p.y).map_err(|error| ReactionError::Invalid(error.to_string()))
     };
-    for descriptor in &frame.stereo {
+    'sites: for descriptor in &frame.stereo {
         match descriptor {
             FrameStereo::DoubleBond {
                 bond,
@@ -293,18 +293,16 @@ pub(super) fn project(
                 {
                     continue;
                 }
-                // Keep the assignment on the sampled graph, but wait for its
-                // ligands to be connected before drawing the wedge. Moving
-                // the wedge to a neighbor would suggest a second reaction.
+                // Changing the number of lanes keeps a ligand connected.
+                // Only a split or incomplete attachment interrupts the site.
                 if carriers.iter().flatten().any(|&index| {
                     bonds[index].transition.is_some_and(|change| {
-                        !(change.progress == 0.0 && change.from_order == bonds[index].order
-                            || change.progress == 1.0 && change.to_order == bonds[index].order)
+                        (change.to_order == 0 && change.progress > 0.0)
+                            || (change.from_order == 0 && change.progress < 1.0)
                     })
                 }) {
                     continue;
                 }
-                let mut placed = false;
                 for (slot, index) in carriers.into_iter().enumerate() {
                     let Some(index) = index else { continue };
                     let bond = &mut bonds[index];
@@ -314,28 +312,34 @@ pub(super) fn project(
                     let mut face = points;
                     face[slot..].rotate_left(1);
                     let [a, b, c, _] = face;
-                    bond.style = match parity.presentation_on_page(slot, [a, b, c]) {
+                    let style = match parity.presentation_on_page(slot, [a, b, c]) {
                         Some(DocumentBondPresentationV1::SolidWedge) => {
-                            Some(ReactionBondStyle::SolidWedge)
+                            ReactionBondStyle::SolidWedge
                         }
                         Some(DocumentBondPresentationV1::HashedWedge) => {
-                            Some(ReactionBondStyle::HashedWedge)
+                            ReactionBondStyle::HashedWedge
                         }
                         _ => continue,
                     };
+                    // Never replace the carrier's changing lanes or move
+                    // its wedge to another ligand.
+                    if bond
+                        .transition
+                        .is_some_and(|change| change.progress > 0.0 && change.progress < 1.0)
+                    {
+                        continue 'sites;
+                    }
+                    bond.style = Some(style);
                     bond.transition = None;
                     if bond.first != center.as_str() {
                         std::mem::swap(&mut bond.first, &mut bond.second);
                     }
-                    placed = true;
-                    break;
+                    continue 'sites;
                 }
-                if !placed {
-                    return Err(ReactionError::Invalid(format!(
-                        "no intact bond can show the configuration at {center} at {} ms",
-                        frame.at_ms
-                    )));
-                }
+                return Err(ReactionError::Invalid(format!(
+                    "no intact bond can show the configuration at {center} at {} ms",
+                    frame.at_ms
+                )));
             }
         }
     }

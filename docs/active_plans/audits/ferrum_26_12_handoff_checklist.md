@@ -12,6 +12,8 @@ records the original failures. H01-H15 refer to its [execution ledger](ferrum_26
 
 See the [motion brief, commands and measurements](ferrum_26_12_handoff.md#bond-anticipation-and-release).
 
+- [x] Preserve the [wedge during compression](ferrum_26_12_handoff.md#wedge-during-compression)
+  while the breaking stroke is intact. Check a hashed and a solid wedge.
 - [x] Show a readable inward wind-up with the breaking bond still connected. Follow
   with one quicker outward release. Keep the scaffold steady and avoid repeated recoil.
 - [x] Sample the endpoint distances and visible stroke through compression and release.

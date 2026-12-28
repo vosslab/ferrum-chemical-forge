@@ -17,6 +17,32 @@ C3-O together. Keep the O-H pair together during the wind-up. The C2-C3 bond gai
 its second stroke in place. This is a visual cue for a net reaction. The compression
 does not describe a physical intermediate or the energy released.
 
+### Wedge during compression
+
+Biochemistry 05B slide 28 uses the shared choreography. Both breaking bonds
+shorten by 25 percent and the carbon skeleton stays fixed. The original
+renderer dropped the C2-H hashes when C2-C3 began changing order.
+
+With Ferrum on PATH, run from the slide repository root. Compare the C2-H
+stroke with its break progress and the tetrahedral assignment at C2.
+
+```bash
+reaction=biochem/LECT05/chemistry/enolase.json
+out=$(mktemp -d _temp/enolase-stereo.XXXXXX)
+for ms in 2360 2380 2840 3060 3100 3160; do
+  ferrum reaction inspect "$reaction" --at-ms "$ms" --json > "$out/$ms.json"
+  ferrum reaction render "$reaction" --at-ms "$ms" -o "$out/$ms.svg"
+done
+```
+
+Before the fix the 2380, 2840 and 3060 ms samples showed one plain line
+despite zero C2-H break progress. The [projection rule](../../REACTION_API.md#stereochemistry)
+now distinguishes an adjacent order change from a split attachment. The
+reported drawing retained its hashes at all four intact samples, including
+2360 ms. A temporary opposite-parity drawing retained its solid wedge.
+Both showed two plain terminal strokes at 3100 ms (35.2% split) and no
+C2-H bond at 3160 ms.
+
 ### Animation reference for Ferrum
 
 Compare the [pitcher's wind-up](https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation#Anticipation)

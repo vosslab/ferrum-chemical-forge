@@ -202,11 +202,13 @@ targets are aligned to the preceding pose. CDML positions stay as authored.
 
 Ferrum carries unchanged assignments forward. An edit that changes the local
 bonding clears the affected assignment. Use a configured `to` drawing to
-specify a product's new stereochemistry. A tetrahedral wedge is drawn from
-the current ligand positions once the center's bonds are intact. During a
-partial bond the chemical assignment can be present in the frame while the
-wedge is hidden. An alkene drawing that contradicts its configured geometry
-fails validation.
+specify a product's new stereochemistry. Solid and hashed wedges follow the
+current ligand positions through compression and release. Changing the order
+of an adjacent bond keeps the ligands connected. Once a stroke splits, or
+while a new attachment is incomplete, Ferrum hides the wedge even if the
+frame still carries the assignment. If the wedge bond itself changes order,
+its changing lanes take precedence. The wedge stays off the other ligands.
+An alkene drawing that contradicts its configured geometry fails validation.
 
 ## Strict bond-glyph alignment
 

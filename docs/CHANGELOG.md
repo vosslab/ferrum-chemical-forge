@@ -46,6 +46,9 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
+- Preserved [solid and hashed wedges during compression](active_plans/audits/ferrum_26_12_handoff.md#wedge-during-compression)
+  when an adjacent bond changes order. Updated the playback audit and
+  rerendered the enolase loop in the glycolysis gallery.
 - Replaced oscillating recoil with [compression, release and follow-through](active_plans/audits/ferrum_26_12_handoff.md#bond-anticipation-and-release)
   on conserved fragments. Recorded enolase and HCl measurements and
   [visual examples alongside Lasseter's paper](active_plans/audits/ferrum_26_12_handoff.md#animation-reference-for-ferrum).
