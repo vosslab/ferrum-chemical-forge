@@ -42,6 +42,13 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
+- Recorded an [open bond animation request](active_plans/audits/ferrum_26_12_handoff.md#open-request-for-bond-anticipation)
+  with measured enolase motion and checks for compression before release.
+- Separated authored motion, chemical changes and scene conversion in the
+  [reaction API](CODE_ARCHITECTURE.md#reaction-flow). Playback and inspection
+  now reuse the bond and charge differences computed during step preparation.
+- Made the glycolysis and steroid capture scripts executable and removed the
+  script header from the imported steroid gallery module.
 - Counted automatic tension and recoil frames against the same playback
   limits as explicitly energetic animations.
 - Unified step highlight validation for explicit edits and target structures.

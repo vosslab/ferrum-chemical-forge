@@ -15,3 +15,7 @@ pub enum ReactionError {
     #[error("reaction encoding failed: {0}")]
     Encode(String),
 }
+
+pub(super) fn render_error(error: impl std::fmt::Display) -> ReactionError {
+    ReactionError::Render(error.to_string())
+}

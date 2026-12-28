@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Render a same-scale teaching gallery of hormones and anabolic steroids."""
 
 # Standard Library

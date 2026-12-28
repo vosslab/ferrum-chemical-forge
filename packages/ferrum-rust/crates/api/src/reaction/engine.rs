@@ -12,9 +12,9 @@ use std::collections::BTreeSet;
 use ferrum_document_projection::Rgb24V1;
 
 use super::{
-    BondRef, Edit, Highlight, Motion, MotionAtoms, PreparedReaction, ReactionDocument,
-    ReactionError, ReactionFrame, ReactionSources, ReactionStep, StructureSource, arrows, export,
-    frames, mapping, sources::SourceCache, trajectory,
+    BondRef, Highlight, Motion, MotionAtoms, PreparedReaction, ReactionDocument, ReactionError,
+    ReactionFrame, ReactionSources, ReactionStep, StructureSource, arrows, changes::StepChanges,
+    frames, mapping, motion, scene, sources::SourceCache, trajectory, types::PreparedStep,
 };
 pub(super) use chemistry::nonbonding_electrons;
 pub(super) use graph::Graph;
@@ -52,7 +52,7 @@ pub fn prepare_reaction(
     chemistry::validate_initial(&Graph::new(&initial.frame)?)?;
 
     let mut endpoints = vec![initial.frame];
-    let mut trajectories = Vec::with_capacity(input.steps.len());
+    let mut steps = Vec::with_capacity(input.steps.len());
     let mut context = PreparationContext {
         source_cache: &mut source_cache,
         unmapped: initial.unmapped,
@@ -62,7 +62,7 @@ pub fn prepare_reaction(
     };
     for (index, (step, at_ms)) in input.steps.iter_mut().zip(&step_times[1..]).enumerate() {
         let before = &endpoints[index];
-        let (after, trajectory) =
+        let (after, prepared_step) =
             prepare_step(before, step, *at_ms, &mut context).map_err(|error| match error {
                 ReactionError::Invalid(detail) => {
                     ReactionError::Invalid(format!("step {}: {detail}", index + 1))
@@ -70,14 +70,14 @@ pub fn prepare_reaction(
                 other => other,
             })?;
         endpoints.push(after);
-        trajectories.push(trajectory);
+        steps.push(prepared_step);
     }
 
     validate_global_highlights(&endpoints, &input.highlights)?;
     let mut prepared = PreparedReaction {
         input,
         endpoints,
-        trajectories,
+        steps,
     };
     // Automatic choreography now has its final style and playback landmarks.
     limits::validate_output_size(
@@ -96,14 +96,14 @@ pub fn prepare_reaction(
 /// # Errors
 /// Returns a contextual error if a sampled state cannot be rendered.
 pub fn validate_reaction(plan: &PreparedReaction) -> Result<(), ReactionError> {
-    for at_ms in animation_timestamps(plan) {
+    for at_ms in plan.sample_times_ms() {
         let index = plan
             .endpoints()
             .partition_point(|frame| frame.at_ms <= at_ms)
             - 1;
         let step = plan.input().steps.get(index);
         let result = frames::sample_reaction(plan, at_ms)
-            .and_then(|frame| export::render_plan(&frame).map(drop));
+            .and_then(|frame| scene::render_plan(&frame).map(drop));
         result.map_err(|error| {
             let context = if step.is_some() {
                 format!("step {} at {at_ms} ms", index + 1)
@@ -131,37 +131,52 @@ fn prepare_step(
     step: &mut ReactionStep,
     at_ms: u32,
     context: &mut PreparationContext<'_, '_, '_, '_>,
-) -> Result<(ReactionFrame, trajectory::Trajectory), ReactionError> {
-    if let Some(target_source) = step.to.clone() {
-        return prepare_target_step(before, step, at_ms, &target_source, context);
-    }
-    if !step.atom_map.is_empty() {
-        return Err(ReactionError::Invalid(
-            "atom_map requires a target structure".to_owned(),
-        ));
-    }
-    step.animation.resolve_default_style(!step.edits.is_empty());
+) -> Result<(ReactionFrame, PreparedStep), ReactionError> {
     let before_graph = Graph::new(before)?;
-    let mut after = before.clone();
-    before_graph.apply_edits(&mut after, &step.edits)?;
-    if !before.stereo.is_empty() && !step.edits.is_empty() {
-        let changes = derive_edits(before, &after);
-        super::stereo::discard_changed(&mut after, &changes);
-    }
+    let mut after = if let Some(source) = &step.to {
+        mapped_target(&before_graph, step, source, context)?
+    } else {
+        if !step.atom_map.is_empty() {
+            return Err(ReactionError::Invalid(
+                "atom_map requires a target structure".to_owned(),
+            ));
+        }
+        let mut frame = before.clone();
+        before_graph.apply_edits(&mut frame, &step.edits)?;
+        frame
+    };
+
+    // Both authoring routes now have the same persistent IDs and final graph.
     let after_graph = Graph::new(&after)?;
     chemistry::validate_transition(&before_graph, &after_graph)?;
     validate_step_highlights(&before_graph, &after_graph, step)?;
-    let after_bond_orders = after_graph.bond_orders;
-    resolve_motion_fragments(before, &after, step)?;
-    frames::apply_motion(&mut after, step, 1.0)?;
+    let orders = after_graph.bond_orders;
+    let changes = StepChanges::between(before, &after);
+    let chemical_step = !step.edits.is_empty() || !changes.is_empty();
+    step.animation.resolve_default_style(chemical_step);
+    if step.to.is_some() {
+        super::stereo::inherit_unchanged(before, &mut after, &changes);
+    } else {
+        if !before.stereo.is_empty() && !changes.is_empty() {
+            super::stereo::discard_changed(&mut after, &changes);
+        }
+        resolve_motion_fragments(before, &after, step)?;
+        motion::apply(&mut after, step, 1.0)?;
+    }
     after.at_ms = at_ms;
-    arrows::validate_arrows(before, &after, step)?;
+    arrows::validate_arrows(before, chemical_step.then_some(&after), &step.arrows)?;
     arrows::consume_spent_marks(&mut after, step);
-    chemistry::validate_marks(&after.atoms, &after_bond_orders)?;
+    chemistry::validate_marks(&after.atoms, &orders)?;
     frames::update_bounds(&mut after)?;
     limits::add_endpoint(&after, context.cached_facts)?;
-    let trajectory = trajectory::prepare(before, &after, step)?;
-    Ok((after, trajectory))
+    let trajectory = trajectory::prepare(before, &after, step, &changes.bonds)?;
+    Ok((
+        after,
+        PreparedStep {
+            trajectory,
+            changes,
+        },
+    ))
 }
 
 /// Expand each fragment selector once after its step graph is known.
@@ -199,13 +214,12 @@ fn resolve_motion_fragments(
     Ok(())
 }
 
-fn prepare_target_step(
-    before: &ReactionFrame,
-    step: &mut ReactionStep,
-    at_ms: u32,
+fn mapped_target(
+    before_graph: &Graph<'_>,
+    step: &ReactionStep,
     target_source: &StructureSource,
     context: &mut PreparationContext<'_, '_, '_, '_>,
-) -> Result<(ReactionFrame, trajectory::Trajectory), ReactionError> {
+) -> Result<ReactionFrame, ReactionError> {
     if !step.edits.is_empty() || !step.motions.is_empty() {
         return Err(ReactionError::Invalid(
             "a target structure defines chemistry and positions, so it cannot also contain edits or motions"
@@ -221,48 +235,13 @@ fn prepare_target_step(
         ));
     }
     context.unmapped = source.unmapped;
-    let before_graph = Graph::new(before)?;
+    let before = before_graph.frame;
     let mut target = mapping::normalize_target(before, source.frame, &step.atom_map)?;
-    mapping::align_aromatic_orders(&before_graph, &mut target, &source.aromatic);
+    mapping::align_aromatic_orders(before_graph, &mut target, &source.aromatic);
     if matches!(target_source, StructureSource::Smiles { .. }) {
         trajectory::register_smiles(before, &mut target)?;
     }
-    target.at_ms = at_ms;
-    frames::update_bounds(&mut target)?;
-
-    let after_graph = Graph::new(&target)?;
-    chemistry::validate_transition(&before_graph, &after_graph)?;
-    chemistry::validate_marks(&target.atoms, &after_graph.bond_orders)?;
-    validate_step_highlights(&before_graph, &after_graph, step)?;
-    let derived_edits = derive_edits(before, &target);
-    super::stereo::inherit_unchanged(before, &mut target, &derived_edits);
-    step.animation
-        .resolve_default_style(!derived_edits.is_empty());
-    let mut arrow_step = step.clone();
-    arrow_step.edits = derived_edits;
-    arrows::validate_arrows(before, &target, &arrow_step)?;
-    limits::add_endpoint(&target, context.cached_facts)?;
-    let trajectory = trajectory::prepare(before, &target, step)?;
-    Ok((target, trajectory))
-}
-
-fn derive_edits(before: &ReactionFrame, after: &ReactionFrame) -> Vec<Edit> {
-    let mut edits = Vec::new();
-    for change in super::inspect::bond_changes(before, after) {
-        let bond = change.bond;
-        edits.push(match (change.before, change.after) {
-            (_, None) => Edit::BreakBond { bond },
-            (None, Some(order)) => Edit::FormBond { bond, order },
-            (Some(_), Some(order)) => Edit::SetBondOrder { bond, order },
-        });
-    }
-    for change in super::inspect::charge_changes(before, after) {
-        edits.push(Edit::SetCharge {
-            atom: change.atom,
-            charge: change.after,
-        });
-    }
-    edits
+    Ok(target)
 }
 
 fn validate_step_highlights(

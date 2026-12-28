@@ -8,6 +8,19 @@ used `56a6f1b2dbb6` after the independent review of `416fbee48903`.
 The [handoff](ferrum_26_12_handoff.md#biol-301-acceptance-recheck)
 records the original failures. H01-H15 refer to its [execution ledger](ferrum_26_12_handoff.md#execution-ledger).
 
+## Bond anticipation and release
+
+See the [motion brief and measured example](ferrum_26_12_handoff.md#open-request-for-bond-anticipation).
+
+- [ ] Show a readable inward wind-up with the breaking bond still connected. Follow
+  with one quicker outward release. Keep the scaffold steady and avoid repeated recoil.
+- [ ] Sample the endpoint distances and visible stroke through compression and release.
+  Check enolase and an unrelated cleavage in another orientation. Preserve the chemical
+  commit, authored paths, stereochemistry, and final products.
+- [ ] Have an independent agent review the exported loops at lecture speed. Check that
+  the wind-up and snap read clearly without frame stepping, label collisions, or shake.
+  Record the example commands and findings here.
+
 ## Internal hydrogen labels
 
 - [x] Render the [three-atom NH example](ferrum_26_12_handoff.md#internal-hydrogen-labels-can-hide-bonds).

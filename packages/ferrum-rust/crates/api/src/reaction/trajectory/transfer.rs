@@ -10,7 +10,7 @@ use super::{
     AtomTrajectory, Point, ReactionError, ReactionFrame, ReactionStep, Trajectory, choreography,
     distance_to_segment, point2, smoothstep,
 };
-use crate::reaction::{AtomId, ReactionCanvas, inspect};
+use crate::reaction::{AtomId, ReactionBondChange, ReactionCanvas};
 
 /// Position during the free part of the transfer, including the exact endpoints.
 pub(super) fn position(motion: &AtomTrajectory, fraction: f64) -> Point {
@@ -28,8 +28,8 @@ pub(super) fn route(
     after: &ReactionFrame,
     step: &ReactionStep,
     trajectory: &mut Trajectory,
+    changes: &[ReactionBondChange],
 ) -> Result<(), ReactionError> {
-    let changes = inspect::bond_changes(before, after);
     let mut moving = Vec::new();
     for atom in &before.atoms {
         let id = &atom.id;

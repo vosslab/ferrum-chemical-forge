@@ -1,6 +1,6 @@
 //! Stereo relative to persistent identities. Only the drawing uses page coordinates.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use ferrum_document::{
     DocumentBondPresentationV1, DocumentDoubleBondConfigurationV1 as Configuration,
@@ -13,7 +13,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    AtomId, BondRef, Edit, FrameAtom, FrameBond, ReactionError, ReactionFrame, engine::Graph,
+    AtomId, BondRef, FrameAtom, FrameBond, ReactionError, ReactionFrame, changes::StepChanges,
+    engine::Graph,
 };
 
 /// One ligand, including sites that have no independently movable atom.
@@ -200,25 +201,8 @@ impl FrameStereo {
 
 // An edit cannot assign a new stereocenter. Local changes invalidate the old
 // assignment. A mapped structure can supply an explicit replacement.
-fn changed_atoms(edits: &[Edit]) -> BTreeSet<&AtomId> {
-    let mut changed = BTreeSet::new();
-    for edit in edits {
-        match edit {
-            Edit::BreakBond { bond }
-            | Edit::FormBond { bond, .. }
-            | Edit::SetBondOrder { bond, .. } => {
-                changed.extend([&bond.a, &bond.b]);
-            }
-            Edit::SetCharge { atom, .. } => {
-                changed.insert(atom);
-            }
-        }
-    }
-    changed
-}
-
-pub(super) fn discard_changed(frame: &mut ReactionFrame, edits: &[Edit]) {
-    let changed = changed_atoms(edits);
+pub(super) fn discard_changed(frame: &mut ReactionFrame, changes: &StepChanges) {
+    let changed = changes.affected_atoms();
     frame.stereo.retain(|item| {
         let (a, b) = item.site();
         !changed.contains(a) && !changed.contains(b)
@@ -228,9 +212,9 @@ pub(super) fn discard_changed(frame: &mut ReactionFrame, edits: &[Edit]) {
 pub(super) fn inherit_unchanged(
     before: &ReactionFrame,
     target: &mut ReactionFrame,
-    edits: &[Edit],
+    changes: &StepChanges,
 ) {
-    let changed = changed_atoms(edits);
+    let changed = changes.affected_atoms();
     for item in &before.stereo {
         let (a, b) = item.site();
         if !changed.contains(a)

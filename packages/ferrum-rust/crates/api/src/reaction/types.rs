@@ -548,12 +548,19 @@ pub struct ReactionFrame {
     pub bounds: FrameBounds,
 }
 
+/// The trajectory and net chemistry for one interval between endpoints.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct PreparedStep {
+    pub(super) trajectory: super::trajectory::Trajectory,
+    pub(super) changes: super::changes::StepChanges,
+}
+
 /// A validated reaction and its states at the start and after each step.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PreparedReaction {
     pub(crate) input: ReactionDocument,
     pub(crate) endpoints: Vec<ReactionFrame>,
-    pub(super) trajectories: Vec<super::trajectory::Trajectory>,
+    pub(super) steps: Vec<PreparedStep>,
 }
 
 impl PreparedReaction {

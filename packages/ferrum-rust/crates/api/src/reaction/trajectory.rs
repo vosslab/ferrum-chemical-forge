@@ -54,6 +54,7 @@ pub(super) fn prepare(
     before: &ReactionFrame,
     after: &ReactionFrame,
     step: &ReactionStep,
+    changes: &[super::ReactionBondChange],
 ) -> Result<Trajectory, ReactionError> {
     let before_atoms = atom_index(before)?;
     let after_atoms = atom_index(after)?;
@@ -116,7 +117,7 @@ pub(super) fn prepare(
     }
     let mut trajectory = Trajectory { atoms, paths };
     if step.animation.style != super::AnimationStyle::Instant {
-        transfer::route(before, after, step, &mut trajectory)?;
+        transfer::route(before, after, step, &mut trajectory, changes)?;
     }
     Ok(trajectory)
 }
@@ -141,7 +142,7 @@ pub(super) fn apply(
     let after_atoms = atom_index(after)?;
     if step.to.is_none() {
         let mut pose = before.clone();
-        super::frames::apply_motion(&mut pose, step, progress)?;
+        super::motion::apply(&mut pose, step, progress)?;
         let pose_atoms = atom_index(&pose)?;
         for atom in &mut frame.atoms {
             let source = pose_atoms.get(&atom.id).ok_or_else(|| {
@@ -734,7 +735,7 @@ mod tests {
         let before = frame(vec![atom("a", -10.0, 0.0), atom("b", 10.0, 0.0)]);
         let after = frame(vec![atom("a", 10.0, 0.0), atom("b", -10.0, 0.0)]);
         let step = target_step(Vec::new());
-        let trajectory = prepare(&before, &after, &step).expect("prepare");
+        let trajectory = prepare(&before, &after, &step, &[]).expect("prepare");
         let mut sampled = before.clone();
         apply(&trajectory, &mut sampled, &before, &after, &step, 1000).expect("apply");
         assert_eq!(sampled.atoms[0].position, after.atoms[0].position);
@@ -753,7 +754,7 @@ mod tests {
                 y: 40.0,
             }],
         }]);
-        let trajectory = prepare(&before, &after, &step).expect("prepare");
+        let trajectory = prepare(&before, &after, &step, &[]).expect("prepare");
         let mut sampled = before.clone();
         apply(&trajectory, &mut sampled, &before, &after, &step, 500).expect("apply");
         assert_eq!(sampled.atoms[0].position, Point { x: 30.0, y: 40.0 });
@@ -764,7 +765,7 @@ mod tests {
         let before = frame(vec![atom("moving", 0.0, 0.0), atom("fixed", 50.0, 0.0)]);
         let after = frame(vec![atom("moving", 100.0, 0.0), atom("fixed", 50.0, 0.0)]);
         let step = target_step(Vec::new());
-        let trajectory = prepare(&before, &after, &step).expect("prepare");
+        let trajectory = prepare(&before, &after, &step, &[]).expect("prepare");
         let mut sampled = before.clone();
         apply(&trajectory, &mut sampled, &before, &after, &step, 500).expect("apply");
         assert!(sampled.atoms[0].position.y.abs() >= 24.0);

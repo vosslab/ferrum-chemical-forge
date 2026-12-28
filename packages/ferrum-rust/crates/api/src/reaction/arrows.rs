@@ -42,23 +42,23 @@ pub(super) fn resolve_frame_arrows(
 /// Check selectors and donor capacity for every arrow, then account for editing steps.
 pub(super) fn validate_arrows(
     before: &ReactionFrame,
-    after: &ReactionFrame,
-    step: &ReactionStep,
+    product: Option<&ReactionFrame>,
+    arrows: &[ElectronArrow],
 ) -> Result<(), ReactionError> {
-    if step.arrows.is_empty() {
+    if arrows.is_empty() {
         return Ok(());
     }
     let graph = Graph::new(before)?;
     let mut changes = ElectronChanges::default();
-    for (index, arrow) in step.arrows.iter().enumerate() {
+    for (index, arrow) in arrows.iter().enumerate() {
         resolve_geometry(&graph, arrow).map_err(|error| at_arrow(index, error))?;
         changes
             .transfer(&graph, arrow)
             .map_err(|error| at_arrow(index, error))?;
     }
     changes.check_donor_capacity(&graph)?;
-    if !step.edits.is_empty() {
-        changes.check_transition(&graph, after)?;
+    if let Some(product) = product {
+        changes.check_transition(&graph, product)?;
     }
     Ok(())
 }
@@ -451,15 +451,15 @@ mod tests {
     #[test]
     fn carbonyl_addition_checks_both_bond_and_charge_changes() {
         let (before, mut after, step) = hydration_addition();
-        validate_arrows(&before, &after, &step).unwrap();
+        validate_arrows(&before, Some(&after), &step.arrows).unwrap();
 
         after.atoms[2].charge = 0;
-        let error = validate_arrows(&before, &after, &step).unwrap_err();
+        let error = validate_arrows(&before, Some(&after), &step.arrows).unwrap_err();
         assert!(error.to_string().contains("predict charge 1 for water/o"));
 
         after.atoms[2].charge = 1;
         after.bonds[0].order = 2;
-        let error = validate_arrows(&before, &after, &step).unwrap_err();
+        let error = validate_arrows(&before, Some(&after), &step.arrows).unwrap_err();
         assert!(
             error
                 .to_string()
@@ -498,7 +498,7 @@ mod tests {
             id: "electronpair:1".into(),
             ..original_mark
         });
-        validate_arrows(&before, &after, &step).unwrap();
+        validate_arrows(&before, Some(&after), &step.arrows).unwrap();
         consume_spent_marks(&mut after, &step);
         assert_eq!(after.atoms[2].marks.len(), 1);
         assert_eq!(after.atoms[2].marks[0].id, "electronpair:1");
@@ -506,7 +506,7 @@ mod tests {
 
         let mut annotation = before.clone();
         step.edits.clear();
-        validate_arrows(&before, &annotation, &step).unwrap();
+        validate_arrows(&before, None, &step.arrows).unwrap();
         consume_spent_marks(&mut annotation, &step);
         assert_eq!(annotation, before);
     }
@@ -515,7 +515,7 @@ mod tests {
     fn transient_arrows_enforce_donor_capacity_and_preserve_marks() {
         let (before, _, mut step) = hydration_addition();
         step.edits.clear();
-        validate_arrows(&before, &before, &step).unwrap();
+        validate_arrows(&before, None, &step.arrows).unwrap();
 
         let mut annotation = before.clone();
         consume_spent_marks(&mut annotation, &step);
@@ -531,7 +531,7 @@ mod tests {
             },
             control: point(140.0, 80.0),
         }];
-        let error = validate_arrows(&before, &before, &step).unwrap_err();
+        let error = validate_arrows(&before, None, &step.arrows).unwrap_err();
         assert!(
             error
                 .to_string()
@@ -541,7 +541,7 @@ mod tests {
         let (_, _, mut step) = hydration_addition();
         step.edits.clear();
         step.arrows = vec![step.arrows[0].clone(), step.arrows[0].clone()];
-        let error = validate_arrows(&before, &before, &step).unwrap_err();
+        let error = validate_arrows(&before, None, &step.arrows).unwrap_err();
         assert!(error.to_string().contains("supplies more than one arrow"));
     }
 
@@ -552,7 +552,7 @@ mod tests {
             panic!("fixture must start at a mark");
         };
         *mark = Some("missing".into());
-        let error = validate_arrows(&before, &after, &step).unwrap_err();
+        let error = validate_arrows(&before, Some(&after), &step.arrows).unwrap_err();
         assert!(
             error
                 .to_string()
@@ -563,12 +563,12 @@ mod tests {
         step.arrows[0].to = ArrowTarget::FormingBond {
             bond: before.bonds[0].bond.clone(),
         };
-        let error = validate_arrows(&before, &after, &step).unwrap_err();
+        let error = validate_arrows(&before, Some(&after), &step.arrows).unwrap_err();
         assert!(error.to_string().contains("already exists at step start"));
 
         let (_, _, mut step) = hydration_addition();
         step.arrows[1].control = point(150.0, 100.0);
-        let error = validate_arrows(&before, &after, &step).unwrap_err();
+        let error = validate_arrows(&before, Some(&after), &step.arrows).unwrap_err();
         assert!(
             error
                 .to_string()
@@ -580,11 +580,11 @@ mod tests {
     fn duplicate_mark_cannot_supply_two_pairs_and_net_edits_can_omit_arrows() {
         let (before, after, mut step) = hydration_addition();
         step.arrows.push(step.arrows[0].clone());
-        let error = validate_arrows(&before, &after, &step).unwrap_err();
+        let error = validate_arrows(&before, Some(&after), &step.arrows).unwrap_err();
         assert!(error.to_string().contains("supplies more than one arrow"));
 
         step.arrows.clear();
-        validate_arrows(&before, &after, &step).unwrap();
+        validate_arrows(&before, Some(&after), &step.arrows).unwrap();
     }
 
     #[test]
@@ -600,7 +600,7 @@ mod tests {
             to: ArrowTarget::Atom { atom: oxygen },
             control: point(135.0, 80.0),
         });
-        let error = validate_arrows(&before, &after, &step).unwrap_err();
+        let error = validate_arrows(&before, Some(&after), &step.arrows).unwrap_err();
         assert!(
             error
                 .to_string()
@@ -610,7 +610,7 @@ mod tests {
         let (_, _, mut step) = hydration_addition();
         step.arrows
             .extend([step.arrows[1].clone(), step.arrows[1].clone()]);
-        let error = validate_arrows(&before, &after, &step).unwrap_err();
+        let error = validate_arrows(&before, Some(&after), &step.arrows).unwrap_err();
         assert!(
             error
                 .to_string()

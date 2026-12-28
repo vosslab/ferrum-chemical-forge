@@ -223,7 +223,7 @@ fn negate(point: Point) -> Point {
 #[cfg(test)]
 mod tests {
     use super::{EffectMode, apply, effect_amount};
-    use crate::reaction::inspect::bond_changes;
+    use crate::reaction::changes::bond_changes;
     use crate::reaction::{
         Animation, AtomId, AtomPath, BondRef, FrameAtom, FrameBond, FrameBounds, Point,
         ReactionCanvas, ReactionFrame, ReactionStep, Waypoint,

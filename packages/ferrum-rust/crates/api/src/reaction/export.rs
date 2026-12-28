@@ -1,30 +1,23 @@
-//! SVG, raster, and animated WebP lowering for reaction frames.
+//! SVG, raster, and animated WebP encoding for prepared reaction frames.
 
+use std::fmt::Display;
 use std::num::NonZeroU32;
-use std::{collections::BTreeMap, fmt::Display};
 
 use ferrum_render::{
-    AtomMarkRenderFacts, AtomMarkRenderKind, DocumentRenderPlanV1, LOCAL_PNG_ENCODED_BYTES_V1,
-    LOCAL_PNG_RAW_RGBA_BYTES_V1, LOCAL_SVG_COMPLETED_BYTES_V1, PngBackgroundV1, PngPixelSizeV1,
-    PositiveFinite, ReactionBondTransition, ReactionHydrogenSide, ReactionScene,
-    ReactionSceneArrow, ReactionSceneAtom, ReactionSceneBond, ReactionSceneHighlight,
-    RenderPaintV3, RenderPoint, Rgb24, SvgOutputBudgetV1, local_png_render_request_v1,
+    LOCAL_PNG_ENCODED_BYTES_V1, LOCAL_PNG_RAW_RGBA_BYTES_V1, LOCAL_SVG_COMPLETED_BYTES_V1,
+    PngBackgroundV1, PngPixelSizeV1, SvgOutputBudgetV1, local_png_render_request_v1,
     render_document_plan_to_png_v1, render_document_plan_to_rgba_v1,
-    render_document_plan_to_svg_with_budget_v1, render_reaction_scene,
+    render_document_plan_to_svg_with_budget_v1,
 };
 use webp_animation::{
     AnimParams, ColorMode, Encoder, EncoderOptions, EncodingConfig, EncodingType,
 };
 
-use super::arrows::resolve_frame_arrows;
-use super::engine::{admitted_color, animation_timestamps, validate_render_frame};
-use super::{
-    BondTransition, FrameAtom, FrameMark, Highlight, HydrogenSide, Point, PreparedReaction,
-    ReactionError, ReactionFrame, sample_reaction,
-};
+use super::error::render_error;
+use super::scene::render_plan;
+use super::{PreparedReaction, ReactionError, ReactionFrame, sample_reaction};
 
 const MAX_WEBP_BYTES: usize = 64 * 1024 * 1024;
-const ELECTRON_ARROW_COLOR: &str = "243d76";
 
 /// Render one reaction frame with the native Ferrum SVG renderer.
 ///
@@ -100,7 +93,7 @@ pub fn encode_reaction_webp(plan: &PreparedReaction) -> Result<Vec<u8>, Reaction
         },
     )
     .map_err(encode_error)?;
-    for timestamp in animation_timestamps(plan) {
+    for timestamp in plan.sample_times_ms() {
         let frame = sample_reaction(plan, timestamp)?;
         let rgba = render_reaction_rgba(&frame)?;
         encoder
@@ -120,191 +113,6 @@ fn pixel_size(frame: &ReactionFrame) -> Result<PngPixelSizeV1, ReactionError> {
     let height = NonZeroU32::new(frame.canvas.height)
         .ok_or_else(|| render_error("canvas height must be positive"))?;
     Ok(PngPixelSizeV1::new(width, height))
-}
-
-pub(super) fn render_plan(frame: &ReactionFrame) -> Result<DocumentRenderPlanV1, ReactionError> {
-    validate_render_frame(frame)
-        .and_then(|()| scene_from_frame(frame))
-        .and_then(|scene| render_reaction_scene(&scene).map_err(render_error))
-        .map_err(|error| {
-            let detail = match error {
-                ReactionError::Render(detail) | ReactionError::Invalid(detail) => detail,
-                error => error.to_string(),
-            };
-            render_error(format!("frame at {} ms: {detail}", frame.at_ms))
-        })
-}
-
-pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, ReactionError> {
-    let atoms = frame
-        .atoms
-        .iter()
-        .map(scene_atom)
-        .collect::<Result<_, _>>()?;
-    let transitions = transition_map(&frame.transitions)?;
-    let mut bonds = frame
-        .bonds
-        .iter()
-        .map(|bond| {
-            let key = bond.bond.key();
-            Ok(ReactionSceneBond {
-                first: bond.bond.a.0.clone(),
-                second: bond.bond.b.0.clone(),
-                order: bond.order,
-                wedge: None,
-                transition: transitions
-                    .get(&key)
-                    .copied()
-                    .map(reaction_transition)
-                    .transpose()?,
-            })
-        })
-        .collect::<Result<Vec<ReactionSceneBond>, ReactionError>>()?;
-    if transitions.len()
-        != bonds
-            .iter()
-            .filter(|bond| bond.transition.is_some())
-            .count()
-    {
-        return Err(render_error(
-            "a transient bond must be present in its sampled chemical frame",
-        ));
-    }
-    super::stereo::project(frame, &mut bonds)?;
-    let highlights = frame
-        .highlights
-        .iter()
-        .map(|highlight| match highlight {
-            Highlight::Atom { atom, color } => Ok(ReactionSceneHighlight::Atom {
-                atom_id: atom.0.clone(),
-                color: scene_color(color, "atom highlight color")?,
-            }),
-            Highlight::Bond { bond, color } => Ok(ReactionSceneHighlight::Bond {
-                first: bond.a.0.clone(),
-                second: bond.b.0.clone(),
-                color: scene_color(color, "bond highlight color")?,
-            }),
-        })
-        .collect::<Result<_, ReactionError>>()?;
-    let arrow_color = Rgb24::new(ELECTRON_ARROW_COLOR).map_err(render_error)?;
-    let arrows = resolve_frame_arrows(frame)?
-        .into_iter()
-        .map(|geometry| {
-            Ok(ReactionSceneArrow {
-                start: render_point(geometry.start)?,
-                control: render_point(geometry.control)?,
-                end: render_point(geometry.end)?,
-                color: arrow_color.clone(),
-            })
-        })
-        .collect::<Result<_, ReactionError>>()?;
-    Ok(ReactionScene {
-        width: frame.canvas.width,
-        height: frame.canvas.height,
-        background: scene_color(&frame.canvas.background, "canvas background")?,
-        atoms,
-        bonds,
-        highlights,
-        arrows,
-    })
-}
-
-fn transition_map(
-    transitions: &[BondTransition],
-) -> Result<BTreeMap<super::types::BondKey<'_>, &BondTransition>, ReactionError> {
-    let mut result = BTreeMap::new();
-    for transition in transitions {
-        let key = transition.bond.key();
-        if result.insert(key, transition).is_some() {
-            return Err(render_error("frame repeats a transient bond"));
-        }
-    }
-    Ok(result)
-}
-
-fn reaction_transition(
-    transition: &BondTransition,
-) -> Result<ReactionBondTransition, ReactionError> {
-    if transition.from_order > 3
-        || transition.to_order > 3
-        || (transition.from_order == 0 && transition.to_order == 0)
-        || transition.from_order == transition.to_order
-        || !transition.progress.is_finite()
-        || !(0.0..=1.0).contains(&transition.progress)
-    {
-        return Err(render_error(format!(
-            "transient bond {} has invalid order or progress",
-            transition.bond.a
-        )));
-    }
-    Ok(ReactionBondTransition {
-        from_order: transition.from_order,
-        to_order: transition.to_order,
-        progress: transition.progress,
-    })
-}
-
-fn scene_atom(atom: &FrameAtom) -> Result<ReactionSceneAtom, ReactionError> {
-    let explicit_hydrogens = u8::try_from(atom.explicit_hydrogens.unwrap_or_default())
-        .map_err(|_| render_error(format!("atom {} has too many attached hydrogens", atom.id)))?;
-    let formal_charge = i8::try_from(atom.charge)
-        .map_err(|_| render_error(format!("atom {} charge is outside renderer range", atom.id)))?;
-    let isotope_mass_number = atom.isotope.map(u16::try_from).transpose().map_err(|_| {
-        render_error(format!(
-            "atom {} isotope is outside renderer range",
-            atom.id
-        ))
-    })?;
-    Ok(ReactionSceneAtom {
-        id: atom.id.0.clone(),
-        element: atom.element.clone(),
-        explicit_hydrogens,
-        formal_charge,
-        isotope_mass_number,
-        position: render_point(atom.position)?,
-        marks: atom
-            .marks
-            .iter()
-            .map(render_mark)
-            .collect::<Result<_, _>>()?,
-        hydrogen_side: atom.hydrogen_side.map(|side| match side {
-            HydrogenSide::Left => ReactionHydrogenSide::Left,
-            HydrogenSide::Right => ReactionHydrogenSide::Right,
-            HydrogenSide::Above => ReactionHydrogenSide::Above,
-            HydrogenSide::Below => ReactionHydrogenSide::Below,
-        }),
-    })
-}
-
-fn render_mark(mark: &FrameMark) -> Result<AtomMarkRenderFacts, ReactionError> {
-    let kind = if mark.dotted {
-        AtomMarkRenderKind::DottedElectronpair
-    } else {
-        AtomMarkRenderKind::Electronpair
-    };
-    AtomMarkRenderFacts::new(
-        kind,
-        render_point(mark.offset)?,
-        mark.offset.y.atan2(mark.offset.x).to_degrees(),
-        PositiveFinite::new(mark.size).map_err(render_error)?,
-        false,
-        PositiveFinite::new(mark.stroke_width).map_err(render_error)?,
-        RenderPaintV3::document_foreground(),
-    )
-    .map_err(render_error)
-}
-
-fn render_point(point: Point) -> Result<RenderPoint, ReactionError> {
-    RenderPoint::new(point.x, point.y).map_err(render_error)
-}
-
-fn scene_color(color: &str, label: &str) -> Result<Rgb24, ReactionError> {
-    let canonical = admitted_color(color, label)?;
-    Rgb24::new(&canonical.as_str()[1..]).map_err(render_error)
-}
-
-fn render_error(error: impl Display) -> ReactionError {
-    ReactionError::Render(error.to_string())
 }
 
 fn encode_error(error: impl Display) -> ReactionError {
@@ -387,8 +195,8 @@ mod tests {
 
     use super::*;
     use crate::reaction::{
-        AtomId, Motion, REACTION_SCHEMA_V2, ReactionCanvas, ReactionDocument, ReactionSources,
-        ReactionStep, ReactionTiming, StructureSource, prepare_reaction,
+        AtomId, Motion, Point, REACTION_SCHEMA_V2, ReactionCanvas, ReactionDocument,
+        ReactionSources, ReactionStep, ReactionTiming, StructureSource, prepare_reaction,
     };
     use webp_animation::Decoder;
 
@@ -523,47 +331,5 @@ mod tests {
             frames[0].data(),
             render_reaction_rgba(&frame).expect("RGBA render")
         );
-    }
-
-    #[test]
-    fn transition_bridge_rejects_invalid_visual_states() {
-        let bond = super::super::BondRef {
-            a: AtomId("m/a".to_owned()),
-            b: AtomId("m/b".to_owned()),
-        };
-        let valid = BondTransition {
-            bond: bond.clone(),
-            from_order: 1,
-            to_order: 0,
-            progress: 0.5,
-        };
-        assert_eq!(
-            reaction_transition(&valid)
-                .expect("valid split transition")
-                .progress,
-            0.5
-        );
-        for invalid in [
-            BondTransition {
-                bond: bond.clone(),
-                from_order: 0,
-                to_order: 0,
-                progress: 0.5,
-            },
-            BondTransition {
-                bond: bond.clone(),
-                from_order: 1,
-                to_order: 1,
-                progress: 0.5,
-            },
-            BondTransition {
-                bond,
-                from_order: 1,
-                to_order: 0,
-                progress: f64::NAN,
-            },
-        ] {
-            assert!(reaction_transition(&invalid).is_err());
-        }
     }
 }

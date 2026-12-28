@@ -3,6 +3,53 @@
 Track progress in the [Ferrum 26.12 handoff checklist](ferrum_26_12_handoff_checklist.md).
 This handoff holds the reproduction steps, evidence and execution ledger.
 
+## Open request for bond anticipation
+
+See the [open animation checks](ferrum_26_12_handoff_checklist.md#bond-anticipation-and-release).
+The intended motion resembles a standing jump. A jumper crouches before pushing off.
+Keep the scaffold still, draw the leaving group inward along the intact bond, pause
+briefly at maximum compression, then pop the group outward as the stroke splits.
+Let it follow through along its path and settle once. A small turn can help the
+departing group follow an arc. Keep the rest of the molecule steady.
+
+In the [enolase example](../../../examples/reactions/enolase.json), watch C2-H and
+C3-O together. Keep the O-H pair together during the wind-up. The C2-C3 bond gains
+its second stroke in place. This is a visual cue for a net reaction. The compression
+does not describe a physical intermediate or the energy released.
+
+### Reproduce the outward stretch
+
+Run from the Ferrum root. Compare the distance between the centers of `carbon_3` and
+`hydroxyl_oxygen`, then track `carboxyl_carbon` as a reference on the scaffold.
+
+```bash
+for ms in 2640 2960 3260 3280 3420; do
+  build/bin/ferrum reaction inspect examples/reactions/enolase.json --at-ms "$ms" --json
+done
+```
+
+Local 26.12.0 measurements on 2026-12-27, in canvas pixels, illustrate the problem.
+
+| Time (ms) | C3-O distance | Scaffold displacement from start |
+| --- | ---: | ---: |
+| 2640 | 117.3 | 0.0 |
+| 2960 | 122.7 | 2.6 |
+| 3260 (commit) | 127.4 | 5.2 |
+| 3280 | 128.3 | 5.7 |
+| 3420 | 117.9 | 1.5 |
+
+The endpoints spread before the break and spring back afterward.
+[Generated motion](../../../packages/ferrum-rust/crates/api/src/reaction/effects.rs)
+applies `Separate` to both sides before the commit. The
+[stroke timing](../../../packages/ferrum-rust/crates/api/src/reaction/choreography.rs)
+already starts opening the gap during that interval. Coordinate both effects so
+the compressed pose still shows an intact bond. Preserve authored paths.
+
+A separate slide trial used Ferrum group motions to pull H and OH inward by about
+a quarter of their respective bond lengths over 340 ms, held for 80 ms, then split
+the bonds over 120 ms. These are example timings. Please make this possible through
+Ferrum's shared reaction choreography without per-molecule offsets in slide recipes.
+
 ## BIOL 301 acceptance recheck
 
 The local rebuild after the CLI help correction uses payload `c53cd977d38f`
