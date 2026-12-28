@@ -734,7 +734,7 @@ carrier ticks when the skeletal geometry shows the configuration.
 
 An explicit `center="yes"` keeps the two strokes symmetric. Labeled endpoints,
 including carbonyl oxygen, continue to use the shared terminal clearance for
-both strokes. See the [cis and trans drawings](FATTY_ACID_GALLERY.md#three-18-carbon-chains).
+both strokes. See the [cis and trans drawings](galleries/FATTY_ACID_GALLERY.md#three-18-carbon-chains).
 
 ### Haworth sugar drawings
 

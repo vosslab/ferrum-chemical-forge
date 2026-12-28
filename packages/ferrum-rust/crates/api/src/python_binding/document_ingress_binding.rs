@@ -230,12 +230,19 @@ impl PyDocumentSession {
 
     /// Prepare one catalog-issued local source for a new document.
     #[staticmethod]
+    #[pyo3(signature = (path, route_handle, *, skeletal=false))]
     fn prepare_local_document_open_file_v2(
         py: Python<'_>,
         path: &Bound<'_, PyAny>,
         route_handle: &Bound<'_, PyAny>,
+        skeletal: bool,
     ) -> PyResult<PyPreparedLocalDocumentOpenV2> {
-        prepare_local_document_open_file_v2(py, path, route_handle)
+        prepare_local_document_open_file_v2(
+            py,
+            path,
+            route_handle,
+            Self::depiction_profile(skeletal),
+        )
     }
 
     /// Read one catalog-issued interchange source as bounded UTF-8.
@@ -332,13 +339,14 @@ pub(crate) fn prepare_local_document_open_file_v2(
     py: Python<'_>,
     path: &Bound<'_, PyAny>,
     route_handle: &Bound<'_, PyAny>,
+    profile: ferrum_render::DepictionProfileV1,
 ) -> PyResult<PyPreparedLocalDocumentOpenV2> {
     let path = exact_path(py, path)?;
     let descriptor = local_document_open_descriptor(route_handle)?;
     verify_catalog_path_suffix(py, &path, descriptor)?;
     match descriptor.route() {
         LocalDocumentOpenRouteV2::Cdml | LocalDocumentOpenRouteV2::DecodedCdsvg => {
-            prepare_native_local_document_open_file_v2(py, path, descriptor)
+            prepare_native_local_document_open_file_v2(py, path, descriptor, profile)
         }
         LocalDocumentOpenRouteV2::Interchange(interchange_descriptor) => {
             prepare_interchange_local_document_open_file_v2(
@@ -346,6 +354,7 @@ pub(crate) fn prepare_local_document_open_file_v2(
                 path,
                 descriptor,
                 interchange_descriptor,
+                profile,
             )
         }
     }
@@ -356,6 +365,7 @@ fn prepare_interchange_local_document_open_file_v2(
     path: PathBuf,
     catalog_descriptor: LocalDocumentOpenDescriptorV2,
     descriptor: &'static crate::interchange_import_v1::InterchangeFormatDescriptorV1,
+    profile: ferrum_render::DepictionProfileV1,
 ) -> PyResult<PyPreparedLocalDocumentOpenV2> {
     let source_kind = LocalDocumentSourceKindV2::Catalog(catalog_descriptor.route().source_kind());
     let result = py.detach(move || {
@@ -370,6 +380,7 @@ fn prepare_interchange_local_document_open_file_v2(
             .commit_and_take_session()
             .map_err(LocalInterchangePreparationError::Refused)?;
         let summary = super::document_interchange_receipt_binding::PyLocalInterchangeImportSummaryV1::from_summary(&summary);
+        let session = session.with_depiction_profile(profile);
         let post_import_snapshot = session
             .snapshot()
             .map_err(|_| LocalInterchangePreparationError::Refused(
@@ -470,6 +481,7 @@ fn prepare_native_local_document_open_file_v2(
     py: Python<'_>,
     path: PathBuf,
     descriptor: LocalDocumentOpenDescriptorV2,
+    profile: ferrum_render::DepictionProfileV1,
 ) -> PyResult<PyPreparedLocalDocumentOpenV2> {
     let result = py.detach(move || {
         let preparation = match descriptor.route() {
@@ -482,6 +494,7 @@ fn prepare_native_local_document_open_file_v2(
             }
         };
         let (session, origin) = preparation.map_err(LocalDocumentOpenPreparationError::Ingress)?;
+        let session = session.with_depiction_profile(profile);
         let observation = observe_document_render_v2(&session, 0)
             .map_err(LocalDocumentOpenPreparationError::Render)?;
         Ok::<

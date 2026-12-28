@@ -138,7 +138,7 @@ pub fn prepare_document_native_artifact_v1(
         expected_revision,
         expected_digest,
         profile,
-        DepictionProfileV1::ferrum_default(),
+        observation.depiction_profile,
     )
 }
 

@@ -1,7 +1,7 @@
 # Haworth comparison with OASA
 
 The December 26 comparison used the same 336 code, ring and anomer combinations
-in [Ferrum's gallery](../../HAWORTH_GALLERY.md) and in the local BKChem-OASA
+in [Ferrum's gallery](../../galleries/HAWORTH_GALLERY.md) and in the local BKChem-OASA
 checkout. Both produced every case. We compared attachment sites, substituent
 faces and the order of letters in each group. Ferrum's [ink checks](../../GLYPH_BOND_MEASUREMENT.md#haworth-projections)
 measure the finished vectors. They run without the OASA checkout.

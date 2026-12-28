@@ -1,5 +1,7 @@
 # Steroid variations
 
+[All galleries](README.md) &middot; [Make your own figures](../../README.md#quick-start) &middot; [Editor tour](../GUI_TOUR.md)
+
 Start at the left of cholesterol and count three six-membered rings, then
 one five-membered ring. These are rings **A, B, C and D**. Ferrum keeps them
 in the same orientation and at the same scale across all 20 structures.
@@ -18,7 +20,7 @@ side chain on progesterone. Then look at **cortisol and cortisone** in the
 middle row. Cortisol has an OH at C11. Cortisone has a carbonyl there.
 Both keep the OH at C17.
 
-![Cholesterol and progesterone, cortisol and cortisone, then 17-hydroxyprogesterone and dexamethasone.](screenshots/steroids_origins.webp)
+![Cholesterol and progesterone, cortisol and cortisone, then 17-hydroxyprogesterone and dexamethasone.](../screenshots/steroids/steroids_origins.webp)
 
 Compare dexamethasone with cortisol. Find the fluorine at C9, a methyl
 group at C16 and an extra double bond in ring A.
@@ -28,7 +30,7 @@ group at C16 and an extra double bond in ring A.
 Estradiol and estrone share the aromatic A ring. Estradiol has an OH at C17,
 where estrone has a carbonyl. That one visible change also removes two hydrogens.
 
-![Estradiol and estrone at the same steroid-core scale](screenshots/steroids_estrogens.webp)
+![Estradiol and estrone at the same steroid-core scale](../screenshots/steroids/steroids_estrogens.webp)
 
 ## Natural androgens and close analogues
 
@@ -36,7 +38,7 @@ At C17, androstenedione has a carbonyl and testosterone has an OH. Find
 another two-hydrogen difference between testosterone and dihydrotestosterone
 by looking at the C4=C5 bond in ring A.
 
-![Androstenedione, testosterone, dihydrotestosterone, nandrolone, methyltestosterone and trenbolone at a shared steroid-core scale](screenshots/steroids_androgens.webp)
+![Androstenedione, testosterone, dihydrotestosterone, nandrolone, methyltestosterone and trenbolone at a shared steroid-core scale](../screenshots/steroids/steroids_androgens.webp)
 
 Nandrolone lacks the C19 methyl group at the A/B ring junction. Compare
 it with trenbolone to find the extra double bonds at C9 and C11.
@@ -48,7 +50,7 @@ Follow the teal oxygen on testosterone, trenbolone and nandrolone into
 each ester below. Include the carbonyl carbon when you count the two
 carbons of acetate, three of propionate and ten of decanoate.
 
-![Testosterone propionate, trenbolone acetate, nandrolone decanoate, oxandrolone, stanozolol and oxymetholone.](screenshots/steroids_peds.webp)
+![Testosterone propionate, trenbolone acetate, nandrolone decanoate, oxandrolone, stanozolol and oxymetholone.](../screenshots/steroids/steroids_peds.webp)
 
 Now look at the left end. Oxandrolone has an oxygen in place of C2.
 Stanozolol adds a fused ring with two nitrogens. Oxymetholone carries
@@ -89,6 +91,6 @@ same after alignment.
 
 <!-- steroids:index:end -->
 
-See [the gallery capture command](USAGE.md#refresh-the-biochemistry-galleries),
+See [the gallery capture command](../USAGE.md#refresh-the-biochemistry-galleries),
 the [fatty-acid gallery](FATTY_ACID_GALLERY.md), and the
-[reaction animation cookbook](REACTION_COOKBOOK.md).
+[reaction animation cookbook](../REACTION_COOKBOOK.md).

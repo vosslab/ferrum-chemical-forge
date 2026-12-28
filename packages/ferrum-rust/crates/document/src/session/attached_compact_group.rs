@@ -19,9 +19,8 @@ use ferrum_chemistry::{
 };
 use ferrum_document_model::materialization_recipe_v1;
 use ferrum_render::{
-    AcceptedRenderOverlayRequestV1, AcceptedRenderOverlayTargetV1, DepictionProfileV1,
-    DocumentPrecommitOverlayV1, RenderPoint, ResolvedAttachedCompactGroupPoseV1,
-    resolve_attached_compact_group_pose_v2,
+    AcceptedRenderOverlayRequestV1, AcceptedRenderOverlayTargetV1, DocumentPrecommitOverlayV1,
+    RenderPoint, ResolvedAttachedCompactGroupPoseV1, resolve_attached_compact_group_pose_v2,
 };
 
 /// Durable pair selected for one attached compact-group operation.
@@ -598,13 +597,12 @@ fn resolve_renderer_admitted_pose(
     resolved: &ResolvedAnchorV1,
     request: AttachCompactGroupV1,
 ) -> Result<ResolvedAttachedCompactGroupPoseV1, AttachedCompactGroupSessionErrorV1> {
-    let profile = DepictionProfileV1::ferrum_default();
     let raw_release = RenderPoint::new(request.release().x(), request.release().y())
         .map_err(|_| AttachedCompactGroupSessionErrorV1::RendererAdmission)?;
     resolve_attached_compact_group_pose_v2(
         observation.projection(),
         &resolved.atom,
-        &profile,
+        &observation.depiction_profile,
         request.catalog_key(),
         raw_release,
     )

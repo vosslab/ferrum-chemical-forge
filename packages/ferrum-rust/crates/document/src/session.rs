@@ -347,6 +347,7 @@ pub enum DocumentSessionError {
 /// One authoritative retained CDML tree and its revision-bound transaction state.
 #[derive(Debug)]
 pub struct DocumentSession {
+    depiction_profile: ferrum_render::DepictionProfileV1,
     authoring_capability_issuer: AuthoringCapabilityIssuerV1,
     renderer_admission_issuer: u64,
     next_renderer_admission_sequence: u64,
@@ -356,6 +357,13 @@ pub struct DocumentSession {
 }
 
 impl DocumentSession {
+    /// Select a view for this session and its immutable observations without editing CDML.
+    #[must_use]
+    pub fn with_depiction_profile(mut self, profile: ferrum_render::DepictionProfileV1) -> Self {
+        self.depiction_profile = profile;
+        self
+    }
+
     #[must_use]
     pub(crate) fn authoring_capability_issuer_v1(&self) -> AuthoringCapabilityIssuerV1 {
         self.authoring_capability_issuer.clone()
@@ -555,7 +563,7 @@ impl DocumentSession {
     fn document_observation(&self) -> Result<SessionDocumentObservationV1, DocumentSessionError> {
         let current = self.current_state_v1();
         let snapshot = current.snapshot(!self.saved_baseline.is_current(current));
-        SessionDocumentObservationV1::from_snapshot(snapshot)
+        SessionDocumentObservationV1::from_snapshot_with_profile(snapshot, self.depiction_profile)
             .map_err(DocumentSessionError::Projection)
     }
 

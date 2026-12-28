@@ -17,6 +17,7 @@ import ferrum_qt.themes.theme_manager
 from ferrum_qt.documentation_capture_models import (
 	CATALOG_QUERY as _CATALOG_QUERY, CARBON_CDML as _CARBON_CDML, CDXML as _CDXML,
 	EMPTY_CDML as _EMPTY_CDML, PAIR_CDML as _PAIR_CDML,
+	PAIR_CARBON_X, PAIR_OXYGEN_X,
 )
 from ferrum_qt.documentation_capture_surfaces import CaptureError
 import ferrum_qt.gui_capture_support as gui_capture_support
@@ -156,8 +157,8 @@ def _direct_bond_scene(application: PySide6.QtWidgets.QApplication,
 	before = gui_capture_support._document_revision(tab)
 	gui_capture_support._activate_command(window, application, "Draw Bond")
 	canvas = gui_capture_support._canvas(tab)
-	start = gui_capture_support._scene_point(tab, 300.0, 360.0)
-	end = gui_capture_support._scene_point(tab, 340.0, 360.0)
+	start = gui_capture_support._scene_point(tab, PAIR_CARBON_X, 360.0)
+	end = gui_capture_support._scene_point(tab, PAIR_OXYGEN_X, 360.0)
 	gui_capture_support._drag(canvas, start, end)
 	application.processEvents()
 	if gui_capture_support._document_revision(tab) <= before or "<bond" not in tab.current_snapshot.cdml:
@@ -201,7 +202,7 @@ def _attached_cyclohexane_scene(application: PySide6.QtWidgets.QApplication,
 		atom.document_object_id for atom in before_molecule.atoms if atom.element == "O"
 	)
 	gui_capture_support._activate_command(window, application, "Attach Cyclohexane Ring")
-	anchor = gui_capture_support._scene_point(tab, 300.0, 360.0)
+	anchor = gui_capture_support._scene_point(tab, PAIR_CARBON_X, 360.0)
 	refusals: list[str] = []
 
 	def reject_unexpected_refusal() -> None:

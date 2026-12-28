@@ -141,7 +141,7 @@ source source_me.sh && QT_QPA_PLATFORM=offscreen python3 devel/capture_gui_scree
 
 The harness checks each scene and its complete 16:10 application window,
 including the ribbon and status bar. It verifies all quality-90 WebP images
-before copying them into `docs/screenshots/`. Use `--scene NAME` for a single
+before copying them into `docs/screenshots/gui/`. Use `--scene NAME` for a single
 task and `--output-directory tests/_temp/tour` for diagnostic captures.
 
 ## Example: free methyl placement

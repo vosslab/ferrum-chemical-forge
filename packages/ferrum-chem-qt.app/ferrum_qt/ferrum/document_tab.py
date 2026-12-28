@@ -9,6 +9,7 @@ import PySide6.QtWidgets
 
 # local repo modules
 import ferrum_qt.canvas.ferrum_render_projection
+import ferrum_qt.depiction
 import ferrum_qt.ferrum.bracket_creation as native_bracket_creation
 import ferrum_qt.ferrum.bond_creation as native_bond_creation
 import ferrum_qt.ferrum.clipboard_paste_tab as native_clipboard_paste_tab
@@ -156,7 +157,7 @@ class FerrumNativeDocumentTab(
 			import ferrum_qt.ferrum.engine as engine
 			if type(cdml) is not str or type(title) is not str:
 				raise TypeError("Ferrum document tab requires CDML and title strings")
-			session = engine.DocumentSession.load(cdml)
+			session = engine.DocumentSession.load(cdml, skeletal=ferrum_qt.depiction.use_skeletal_carbons())
 			resource = engine.molecule_label_font()
 			if type(palette) is not ferrum_qt.themes.document_display_palette.DocumentDisplayPaletteV1:
 				raise TypeError("Ferrum document tab requires a document display palette")

@@ -4,7 +4,6 @@
 # Standard Library
 import argparse
 import pathlib
-import re
 import tempfile
 
 # Local modules
@@ -12,8 +11,7 @@ import gallery_artwork as art
 import steroid_gallery
 
 
-GALLERY = art.DOCS / "STEROID_GALLERY.md"
-SCREENSHOTS = art.DOCS / "screenshots"
+GALLERY = art.DOCS / "galleries/STEROID_GALLERY.md"
 
 
 #============================================
@@ -31,16 +29,6 @@ def _catalog(source: str, rows: list[str]) -> str:
 
 
 #============================================
-def _plates(source: str, staging: pathlib.Path) -> list[pathlib.Path]:
-	"""Require the page and its generated screenshot set to agree exactly."""
-	links = re.findall(r"!\[[^]]+\]\(screenshots/([a-z0-9_]+\.webp)\)", source)
-	plates = sorted(staging.glob("steroids_*.webp"))
-	if not plates or sorted(links) != [path.name for path in plates]:
-		raise ValueError("Steroid gallery image links do not match generated plates")
-	return plates
-
-
-#============================================
 def main() -> None:
 	"""Render, verify, and publish the managed gallery images and source table."""
 	parser = argparse.ArgumentParser(description=__doc__)
@@ -52,16 +40,16 @@ def main() -> None:
 		staging = pathlib.Path(temporary)
 		rows = steroid_gallery.capture(art.pubchem_records(), staging)
 		updated = _catalog(source, rows)
-		plates = _plates(updated, staging)
+		plates = art.gallery_plates(updated, staging, "steroids", "steroids")
 		if args.check:
 			if updated != source:
 				raise ValueError("Refresh the steroid source table from current records")
-			for plate in plates:
-				art.read_ink(SCREENSHOTS / plate.name)
+			for destination in plates.values():
+				art.read_ink(destination)
 		else:
-			SCREENSHOTS.mkdir(exist_ok=True)
-			for plate in plates:
-				plate.replace(SCREENSHOTS / plate.name)
+			for path, destination in plates.items():
+				destination.parent.mkdir(parents=True, exist_ok=True)
+				path.replace(destination)
 			GALLERY.write_text(updated, encoding="utf-8")
 	print(f"{'Checked' if args.check else 'Published'} {len(plates)} steroid plates with {len(rows)} structures")
 

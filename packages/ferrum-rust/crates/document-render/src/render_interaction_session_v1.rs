@@ -229,16 +229,24 @@ impl RenderInteractionSessionV1 {
                 .ok_or(RenderInteractionErrorV1::Observation)?;
             for atom in molecule.atoms() {
                 let atom_object_id = atom.document_object_id();
-                let batch = plan
+                let source_order = plan
                     .batches()
                     .iter()
                     .find(|batch| batch.target().document_object_id() == atom_object_id)
+                    .map(|batch| batch.paint_order())
+                    .or_else(|| {
+                        plan.plan()
+                            .skeletal_vertices()
+                            .iter()
+                            .find(|(target, _, _)| target.document_object_id() == atom_object_id)
+                            .map(|(_, _, order)| *order)
+                    })
                     .ok_or(RenderInteractionErrorV1::Observation)?;
                 let point = atom.position();
                 targets.push(StructureInteractionTargetV1 {
                     molecule_object_id: molecule_object_id.clone(),
                     object_id: atom_object_id.clone(),
-                    source_order: batch.paint_order(),
+                    source_order,
                     kind: StructureTargetKindV1::Atom,
                     // `contains_point` owns the single shared hit slop.  The
                     // issued atom envelope itself stays at the atom anchor so

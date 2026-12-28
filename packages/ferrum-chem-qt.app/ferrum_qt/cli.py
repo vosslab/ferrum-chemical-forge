@@ -6,6 +6,7 @@ import math
 import sys
 
 # local repo modules
+import ferrum_qt.depiction
 import ferrum_qt.versioning
 
 
@@ -36,6 +37,7 @@ def parse_args() -> argparse.Namespace:
 		default=None,
 		help="Write a successful controlled-smoke completion receipt to this path.",
 	)
+	ferrum_qt.depiction.add_carbon_option(parser)
 	parser.add_argument(
 		'files',
 		nargs='*',
@@ -57,5 +59,7 @@ def main() -> None:
 	args = parse_args()
 	# Import exactly one native-first product boundary after lightweight CLI handling.
 	import ferrum_qt.app
-	exit_code = ferrum_qt.app.main(args.files, args.smoke_exit, args.smoke_receipt)
+	exit_code = ferrum_qt.app.main(
+		args.files, args.smoke_exit, args.smoke_receipt, explicit_carbons=args.explicit_carbons,
+	)
 	sys.exit(exit_code)

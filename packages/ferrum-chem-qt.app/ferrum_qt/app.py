@@ -284,6 +284,7 @@ def _complete_event_loop_exit(
 def main(
 		files: list | None = None, smoke_exit_seconds: float | None = None,
 		smoke_receipt_path: str | pathlib.Path | None = None,
+		*, explicit_carbons: bool = False,
 		) -> int:
 	"""Create and run the Ferrum application.
 
@@ -292,12 +293,14 @@ def main(
 		smoke_exit_seconds: Optional positive timer duration for a controlled
 			startup and normal-shutdown smoke check.
 		smoke_receipt_path: Optional success-only lifecycle receipt destination.
+		explicit_carbons: Show ordinary carbon labels in each document.
 
 	Returns:
 		Application exit code from the Qt event loop.
 	"""
 	_validate_smoke_configuration(smoke_exit_seconds, smoke_receipt_path)
 	app = PySide6.QtWidgets.QApplication(sys.argv)
+	app.setProperty("explicitCarbons", explicit_carbons)
 	app_icon = _load_application_icon(app)
 
 	# allow Ctrl+C in terminal to kill the Qt app

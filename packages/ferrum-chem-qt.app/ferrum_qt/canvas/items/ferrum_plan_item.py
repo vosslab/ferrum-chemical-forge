@@ -24,6 +24,43 @@ _INK_BOUNDS_TOLERANCE = 0.000_001
 
 
 #============================================
+class SkeletalVertexItem(PySide6.QtWidgets.QGraphicsEllipseItem, DisplayPaletteRefreshable):
+	"""Keep a Rust-issued carbon vertex selectable without painting a label."""
+
+	#============================================
+	def __init__(self, position: object, palette: object, parent: PySide6.QtWidgets.QGraphicsItem) -> None:
+		"""Place the hit area above incident bond strokes in the molecule."""
+		super().__init__(-3.0, -3.0, 6.0, 6.0, parent)
+		self.setPos(position.x, position.y)
+		self.setZValue(0.3)
+		self.setFlag(PySide6.QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
+		self.setAcceptHoverEvents(True)
+		self.refresh_display_palette(palette)
+
+	#============================================
+	def refresh_display_palette(self, palette: object) -> None:
+		"""Use the same selection and hover colors as labelled atoms."""
+		self._palette = palette
+		self.update()
+
+	#============================================
+	def paint(self, painter: PySide6.QtGui.QPainter,
+			option: PySide6.QtWidgets.QStyleOptionGraphicsItem,
+			widget: PySide6.QtWidgets.QWidget | None = None) -> None:
+		"""Show a small outline only during interaction."""
+		roles = ferrum_qt.themes.document_display_palette.DocumentDisplayRoleV1
+		if self.isSelected():
+			color = self._palette.color(roles.SELECTION_OUTLINE)
+		elif option.state & PySide6.QtWidgets.QStyle.StateFlag.State_MouseOver:
+			color = self._palette.color(roles.HOVER_OUTLINE)
+		else:
+			return
+		painter.setPen(PySide6.QtGui.QPen(color, _HOVER_WIDTH))
+		painter.setBrush(PySide6.QtCore.Qt.BrushStyle.NoBrush)
+		painter.drawEllipse(self.rect())
+
+
+#============================================
 class FerrumPlanError(ValueError):
 	"""Raised when a frozen V4 render batch cannot be projected faithfully."""
 

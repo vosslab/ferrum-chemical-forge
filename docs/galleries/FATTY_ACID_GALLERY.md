@@ -1,5 +1,7 @@
 # Common fatty acids
 
+[All galleries](README.md) &middot; [Make your own figures](../../README.md#quick-start) &middot; [Editor tour](../GUI_TOUR.md)
+
 Compare 23 neutral fatty acids. The full chains share one bond scale, with
 the carboxyl group on the left and the terminal methyl group on the right.
 Teal marks each carbon-carbon double bond. The carbonyl C=O stays black.
@@ -13,12 +15,12 @@ the double bonds in oleic and elaidic acids. In oleic acid the two carbon
 chains leave the double bond on the same side (cis). In elaidic acid they
 leave on opposite sides (trans).
 
-![Stearic acid 18:0, oleic acid with a cis bend at 9 and elaidic acid with a trans double bond at 9](screenshots/fatty_acids_cis_trans.webp)
+![Stearic acid 18:0, oleic acid with a cis bend at 9 and elaidic acid with a trans double bond at 9](../screenshots/fatty_acids/fatty_acids_cis_trans.webp)
 
 In these two close-ups the C9=C10 bond lies horizontally. Look at the black
 bond leaving each end of the teal pair.
 
-![Both chain segments point down from the oleic double bond. One points down and one up in elaidic acid](screenshots/fatty_acids_detail.webp)
+![Both chain segments point down from the oleic double bond. One points down and one up in elaidic acid](../screenshots/fatty_acids/fatty_acids_detail.webp)
 
 ### How to read the labels
 
@@ -37,14 +39,14 @@ at each double bond is fixed.
 Each row adds two carbons at the same scale. Follow the right edge from
 butyric acid (4:0) through palmitic acid (16:0) to arachidic acid (20:0).
 
-![Nine saturated acids in order of length from butyric through caproic, caprylic, capric, lauric, myristic, palmitic and stearic to arachidic](screenshots/fatty_acids_saturated.webp)
+![Nine saturated acids in order of length from butyric through caproic, caprylic, capric, lauric, myristic, palmitic and stearic to arachidic](../screenshots/fatty_acids/fatty_acids_saturated.webp)
 
 ## One double bond
 
 Compare the two n-7 chains, then the three n-9 chains. In each family the
 double bond stays the same distance from the methyl end as the chain grows.
 
-![Palmitoleic and trans-vaccenic acids are n-7. Oleic, erucic and nervonic acids are n-9](screenshots/fatty_acids_monoenes.webp)
+![Palmitoleic and trans-vaccenic acids are n-7. Oleic, erucic and nervonic acids are n-9](../screenshots/fatty_acids/fatty_acids_monoenes.webp)
 
 ## Two linolenic acids
 
@@ -52,7 +54,7 @@ Both have 18 carbons and three cis double bonds. The bonds at 9 and 12 are
 shared. The third position is 15 in alpha-linolenic acid and 6 in
 gamma-linolenic acid. This puts them in different omega families.
 
-![Alpha-linolenic acid has double bonds at 9, 12 and 15. Gamma-linolenic acid has them at 6, 9 and 12](screenshots/fatty_acids_linolenic.webp)
+![Alpha-linolenic acid has double bonds at 9, 12 and 15. Gamma-linolenic acid has them at 6, 9 and 12](../screenshots/fatty_acids/fatty_acids_linolenic.webp)
 
 ## Omega-6 fatty acids
 
@@ -60,7 +62,7 @@ The double bond nearest the methyl end is at &Delta;12 for both 18-carbon
 chains and at &Delta;14 for arachidonic acid. Compare arachidonic acid
 (20:4) with [arachidic acid](#saturated-chains) (20:0).
 
-![Linoleic acid, gamma-linolenic acid and arachidonic acid with two, three and four cis double bonds](screenshots/fatty_acids_omega_6.webp)
+![Linoleic acid, gamma-linolenic acid and arachidonic acid with two, three and four cis double bonds](../screenshots/fatty_acids/fatty_acids_omega_6.webp)
 
 ## Omega-3 fatty acids
 
@@ -68,7 +70,7 @@ Count from the rightmost end to the first double bond. EPA and DPA have
 five cis double bonds each. DHA adds a sixth at &Delta;4, near the carboxyl
 group. The DPA shown here is the n-3 isomer.
 
-![Alpha-linolenic, stearidonic, eicosapentaenoic, docosapentaenoic and docosahexaenoic acids, each with a double bond three carbons from the methyl end](screenshots/fatty_acids_omega_3.webp)
+![Alpha-linolenic, stearidonic, eicosapentaenoic, docosapentaenoic and docosahexaenoic acids, each with a double bond three carbons from the methyl end](../screenshots/fatty_acids/fatty_acids_omega_3.webp)
 
 <!-- screenshots:end -->
 
@@ -108,6 +110,6 @@ same molecular graphs as the drawings.
 <!-- acids:end -->
 
 See the [Linus Pauling Institute guide to fatty acid notation](https://lpi.oregonstate.edu/mic/other-nutrients/essential-fatty-acids)
-and the [capture instructions](USAGE.md#refresh-the-biochemistry-galleries).
+and the [capture instructions](../USAGE.md#refresh-the-biochemistry-galleries).
 Other Ferrum galleries show [beta sheets and hydrogen bonds](BETA_SHEET_GALLERY.md)
 and [Haworth projections](HAWORTH_GALLERY.md).

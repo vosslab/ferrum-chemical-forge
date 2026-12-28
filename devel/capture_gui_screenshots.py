@@ -13,6 +13,7 @@ import PySide6.QtTest
 import PySide6.QtWidgets
 
 # local repo modules
+import ferrum_qt.depiction
 import ferrum_qt.themes.theme_manager
 
 from ferrum_qt.documentation_capture_models import Scene
@@ -23,7 +24,7 @@ import documentation_biomolecule_geometry
 
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
-OUTPUT_DIRECTORY = REPO_ROOT / "docs" / "screenshots"
+OUTPUT_DIRECTORY = REPO_ROOT / "docs/screenshots/gui"
 CAPTURE_TITLE_PREFIX = "Ferrum GUI Tour"
 SCENES = (
 	Scene(
@@ -117,6 +118,7 @@ SCENE_NAMES = tuple(scene.name for scene in SCENES)
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 	"""Read the bounded local-capture backend choice."""
 	parser = argparse.ArgumentParser(description=__doc__)
+	ferrum_qt.depiction.add_carbon_option(parser)
 	parser.add_argument(
 		"--backend", choices=("auto", "easy-screenshot", "qt"), default="auto",
 		help="capture backend; auto prefers easy-screenshot then uses Qt QScreen",
@@ -136,7 +138,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 	parser.add_argument("--list", action="store_true", help="print scene names without launching Ferrum")
 	parser.add_argument(
 		"--output-directory", type=pathlib.Path,
-		help="destination for captured WebPs; defaults to docs/screenshots",
+		help="destination for captured WebPs; defaults to docs/screenshots/gui",
 	)
 	return parser.parse_args(argv)
 
@@ -160,6 +162,7 @@ def main(
 	if application is None:
 		application = PySide6.QtWidgets.QApplication(sys.argv[:1])
 	application.setApplicationName("Ferrum")
+	application.setProperty("explicitCarbons", args.explicit_carbons)
 	theme_manager = ferrum_qt.themes.theme_manager.ThemeManager(application)
 	theme_manager.apply_transient_theme(args.theme)
 	scenes = tuple(scene for scene in SCENES if args.scene is None or scene.name == args.scene)

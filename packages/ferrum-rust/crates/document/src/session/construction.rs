@@ -57,6 +57,7 @@ impl DocumentSession {
             RevisionState::from_document(0, document).map_err(DocumentSessionError::Load)?;
         let saved_baseline = SavedBaseline::from_state(&initial);
         Ok(Self {
+            depiction_profile: ferrum_render::DepictionProfileV1::ferrum_default(),
             authoring_capability_issuer: AuthoringCapabilityIssuerV1::new(),
             renderer_admission_issuer: NEXT_RENDERER_ADMISSION_ISSUER_V1
                 .fetch_add(1, Ordering::Relaxed),

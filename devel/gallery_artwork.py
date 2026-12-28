@@ -1,6 +1,7 @@
 """Render documentation structures with Ferrum and typeset comparison plates."""
 
 # Standard Library
+import re
 import html
 import pathlib
 import subprocess
@@ -25,6 +26,19 @@ TEAL = "#00675f"
 PURPLE = "#59459d"
 DETAIL_CENTERS = (420, 1260)
 DETAIL_WIDTH = 756
+
+
+#============================================
+def gallery_plates(
+		source: str, staging: pathlib.Path, prefix: str, folder: str,
+		) -> dict[pathlib.Path, pathlib.Path]:
+	"""Match the complete set of gallery links to staged plates and their destinations."""
+	links = re.findall(r"!\[[^]]+\]\(([^)]+\.webp)\)", source)
+	plates = sorted(staging.glob(f"{prefix}_*.webp"))
+	directory = DOCS / "screenshots" / folder
+	if not plates or sorted(links) != [f"../screenshots/{folder}/{path.name}" for path in plates]:
+		raise ValueError(f"Check the {folder} gallery links against the generated plates")
+	return {path: directory / path.name for path in plates}
 
 
 #============================================

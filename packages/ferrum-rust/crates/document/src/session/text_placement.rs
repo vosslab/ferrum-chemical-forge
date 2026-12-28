@@ -72,8 +72,11 @@ pub(super) fn prepare(
     let candidate = RevisionState::from_document(revision, document)
         .map_err(|_| TextPlacementErrorV1::SessionConflict)?;
     let snapshot = candidate.snapshot(!session.saved_baseline.is_current(&candidate));
-    let observation = super::SessionDocumentObservationV1::from_snapshot(snapshot)
-        .map_err(|_| TextPlacementErrorV1::SessionConflict)?;
+    let observation = super::SessionDocumentObservationV1::from_snapshot_with_profile(
+        snapshot,
+        session.depiction_profile,
+    )
+    .map_err(|_| TextPlacementErrorV1::SessionConflict)?;
     let render = derive_document_render_observation_from_accepted_operation_v2(&observation)
         .map_err(|_| TextPlacementErrorV1::RenderPreparation)?;
     let overlay = render

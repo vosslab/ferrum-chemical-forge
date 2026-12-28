@@ -206,8 +206,11 @@ impl DocumentSession {
             });
         }
         let snapshot = state.snapshot(!self.saved_baseline.is_current(&state));
-        let observation = SessionDocumentObservationV1::from_snapshot(snapshot)
-            .map_err(DocumentSessionError::Projection)?;
+        let observation = SessionDocumentObservationV1::from_snapshot_with_profile(
+            snapshot,
+            self.depiction_profile,
+        )
+        .map_err(DocumentSessionError::Projection)?;
         let renderer_admission = match commit {
             ChangedTransitionCommitV1::Append => RendererAdmittedPending::admit(self, &observation),
             ChangedTransitionCommitV1::Navigate(_) => {

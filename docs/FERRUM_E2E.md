@@ -29,6 +29,6 @@ Both workflows appear in [checks.tsv](../tests/e2e/checks.tsv).
 them as part of `./all_test.sh`. Rust import tests also cover the shared
 requirement that CML and SDF render completely before publication.
 
-The [CDXML screenshot](screenshots/cdxml_open.webp) shows the imported
+The [CDXML screenshot](screenshots/gui/cdxml_open.webp) shows the imported
 chain, ribbon and status bar. The [GUI tour](GUI_TOUR.md) explains how to
 reproduce the capture. It leaves native macOS focus and accessibility unverified.

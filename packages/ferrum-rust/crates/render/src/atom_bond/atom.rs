@@ -383,6 +383,16 @@ impl AtomRenderTarget {
         self.position
     }
 
+    pub(crate) fn skeletal_vertex(&self) -> Option<(RenderTarget, RenderPoint, u32)> {
+        matches!(self.visibility, TargetVisibility::SkeletalCarbon).then(|| {
+            (
+                self.target().clone(),
+                self.position,
+                self.context.paint_order(),
+            )
+        })
+    }
+
     /// Attach one fully resolved visible atom-number annotation.
     #[must_use]
     pub fn with_number_label(mut self, number_label: AtomNumberLabelFacts) -> Self {

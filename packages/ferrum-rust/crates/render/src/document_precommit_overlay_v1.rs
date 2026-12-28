@@ -95,7 +95,13 @@ pub(super) fn build_document_precommit_overlay_v1(
         .filter(|batch| requested.contains(batch.target().document_object_id()))
         .cloned()
         .collect::<Vec<_>>();
-    if batches.len() != requested.len() {
+    // Unlabelled endpoints belong to the selection but only their bonds contribute ink.
+    let vertices = molecule
+        .skeletal_vertices()
+        .iter()
+        .filter(|(target, _, _)| requested.contains(target.document_object_id()))
+        .count();
+    if batches.len() + vertices != requested.len() {
         return Err(RenderError::InvalidRequest(
             "precommit overlay is missing an admitted selected target".to_owned(),
         ));

@@ -14,6 +14,7 @@ import ferrum_qt.actions.platform_menu
 import ferrum_qt.config.keybindings
 import ferrum_qt.config.preferences
 import ferrum_qt.declarative_resource_preflight
+import ferrum_qt.depiction
 import ferrum_qt.dialogs.about_dialog
 import ferrum_qt.ferrum.authoring_ribbon
 import ferrum_qt.ferrum.document_tab
@@ -277,7 +278,9 @@ class MainWindow(ferrum_qt.ferrum.main_window.FerrumNativeMainWindow):
 			) -> ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab:
 		"""Create a revision-zero US Letter portrait document."""
 		import ferrum_qt.ferrum.engine as engine
-		session = engine.DocumentSession.create_empty_document_v1(paper_type="Letter")
+		session = engine.DocumentSession.create_empty_document_v1(
+			paper_type="Letter", skeletal=ferrum_qt.depiction.use_skeletal_carbons(),
+		)
 		return ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab.from_session(
 			session, self.tr("Untitled"), self._require_document_display_palette(),
 		)

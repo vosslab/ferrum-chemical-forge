@@ -103,7 +103,7 @@ compressed from 160 to 120 px and held from 451 through 563 ms. Its stroke
 was still intact at 657 ms, disappeared at 750 ms and the ions finished
 340 px apart. The same code handles both orientations.
 
-The two [kinase loops](../../GLYCOLYSIS_GALLERY.md#1-hexokinase) use the
+The two [kinase loops](../../galleries/GLYCOLYSIS_GALLERY.md#1-hexokinase) use the
 same timing with different product positions. The terminal P-O bond
 measured 110 px at 1200 ms and 82.5 px from 1920 through 2100 ms. The
 bridging oxygen stayed fixed. The red highlight follows the hydrogen
@@ -254,12 +254,12 @@ Both values are SHA-256 digests.
   of core height. The largest perpendicular error was 2.69%. The
   [measurement guide](../../GLYPH_BOND_MEASUREMENT.md#regression-checks-for-default-drawings)
   explains how Ferrum measures short hatch marks and thin bonds.
-- The [Haworth gallery](../../HAWORTH_GALLERY.md) passed all 336 drawings,
+- The [Haworth gallery](../../galleries/HAWORTH_GALLERY.md) passed all 336 drawings,
   3,912 visible bonds and 2,488 labeled ends. The 20 additional graph and
   catalog projections passed 391 visible bonds and 249 labeled ends.
   The largest perpendicular error was 3.03% of core height overall and
-  1.85% in the four [L-glycero-L-allo](../../HAWORTH_GALLERY.md#d-glycero-d-allo-heptopyranose)
-  and [D-glycero-L-manno](../../HAWORTH_GALLERY.md#d-glycero-l-manno-heptopyranose)
+  1.85% in the four [L-glycero-L-allo](../../galleries/HAWORTH_GALLERY.md#d-glycero-d-allo-heptopyranose)
+  and [D-glycero-L-manno](../../galleries/HAWORTH_GALLERY.md#d-glycero-l-manno-heptopyranose)
   pyranoses. Both anomers kept aligned corners. Interior capitals measured
   25 or 26 pixels against the 34-pixel ring oxygen.
 - The Rust API produced 1,774 direct and regenerated drawings from up to
@@ -323,7 +323,7 @@ page, crossing and stereo checks. RDKit recovered the input configuration
 from both SMILES and V2000 exports. Python seed 3012712 selected 64 CIDs
 from 1 through 100,000, then 64 from 100,001 through 100,000,000.
 
-Use the [gallery code, ring and anomer](../../HAWORTH_GALLERY.md#allo-2-heptulopyranose)
+Use the [gallery code, ring and anomer](../../galleries/HAWORTH_GALLERY.md#allo-2-heptulopyranose)
 to reproduce a Haworth drawing. The six course projections and all four
 allo-2-heptulopyranoses passed the substituent and bond clearance checks.
 For the lower left panel, run
@@ -586,7 +586,7 @@ The slide data includes a three-residue branch. The accompanying
 figure's upper C1 to the lower middle C6, with the free reducing OH down.
 The audit follows the projected graph through all six rings and five bridges.
 
-The [gallery](../../HAWORTH_GALLERY.md) checks 336 projections from short codes.
+The [gallery](../../galleries/HAWORTH_GALLERY.md) checks 336 projections from short codes.
 Cellotetraose requires the reducing end to be configured. The source with
 unspecified C1 fails at atom 25. The beta fixture exercises the configured
 molecule. Alternating cellulose illustrations, repeat brackets, hydrogen bonds,

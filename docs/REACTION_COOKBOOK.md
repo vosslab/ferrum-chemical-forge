@@ -149,7 +149,7 @@ hold. [Haworth ring transitions](REACTION_API.md#haworth-ring-transitions)
 
 ## Follow glycolysis steps 4 and 5
 
-Watch [all ten glycolysis reactions](GLYCOLYSIS_GALLERY.md) separately.
+Watch [all ten glycolysis reactions](galleries/GLYCOLYSIS_GALLERY.md) separately.
 The [15-second example](../examples/reactions/glycolysis.json) follows both
 halves through two steps. It starts with open-chain fructose 1,6-bisphosphate.
 Gold follows C1 through C3 and teal follows C4
@@ -302,7 +302,7 @@ atoms approach and winds into the N-H stroke. The bond glints when it
 connects at 1,250 ms. These cues highlight changing bonds and carry no
 information about heat or reaction energy.
 
-![H-Cl bursts apart above. A rotating blue helix tightens into the N-H bond below.](screenshots/reaction_bond_accents.webp)
+![H-Cl bursts apart above. A rotating blue helix tightens into the N-H bond below.](screenshots/reactions/reaction_bond_accents.webp)
 
 Compare the [accent phases](REACTION_API.md#bond-accents) with the visible
 strokes. At 500 ms the association frame already has a `gather` accent

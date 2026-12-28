@@ -123,6 +123,15 @@ pub(crate) struct PyDocumentSession {
 }
 
 impl PyDocumentSession {
+    pub(super) fn depiction_profile(skeletal: bool) -> ferrum_render::DepictionProfileV1 {
+        let profile = ferrum_render::DepictionProfileV1::ferrum_default();
+        if skeletal {
+            profile.with_skeletal_carbons()
+        } else {
+            profile
+        }
+    }
+
     pub(crate) fn from_session(session: DocumentSession) -> Self {
         Self {
             session: RenderInteractionSessionV1::new(session),
@@ -150,13 +159,20 @@ impl PyDocumentSession {
     /// selectable roots and does not claim the nonempty authored-26.07 profile.
     /// Pass an exact catalog name as `paper_type` to record a fixed portrait page.
     #[staticmethod]
-    #[pyo3(signature = (*, paper_type=None))]
-    fn create_empty_document_v1(py: Python<'_>, paper_type: Option<String>) -> PyResult<Self> {
+    #[pyo3(signature = (*, paper_type=None, skeletal=false))]
+    fn create_empty_document_v1(
+        py: Python<'_>,
+        paper_type: Option<String>,
+        skeletal: bool,
+    ) -> PyResult<Self> {
         let session = match paper_type {
             Some(paper_type) => DocumentSession::create_empty_document_with_paper_v1(paper_type),
             None => DocumentSession::create_empty_document_v1(),
         };
-        document_result(py, session).map(Self::from_session)
+        let session = document_result(py, session)?;
+        Ok(Self::from_session(
+            session.with_depiction_profile(Self::depiction_profile(skeletal)),
+        ))
     }
 
     /// Create a session from already-allocated CDML copied during this call.
@@ -164,13 +180,12 @@ impl PyDocumentSession {
     /// This unbounded compatibility route applies no resource policy. External input must use
     /// an explicit-budget byte or file admission method instead.
     #[staticmethod]
-    fn load(py: Python<'_>, cdml: &str) -> PyResult<Self> {
+    #[pyo3(signature = (cdml, *, skeletal=false))]
+    fn load(py: Python<'_>, cdml: &str, skeletal: bool) -> PyResult<Self> {
         let session = document_result(py, DocumentSession::load(cdml))?;
-        Ok(Self {
-            session: RenderInteractionSessionV1::new(session),
-            live_smarts: super::live_document_smarts_query_v1::LiveDocumentSmartsBridge::new(),
-            published_presentation_plan: None,
-        })
+        Ok(Self::from_session(
+            session.with_depiction_profile(Self::depiction_profile(skeletal)),
+        ))
     }
 
     /// Return one immutable owned snapshot without changing session state.

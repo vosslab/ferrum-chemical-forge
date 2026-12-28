@@ -7,7 +7,7 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Additions and New Features
 
-- Started [aldolase](GLYCOLYSIS_GALLERY.md#4-aldolase) in the Haworth view.
+- Started [aldolase](galleries/GLYCOLYSIS_GALLERY.md#4-aldolase) in the Haworth view.
   The ring opens smoothly, returning the surviving ring edges to ordinary
   strokes. An orange burst marks the later C3-C4 cleavage.
   Gold follows C1-C3 into DHAP and teal follows C4-C6 into GAP. Rotated
@@ -16,7 +16,7 @@ archive navigation continues chronologically back through 2026-08-11.
 - Added [moving color regions](REACTION_API.md#moving-color-regions) to
   reaction highlights. Each polygon follows an atom behind the molecular ink.
 - Added [bold labels for reaction entities](REACTION_API.md#labeled-entities).
-  In the [glycolysis gallery](GLYCOLYSIS_GALLERY.md), **AMP** leaves the
+  In the [glycolysis gallery](galleries/GLYCOLYSIS_GALLERY.md), **AMP** leaves the
   transferring phosphate visible and **NAD** leaves the nicotinamide ring
   and its changing bonds in view.
 - Added [animated bond accents](REACTION_COOKBOOK.md#inspect-a-split-and-join).
@@ -72,6 +72,16 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
+- Collected the five [figure galleries](galleries/README.md) under
+  `docs/galleries/` and organized their images, editor screenshots, and
+  reaction loops by subject under `docs/screenshots/`.
+- Refreshed all 125 documentation images and animations. The Qt bond and
+  ring examples now use the shared drawing scale. Added a repeatable
+  [split and join capture](USAGE.md#refresh-the-biochemistry-galleries).
+- Reorganized the [README](../README.md) around making chemistry figures
+  for slides and handouts. Compact previews link to full gallery plates and
+  [editor scenes](GUI_TOUR.md). Added a [CLI and API guide for AI agents](AGENT_GUIDE.md)
+  and a first export in the [installation guide](INSTALL.md).
 - Pruned temporary Qt, Python binding, and Rust checks that pinned source
   spelling, palette values, and animation timestamps. Reused the CLI suite's
   matched phosphoinositide drawings to check bond scale, so pytest can verify
@@ -128,7 +138,7 @@ archive navigation continues chronologically back through 2026-08-11.
 - Added [shared bond-to-label checks](GLYPH_BOND_MEASUREMENT.md#regression-checks-for-default-drawings)
   to gallery capture and authored reaction endpoints. Refreshed the static
   galleries, 14 Qt tour scenes, the reaction accent proof sheet and all
-  [ten glycolysis loops](GLYCOLYSIS_GALLERY.md). The generated adenine-thymine
+  [ten glycolysis loops](galleries/GLYCOLYSIS_GALLERY.md). The generated adenine-thymine
   document places donors and acceptors 54 points apart when hydrogen is
   implicit. `measure_stack.reaction_playback` verified 1,485 scheduled samples
   and 805 encoded frames, including 202 samples for the updated isomerase loop.
@@ -139,9 +149,9 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Additions and New Features
 
-- Added the [steroid gallery](STEROID_GALLERY.md) for side-by-side comparisons
+- Added the [steroid gallery](galleries/STEROID_GALLERY.md) for side-by-side comparisons
   of cholesterol, hormones and anabolic steroids at a shared bond scale.
-- Animated [all ten glycolysis reactions](GLYCOLYSIS_GALLERY.md) with separate
+- Animated [all ten glycolysis reactions](galleries/GLYCOLYSIS_GALLERY.md) with separate
   loops and a carbon tracing guide. The capture command checks decoded WebP
   against Ferrum's SVG samples. The enolase example now specifies the D
   configuration of 2-phosphoglycerate.
@@ -157,12 +167,12 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
-- Drew the opening [glycolysis reactions](GLYCOLYSIS_GALLERY.md) with
+- Drew the opening [glycolysis reactions](galleries/GLYCOLYSIS_GALLERY.md) with
   Haworth rings and explicit open-chain states. Reaction frames retain ring
   depth separately from chemical parity. The renderer uses one
   `ReactionBondStyle` for stereochemical wedges and Haworth foreground edges.
 - Kept skeletal double bonds connected at substituted ring junctions and
-  exocyclic alkenes. The [steroid plates](STEROID_GALLERY.md) exposed gaps
+  exocyclic alkenes. The [steroid plates](galleries/STEROID_GALLERY.md) exposed gaps
   where both strokes missed the carbon vertices. Gallery measurements now
   also check solid and hashed wedges.
 - Rust group motions take `MotionAtoms`. Existing lists convert with `.into()`.
@@ -252,7 +262,7 @@ archive navigation continues chronologically back through 2026-08-11.
   `sugar_projection_graph_cdml_v1` returns `SugarProjectionCdmlErrorV1` on failure.
 - Recorded [independent slide checks](active_plans/audits/ferrum_26_12_handoff.md#independent-slide-checks)
   on 128 additional PubChem CIDs and the limits of exporting Haworth drawings.
-- Restored aligned rows and columns in the [Haworth pyranoses](HAWORTH_GALLERY.md).
+- Restored aligned rows and columns in the [Haworth pyranoses](galleries/HAWORTH_GALLERY.md).
   Inward two-carbon arms use staggered OH and CH2OH bonds and 75% interior
   labels. The ring oxygen stays full size. Refreshed all 84 plates and
   regenerated the fatty acid and beta sheet illustrations.
@@ -301,10 +311,10 @@ archive navigation continues chronologically back through 2026-08-11.
 - Added a [CLI check](../tests/e2e/e2e_phosphoinositide.py) for the three
   phosphoinositide structures. It reimports SMILES and V2000 from direct,
   regenerated and matched drawings. Lipid checks now include EPA and DHA.
-- Added a [beta-sheet gallery](BETA_SHEET_GALLERY.md) with two mixed sheets,
+- Added a [beta-sheet gallery](galleries/BETA_SHEET_GALLERY.md) with two mixed sheets,
   parallel and antiparallel pairs, and a close-up of hydrogen-bond partners.
   Each amide H has a covalent bond to N. Dashed contacts stay outside the graph.
-- Added a [fatty acid gallery](FATTY_ACID_GALLERY.md) with 23 neutral acids,
+- Added a [fatty acid gallery](galleries/FATTY_ACID_GALLERY.md) with 23 neutral acids,
   a cis/trans comparison and a searchable index of double-bond positions.
   Linked both galleries from the README and added an
   [offline capture command](USAGE.md#refresh-the-biochemistry-galleries).
@@ -313,7 +323,7 @@ archive navigation continues chronologically back through 2026-08-11.
   The CLI and Rust API share the editable CDML projection and SVG renderer.
 - Removed the separate C/O-only SMILES parser and fixed-viewport CLI rendering
   path. Haworth SVG and CDML now reject the same unconfigured sugar bridges.
-- Added [HAWORTH_GALLERY.md](HAWORTH_GALLERY.md) and a linked glucopyranose plate in
+- Added [HAWORTH_GALLERY.md](galleries/HAWORTH_GALLERY.md) and a linked glucopyranose plate in
   the README. The 84 plates cover 336 projections, including 192 seven-carbon
   sugars. The capture tool checks the Fischer configuration and rendered ink
   before publishing WebP plates with short codes.

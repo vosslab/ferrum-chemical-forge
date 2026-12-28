@@ -16,6 +16,8 @@ pub struct MoleculeRenderPlanV4 {
     provenance: RenderProvenance,
     batches: Vec<RenderBatchV4>,
     issues: Vec<RenderIssue>,
+    #[serde(skip)]
+    skeletal_vertices: Vec<(crate::RenderTarget, crate::RenderPoint, u32)>,
 }
 impl MoleculeRenderPlanV4 {
     /// Builds a V4 molecule plan for one document observation.
@@ -35,8 +37,25 @@ impl MoleculeRenderPlanV4 {
             provenance,
             batches,
             issues,
+            skeletal_vertices: Vec::new(),
         })
     }
+
+    pub(crate) fn with_skeletal_vertices(
+        mut self,
+        vertices: Vec<(crate::RenderTarget, crate::RenderPoint, u32)>,
+    ) -> Self {
+        self.skeletal_vertices = vertices;
+        self
+    }
+
+    /// Return target, anchor and source order for unlabelled vertices in a live plan.
+    /// These editor targets have no paint operations on the wire.
+    #[must_use]
+    pub fn skeletal_vertices(&self) -> &[(crate::RenderTarget, crate::RenderPoint, u32)] {
+        &self.skeletal_vertices
+    }
+
     /// Returns the fixed V4 wire schema of this plan.
     #[must_use]
     pub const fn schema(&self) -> RenderSchemaVersion {

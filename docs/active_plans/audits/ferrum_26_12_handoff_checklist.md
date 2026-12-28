@@ -30,7 +30,7 @@ or label collisions. The long highlighted lead-in in enolase precedes the
 93 ms compressed hold. The headless player used wall-clock timing after
 QMovie failed to start. This check covers WebP playback only.
 
-The [glycolysis gallery](../../GLYCOLYSIS_GALLERY.md) passed the decoded
+The [glycolysis gallery](../../galleries/GLYCOLYSIS_GALLERY.md) passed the decoded
 WebP and SVG ink checks at 1,387 sample times across all ten reactions.
 An independent review of the first four loops at encoded timing found
 the Haworth projections clear and the departing H easy to track during
@@ -151,7 +151,7 @@ Use the [projection suite](../../../tests/e2e/e2e_sugar_projections.py) and
   Fructose and dihydroxyacetone place the carbonyl at C2.
 - [x] **H12, chair.** Beta-D-glucopyranose has equatorial nonhydrogen substituents
   in the 4C1 chair. The alpha form has axial C1 OH.
-- [x] **H13, Haworth output.** The [short-code gallery](../../HAWORTH_GALLERY.md)
+- [x] **H13, Haworth output.** The [short-code gallery](../../galleries/HAWORTH_GALLERY.md)
   and graph/catalog runs passed 336 and 20 drawings respectively, including checks
   for label clearance, ring junctions and crossings.
 - [x] **H13, editable exports.** [SMILES and V2000 readback](ferrum_26_12_handoff.md#editable-sugar-exports)

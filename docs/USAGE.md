@@ -30,7 +30,7 @@ For repository Python tools or tests, first select the staged extension from
 the same local program:
 
 ```bash
-source source_me.sh && python3 -m pytest
+source source_me.sh && pytest tests/
 ```
 
 ## Place attached hydrogen labels
@@ -249,9 +249,9 @@ example renders chlorophyll a and b with temporary, clipped dashed Mg--N links.
 
 ## Carbohydrate projections
 
-The [Haworth gallery](HAWORTH_GALLERY.md) compares 336 projections on 84 plates.
+The [Haworth gallery](galleries/HAWORTH_GALLERY.md) compares 336 projections on 84 plates.
 Use the short code under a plate, its ring form and the anomer to recreate a
-drawing. For example, the lower right panel of [xylofuranose](HAWORTH_GALLERY.md#xylofuranose)
+drawing. For example, the lower right panel of [xylofuranose](galleries/HAWORTH_GALLERY.md#xylofuranose)
 is beta-L-xylofuranose.
 
 ```bash
@@ -365,7 +365,7 @@ source source_me.sh && python3 devel/capture_haworth_gallery.py
 from [sugar_codes.yaml](../data/sugar_codes.yaml). The capture command verifies the
 projected substituent faces against the sugar codes and checks the CLI's SVG ink.
 It keeps the intermediate SVG and CDML files in a temporary directory, publishes
-the comparison plates under `docs/screenshots/` and writes a local report at
+the comparison plates under `docs/screenshots/haworth/` and writes a local report at
 `output/haworth/gallery_measurements.json`.
 Add `--check-cdml` to verify just the structural projections without publishing
 plates. Use `--ferrum PATH` to exercise a specific build. All inputs come from
@@ -373,7 +373,7 @@ this checkout.
 
 ## Refresh the biochemistry galleries
 
-The [beta sheets](BETA_SHEET_GALLERY.md) and [fatty acids](FATTY_ACID_GALLERY.md)
+The [beta sheets](galleries/BETA_SHEET_GALLERY.md) and [fatty acids](galleries/FATTY_ACID_GALLERY.md)
 use the local CLI, [development dependencies](../pip_requirements-dev.txt)
 and `cwebp` from `brew install webp`. After `./build.sh`, run
 
@@ -389,8 +389,8 @@ network connection. It arranges the molecules in memory, checks their standard
 InChIs, then measures the CLI's [rendered ink](GLYPH_BOND_MEASUREMENT.md#skeletal-gallery-checks).
 Only the WebP plates and the fatty acid index are published.
 
-To rebuild the [steroid comparisons](STEROID_GALLERY.md) or
-[glycolysis animations](GLYCOLYSIS_GALLERY.md), run the corresponding command.
+To rebuild the [steroid comparisons](galleries/STEROID_GALLERY.md) or
+[glycolysis animations](galleries/GLYCOLYSIS_GALLERY.md), run the corresponding command.
 
 ```bash
 source source_me.sh && python3 devel/capture_steroid_gallery.py
@@ -404,8 +404,21 @@ uses RDKit to check hydrogen counts and compare the stereochemistry and
 connectivity of each intermediate across adjacent steps. It uses Cargo,
 WebP tools and ImageMagick to compare decoded animations with the public Rust
 API's SVG samples. It writes `output/glycolysis_playback.json` and updates the
-ten WebPs under `docs/screenshots/` after the audit passes. Both commands run
+ten WebPs under `docs/screenshots/glycolysis/` after the audit passes. Both commands run
 from local structure records.
+
+For the [split and join demonstration](REACTION_COOKBOOK.md#inspect-a-split-and-join),
+run the following command with OpenCV's `imreadanimation` function and Homebrew's WebP tools.
+
+```bash
+source source_me.sh && python3 devel/capture_reaction_accents.py
+```
+
+The script pairs two CLI animations on their original timelines and uses
+`img2webp` to encode the result. To refresh the remaining documentation images,
+follow the [Haworth commands](#refresh-the-haworth-gallery) and the
+[Qt capture command](GUI_TOUR.md#capture-command). The README previews use
+the same full-resolution files as the galleries and tour.
 
 ## Reaction animations
 
@@ -497,6 +510,9 @@ operation envelopes and machine-facing result categories, see
 [FERRUM_API_CONTRACT.md](FERRUM_API_CONTRACT.md).
 
 ## Machine protocol
+
+For a verified workflow with structured results, see the
+[CLI and API guide for AI agents](AGENT_GUIDE.md).
 
 The protocol runner reads one UTF-8 JSON request or standard input and writes one response envelope:
 

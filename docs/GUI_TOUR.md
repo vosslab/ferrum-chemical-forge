@@ -1,7 +1,105 @@
-# Ferrum GUI Tour
+# Making figures in Ferrum Qt
 
-The Ferrum GUI tour captures 14 completed states from the locally built PySide6
-application. It runs outside `all_test.sh` and records current documentation evidence.
+Use the desktop editor to arrange a molecule, add an arrow or a guide, and
+export a figure for your slides. Browse the [14 example windows](#regenerated-tour)
+or follow the [installation guide](INSTALL.md) to work with your own drawing.
+
+## Open a drawing
+
+From the checkout, launch the editor with a blank US Letter page or open
+the [ATP example](../examples/structures/atp_neutral_acid.cdml) directly.
+
+```bash
+build/bin/ferrum-qt
+build/bin/ferrum-qt examples/structures/atp_neutral_acid.cdml
+```
+
+- Use **File > Open** for an existing drawing. See the
+  [supported formats](FILE_FORMATS.md) before importing an external file.
+- Start a new structure from the [template catalog](#template-catalog), or
+  [draw a bond](#draw-a-bond) and [attach a ring](#attach-a-ring).
+- Use [Content](#view-controls) to inspect the molecule and **Page** to check
+  its position on the sheet. Zoom changes the view, leaving the export scale intact.
+
+## Save and export
+
+Use **File > Save As** to keep an editable CDML original. For a drawing
+imported from CDXML, CML, or SDF, choose a new CDML file on the first save.
+Use **File > Export** to make a separate copy for publication.
+
+| Format | Use it for |
+| --- | --- |
+| SVG | A figure you can enlarge on a slide while keeping sharp lines and labels. |
+| PDF | A page for printing or a handout. |
+| Transparent PNG | A bitmap for a colored background. The editor exports one pixel per point. |
+
+The editor exports the document page. For a tightly framed sugar projection,
+use the [glucose example](../README.md#make-a-pair-of-glucose-figures).
+See [CLI and API for AI agents](AGENT_GUIDE.md) to generate a series of figures.
+
+## Regenerated tour
+
+Choose a scene to inspect its full window. The screenshots show the Qt offscreen backend.
+
+<!-- screenshots:begin (managed by screenshot-docs) -->
+
+### Sucrose workspace
+
+![Editable stereochemical sucrose drawing in the Ferrum workspace](screenshots/gui/workspace.webp)
+
+### Pentapeptide import
+
+![Native ANKLE pentapeptide import with one 40-atom and 39-bond molecule](screenshots/gui/pentapeptide_import.webp)
+
+### Add an atom
+
+![Sucrose with an additional authored atom and Add Atom at Point visibly rearmed](screenshots/gui/atom_authoring.webp)
+
+### Draw a bond
+
+![Committed C-O single bond selected in the Ferrum canvas](screenshots/gui/direct_bond.webp)
+
+### Insert a ring
+
+![Detached six-carbon cyclohexane beside the original carbon](screenshots/gui/inserted_cyclohexane.webp)
+
+### Attach a ring
+
+![Cyclohexane with six ring bonds and the retained host C-O bond](screenshots/gui/attached_cyclohexane.webp)
+
+### Template catalog
+
+![Alpha-D-glucofuranose selected in the Template Catalog before placement](screenshots/gui/template_catalog.webp)
+
+### Edit an atom
+
+![Carbon changed to nitrogen through the selected-atom editing workflow](screenshots/gui/selected_atom_edit.webp)
+
+### SMARTS search
+
+![Distearoylphosphatidylcholine with all eight oxygen SMARTS matches reported](screenshots/gui/smarts_result.webp)
+
+### Reaction arrow
+
+![Committed reaction arrow below editable sucrose](screenshots/gui/reaction_arrow.webp)
+
+### Base pair guides
+
+![Adenine-thymine pair with two dashed noncovalent Watson-Crick hydrogen-bond guides](screenshots/gui/presentation_vector.webp)
+
+### Open a CDXML drawing
+
+![Centered C-O-N-F document opened from ChemDraw XML with wavy, bold, and dashed bonds](screenshots/gui/cdxml_open.webp)
+
+### View controls
+
+![Visible status-bar zoom, Page, and Content controls beside complete distearoylphosphatidylcholine](screenshots/gui/view_controls.webp)
+
+### Command palette
+
+![Command Palette search results for registered reaction commands above sucrose and a reaction arrow](screenshots/gui/command_palette_reaction.webp)
+
+<!-- screenshots:end -->
 
 ## Capture command
 
@@ -19,74 +117,8 @@ completed content, exposes the task ribbon tab, and hides the hex grid. It stage
 verifies all quality-90 WebPs before publication. Use `--scene NAME` for one registered
 scene or `--list` to print scene names.
 
-## Storyboard
-
-The registered full-run storyboard targets these paths. A focused diagnostic run
-may write one path, but it does not publish or validate the complete tour.
-
-| File | Completed visible capability |
-| --- | --- |
-| `docs/screenshots/workspace.webp` | Editable sucrose with two rings, a glycosidic oxygen, and stereochemical wedge/hash bonds. |
-| `docs/screenshots/pentapeptide_import.webp` | Native ANKLE pentapeptide import with one 40-atom, 39-bond molecule moved wholly onto the visible page through Ferrum's typed root operation. |
-| `docs/screenshots/atom_authoring.webp` | Sucrose with one additional authored atom and Add Atom at Point visibly rearmed. |
-| `docs/screenshots/direct_bond.webp` | A committed C-O single bond remains selected. |
-| `docs/screenshots/inserted_cyclohexane.webp` | Detached six-carbon cyclohexane beside the original carbon. |
-| `docs/screenshots/attached_cyclohexane.webp` | Cyclohexane with all six ring bonds plus the retained host C-O bond. |
-| `docs/screenshots/template_catalog.webp` | Alpha-D-glucofuranose selected in the Template Catalog before placement. |
-| `docs/screenshots/selected_atom_edit.webp` | Carbon changed to nitrogen through the selected-atom editing workflow. |
-| `docs/screenshots/smarts_result.webp` | Distearoylphosphatidylcholine prepared through direct SMILES insertion with `[O]` returning all eight oxygen matches. |
-| `docs/screenshots/reaction_arrow.webp` | Straight reaction arrow committed below editable sucrose. |
-| `docs/screenshots/presentation_vector.webp` | Adenine-thymine pair with two dashed noncovalent Watson-Crick hydrogen-bond guides. |
-| `docs/screenshots/cdxml_open.webp` | ChemDraw XML opened as an editable centered C-O-N-F chain with Wavy, Bold, and Dashed bonds. |
-| `docs/screenshots/view_controls.webp` | Visible status-bar zoom, Page, and Content controls beside complete distearoylphosphatidylcholine. |
-| `docs/screenshots/command_palette_reaction.webp` | Command Palette query showing registered reaction commands above sucrose and a reaction arrow. |
-
-## What the tour covers
-
-The scenes use direct SMILES insertion for sucrose, DSPC, adenine, and thymine.
-The pentapeptide uses the native ANKLE importer. The template catalog uses the
-Rust-backed glucose entry. The CDXML scene uses Ferrum File/Open. The remaining
-scenes cover authoring, bonds and rings, editing, SMARTS results, reaction notation,
-presentation guides, view controls, and the live command palette.
-
-## Regenerated tour
-
-These embeds are the registered documentation tour.
-
-<!-- screenshots:begin (managed by screenshot-docs) -->
-
-![Editable stereochemical sucrose drawing in the Ferrum workspace](screenshots/workspace.webp)
-
-![Native ANKLE pentapeptide import with one 40-atom and 39-bond molecule](screenshots/pentapeptide_import.webp)
-
-![Sucrose with an additional authored atom and Add Atom at Point visibly rearmed](screenshots/atom_authoring.webp)
-
-![Committed C-O single bond selected in the Ferrum canvas](screenshots/direct_bond.webp)
-
-![Detached six-carbon cyclohexane beside the original carbon](screenshots/inserted_cyclohexane.webp)
-
-![Cyclohexane with six ring bonds and the retained host C-O bond](screenshots/attached_cyclohexane.webp)
-
-![Alpha-D-glucofuranose selected in the Template Catalog before placement](screenshots/template_catalog.webp)
-
-![Carbon changed to nitrogen through the selected-atom editing workflow](screenshots/selected_atom_edit.webp)
-
-![Distearoylphosphatidylcholine with all eight oxygen SMARTS matches reported](screenshots/smarts_result.webp)
-
-![Committed reaction arrow below editable sucrose](screenshots/reaction_arrow.webp)
-
-![Adenine-thymine pair with two dashed noncovalent Watson-Crick hydrogen-bond guides](screenshots/presentation_vector.webp)
-
-![Centered C-O-N-F document opened from ChemDraw XML with wavy, bold, and dashed bonds](screenshots/cdxml_open.webp)
-
-![Visible status-bar zoom, Page, and Content controls beside complete distearoylphosphatidylcholine](screenshots/view_controls.webp)
-
-![Command Palette search results for registered reaction commands above sucrose and a reaction arrow](screenshots/command_palette_reaction.webp)
-
-<!-- screenshots:end -->
-
 ## Publishing screenshots in documentation
 
 The root [README.md](../README.md) has a managed `screenshot-docs` block populated
-from this current tour. Re-run the full command before changing its embeds. Reuse the
-exact paths above with descriptive Markdown alt text.
+from this current tour. Re-run the full command before changing its embeds. Keep the
+full window in each preview and link to the matching scene heading here.

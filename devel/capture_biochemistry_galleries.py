@@ -4,7 +4,6 @@
 # Standard Library
 import argparse
 import pathlib
-import re
 import tempfile
 
 # Local modules
@@ -12,9 +11,8 @@ import beta_sheet_gallery
 import fatty_acid_gallery
 import gallery_artwork as art
 
-SHEETS = art.DOCS / "BETA_SHEET_GALLERY.md"
-ACIDS = art.DOCS / "FATTY_ACID_GALLERY.md"
-SCREENSHOTS = art.DOCS / "screenshots"
+SHEETS = art.DOCS / "galleries/BETA_SHEET_GALLERY.md"
+ACIDS = art.DOCS / "galleries/FATTY_ACID_GALLERY.md"
 
 
 #============================================
@@ -28,16 +26,6 @@ def _catalog(source: str, rows: list[str]) -> str:
 	index = "\n".join([begin, "", header, "| --- | --- | --- | --- |", *rows, "", end])
 	updated = before + index + after
 	return updated
-
-
-#============================================
-def _plates(source: str, staging: pathlib.Path, prefix: str) -> list[pathlib.Path]:
-	"""Require one accessible Markdown image per staged plate in its own gallery."""
-	links = re.findall(r"!\[[^\]]+\]\(screenshots/([a-z0-9_]+\.webp)\)", source)
-	plates = sorted(staging.glob(f"{prefix}_*.webp"))
-	if not plates or sorted(links) != [plate.name for plate in plates]:
-		raise ValueError(f"Check the {prefix} gallery image links against the generated plates")
-	return plates
 
 
 #============================================
@@ -56,16 +44,17 @@ def main() -> None:
 		beta_sheet_gallery.capture(records, staging)
 		rows = fatty_acid_gallery.capture(records, staging)
 		indexed = _catalog(acids, rows)
-		plates = _plates(sheets, staging, "beta_sheet") + _plates(indexed, staging, "fatty_acids")
+		plates = art.gallery_plates(sheets, staging, "beta_sheet", "beta_sheets")
+		plates.update(art.gallery_plates(indexed, staging, "fatty_acids", "fatty_acids"))
 		if args.check:
 			if indexed != acids:
 				raise ValueError("Refresh the fatty acid index from the current structures")
-			for path in plates:
-				art.read_ink(SCREENSHOTS / path.name)
+			for destination in plates.values():
+				art.read_ink(destination)
 		else:
-			SCREENSHOTS.mkdir(exist_ok=True)
-			for path in plates:
-				path.replace(SCREENSHOTS / path.name)
+			for path, destination in plates.items():
+				destination.parent.mkdir(parents=True, exist_ok=True)
+				path.replace(destination)
 			if indexed != acids:
 				ACIDS.write_text(indexed, encoding="utf-8")
 	action = "Checked" if args.check else "Published"

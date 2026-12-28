@@ -9,6 +9,7 @@ import pathlib
 import PySide6.QtWidgets
 
 # local repo modules
+import ferrum_qt.ferrum.engine as engine
 import ferrum_qt.themes.theme_manager
 
 
@@ -18,21 +19,23 @@ CARBON_CDML = """<cdml xmlns='urn:ferrum:cdml' version='26.08'>
   <atom id='carbon' name='C'><point x='300' y='360'/></atom>
 </molecule>
 </cdml>"""
+PAIR_CARBON_X = 300.0
+PAIR_OXYGEN_X = PAIR_CARBON_X + engine.BOND_LENGTH_PT
 PAIR_CDML = """<cdml xmlns='urn:ferrum:cdml' version='26.08'>
 <molecule id='demo-molecule' name='Carbonyl fragment'>
-  <atom id='carbon' name='C'><point x='300' y='360'/></atom>
-  <atom id='oxygen' name='O'><point x='340' y='360'/></atom>
+  <atom id='carbon' name='C'><point x='{carbon_x}' y='360'/></atom>
+  <atom id='oxygen' name='O'><point x='{oxygen_x}' y='360'/></atom>
   <bond id='carbonyl' start='carbon' end='oxygen' type='n2'/>
 </molecule>
-</cdml>"""
+</cdml>""".format(carbon_x=PAIR_CARBON_X, oxygen_x=PAIR_OXYGEN_X)
 CDXML = (
 	'<?xml version="1.0" encoding="UTF-8"?>'
 	'<!DOCTYPE CDXML SYSTEM "https://static.chemistry.revvitycloud.com/cdxml/CDXML.dtd">'
 	'<CDXML CreationProgram="ChemDraw 23.0"><page HeightPages="1">'
 	'<fragment id="source-fragment"><n id="source-carbon" p="240 360"/>'
-	'<n id="source-oxygen" p="280 360" Element="8"/>'
-	'<n id="source-nitrogen" p="320 360" Element="7"/>'
-	'<n id="source-fluorine" p="360 360" Element="9"/>'
+	f'<n id="source-oxygen" p="{240 + engine.BOND_LENGTH_PT} 360" Element="8"/>'
+	f'<n id="source-nitrogen" p="{240 + 2 * engine.BOND_LENGTH_PT} 360" Element="7"/>'
+	f'<n id="source-fluorine" p="{240 + 3 * engine.BOND_LENGTH_PT} 360" Element="9"/>'
 	'<b id="source-wavy" B="source-carbon" E="source-oxygen" Display="Wavy"/>'
 	'<b id="source-bold" B="source-oxygen" E="source-nitrogen" Display="Bold"/>'
 	'<b id="source-dashed" B="source-nitrogen" E="source-fluorine" Display="Dash"/>'

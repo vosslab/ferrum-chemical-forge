@@ -17,6 +17,7 @@ use super::{
 /// `ferrum-document` neither chooses metrics nor provides a render fallback.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SessionDocumentObservationV1 {
+    pub(crate) depiction_profile: ferrum_render::DepictionProfileV1,
     snapshot: DocumentSnapshot,
     projection: DocumentProjectionV1,
 }
@@ -27,12 +28,23 @@ impl SessionDocumentObservationV1 {
     /// This is crate-private so foreign clients cannot forge matching-looking
     /// revision or digest provenance.
     pub(crate) fn from_snapshot(snapshot: DocumentSnapshot) -> Result<Self, ProjectionError> {
+        Self::from_snapshot_with_profile(
+            snapshot,
+            ferrum_render::DepictionProfileV1::ferrum_default(),
+        )
+    }
+
+    pub(crate) fn from_snapshot_with_profile(
+        snapshot: DocumentSnapshot,
+        depiction_profile: ferrum_render::DepictionProfileV1,
+    ) -> Result<Self, ProjectionError> {
         let projection =
             crate::projection_adapter::document_projection_from_snapshot_v1(&snapshot)?;
         debug_assert_eq!(snapshot.revision(), projection.revision());
         debug_assert_eq!(snapshot.digest(), projection.digest());
         debug_assert_eq!(snapshot.is_dirty(), projection.is_dirty());
         Ok(Self {
+            depiction_profile,
             snapshot,
             projection,
         })

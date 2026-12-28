@@ -659,6 +659,13 @@ def _build_plan(
 		layer_offset = {"ordinary": 0.0, "haworth_front_stroke": 0.1, "haworth_front_wedge": 0.2}[layer]
 		item.setZValue(layer_offset)
 		result.append((item, target))
+	for vertex, point in plan_entry.skeletal_vertices:
+		target = _target(vertex)
+		if target in seen_targets:
+			raise FerrumRenderProjectionError("render plan has duplicate vertex target")
+		seen_targets.add(target)
+		item = ferrum_qt.canvas.items.ferrum_plan_item.SkeletalVertexItem(point, palette, root)
+		result.append((item, target))
 	plan_issues = _plan_issues(issues, seen_targets, batch_paint_orders)
 	return root, tuple(result), plan_issues
 

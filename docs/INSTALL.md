@@ -1,4 +1,7 @@
-# Install
+# Install Ferrum on macOS
+
+You can browse the [figure galleries](../README.md#figures-for-slides-and-handouts)
+without a build. Follow these steps to create or edit figures on an Apple silicon Mac.
 
 Ferrum is a pre-production local-build project. A successful build creates the
 Rust CLI, PySide6 desktop launcher, and private native runtime in one immutable
@@ -62,6 +65,21 @@ build/bin/ferrum reaction validate examples/reactions/highlight_oxygen.json
 build/bin/ferrum-qt --help
 source source_me.sh && python3 tests/e2e/e2e_source_me_local_runtime.py --current-environment
 ```
+
+## Make your first figure
+
+Open the [ATP drawing](../examples/structures/atp_neutral_acid.cdml) in
+[Ferrum Qt](GUI_TOUR.md) from an active desktop session.
+
+```bash
+build/bin/ferrum-qt examples/structures/atp_neutral_acid.cdml
+```
+
+Use **File > Export** to save a copy as SVG. For command-line work, try the
+[glucose comparison](../README.md#make-a-pair-of-glucose-figures) or the
+[CLI and API guide for AI agents](AGENT_GUIDE.md).
+
+## Contributor checks
 
 Run the repository acceptance lane after a local change; it verifies hygiene,
 the staged runtime and launchers, registered CLI E2E checks, PyO3 bindings,

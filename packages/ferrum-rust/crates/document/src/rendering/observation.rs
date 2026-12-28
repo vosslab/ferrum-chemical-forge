@@ -103,10 +103,7 @@ fn projection_with_stereo_depictions(
 pub fn derive_document_render_observation_from_accepted_operation_v2(
     observation: &SessionDocumentObservationV1,
 ) -> Result<DocumentRenderObservationV2, DocumentRenderObservationErrorV1> {
-    derive_document_render_observation_with_profile_v2(
-        observation,
-        DepictionProfileV1::ferrum_default(),
-    )
+    derive_document_render_observation_with_profile_v2(observation, observation.depiction_profile)
 }
 
 /// Derive a session-authenticated render observation using one explicit depiction profile.
@@ -123,7 +120,8 @@ pub fn observe_document_render_v2(
     expected_revision: u64,
 ) -> Result<DocumentRenderObservationV2, DocumentRenderObservationErrorV1> {
     let document = session.observe(expected_revision)?;
-    DocumentRenderObservationV2::from_document(document, DepictionProfileV1::ferrum_default())
+    let profile = document.depiction_profile;
+    DocumentRenderObservationV2::from_document(document, profile)
 }
 
 impl DocumentSession {

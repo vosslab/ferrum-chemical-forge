@@ -105,6 +105,7 @@ pub(crate) struct PyDocumentMoleculeRenderPlanV4 {
     pub(crate) plan: PyRenderPlanV4,
     #[pyo3(get)]
     pub(crate) bounds: PyMoleculeContentBoundsV1,
+    skeletal_vertices: Vec<(PyRenderTargetV1, PyRenderPointV1)>,
     member_issues: Vec<PyMoleculeMemberDepictionIssueV1>,
 }
 
@@ -122,6 +123,11 @@ impl PyRenderPlanV4 {
 
 #[pymethods]
 impl PyDocumentMoleculeRenderPlanV4 {
+    #[getter]
+    fn skeletal_vertices(&self, py: Python<'_>) -> PyResult<Py<PyTuple>> {
+        Ok(PyTuple::new(py, self.skeletal_vertices.iter().cloned())?.unbind())
+    }
+
     #[getter]
     fn member_issues(&self, py: Python<'_>) -> PyResult<Py<PyTuple>> {
         frozen_tuple(py, &self.member_issues)
@@ -256,6 +262,12 @@ fn document_molecule_plan_from(
         },
         plan: plan_from(py, value.plan())?,
         bounds: bounds.into(),
+        skeletal_vertices: value
+            .plan()
+            .skeletal_vertices()
+            .iter()
+            .map(|(target, point, _)| (target.into(), (*point).into()))
+            .collect(),
         member_issues: value
             .member_issues()
             .iter()

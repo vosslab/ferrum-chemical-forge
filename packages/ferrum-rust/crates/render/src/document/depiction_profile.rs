@@ -610,6 +610,10 @@ fn render_with_verified_molecule_label_metrics(
             owner_molecule_object_id.as_str(),
         )
         .map_err(|issue| crate::RenderError::InvalidRequest(issue.detail().to_owned()))?;
+        let skeletal_vertices = atoms
+            .iter()
+            .filter_map(crate::AtomRenderTarget::skeletal_vertex)
+            .collect();
         let request = AtomBondRenderRequest::new_with_normal_single_clip_policy(
             RenderProvenance::new(
                 RenderRevision::new(projection.revision())?,
@@ -641,7 +645,8 @@ fn render_with_verified_molecule_label_metrics(
             base_plan.provenance(),
             batches,
             base_plan.issues().to_vec(),
-        )?;
+        )?
+        .with_skeletal_vertices(skeletal_vertices);
         plans.push(DocumentMoleculeRenderPlanV4::from_document_object_id(
             owner_molecule_object_id.clone(),
             plan,

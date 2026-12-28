@@ -362,11 +362,20 @@ impl LiveDocumentSmartsBridge {
         }
         let mut anchors = HashMap::new();
         for plan in rendered.resolved().molecule_plans() {
-            for batch in plan.batches() {
-                let BatchSpace::AtomLocal { anchor } = batch.coordinate_space() else {
-                    continue;
-                };
-                let object_id = batch.target().document_object_id();
+            let labels = plan
+                .batches()
+                .iter()
+                .filter_map(|batch| match batch.coordinate_space() {
+                    BatchSpace::AtomLocal { anchor } => Some((batch.target(), anchor)),
+                    _ => None,
+                });
+            let vertices = plan
+                .plan()
+                .skeletal_vertices()
+                .iter()
+                .map(|(target, anchor, _)| (target, *anchor));
+            for (target, anchor) in labels.chain(vertices) {
+                let object_id = target.document_object_id();
                 if !expected.contains(object_id)
                     || anchors
                         .insert(object_id.clone(), (anchor.x(), anchor.y()))

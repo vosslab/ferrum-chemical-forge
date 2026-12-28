@@ -9,6 +9,7 @@ import pathlib
 import PySide6.QtCore
 
 # local repo modules
+import ferrum_qt.depiction
 import ferrum_qt.ferrum.engine as engine
 from ferrum_qt.ferrum.background_job import FerrumDetachedJobThread
 
@@ -87,9 +88,10 @@ class FerrumNativeLocalDocumentOpenWorker(FerrumDetachedJobThread):
 			raise ValueError("Ferrum local-document Open requires an API route handle")
 		self._path = path
 		self._route_handle = route_handle
+		skeletal = ferrum_qt.depiction.use_skeletal_carbons()
 		super().__init__(
 			lambda: engine.DocumentSession.prepare_local_document_open_file_v2(
-				self._path, self._route_handle,
+				self._path, self._route_handle, skeletal=skeletal,
 			), _local_document_open_failure,
 		)
 

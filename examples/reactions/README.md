@@ -39,7 +39,7 @@ the [NAD label in GAPDH](glycolysis/06_gapdh.json). Both use
 [labeled entities](../../docs/REACTION_API.md#labeled-entities) to keep
 the reacting groups visible.
 
-Watch [all ten steps](../../docs/GLYCOLYSIS_GALLERY.md). Each script in
+Watch [all ten steps](../../docs/galleries/GLYCOLYSIS_GALLERY.md). Each script in
 `glycolysis/` references separate CDML drawings. In
 [step 4](glycolysis/04_aldolase.json), the [Haworth ring](glycolysis/04_fbp_ring.cdml)
 opens in place, then the C3-C4 bond splits. Gold and teal atom highlights

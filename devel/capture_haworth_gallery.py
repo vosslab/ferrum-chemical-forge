@@ -29,7 +29,8 @@ import e2e_stereo_depiction as stereo
 
 CLI = ROOT / "build/bin/ferrum"
 DOCS = ROOT / "docs"
-GALLERY = DOCS / "HAWORTH_GALLERY.md"
+GALLERY = DOCS / "galleries/HAWORTH_GALLERY.md"
+SCREENSHOTS = DOCS / "screenshots/haworth"
 FONT = ROOT / "packages/ferrum-rust/crates/render/assets/fonts/atkinson_hyperlegible_next/ttf"
 BEGIN = "<!-- screenshots:begin (managed by screenshot-docs) -->"
 END = "<!-- screenshots:end -->"
@@ -75,7 +76,7 @@ def capture(case: series.GalleryCase, staging: pathlib.Path, ferrum: pathlib.Pat
 	render_case(case, False, svg, ferrum)
 	result = audit.inspect_ink(svg, document)
 	result.update(ratios)
-	result["image"] = f"docs/screenshots/haworth_{case.plate_slug}.webp"
+	result["image"] = f"{SCREENSHOTS.relative_to(ROOT)}/haworth_{case.plate_slug}.webp"
 	result.update(code=case.code, form=case.form, anomer=case.anomer)
 	return result
 
@@ -216,7 +217,7 @@ def gallery_text(cases: list[series.GalleryCase], staging: pathlib.Path) -> str:
 			alt += f"{ordered[0].name} above and {ordered[2].name} below."
 			body.extend([
 				f"### {ring}", "",
-				f"![{alt}](screenshots/{filename})", "",
+				f"![{alt}](../{SCREENSHOTS.relative_to(DOCS)}/{filename})", "",
 				f"{ordered[0].name} `{ordered[0].code}` &middot; "
 				f"{ordered[2].name} `{ordered[2].code}`",
 			])
@@ -252,9 +253,9 @@ def main() -> None:
 			raise ValueError(f"Haworth ink violations in {failures}")
 		text = gallery_text(cases, staging)
 		report = json.dumps({"drawings": results}, indent=2, allow_nan=False)
-		(DOCS / "screenshots").mkdir(exist_ok=True)
+		SCREENSHOTS.mkdir(parents=True, exist_ok=True)
 		for path in staging.glob("haworth_*.webp"):
-			path.replace(DOCS / "screenshots" / path.name)
+			path.replace(SCREENSHOTS / path.name)
 		GALLERY.write_text(text, encoding="utf-8")
 		receipt.write_text(report + "\n", encoding="utf-8")
 	print(f"Published {len(cases)} measured drawings in {GALLERY.name}")

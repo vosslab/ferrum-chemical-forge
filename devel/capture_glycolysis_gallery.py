@@ -100,8 +100,10 @@ def capture(root: pathlib.Path, work: pathlib.Path) -> None:
 	if report.exists():
 		shutil.copyfile(report, root / "output/glycolysis_playback.json")
 	result.check_returncode()
+	destination = root / "docs/screenshots/glycolysis"
+	destination.mkdir(parents=True, exist_ok=True)
 	for path in inputs:
-		target = root / "docs/screenshots" / f"glycolysis_{path.stem}.webp"
+		target = destination / f"glycolysis_{path.stem}.webp"
 		shutil.copyfile(work / f"{path.stem}.webp", target)
 
 
