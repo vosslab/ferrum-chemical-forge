@@ -313,8 +313,8 @@ on a diagonal. See the [clipping rules](REACTION_API.md#strict-bond-glyph-alignm
 ## Inspect a split and join
 
 In the top row, H-Cl compresses. By 720 ms a gap has opened at its center.
-An orange burst appears at 750 ms as the stroke disappears. Below, a pale
-ice helix spans the gap between ammonia and the proton. It brightens as the
+A red-orange burst appears at 750 ms as the stroke disappears. Below, an
+ice-blue helix spans the gap between ammonia and the proton. It brightens as the
 atoms approach and winds into the N-H stroke. The bond glints when it
 connects at 1,250 ms. These cues highlight changing bonds and carry no
 information about heat or reaction energy.

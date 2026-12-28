@@ -54,6 +54,8 @@ pub struct ReactionSceneAtom {
     /// Bold abbreviation for a group drawn at this atom's position. Direct
     /// scene callers supply the group charge and omit hidden members and bonds.
     pub entity: Option<String>,
+    /// Fixed text attachment for playback. A standalone scene may infer it from its bonds.
+    pub entity_attachment: Option<ReactionEntityAttachment>,
     /// Join bonds at a plain carbon vertex without any printed label or marks.
     pub skeletal: bool,
     /// Stable, unique scene ID supplied by the reaction evaluator.
@@ -92,6 +94,76 @@ pub struct ReactionSceneBond {
     /// drawn.  A zero order denotes the absent side of a formation or
     /// cleavage, while `progress` runs from zero through one.
     pub transition: Option<ReactionBondTransition>,
+}
+
+/// Which part of the entity name is centered on its chemical anchor.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    Eq,
+    PartialEq,
+    serde::Serialize,
+    serde::Deserialize,
+    schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ReactionEntityAttachment {
+    /// Center the entire name.
+    #[default]
+    Center,
+    /// Center its first character.
+    First,
+    /// Center its last character.
+    Last,
+}
+
+impl ReactionScene {
+    /// Attachment preferred by this scene's visible external bonds. A detached
+    /// label has no preference and may keep its placement from other poses.
+    #[must_use]
+    pub fn preferred_entity_attachment(
+        &self,
+        atom: &ReactionSceneAtom,
+    ) -> Option<ReactionEntityAttachment> {
+        let mut neighbors = self
+            .bonds
+            .iter()
+            .filter(|bond| bond.has_ink())
+            .filter_map(|bond| {
+                if bond.first == atom.id {
+                    Some(&bond.second)
+                } else if bond.second == atom.id {
+                    Some(&bond.first)
+                } else {
+                    None
+                }
+            });
+        let neighbor = neighbors.next()?;
+        if neighbors.next().is_some() {
+            return Some(ReactionEntityAttachment::Center);
+        }
+        let other = self.atoms.iter().find(|other| &other.id == neighbor)?;
+        let dx = other.position.x() - atom.position.x();
+        let dy = other.position.y() - atom.position.y();
+        Some(if dx == 0.0 || dx.abs() < dy.abs() {
+            ReactionEntityAttachment::Center
+        } else if dx < 0.0 {
+            ReactionEntityAttachment::First
+        } else {
+            ReactionEntityAttachment::Last
+        })
+    }
+}
+
+impl ReactionSceneBond {
+    fn has_ink(&self) -> bool {
+        !self.transition.is_some_and(|change| {
+            (change.from_order == 0 && change.progress == 0.0)
+                || (change.to_order == 0 && change.progress == 1.0)
+        })
+    }
 }
 
 /// Special ink for a single bond. The first atom is the narrow end of a wedge.

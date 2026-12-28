@@ -347,6 +347,18 @@ impl TextOp {
                 "text operation requires at least one run".to_owned(),
             ));
         }
+        if face.is_entity_label() {
+            let name: String = runs
+                .iter()
+                .filter(|run| run.script() == TextScript::Baseline)
+                .map(TextRun::text)
+                .collect();
+            if !crate::AtomLabelFacts::is_entity_label(&name) {
+                return Err(RenderError::InvalidRequest(
+                    "invalid reaction entity label".into(),
+                ));
+            }
+        }
         let environment = crate::FerrumFontEnvironment::load()?;
         let metrics = crate::VerifiedMoleculeLabelGlyphMetrics::new(&environment)?;
         let metrics = metrics.for_face(&face)?;

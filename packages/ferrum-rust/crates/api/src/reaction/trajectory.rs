@@ -32,17 +32,18 @@ struct AtomTrajectory {
     radians: f64,
     residual: Point,
     route: Point,
-    transfer: bool,
+    flight: Option<transfer::Flight>,
 }
 
 impl Trajectory {
     /// Delay a forming stroke or finish a breaking stroke early while a
     /// hydrogen travels. This changes the ink only, never the graph commit.
     pub(super) fn stroke_time(&self, step: &ReactionStep, bond: &BondRef, forming: bool) -> u32 {
-        if [&bond.a, &bond.b]
-            .iter()
-            .any(|id| self.atoms.get(*id).is_some_and(|motion| motion.transfer))
-        {
+        if [&bond.a, &bond.b].iter().any(|id| {
+            self.atoms
+                .get(*id)
+                .is_some_and(|motion| motion.flight.is_some())
+        }) {
             let (release, arrival) = choreography::transfer_window(step);
             if forming { arrival } else { release }
         } else {
@@ -114,7 +115,7 @@ pub(super) fn prepare(
                         y: end.y - rigid_end.y,
                     },
                     route,
-                    transfer: false,
+                    flight: None,
                 },
             );
         }
@@ -123,7 +124,6 @@ pub(super) fn prepare(
     if step.animation.style != super::AnimationStyle::Instant {
         transfer::route(before, after, step, &mut trajectory, changes)?;
     }
-    trajectory.poses = super::effects::prepare(before, after, step, changes, &trajectory);
     Ok(trajectory)
 }
 
@@ -194,11 +194,11 @@ pub(super) fn apply(
         let motion = trajectory.atoms.get(&atom.id).ok_or_else(|| {
             ReactionError::Invalid(format!("trajectory omitted atom {}", atom.id))
         })?;
-        let generated = if motion.transfer {
+        let generated = if let Some(flight) = motion.flight {
             let (release, arrival) = choreography::transfer_window(step);
             let time = f64::from(elapsed_ms.saturating_sub(release))
                 / f64::from((arrival - release).max(1));
-            transfer::position(motion.start, motion.end, motion.route, time.clamp(0.0, 1.0))
+            flight.position(motion.start, motion.end, time.clamp(0.0, 1.0))
         } else {
             interpolated_position(motion, progress, eased)?
         };
@@ -216,7 +216,9 @@ pub(super) fn apply(
             })
             .transpose()?
             .unwrap_or(generated);
-        offset(atom);
+        if !trajectory.attachments.contains_key(&atom.id) {
+            offset(atom);
+        }
         interpolate_marks(
             atom,
             before_atoms[&atom.id],
@@ -240,7 +242,10 @@ pub(super) fn apply(
                 .map(|a| a.position(positions[&a.partner].position));
             attached.insert(
                 id,
-                transfer::position(start, end, trajectory.atoms[id].route, time),
+                trajectory.atoms[id]
+                    .flight
+                    .expect("attached hydrogen flight")
+                    .position(start, end, time),
             );
         }
         for atom in &mut frame.atoms {
@@ -722,227 +727,4 @@ fn geometry_error(error: ferrum_geometry::GeometryError) -> ReactionError {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::reaction::{
-        Animation, AnimationStyle, BondRef, BondTransition, FrameBond, FrameBounds, ReactionCanvas,
-        StructureSource,
-    };
-
-    fn atom(id: &str, x: f64, y: f64) -> FrameAtom {
-        FrameAtom {
-            id: AtomId(id.to_owned()),
-            element: "C".to_owned(),
-            explicit_hydrogens: None,
-            charge: 0,
-            isotope: None,
-            position: Point { x, y },
-            marks: Vec::new(),
-            hydrogen_side: None,
-        }
-    }
-
-    fn frame(atoms: Vec<FrameAtom>) -> ReactionFrame {
-        ReactionFrame {
-            at_ms: 0,
-            label_size: ferrum_geometry::drawing_standard::LABEL_SIZE_PT,
-            canvas: ReactionCanvas::default(),
-            atoms,
-            bonds: Vec::new(),
-            stereo: Vec::new(),
-            transitions: Vec::<BondTransition>::new(),
-            entities: Vec::new(),
-            molecule_names: Vec::new(),
-            accents: Vec::new(),
-            highlights: Vec::new(),
-            arrows: Vec::new(),
-            bounds: FrameBounds {
-                min: Point { x: 0.0, y: 0.0 },
-                max: Point { x: 1.0, y: 1.0 },
-            },
-        }
-    }
-
-    fn target_step(paths: Vec<AtomPath>) -> ReactionStep {
-        ReactionStep {
-            duration_ms: 1000,
-            to: Some(StructureSource::Cdml {
-                cdml_file: "target.cdml".to_owned(),
-            }),
-            paths,
-            animation: Animation {
-                style: AnimationStyle::Smooth,
-                intensity: 1.0,
-                commit_ms: None,
-                ..Animation::default()
-            },
-            ..ReactionStep::default()
-        }
-    }
-
-    #[test]
-    fn half_turn_reaches_exact_endpoints() {
-        let before = frame(vec![atom("a", -10.0, 0.0), atom("b", 10.0, 0.0)]);
-        let after = frame(vec![atom("a", 10.0, 0.0), atom("b", -10.0, 0.0)]);
-        let step = target_step(Vec::new());
-        let trajectory = prepare(&before, &after, &step, &[]).expect("prepare");
-        let mut sampled = before.clone();
-        apply(&trajectory, &mut sampled, &before, &after, &step, 1000).expect("apply");
-        assert_eq!(sampled.atoms[0].position, after.atoms[0].position);
-        assert_eq!(sampled.atoms[1].position, after.atoms[1].position);
-    }
-
-    #[test]
-    fn exchanging_hydrogen_tracks_its_partner_while_the_stroke_is_attached() {
-        let bond_to = |partner: &str| FrameBond {
-            bond: BondRef {
-                a: AtomId(partner.into()),
-                b: AtomId("h".into()),
-            },
-            order: 1,
-            haworth: None,
-        };
-        let mut before = frame(vec![
-            atom("donor", 100.0, 100.0),
-            atom("h", 118.0, 100.0),
-            atom("acceptor", 300.0, 100.0),
-        ]);
-        before.atoms[1].element = "H".into();
-        before.bonds = vec![bond_to("donor")];
-        let mut after = before.clone();
-        after.bonds = vec![bond_to("acceptor")];
-        after.atoms[0].position = Point { x: 120.0, y: 130.0 };
-        after.atoms[1].position = Point { x: 297.0, y: 130.0 };
-        after.atoms[2].position = Point { x: 315.0, y: 130.0 };
-        let step = target_step(Vec::new());
-        let changes = super::super::changes::bond_changes(&before, &after);
-        let trajectory = prepare(&before, &after, &step, &changes).unwrap();
-        let (release, arrival) = choreography::transfer_window(&step);
-        assert_eq!(
-            trajectory.stroke_time(&step, &before.bonds[0].bond, false),
-            release
-        );
-        assert_eq!(
-            trajectory.stroke_time(&step, &after.bonds[0].bond, true),
-            arrival
-        );
-        for (t, partner, dx) in [(release, 0, 18.0), (arrival, 2, -18.0)] {
-            let mut pose = before.clone();
-            apply(&trajectory, &mut pose, &before, &after, &step, t).unwrap();
-            let host = pose.atoms[partner].position;
-            assert_ne!(host.y, before.atoms[partner].position.y);
-            assert_ne!(host.y, after.atoms[partner].position.y);
-            let h = pose.atoms[1].position;
-            assert!((h.x - host.x - dx).abs() < 1e-9 && (h.y - host.y).abs() < 1e-9);
-        }
-    }
-
-    #[test]
-    fn waypoint_pins_an_authored_position() {
-        let before = frame(vec![atom("a", 0.0, 0.0)]);
-        let after = frame(vec![atom("a", 100.0, 0.0)]);
-        let step = target_step(vec![AtomPath {
-            atom: AtomId("a".to_owned()),
-            waypoints: vec![Waypoint {
-                at_ms: 500,
-                x: 30.0,
-                y: 40.0,
-            }],
-        }]);
-        let trajectory = prepare(&before, &after, &step, &[]).expect("prepare");
-        let mut sampled = before.clone();
-        apply(&trajectory, &mut sampled, &before, &after, &step, 500).expect("apply");
-        assert_eq!(sampled.atoms[0].position, Point { x: 30.0, y: 40.0 });
-    }
-
-    #[test]
-    fn crossing_a_stationary_component_uses_a_bounded_route() {
-        let before = frame(vec![atom("moving", 0.0, 0.0), atom("fixed", 50.0, 0.0)]);
-        let after = frame(vec![atom("moving", 100.0, 0.0), atom("fixed", 50.0, 0.0)]);
-        let step = target_step(Vec::new());
-        let trajectory = prepare(&before, &after, &step, &[]).expect("prepare");
-        let mut sampled = before.clone();
-        apply(&trajectory, &mut sampled, &before, &after, &step, 500).expect("apply");
-        assert!(sampled.atoms[0].position.y.abs() >= 24.0);
-        // The route reserves 48 points plus its one-point margin.
-        assert!(sampled.atoms[0].position.y.abs() <= 49.0);
-        assert_eq!(sampled.atoms[1].position, Point { x: 50.0, y: 0.0 });
-    }
-
-    #[test]
-    fn smiles_registration_keeps_the_retained_fragment_fixed() {
-        let mut before = frame(vec![
-            atom("smiles/1", 296.0, 190.0),
-            atom("smiles/2", 344.0, 190.0),
-            atom("smiles/3", 320.0, 158.0),
-        ]);
-        before.bonds.push(FrameBond {
-            haworth: None,
-            bond: BondRef {
-                a: AtomId("smiles/1".to_owned()),
-                b: AtomId("smiles/2".to_owned()),
-            },
-            order: 1,
-        });
-        let mut after = frame(vec![
-            atom("smiles/1", 278.43, 188.0),
-            atom("smiles/2", 320.0, 164.0),
-            atom("smiles/3", 361.57, 188.0),
-        ]);
-        after.bonds.extend([
-            FrameBond {
-                haworth: None,
-                bond: BondRef {
-                    a: AtomId("smiles/1".to_owned()),
-                    b: AtomId("smiles/2".to_owned()),
-                },
-                order: 1,
-            },
-            FrameBond {
-                haworth: None,
-                bond: BondRef {
-                    a: AtomId("smiles/2".to_owned()),
-                    b: AtomId("smiles/3".to_owned()),
-                },
-                order: 1,
-            },
-        ]);
-
-        register_smiles(&before, &mut after).expect("register depiction");
-
-        assert!((after.atoms[0].position.x - 296.0).abs() < 0.01);
-        assert!((after.atoms[0].position.y - 190.0).abs() < 0.01);
-        assert!((after.atoms[1].position.x - 344.0).abs() < 0.01);
-        assert!((after.atoms[1].position.y - 190.0).abs() < 0.01);
-        assert!(after.atoms[2].position.x > 360.0);
-        assert!(after.atoms[2].position.y > 230.0);
-    }
-
-    #[test]
-    fn route_avoids_every_atom_in_a_retained_smiles_fragment() {
-        let paths = [
-            (
-                Point2::new(24.0, -32.0).expect("relative carbon start"),
-                Point2::new(72.0, 42.0).expect("relative carbon end"),
-            ),
-            (
-                Point2::new(-24.0, -32.0).expect("relative oxygen start"),
-                Point2::new(24.0, 42.0).expect("relative oxygen end"),
-            ),
-        ];
-        let perpendicular = Vector2::new(-0.84, 0.54).expect("route direction");
-
-        assert_eq!(route_sign(&paths, perpendicular, 37.0), -1.0);
-    }
-
-    #[test]
-    fn electron_mark_half_turn_stays_outside_the_glyph() {
-        let middle = polar_offset(
-            Point { x: 12.0, y: 0.0 },
-            Point { x: -12.0, y: 0.0 },
-            0.5,
-            PI,
-        );
-        assert!((middle.x.hypot(middle.y) - 12.0).abs() < 1e-12);
-    }
-}
+mod tests;

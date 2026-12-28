@@ -1,9 +1,7 @@
 """Independent final-ink checks for Ferrum reaction transition frames."""
 
 # Standard Library
-import copy
 import dataclasses
-import xml.etree.ElementTree
 from collections.abc import Mapping, Sequence
 
 # PIP3 modules
@@ -34,22 +32,6 @@ class TransitionExpectation:
 
 	bond_id: str
 	state: str
-
-
-# ============================================
-def core_group(group: xml.etree.ElementTree.Element, count: int) -> xml.etree.ElementTree.Element:
-	"""Retain the core glyphs, excluding superscript charge and attached hydrogens."""
-	result = copy.deepcopy(group)
-	children = list(result)
-	if len(children) != 1:
-		raise ValueError("atom batch must have one label root")
-	label = children[0]
-	paths = list(label)
-	if len(paths) < count:
-		raise ValueError("atom batch has too few core outline paths")
-	for path in paths[count:]:
-		label.remove(path)
-	return result
 
 
 # ============================================

@@ -225,9 +225,16 @@ pub(super) fn prepare(
                 }
             } else {
                 let timing = BreakTiming::new(commit, step.duration_ms);
-                // A routed hydrogen releases its stroke before the graph commit.
-                // Finish stretching the short bond before drawing its split.
-                let extended_by = if commit < step.commit_ms() {
+                // A short H bond needs its extension before either split terminal
+                // can be drawn, including when its departure is authored.
+                let short_hydrogen = before
+                    .atoms
+                    .iter()
+                    .any(|atom| &atom.id == id && atom.element == "H")
+                    && direction.x.hypot(direction.y)
+                        <= before.label_size
+                            * ferrum_geometry::drawing_standard::bond_to_label_ratio_range(true).1;
+                let extended_by = if commit < step.commit_ms() || short_hydrogen {
                     BreakTiming::split_start(commit)
                 } else {
                     timing.peak
@@ -318,6 +325,7 @@ mod tests {
             position: Point { x, y },
             marks: Vec::new(),
             hydrogen_side: None,
+            entity_attachment: None,
         }
     }
 

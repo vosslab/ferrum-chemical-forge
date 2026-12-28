@@ -1,6 +1,6 @@
 {
   "schema": "ferrum-reaction-v2",
-  "canvas": {"width": 1210, "height": 744, "background": "#ffffff"},
+  "canvas": {"width": 1210, "height": 880, "background": "#ffffff"},
   "timing": {"fps": 25, "end_hold_ms": 2000},
   "initial": {"cdml_file": "02_glucopyranose_6p.cdml"},
   "highlights": [
@@ -18,7 +18,7 @@
       ],
       "animation": {"style": "smooth"},
       "molecule_names": [
-        {"text": "Glucose 6-phosphate (open chain)", "x": 558, "y": 725, "size": 40}
+        {"text": "Glucose 6-phosphate (open chain)", "x": 580, "y": 838, "size": 40}
       ]
     },
     {
@@ -39,7 +39,7 @@
       ],
       "animation": {"style": "smooth"},
       "molecule_names": [
-        {"text": "Fructose 6-phosphate (open chain)", "x": 558, "y": 725, "size": 40}
+        {"text": "Fructose 6-phosphate (open chain)", "x": 580, "y": 838, "size": 40}
       ]
     },
     {
@@ -57,15 +57,12 @@
         {"kind": "atom", "atom": "sugar/h5", "color": "#f08479"}
       ],
       "animation": {"style": "smooth"},
-      "paths": [
-        {"atom": "sugar/o2", "waypoints": [{"at_ms": 920, "x": 902, "y": 380}]}
-      ],
       "molecule_names": [
-        {"text": "Fructose 6-phosphate (ring)", "x": 558, "y": 725, "size": 40}
+        {"text": "Fructose 6-phosphate (ring)", "x": 580, "y": 838, "size": 40}
       ]
     }
   ],
   "molecule_names": [
-    {"text": "Glucose 6-phosphate (ring)", "x": 558, "y": 725, "size": 40}
+    {"text": "Glucose 6-phosphate (ring)", "x": 580, "y": 838, "size": 40}
   ]
 }

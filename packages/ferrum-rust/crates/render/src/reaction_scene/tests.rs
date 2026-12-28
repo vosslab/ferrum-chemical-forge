@@ -25,6 +25,7 @@ fn rgb(value: &str) -> Rgb24 {
 fn atom(id: &str, element: &str, position: RenderPoint) -> ReactionSceneAtom {
     ReactionSceneAtom {
         entity: None,
+        entity_attachment: None,
         skeletal: false,
         id: id.to_owned(),
         element: element.to_owned(),

@@ -17,7 +17,7 @@ ferrum reaction animate examples/reactions/carbonyl_hydration.json -o hydration.
 
 | Script | What to look for | Frame time (ms) |
 | --- | --- | ---: |
-| [hcl_cleavage.json](hcl_cleavage.json) | H-Cl compresses and splits. Orange rays fly out of the gap. | 805 |
+| [hcl_cleavage.json](hcl_cleavage.json) | H-Cl compresses and splits. Red and orange rays fly out of the gap. | 805 |
 | [hcl_cleavage_tnt.json](hcl_cleavage_tnt.json) | The same H-Cl split gets a cartoon explosion. | 805 |
 | [association.json](association.json) | A rotating ice helix draws the atoms together and tightens into the N-H bond. | 500, 1000, 1250 |
 | [structure_interpolation.json](structure_interpolation.json) | Smooth registration from one hand-authored water pose to another. | 900 |
@@ -40,13 +40,16 @@ the [NAD label in GAPDH](glycolysis/06_gapdh.json). Both use
 [labeled entities](../../docs/REACTION_API.md#labeled-entities) to keep
 the reacting groups visible.
 
-Watch [all ten steps](../../docs/galleries/GLYCOLYSIS_GALLERY.md). Each script in
-`glycolysis/` references separate CDML drawings. In
+Watch [all ten steps](../../docs/galleries/GLYCOLYSIS_GALLERY.md). The scripts
+reference editable CDML drawings at their respective scene scales. In
+[step 2](glycolysis/02_isomerase.json), two mapped open-chain poses connect
+the six-membered glucose and five-membered fructose Haworth rings. In
 [step 4](glycolysis/04_aldolase.json), the [Haworth ring](glycolysis/04_fbp_ring.cdml)
 opens into a [mapped chain](glycolysis/04_fbp_open.cdml), then a TNT blast
-marks the C3-C4 split. Gold and teal atom
-highlights follow the two fragments. The [gallery command](../../docs/USAGE.md#refresh-the-biochemistry-galleries)
-uses `enolase.json` for step 9. To render steps 4 and 5 separately, run
+marks the C3-C4 split. Gold and teal highlights follow the two fragments.
+The [gallery command](../../docs/USAGE.md#refresh-the-biochemistry-galleries)
+uses [enolase.json](enolase.json) for step 9. To render steps 4 and 5
+separately, run
 
 ```bash
 build/bin/ferrum reaction animate examples/reactions/glycolysis/04_aldolase.json -o aldolase.webp

@@ -56,8 +56,8 @@ fn expressive_accents_fade_toward_the_authored_canvas_color() {
             ReactionBlast::Lightning,
             ReactionAccent::Burst(0.75),
             1.0,
-            "3d5176",
-            "fefeff",
+            "3e5273",
+            "fffefc",
         ),
         (
             ReactionBlast::Lightning,

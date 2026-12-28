@@ -21,6 +21,7 @@ from measure_stack.contracts import (
 from measure_stack.diagnostics import write_diagnostics
 from measure_stack.measure import (
 	MeasurementPolicy,
+	_style_topology,
 	measure_scene,
 	static_bond_proportion_violations,
 	violations,
@@ -441,6 +442,27 @@ def _reverse_footprint_direction(scene: SceneLayers) -> SceneLayers:
 			),
 		),
 	)
+
+
+# ============================================
+def test_diagonal_wedge_taper_survives_pixel_grid_phase() -> None:
+	"""A rotated wedge preserves its taper while a shallow trapezoid fails."""
+	start = numpy.array([50.0, 30.0])
+	for rise in (0, 19, 80):
+		end = start + [rise, 150]
+		axis = (end - start) / numpy.linalg.norm(end - start)
+		normal = numpy.array([-axis[1], axis[0]])
+		tip, base = start + 3.5 * axis, end - 3.5 * axis
+		for tip_width, passes in ((4, True), (8, False)):
+			points = numpy.array([
+				tip + normal * tip_width / 2, base + normal * 11.5,
+				base - normal * 11.5, tip - normal * tip_width / 2,
+			])
+			image = numpy.zeros((180, 210), dtype=numpy.uint8)
+			vertices = numpy.rint(points[:, ::-1] * 256).astype(numpy.int32)
+			cv2.fillConvexPoly(image, vertices, 255, lineType=cv2.LINE_AA, shift=8)
+			bond = BondLayer("wedge", "a", "b", "haworth-front-wedge", image > 8)
+			assert _style_topology(bond, start, end)["style_topology_pass"] == passes
 
 
 # ============================================

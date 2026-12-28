@@ -4,11 +4,13 @@
 import dataclasses
 
 # PIP3 modules
+import defusedxml.ElementTree
 import numpy
 import pytest
 
 # Local modules
 import measure_stack.animation
+import measure_stack.animation_svg
 import measure_stack.contracts
 import measure_stack.reaction_animation_audit
 
@@ -235,3 +237,30 @@ def test_parallel_transition_keeps_strict_label_clearance() -> None:
 		altered, (measure_stack.animation.TransitionExpectation("co", "order_1_2_pair"),),
 	)
 	assert "co: parallel transition lane overlaps or touches target label" in report["violations"]
+
+
+# ============================================
+@pytest.mark.parametrize(("attachment", "anchor_x", "span"), [
+	("first", 15, (10, 20)), ("last", 35, (30, 40)), ("center", 25, (10, 40)),
+	(None, 25, (10, 40)),
+])
+def test_entity_attachment_measures_the_anchored_ink(
+		attachment: str | None, anchor_x: int, span: tuple[int, int]) -> None:
+	"""An even-length label can dock at either terminal glyph or between them."""
+	svg = defusedxml.ElementTree.fromstring(
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40"><g><g>'
+		'<path d="M10 10h10v20h-10z"/><path d="M30 10h10v20h-10z"/>'
+		'<path d="M45 5h5v3h-5z"/></g></g></svg>'
+	)
+	atom = {"id": "group", "core_glyphs": 2, "position": {"x": anchor_x, "y": 20}}
+	if attachment:
+		atom["entity_attachment"] = attachment
+	layer = measure_stack.animation_svg.core_layer(svg, svg[0], atom)
+	rows, columns = numpy.where(measure_stack.animation_svg.raster(layer))
+	assert (columns.min(), columns.max() + 1) == span
+	assert (rows.min(), rows.max() + 1) == (10, 30)
+	# The complete mask continues to include the superscript charge.
+	assert measure_stack.animation_svg.raster(svg)[6, 47]
+	atom["position"]["y"] += 7
+	with pytest.raises(ValueError, match="attachment ink misses the sampled anchor"):
+		measure_stack.animation_svg.core_layer(svg, svg[0], atom)

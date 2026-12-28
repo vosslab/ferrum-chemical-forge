@@ -138,10 +138,13 @@ cargo run --release --locked -p ferrum-api --example standardize_reaction_pose -
 ```
 
 Pass multiple CDML files to use the same scale across poses and add `--write`
-to save the coordinates to those files. Review all scripts that reference a
-changed file. Recheck their atom paths, fragment motions and molecule names,
-then resample playback and run the reaction audit.
-See [docs/REACTION_COOKBOOK.md](../docs/REACTION_COOKBOOK.md#check-a-full-animation).
+to save the coordinates to those files. The tool checks the proposed poses
+against a 4096-point square authoring canvas. Validate each script against its
+own canvas after saving. Review its atom paths, fragment motions and molecule
+names, then resample playback and run the reaction audit. See
+[docs/REACTION_API.md](../docs/REACTION_API.md#standardize-cdml-poses) for placement
+rules and [docs/REACTION_COOKBOOK.md](../docs/REACTION_COOKBOOK.md#check-a-full-animation)
+for the audit command.
 
 ## Refine a reaction layout
 

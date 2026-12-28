@@ -1,8 +1,8 @@
 {
   "schema": "ferrum-reaction-v2",
-  "canvas": {"width": 680, "height": 580, "background": "#ffffff"},
+  "canvas": {"width": 680, "height": 708, "background": "#ffffff"},
   "molecule_names": [
-    {"text": "3-Phosphoglycerate", "x": 366, "y": 560, "size": 32}
+    {"text": "3-Phosphoglycerate", "x": 366, "y": 678, "size": 32}
   ],
   "timing": {"fps": 25, "end_hold_ms": 1600},
   "initial": {"cdml_file": "mutase_3_phosphoglycerate.cdml"},
@@ -15,7 +15,7 @@
     {
       "duration_ms": 2200,
       "molecule_names": [
-        {"text": "2-Phosphoglycerate", "x": 366, "y": 560, "size": 32}
+        {"text": "2-Phosphoglycerate", "x": 366, "y": 678, "size": 32}
       ],
       "edits": [
         {"kind": "break_bond", "bond": {"a": "mutase/oxygen_2", "b": "mutase/transferred_hydrogen"}},
@@ -24,8 +24,8 @@
         {"kind": "form_bond", "bond": {"a": "mutase/oxygen_2", "b": "mutase/phosphorus"}, "order": 1}
       ],
       "motions": [
-        {"kind": "translate_group", "atoms": {"fragment": "mutase/phosphorus"}, "by": {"x": -216, "y": 0}},
-        {"kind": "move_atom", "atom": "mutase/transferred_hydrogen", "to": {"x": 393, "y": 278}}
+        {"kind": "translate_group", "atoms": {"fragment": "mutase/phosphorus"}, "by": {"x": -87.49201, "y": 2.56135}},
+        {"kind": "move_atom", "atom": "mutase/transferred_hydrogen", "to": {"x": 404.61041, "y": 286.09605}}
       ],
       "animation": {"style": "energetic", "intensity": 0.78, "commit_ms": 1100},
       "highlights": [

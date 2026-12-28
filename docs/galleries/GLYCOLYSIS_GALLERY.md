@@ -6,10 +6,10 @@ Start with six carbons in one glucose. Follow the bond that breaks between
 carbons 3 and 4, then see why **one glucose gives two pyruvates**. Each loop
 pauses on the reactants and products. Watch the highlighted atoms through the change.
 The names below the molecules switch when their bonds change.
-Lightning draws attention to the main breaks in steps 1, 3 and 10. In step
-4, a cartoon TNT blast marks C3-C4 cleavage. Quieter breaks use compact
-orange bursts. A blue helix tightens into a new bond. These cues show which
-atoms change partners and carry no information about reaction energy.
+Yellow lightning marks the main breaks in steps 1, 3 and 10. In step 4,
+a red-orange fireball marks C3-C4 cleavage. Smaller breaks use red sparks.
+An ice-blue helix tightens into each new bond. These cues show which atoms
+change partners and carry no information about reaction energy.
 
 | Phase | Reactions | Per glucose |
 | --- | --- | --- |
@@ -39,7 +39,8 @@ Enzymes, solvent relays and short-lived intermediates are omitted.
 
 Find carbon 6 just outside the six-membered ring of alpha-D-glucopyranose.
 Its oxygen keeps its bond to carbon and gains a bond to the terminal phosphorus of ATP.
-In both kinase reactions, follow the teal phosphorus and the departing hydrogen in red.
+In this step and in phosphofructokinase-1, follow the teal phosphorus and
+the departing hydrogen in red.
 
 ![The terminal phosphoryl group of ATP transfers to the oxygen at glucose C6.](../screenshots/glycolysis/glycolysis_01_hexokinase.webp)
 
@@ -62,9 +63,10 @@ and C2 toward Glu357, the catalytic base. [Mouse structure and study (1U0F)](htt
 Rabbit phosphoglucose isomerase also shows the bound cyclic fructose
 product. [Rabbit structure (1HOX)](https://www.rcsb.org/structure/1HOX).
 
-The swing in the animation connects 2D teaching poses. The final Haworth
-pose has a thick foreground edge and substituents above or below the ring.
-The hydrogen motion depicts the net exchange.
+Both Haworth drawings show the ring from slightly below. The thick edge at
+the top is the edge closest to you. The C6 phosphate stays fixed on the left
+as the drawings change, giving you a reference point for following the
+highlighted carbons. The hydrogen motion depicts the net exchange.
 [Step 2 reaction script](../../examples/reactions/glycolysis/02_isomerase.json).
 
 ## 3. Phosphofructokinase-1
@@ -84,10 +86,9 @@ on the other side of the bond that will break.
 Follow the six highlighted carbons. First the ring opens smoothly at the
 top right as the bond from the ring oxygen (O5) to C2 breaks. The ring's
 depth cues disappear as the six carbons settle into an open chain. Later, the TNT
-blast marks the C3-C4 split. A compact orange burst marks O4-H4 breaking
-as part of the simplified hydrogen transfer to C3. Gold C1-C3 go into
-DHAP on the right, and teal C4-C6 go into GAP on the left. Each product
-keeps one phosphate.
+blast marks the C3-C4 split. Follow H4 from O4 to C3 in the simplified
+transfer. Gold C1-C3 go into DHAP on the right, and teal C4-C6 go into GAP
+on the left. Each product keeps one phosphate.
 
 ![The O5-C2 bond opens the ring. Then C3-C4 cleavage separates gold C1-C3 in DHAP from teal C4-C6 in GAP.](../screenshots/glycolysis/glycolysis_04_aldolase.webp)
 
@@ -178,6 +179,7 @@ the start for a net gain of **2 ATP, 2 NADH and 2 pyruvates per glucose**.
 
 See the [glycolysis reactions](https://www.ncbi.nlm.nih.gov/books/NBK470170/)
 and [carbon tracing diagrams](https://www.bu.edu/aldolase/biochemistry2/7_Glycolysis.pdf#page=9).
+The editable source poses use a consistent bond scale within each reaction.
 The gallery capture checks that products carry through to the next reaction,
 checks bond-to-label ratios in the authored poses, and compares decoded WebP
 frames with Ferrum's SVG samples. See

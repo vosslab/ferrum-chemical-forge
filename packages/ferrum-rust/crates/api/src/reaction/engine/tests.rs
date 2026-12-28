@@ -277,6 +277,58 @@ fn entity_follows_its_mapped_anchor_without_changing_the_chemical_frame() {
 }
 
 #[test]
+fn entity_attachment_survives_rotation_and_detachment_in_owned_frames() {
+    use ferrum_render::ReactionEntityAttachment::{Center, Last};
+    let source_map = sources(&[("initial.cdml", INITIAL), ("product.cdml", PRODUCT)]);
+    let rotate = ReactionStep {
+        duration_ms: 600,
+        motions: vec![Motion::RotateGroup {
+            atoms: vec![atom("water/h")].into(),
+            center: Point { x: 90.0, y: 100.0 },
+            degrees: 90.0,
+        }],
+        ..ReactionStep::default()
+    };
+    let release = ReactionStep {
+        duration_ms: 600,
+        to: Some(StructureSource::Cdml {
+            cdml_file: "product.cdml".to_owned(),
+        }),
+        atom_map: BTreeMap::from([
+            (atom("water/o"), atom("water/o")),
+            (atom("water/h"), atom("ammonia/h")),
+            (atom("ammonia/n"), atom("ammonia/n")),
+        ]),
+        ..ReactionStep::default()
+    };
+    for (step, expected) in [(rotate, Center), (release, Last)] {
+        let mut input = document("initial.cdml", vec![step]);
+        input.entities.push(ReactionEntity {
+            label: "AB".into(),
+            anchor: atom("water/o"),
+            members: Vec::new(),
+        });
+        let plan = prepare_reaction(input, &ReactionSources::new(&source_map)).unwrap();
+        for at_ms in [0, 227, 413, 600] {
+            let sample = frames::sample_reaction(&plan, at_ms).unwrap();
+            let mut wire = serde_json::to_value(&sample).unwrap();
+            let frame: ReactionFrame = serde_json::from_value(wire.clone()).unwrap();
+            let scene = scene::scene_from_frame(&frame).unwrap();
+            assert_eq!(scene.atoms[0].entity_attachment, Some(expected));
+            wire["atoms"][0]
+                .as_object_mut()
+                .unwrap()
+                .remove("entity_attachment");
+            let old_frame: ReactionFrame = serde_json::from_value(wire).unwrap();
+            assert_eq!(
+                scene::scene_from_frame(&old_frame).unwrap().atoms[0].entity_attachment,
+                Some(Center)
+            );
+        }
+    }
+}
+
+#[test]
 fn entity_sums_member_charge_and_rejects_hidden_annotations() {
     let mut frame =
         super::super::input::frame_from_cdml(PRODUCT, &ReactionCanvas::default()).unwrap();

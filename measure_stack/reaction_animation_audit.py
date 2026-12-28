@@ -3,7 +3,6 @@
 # Standard Library
 import argparse
 import concurrent.futures
-import copy
 import dataclasses
 import functools
 import hashlib
@@ -22,6 +21,7 @@ import numpy
 # Local modules
 import measure_stack.animation
 import measure_stack.animation_hydrogen
+import measure_stack.animation_svg
 import measure_stack.contracts
 
 
@@ -202,16 +202,6 @@ def _assert_webp_ink(svg_png: pathlib.Path, webp_png: pathlib.Path) -> dict[str,
 
 
 # ============================================
-def _standalone(svg: xml.etree.ElementTree.Element,
-			body: list[xml.etree.ElementTree.Element]) -> xml.etree.ElementTree.Element:
-	"""Make a full-canvas isolated SVG without adding renderer-issued geometry."""
-	result = xml.etree.ElementTree.Element(svg.tag, dict(svg.attrib))
-	for item in body:
-		result.append(copy.deepcopy(item))
-	return result
-
-
-# ============================================
 def _groups(svg: xml.etree.ElementTree.Element) -> list[xml.etree.ElementTree.Element]:
 	"""Collect actual renderer batches in the source order Ferrum serialized."""
 	result = [
@@ -289,7 +279,7 @@ def _manifest_for_frame(reaction_path: pathlib.Path, at_ms: int, output: pathlib
 	_png(svg, composite_path, scratch, "presentation_composite")
 	molecular_composite_path = output / "molecular_composite.png"
 	molecular_composite = _png(
-		_standalone(svg, groups), molecular_composite_path, scratch, "molecular_composite",
+		measure_stack.animation_svg.standalone(svg, groups), molecular_composite_path, scratch, "molecular_composite",
 	)
 	if encoded_frame is not None:
 		decoded = output / "encoded_frame.png"
@@ -313,12 +303,12 @@ def _manifest_for_frame(reaction_path: pathlib.Path, at_ms: int, output: pathlib
 		atom_layers.append({
 			"atom_id": atom_id,
 			"core_glyph_layer": _png(
-				_standalone(svg, [measure_stack.animation.core_group(group, atom.get("core_glyphs", 1))]),
+				measure_stack.animation_svg.core_layer(svg, group, atom),
 				output / f"atom_{index}_core.png",
 				scratch, f"atom_{index}_core",
 			),
 			"full_label_layer": _png(
-				_standalone(svg, [group]), output / f"atom_{index}_full.png",
+				measure_stack.animation_svg.standalone(svg, [group]), output / f"atom_{index}_full.png",
 				scratch, f"atom_{index}_full",
 			),
 		})
@@ -343,7 +333,7 @@ def _manifest_for_frame(reaction_path: pathlib.Path, at_ms: int, output: pathlib
 		bond_layers.append({
 			"bond_id": _bond_id(pair),
 			"final_bond_layer": _png(
-				_standalone(svg, [group]), output / f"bond_{index}.png", scratch, f"bond_{index}",
+				measure_stack.animation_svg.standalone(svg, [group]), output / f"bond_{index}.png", scratch, f"bond_{index}",
 			),
 		})
 		visible_bonds.append(bond)

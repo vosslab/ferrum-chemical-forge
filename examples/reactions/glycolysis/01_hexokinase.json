@@ -1,10 +1,10 @@
 {
   "schema": "ferrum-reaction-v2",
   "initial": {"cdml_file": "hexokinase_glucose_atp.cdml"},
-  "canvas": {"width": 1770, "height": 665, "background": "#ffffff"},
+  "canvas": {"width": 1770, "height": 703, "background": "#ffffff"},
   "molecule_names": [
-    {"text": "Glucose", "x": 459.0, "y": 642, "size": 46},
-    {"text": "ATP", "x": 1273.28, "y": 642, "size": 46}
+    {"text": "Glucose", "x": 459.0, "y": 680, "size": 46},
+    {"text": "ATP", "x": 1273.28, "y": 680, "size": 46}
   ],
   "timing": {"fps": 25, "end_hold_ms": 1600},
   "entities": [
@@ -25,8 +25,8 @@
     {
       "duration_ms": 2520,
       "molecule_names": [
-        {"text": "Glucose 6-phosphate", "x": 459.0, "y": 642, "size": 46},
-        {"text": "ADP", "x": 1342.99, "y": 642, "size": 46}
+        {"text": "Glucose 6-phosphate", "x": 459.0, "y": 680, "size": 46},
+        {"text": "ADP", "x": 1342.99, "y": 680, "size": 46}
       ],
       "highlights": [
         {"kind": "bond", "bond": {"a": "atp/o_beta_gamma", "b": "atp/p_gamma"}, "color": "#f08479"},

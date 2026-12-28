@@ -26,6 +26,7 @@ use super::TargetVisibility;
 pub(crate) enum AtomLabelRunRole {
     Isotope,
     CoreElement,
+    EntityRemainder,
     ExplicitHydrogen,
     HydrogenCount,
     FormalCharge,
@@ -101,6 +102,7 @@ impl AtomLabelFontProfile {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AtomLabelFacts {
     element: String,
+    entity_attachment: crate::ReactionEntityAttachment,
     isotope_mass_number: Option<u16>,
     formal_charge: i8,
     explicit_hydrogens: u8,
@@ -193,14 +195,19 @@ impl AtomLabelFacts {
     /// A short, single-line entity name. Charges are separate superscript runs.
     #[must_use]
     pub fn is_entity_label(label: &str) -> bool {
-        (1..=12).contains(&label.len())
-            && label.as_bytes()[0].is_ascii_alphabetic()
-            && label
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+        Self::is_entity_label_segment(label) && label.as_bytes()[0].is_ascii_alphabetic()
     }
 
-    pub(crate) fn entity(label: &str, formal_charge: i8) -> Result<Self, RenderError> {
+    pub(crate) fn is_entity_label_segment(text: &str) -> bool {
+        (1..=12).contains(&text.len())
+            && text.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+    }
+
+    pub(crate) fn entity(
+        label: &str,
+        formal_charge: i8,
+        entity_attachment: crate::ReactionEntityAttachment,
+    ) -> Result<Self, RenderError> {
         if !Self::is_entity_label(label) {
             return Err(RenderError::InvalidRequest(
                 "invalid reaction entity label".into(),
@@ -208,6 +215,7 @@ impl AtomLabelFacts {
         }
         Ok(Self {
             element: label.to_owned(),
+            entity_attachment,
             isotope_mass_number: None,
             formal_charge,
             explicit_hydrogens: 0,
@@ -235,6 +243,7 @@ impl AtomLabelFacts {
         }
         Ok(Self {
             element,
+            entity_attachment: crate::ReactionEntityAttachment::Center,
             isotope_mass_number,
             formal_charge,
             explicit_hydrogens,
@@ -275,11 +284,23 @@ impl AtomLabelFacts {
                 AtomLabelRunRole::Isotope,
             ));
         }
-        runs.push((
-            self.element.clone(),
-            TextScript::Baseline,
-            AtomLabelRunRole::CoreElement,
-        ));
+        use crate::ReactionEntityAttachment::{Center, First, Last};
+        use AtomLabelRunRole::{CoreElement, EntityRemainder};
+        // Keep the facing glyph at the atom while preserving reading order.
+        let split = match self.entity_attachment {
+            First if self.element.len() > 1 => Some((1, CoreElement, EntityRemainder)),
+            Last if self.element.len() > 1 => {
+                Some((self.element.len() - 1, EntityRemainder, CoreElement))
+            }
+            Center | First | Last => None,
+        };
+        if let Some((index, first_role, last_role)) = split {
+            let (first, last) = self.element.split_at(index);
+            runs.push((first.to_owned(), TextScript::Baseline, first_role));
+            runs.push((last.to_owned(), TextScript::Baseline, last_role));
+        } else {
+            runs.push((self.element.clone(), TextScript::Baseline, CoreElement));
+        }
         if self.explicit_hydrogens > 0 {
             runs.push((
                 "H".to_owned(),

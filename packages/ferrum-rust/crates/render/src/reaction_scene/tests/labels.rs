@@ -114,25 +114,47 @@ fn unbonded_atom_labels_must_have_separate_ink() {
 }
 
 #[test]
-fn entity_clips_to_the_whole_bold_label_and_rejects_attached_hydrogens() {
+fn terminal_entity_attaches_at_the_facing_letter_and_preserves_its_charge() {
     let mut scene = curved_glyph_scene();
+    scene.label_size = 55.0;
     scene.bonds[0].order = 1;
-    let original = scene_bond_lines(&scene);
-    scene.atoms[1].entity = Some("AMP".into());
-    let labeled = scene_bond_lines(&scene);
-    assert_eq!(original[0].start(), labeled[0].start());
-    assert!(labeled[0].end().x() < original[0].end().x() - 15.0);
-    let plan = render_reaction_scene(&scene).unwrap();
-    let DocumentRenderOutcomeV1::Root(root) = plan.outcomes().last().unwrap() else {
-        panic!("missing molecule")
-    };
-    let DocumentRenderContentV1::Molecule(molecule) = root.content() else {
-        panic!("missing molecule content")
-    };
-    let RenderBatchContentV4::Atom(atom) = molecule.batches()[2].content() else {
-        panic!("missing entity")
-    };
-    assert!(atom.label().text().face().is_entity_label());
+    scene.atoms[0].isotope_mass_number = None;
+    scene.atoms[1].entity = Some("Q-2".into());
+    scene.atoms[1].formal_charge = 1;
+    for (neighbor, attachment) in [
+        (point(160.0, 240.0), "Q"),
+        (point(380.0, 240.0), "2"),
+        (point(270.0, 130.0), "Q-2"),
+    ] {
+        scene.atoms[0].position = neighbor;
+        assert!(line_length(&scene_bond_lines(&scene)[0]) > scene.label_size / 2.0);
+        let plan = render_reaction_scene(&scene).unwrap();
+        let DocumentRenderOutcomeV1::Root(root) = plan.outcomes().last().unwrap() else {
+            panic!("missing molecule")
+        };
+        let DocumentRenderContentV1::Molecule(molecule) = root.content() else {
+            panic!("missing molecule content")
+        };
+        let RenderBatchContentV4::Atom(atom) = molecule.batches()[2].content() else {
+            panic!("missing entity")
+        };
+        let label = atom.label();
+        let runs = label.text().runs();
+        assert!(label.text().face().is_entity_label());
+        assert_eq!(atom.atom_local_anchor(), scene.atoms[1].position);
+        assert_eq!(
+            runs[label.core_element_run_index() as usize].text(),
+            attachment
+        );
+        assert_eq!(
+            runs.iter().map(crate::TextRun::text).collect::<String>(),
+            "Q-2+"
+        );
+        assert_eq!(
+            runs.last().unwrap().script(),
+            crate::TextScript::Superscript
+        );
+    }
     scene.atoms[1].explicit_hydrogens = 1;
     assert!(reaction_hydrogen_sides(&scene).is_err());
 }

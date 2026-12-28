@@ -1,33 +1,33 @@
 <cdml xmlns="urn:ferrum:cdml" version="26.07">
   <molecule id="reaction">
-    <atom id="c1" name="C" explicit_hydrogens="0"><point x="540.0000" y="300.0000"/></atom>
-    <atom id="o1" name="O" explicit_hydrogens="0"><point x="554.5380" y="190.9649"/></atom>
-    <atom id="hydride" name="H" explicit_hydrogens="0"><point x="609.6872" y="344.1582"/></atom>
+    <atom id="c1" name="C" explicit_hydrogens="0"><point x="522.96729" y="270.49849"/></atom>
+    <atom id="o1" name="O" explicit_hydrogens="0"><point x="503.44882" y="162.24403"/></atom>
+    <atom id="hydride" name="H" explicit_hydrogens="0"><point x="602.82302" y="291.21836"/></atom>
     <atom id="c2" name="C" explicit_hydrogens="1"><point x="437.3698" y="339.5859"/></atom>
-    <atom id="o2" name="O" explicit_hydrogens="0"><point x="437.3698" y="229.5859"/></atom>
-    <atom id="h2" name="H" explicit_hydrogens="0"><point x="365.9721" y="188.2504"/></atom>
-    <atom id="c3" name="C" explicit_hydrogens="2"><point x="334.7396" y="300.0000"/></atom>
-    <atom id="o3" name="O" explicit_hydrogens="0"><point x="224.7396" y="300.0000"/></atom>
-    <atom id="p3" name="P" explicit_hydrogens="0"><point x="114.7396" y="300.0000"/></atom>
-    <atom id="p3o" name="O" explicit_hydrogens="0"><point x="59.7702" y="204.7196"/></atom>
-    <atom id="p3a" name="O" explicit_hydrogens="0" charge="-1"><point x="59.7702" y="395.2804"/></atom>
-    <atom id="p3b" name="O" explicit_hydrogens="0" charge="-1"><point x="169.7091" y="395.2804"/></atom>
-    <atom id="pi" name="P" explicit_hydrogens="0"><point x="641.1230" y="571.6165"/></atom>
-    <atom id="pio" name="O" explicit_hydrogens="0"><point x="641.1230" y="461.6165"/></atom>
-    <atom id="pia" name="O" explicit_hydrogens="0" charge="-1"><point x="591.1313" y="669.6003"/></atom>
-    <atom id="pib" name="O" explicit_hydrogens="0" charge="-1"><point x="707.2741" y="659.5030"/></atom>
-    <atom id="pih" name="O" explicit_hydrogens="0"><point x="531.1230" y="571.6165"/></atom>
-    <atom id="proton" name="H" explicit_hydrogens="0"><point x="459.6759" y="612.8665"/></atom>
-    <atom id="n" name="N" explicit_hydrogens="0" charge="1"><point x="1197.9389" y="300.0000"/></atom>
-    <atom id="methyl" name="C" explicit_hydrogens="3"><point x="1327.9389" y="300.0000"/></atom>
+    <atom id="o2" name="O" explicit_hydrogens="0"><point x="454.4025" y="448.25921"/></atom>
+    <atom id="h2" name="H" explicit_hydrogens="0"><point x="390.26645" y="500.15157"/></atom>
+    <atom id="c3" name="C" explicit_hydrogens="2"><point x="334.73961" y="300"/></atom>
+    <atom id="o3" name="O" explicit_hydrogens="0"><point x="317.70691" y="191.3267"/></atom>
+    <atom id="p3" name="P" explicit_hydrogens="0"><point x="215.07672" y="151.7408"/></atom>
+    <atom id="p3o" name="O" explicit_hydrogens="0"><point x="254.66262" y="49.1106"/></atom>
+    <atom id="p3a" name="O" explicit_hydrogens="0" charge="-1"><point x="175.49082" y="254.37099"/></atom>
+    <atom id="p3b" name="O" explicit_hydrogens="0" charge="-1"><point x="112.44652" y="112.15489"/></atom>
+    <atom id="pi" name="P" explicit_hydrogens="0"><point x="641.123" y="571.6165"/></atom>
+    <atom id="pio" name="O" explicit_hydrogens="0"><point x="641.123" y="461.6165"/></atom>
+    <atom id="pia" name="O" explicit_hydrogens="0" charge="-1"><point x="591.13129" y="669.60032"/></atom>
+    <atom id="pib" name="O" explicit_hydrogens="0" charge="-1"><point x="707.27409" y="659.50298"/></atom>
+    <atom id="pih" name="O" explicit_hydrogens="0"><point x="531.123" y="571.6165"/></atom>
+    <atom id="proton" name="H" explicit_hydrogens="0"><point x="459.67591" y="612.8665"/></atom>
+    <atom id="n" name="N" explicit_hydrogens="0" charge="1"><point x="1197.9389" y="300"/></atom>
+    <atom id="methyl" name="C" explicit_hydrogens="3"><point x="1307.9389" y="300"/></atom>
     <atom id="r2" name="C" explicit_hydrogens="1"><point x="1142.9695" y="204.7196"/></atom>
     <atom id="r3" name="C" explicit_hydrogens="0"><point x="1032.9695" y="204.7196"/></atom>
-    <atom id="r4" name="C" explicit_hydrogens="1"><point x="978.0000" y="300.0000"/></atom>
+    <atom id="r4" name="C" explicit_hydrogens="1"><point x="978" y="300"/></atom>
     <atom id="r5" name="C" explicit_hydrogens="1"><point x="1032.9695" y="395.2804"/></atom>
     <atom id="r6" name="C" explicit_hydrogens="1"><point x="1142.9695" y="395.2804"/></atom>
-    <atom id="amide_c" name="C" explicit_hydrogens="0"><point x="928.6143" y="169.9345"/></atom>
-    <atom id="amide_o" name="O" explicit_hydrogens="0"><point x="978.1963" y="71.7427"/></atom>
-    <atom id="amide_n" name="N" explicit_hydrogens="2"><point x="818.6143" y="169.9345"/></atom>
+    <atom id="amide_c" name="C" explicit_hydrogens="0"><point x="928.61435" y="169.93452"/></atom>
+    <atom id="amide_o" name="O" explicit_hydrogens="0"><point x="978.19633" y="71.74273"/></atom>
+    <atom id="amide_n" name="N" explicit_hydrogens="2"><point x="818.61435" y="169.93452"/></atom>
     <bond id="c1_o1" start="c1" end="o1" type="n2"/>
     <bond id="c1_hydride" start="c1" end="hydride" type="n1"/>
     <bond id="c1_c2" start="c1" end="c2" type="n1"/>

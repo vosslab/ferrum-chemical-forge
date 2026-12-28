@@ -548,6 +548,9 @@ pub struct FrameAtom {
     /// Side on which to draw the attached hydrogen label, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hydrogen_side: Option<HydrogenSide>,
+    /// Fixed part of an entity name centered at this atom throughout playback.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entity_attachment: Option<ferrum_render::ReactionEntityAttachment>,
 }
 
 /// Placement of an attached hydrogen label relative to the element symbol.

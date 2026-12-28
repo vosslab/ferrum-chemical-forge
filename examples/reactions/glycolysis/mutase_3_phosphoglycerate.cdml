@@ -1,18 +1,18 @@
 <cdml xmlns="urn:ferrum:cdml" version="26.07">
   <molecule id="mutase">
-    <atom id="c1" name="C" explicit_hydrogens="0"><point x="190" y="390"/></atom>
-    <atom id="carboxyl_oxygen" name="O" explicit_hydrogens="0"><point x="130" y="286"/></atom>
-    <atom id="carboxylate_oxygen" name="O" explicit_hydrogens="0" charge="-1"><point x="130" y="494"/></atom>
-    <atom id="c2" name="C" explicit_hydrogens="0"><point x="310" y="390"/></atom>
-    <atom id="c3" name="C" explicit_hydrogens="2"><point x="440" y="390"/></atom>
-    <atom id="c2_hydrogen" name="H" explicit_hydrogens="0"><point x="310" y="480"/></atom>
-    <atom id="oxygen_2" name="O" explicit_hydrogens="0"><point x="267" y="278"/></atom>
-    <atom id="oxygen_3" name="O" explicit_hydrogens="0"><point x="483" y="278"/></atom>
-    <atom id="transferred_hydrogen" name="H" explicit_hydrogens="0"><point x="357" y="278"/></atom>
-    <atom id="phosphorus" name="P" explicit_hydrogens="0"><point x="483" y="158"/></atom>
-    <atom id="phosphoryl_oxygen" name="O" explicit_hydrogens="0"><point x="483" y="38"/></atom>
-    <atom id="phosphate_oxygen_right" name="O" explicit_hydrogens="0" charge="-1"><point x="603" y="158"/></atom>
-    <atom id="phosphate_oxygen_left" name="O" explicit_hydrogens="0" charge="-1"><point x="363" y="158"/></atom>
+    <atom id="c1" name="C" explicit_hydrogens="0"><point x="254.61041" y="493.94215"/></atom>
+    <atom id="carboxyl_oxygen" name="O" explicit_hydrogens="0"><point x="134.61042" y="493.90369"/></atom>
+    <atom id="carboxylate_oxygen" name="O" explicit_hydrogens="0" charge="-1"><point x="314.64371" y="597.84597"/></atom>
+    <atom id="c2" name="C" explicit_hydrogens="0"><point x="314.61041" y="390.0191"/></atom>
+    <atom id="c3" name="C" explicit_hydrogens="2"><point x="434.61041" y="390.0191"/></atom>
+    <atom id="c2_hydrogen" name="H" explicit_hydrogens="0"><point x="359.61041" y="467.96139"/></atom>
+    <atom id="oxygen_2" name="O" explicit_hydrogens="0"><point x="271.59995" y="277.99187"/></atom>
+    <atom id="oxygen_3" name="O" explicit_hydrogens="0"><point x="494.61041" y="286.09605"/></atom>
+    <atom id="transferred_hydrogen" name="H" explicit_hydrogens="0"><point x="361.59995" y="277.99187"/></atom>
+    <atom id="phosphorus" name="P" explicit_hydrogens="0"><point x="434.61041" y="182.173"/></atom>
+    <atom id="phosphoryl_oxygen" name="O" explicit_hydrogens="0"><point x="434.61041" y="62.173"/></atom>
+    <atom id="phosphate_oxygen_right" name="O" explicit_hydrogens="0" charge="-1"><point x="554.61041" y="182.173"/></atom>
+    <atom id="phosphate_oxygen_left" name="O" explicit_hydrogens="0" charge="-1"><point x="314.61041" y="182.173"/></atom>
     <bond id="c1_carbonyl" start="c1" end="carboxyl_oxygen" type="n2"/>
     <bond id="c1_carboxylate" start="c1" end="carboxylate_oxygen" type="n1"/>
     <bond id="c1_c2" start="c1" end="c2" type="n1"/>

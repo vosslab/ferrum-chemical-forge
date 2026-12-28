@@ -30,7 +30,7 @@
       "motions": [
         {"kind": "translate_group", "atoms": {"fragment": "sugar/c3"}, "by": {"x": -100, "y": 0}},
         {"kind": "translate_group", "atoms": {"fragment": "sugar/c4"}, "by": {"x": 100, "y": 0}},
-        {"kind": "move_atom", "atom": "sugar/h4", "to": {"x": 750.04, "y": 348}}
+        {"kind": "move_atom", "atom": "sugar/h4", "to": {"x": 737.31868, "y": 349.73781}}
       ]
     },
     {
@@ -51,7 +51,7 @@
     {
       "duration_ms": 2400,
       "motions": [
-        {"kind": "rotate_group", "atoms": {"fragment": "sugar/c5"}, "center": {"x": 1211.77, "y": 330}, "degrees": 180}
+        {"kind": "rotate_group", "atoms": {"fragment": "sugar/c5"}, "center": {"x": 1211.66564, "y": 330.25286}, "degrees": 180}
       ]
     },
     {"duration_ms": 1600}

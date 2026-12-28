@@ -175,7 +175,7 @@ impl VerifiedMoleculeLabelGlyphMetrics {
         glyphs: &[GlyphPlacement],
     ) -> Result<(), RenderError> {
         let admitted = if self.entity && script == TextScript::Baseline {
-            crate::AtomLabelFacts::is_entity_label(text)
+            crate::AtomLabelFacts::is_entity_label_segment(text)
         } else {
             is_admitted_text_run(text, script)
         };

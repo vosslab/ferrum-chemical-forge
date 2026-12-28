@@ -2915,6 +2915,17 @@
           "description": "Element symbol.",
           "type": "string"
         },
+        "entity_attachment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReactionEntityAttachment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Fixed part of an entity name centered at this atom throughout playback."
+        },
         "explicit_hydrogens": {
           "description": "Explicit count of hydrogens represented by an attached label, when specified.",
           "format": "uint32",
@@ -7279,6 +7290,26 @@
         "anchor"
       ],
       "type": "object"
+    },
+    "ReactionEntityAttachment": {
+      "description": "Which part of the entity name is centered on its chemical anchor.",
+      "oneOf": [
+        {
+          "const": "center",
+          "description": "Center the entire name.",
+          "type": "string"
+        },
+        {
+          "const": "first",
+          "description": "Center its first character.",
+          "type": "string"
+        },
+        {
+          "const": "last",
+          "description": "Center its last character.",
+          "type": "string"
+        }
+      ]
     },
     "ReactionFrame": {
       "additionalProperties": false,

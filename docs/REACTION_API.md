@@ -141,9 +141,16 @@ auditing playback in scripts with inline SMILES. See
 returns positions in points keyed by `molecule_id/atom_id`. It places marked
 Haworth rings on Ferrum's five- or six-membered templates with the original
 ring center and foreground orientation. The attached arms follow their
-authored up or down faces. Ordinary cyclic cores retain their shape. Acyclic
-heavy-atom bonds take the requested length, and explicit bonds to hydrogen
-take 75 percent of that length. Free acyclic components retain their centers.
+authored up or down faces. The API scales pendant branches and free acyclic
+components at the requested heavy-atom bond length. Their explicit bonds to
+hydrogen take 75 percent of that length. Ordinary cyclic cores and the
+chains connecting them retain their shape. Free acyclic components retain
+their centers.
+
+The placement preserves ordinary branch directions, including the authored
+bearings of phosphate oxygens. It checks the saved coordinates against the
+canvas and rejects placement that would superimpose previously distinct
+atoms or require changing an authored stereo mark.
 
 Use the returned positions to update the CDML as an authoring step. Preparation
 and playback read the saved poses and let bond lengths vary during motion.
@@ -204,6 +211,11 @@ the alpha phosphate in **AMP** and draws the two remaining phosphates of ATP.
 
 Each `ReactionEntity` applies to the entire document. Use the persistent IDs
 from the initial drawing, including when a target uses an `atom_map`.
+If a terminal abbreviation has a consistently side-facing bond, Ferrum
+anchors the facing letter throughout playback. The other letters read
+along the same baseline. Vertical, multiple, or conflicting approaches
+use a centered label. A sampled anchor atom may report
+`entity_attachment` as `first`, `last`, or `center`.
 
 | Field | Rule |
 | --- | --- |
@@ -333,9 +345,9 @@ Choose the optional `animation.blast` style for a step with positive intensity.
 
 | Style | Break cue | Join cue |
 | --- | --- | --- |
-| `burst` (default) | Compact orange rays | Ice helix and contact glint |
-| `lightning` | Forked blue bolts | Stronger ice helix and contact glint |
-| `tnt` | Cartoon explosion with a shock ring and smoke | Stronger ice helix and contact glint |
+| `burst` (default) | Compact red and orange rays | Ice-blue helix and contact glint |
+| `lightning` | Forked yellow bolts with amber edges | Stronger ice-blue helix and contact glint |
+| `tnt` | Red and orange fireball with a shock ring and smoke | Stronger ice-blue helix and contact glint |
 
 `lightning` and `tnt` emphasize at most one break and one join per step.
 Ferrum chooses each bond independently, preferring bonds between
@@ -404,13 +416,15 @@ with `.into()`. Preparation expands the selection to stable IDs once per step.
 ### Route a moving hydrogen
 
 On an interpolated `to` step, give H its own atom ID. In the target drawing,
-add, remove or change its bond partner. Ferrum looks for a short clear arc
-when a direct transfer would cross the skeleton or another moving atom. A
-free proton also needs room for its charge mark. On a detour the old
-bond retracts before H travels and the new bond grows after it
-arrives. The chemical commit time stays fixed. An authored path for H takes
-precedence. If no route passes the ink checks, adjust the drawing or supply
-waypoints. The [glycolysis example](REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5)
+add, remove or change its bond partner. When H exchanges partners along a
+generated route, it follows the moving donor at departure and the moving
+acceptor at arrival. Ferrum samples the moving skeleton and other atoms to
+look for a short clear arc. A free proton also needs room for its charge
+mark. On a detour the old bond retracts before H travels and the new bond
+grows after it arrives. The chemical commit time stays fixed. An authored
+path for H takes precedence. If the playback audit reports a collision,
+adjust the drawing or supply waypoints. The
+[glycolysis example](REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5)
 uses two simultaneous transfers.
 
 ## Chemical profile, arrows, and highlights

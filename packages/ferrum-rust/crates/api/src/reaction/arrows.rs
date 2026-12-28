@@ -349,6 +349,7 @@ mod tests {
             position,
             marks: Vec::new(),
             hydrogen_side: None,
+            entity_attachment: None,
         }
     }
 

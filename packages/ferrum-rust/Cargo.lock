@@ -633,6 +633,7 @@ dependencies = [
  "pdf-writer",
  "png",
  "rustix",
+ "schemars",
  "serde",
  "serde_json",
  "sha2",

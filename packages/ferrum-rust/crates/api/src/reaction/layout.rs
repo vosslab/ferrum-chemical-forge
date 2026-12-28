@@ -13,12 +13,13 @@ mod haworth;
 mod tests;
 mod validation;
 
-/// Place marked Haworth rings and scale their arms and ordinary acyclic bonds in points.
+/// Place marked Haworth rings and scale their arms, pendant branches, and free acyclic components.
 ///
 /// The returned positions use qualified `molecule/atom` IDs. Each marked ring keeps its center
 /// and its foreground orientation. Its immediate branches follow their authored up/down faces.
 /// Other branches retain their bond directions, including those of stereochemical ligands.
-/// Ordinary cyclic cores retain their geometry. A free acyclic component keeps its centroid.
+/// Ordinary cyclic cores and the chains connecting them retain their geometry.
+/// A free acyclic component keeps its centroid.
 /// Changed coordinates use five decimal places in points. A coordinate within two rounding
 /// increments of the proposed value keeps its authored precision.
 ///

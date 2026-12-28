@@ -5,6 +5,7 @@ use super::verified_molecule_label_metrics::script_baseline_y;
 use ferrum_document_model::CompactGroupCatalogKeyV1;
 use ferrum_render_contract::{MOLECULE_LABEL_RESOURCE_ID, validate_molecule_label_text_segments};
 
+use crate::atom_bond::AtomLabelRunRole;
 use crate::glyph_metrics::{
     AtomLabelAttachmentGeometry, GlyphBounds, GlyphMetrics, LaidOutAtomLabel,
 };
@@ -106,13 +107,11 @@ impl GlyphMetrics for VerifiedMoleculeLabelGlyphMetrics {
                 "atom label font and metrics disagree".to_owned(),
             ));
         }
-        validate_molecule_label_text_segments(
-            label.text_pieces().iter().map(|(text, _, _)| text.as_str()),
-        )
-        .map_err(molecule_label_admission_error)?;
+        let pieces = label.text_pieces();
+        validate_molecule_label_text_segments(pieces.iter().map(|(text, _, _)| text.as_str()))
+            .map_err(molecule_label_admission_error)?;
         let script_scale = PositiveFinite::new(0.65)?;
         let baseline = self.baseline_metrics(font.size())?;
-        let pieces = label.text_pieces();
         let mut layouts = Vec::with_capacity(pieces.len());
         for (text, script, _) in &pieces {
             let scale = if *script == TextScript::Baseline {
@@ -122,9 +121,12 @@ impl GlyphMetrics for VerifiedMoleculeLabelGlyphMetrics {
             };
             layouts.push(self.layout_unshaped_run(text, font.size(), scale)?);
         }
-        // An optional isotope precedes the structural element. Preserve the
-        // structural run identity explicitly rather than inferring it later.
-        let core_element_run_index = u32::from(label.isotope_mass_number().is_some());
+        // An isotope or the preceding letters of an entity may come first.
+        let core_element_run_index = pieces
+            .iter()
+            .position(|piece| piece.2 == AtomLabelRunRole::CoreElement)
+            .expect("atom label includes a structural run")
+            as u32;
         let core = layouts
             .get(core_element_run_index as usize)
             .expect("atom labels always include the structural element run");

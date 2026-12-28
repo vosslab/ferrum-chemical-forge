@@ -189,6 +189,7 @@ mod tests {
                     },
                     marks: Vec::new(),
                     hydrogen_side: None,
+                    entity_attachment: None,
                 })
                 .collect(),
             bonds: Vec::new(),

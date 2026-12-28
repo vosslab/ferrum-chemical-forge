@@ -24,7 +24,8 @@ archive navigation continues chronologically back through 2026-08-11.
 - Added native [reaction pose placement](REACTION_API.md#standardize-cdml-poses)
   and a developer tool to preview or write CDML coordinates before choreography
   refinement. The tool places marked Haworth rings on shared templates and scales
-  acyclic bonds to a chosen length in points.
+  pendant branches and free acyclic components in points. It checks the saved
+  coordinates for newly coincident atoms and changes to authored stereo marks.
 - Added native [molecule names](REACTION_API.md#molecule-names) to reaction scripts,
   sampled frames and all ten [glycolysis animations](galleries/GLYCOLYSIS_GALLERY.md).
   The document sets the initial `molecule_names` array. Step arrays replace
@@ -32,10 +33,8 @@ archive navigation continues chronologically back through 2026-08-11.
   SVG, PNG, RGBA and WebP share bold Atkinson Hyperlegible Next lettering and placement.
 - Started [aldolase](galleries/GLYCOLYSIS_GALLERY.md#4-aldolase) in the Haworth view.
   The ring opens smoothly, returning the surviving ring edges to ordinary
-  strokes. An orange burst marks the later C3-C4 cleavage.
-  Gold follows C1-C3 into DHAP and teal follows C4-C6 into GAP. Rotated
-  the O5-H5 bond angle 20 degrees to clear the C6 highlight in the open-chain
-  pose.
+  strokes. A TNT blast marks the later C3-C4 cleavage.
+  Gold follows C1-C3 into DHAP and teal follows C4-C6 into GAP.
 - Added [moving color regions](REACTION_API.md#moving-color-regions) to
   reaction highlights. Each polygon follows an atom behind the molecular ink.
 - Added [bold labels for reaction entities](REACTION_API.md#labeled-entities).
@@ -49,13 +48,19 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
-- Used a standard Haworth endpoint for phosphoglucose isomerase and a separate
-  mapped open-chain pose between ring opening and C3-C4 cleavage in aldolase.
+- Recolored [bond accents](REACTION_API.md#bond-accents) across the renderer.
+  Breaks use red and orange fire or yellow lightning. Forming bonds wind
+  together in an ice-blue helix with a white glint at contact.
+- Standardized the editable source poses for all ten
+  [glycolysis reactions](galleries/GLYCOLYSIS_GALLERY.md) and the
+  [15-second aldolase and triose isomerase example](REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5).
+  Phosphoglucose isomerase uses two standard Haworth endpoints, and aldolase
+  uses a separate mapped open-chain pose before C3-C4 cleavage.
 - Made [phosphoglucose isomerase](galleries/GLYCOLYSIS_GALLERY.md#2-phosphoglucose-isomerase)
   continuously open the glucose ring, swing the open chain, shift the
-  carbonyl from C1 to C2 and close the fructose ring. The initial Haworth wedges
-  keep their shape during opening. The gallery compares the teaching poses
-  with crystal structures of the enzyme and its bound sugars.
+  carbonyl from C1 to C2 and close the fructose ring. Both Haworth poses put
+  the near edge at the top and hold the C6 phosphate at the same spot to help
+  readers track the highlighted carbons.
 - Trimmed all ten [glycolysis loops](galleries/GLYCOLYSIS_GALLERY.md) to the
   area used across each reaction, with a fixed 12-pixel margin on every side.
 - Redrew the 20 [steroids](galleries/STEROID_GALLERY.md) with continuous ring
@@ -113,9 +118,19 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
-- Shortened the five [phosphofructokinase-1](galleries/GLYCOLYSIS_GALLERY.md#3-phosphofructokinase-1)
-  Haworth ring bonds to 109&ndash;111 points at a 55-point atom-label size in the
-  authored poses. Bonds can change length during playback.
+- Spread the oxygens of phosphate groups along separate bearings in generated
+  Haworth sugar projections. The native regression checks glucose 6-phosphate.
+- Sampled generated hydrogen transfer routes against the retimed fragments,
+  including their recoil. Exchanging hydrogens follow their attachment partners
+  at departure and arrival. When a single bend gives too little clearance,
+  the shared router can curve the departure and arrival around intervening
+  branches. Short hydrogen bonds finish stretching before the first split
+  stroke, including during authored moves.
+- Anchored side-connected terminal reaction abbreviations at the letter
+  facing the bond throughout playback. AMP and NAD read in their ordinary
+  order along the baseline. Sampled anchor atoms report the chosen attachment.
+  Use `entity_attachment: None` in Rust `FrameAtom` and `ReactionSceneAtom`
+  literals where a fixed attachment is unnecessary.
 - Made PDF export count glyph paths from the same font face it draws, so bold
   labels use the correct path limit.
 - Collected the five [figure galleries](galleries/README.md) under
@@ -170,6 +185,12 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Developer Tests and Notes
 
+- Moved reaction trajectory tests into their own Rust module alongside
+  regression coverage for sampling hydrogen routes during recoil.
+- Measured solid wedge terminal widths across short bands of visible ink.
+  The audit avoids pixel-grid jumps as wedges rotate and still requires a
+  connected footprint. The wide end must be at least three pixels across and
+  at least twice as wide as the tip.
 - Applied the shared authored-pose bond-to-label checks to every standalone
   CDML reaction study before rendering the gallery. See
   [REACTION_COOKBOOK.md](REACTION_COOKBOOK.md#check-a-full-animation).

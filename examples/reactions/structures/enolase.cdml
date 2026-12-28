@@ -1,17 +1,17 @@
 <cdml xmlns="urn:ferrum:cdml" version="26.07">
   <molecule id="phosphoglycerate">
-    <atom id="carboxyl_carbon" name="C" explicit_hydrogens="0"><point x="207" y="260"/></atom>
-    <atom id="carboxyl_oxygen" name="O" explicit_hydrogens="0"><point x="147" y="156"/></atom>
-    <atom id="carboxylate_oxygen" name="O" explicit_hydrogens="0" charge="-1"><point x="147" y="364"/></atom>
-    <atom id="carbon_2" name="C" explicit_hydrogens="0"><point x="327" y="260"/></atom>
-    <atom id="carbon_3" name="C" explicit_hydrogens="2"><point x="387" y="364"/></atom>
-    <atom id="transferred_hydrogen" name="H" explicit_hydrogens="0"><point x="282" y="338"/></atom>
-    <atom id="hydroxyl_oxygen" name="O" explicit_hydrogens="1"><point x="417" y="480"/></atom>
-    <atom id="phosphate_bridge" name="O" explicit_hydrogens="0"><point x="387" y="156"/></atom>
-    <atom id="phosphorus" name="P" explicit_hydrogens="0"><point x="507" y="156"/></atom>
-    <atom id="phosphoryl_oxygen" name="O" explicit_hydrogens="0"><point x="567" y="52"/></atom>
-    <atom id="phosphate_oxygen_right" name="O" explicit_hydrogens="0" charge="-1"><point x="627" y="156"/></atom>
-    <atom id="phosphate_oxygen_bottom" name="O" explicit_hydrogens="0" charge="-1"><point x="567" y="260"/></atom>
+    <atom id="carboxyl_carbon" name="C" explicit_hydrogens="0"><point x="207.01352" y="259.97437"/></atom>
+    <atom id="carboxyl_oxygen" name="O" explicit_hydrogens="0"><point x="147.04682" y="156.0321"/></atom>
+    <atom id="carboxylate_oxygen" name="O" explicit_hydrogens="0" charge="-1"><point x="147.04682" y="363.91664"/></atom>
+    <atom id="carbon_2" name="C" explicit_hydrogens="0"><point x="327.01352" y="259.97437"/></atom>
+    <atom id="carbon_3" name="C" explicit_hydrogens="2"><point x="386.98021" y="363.91664"/></atom>
+    <atom id="transferred_hydrogen" name="H" explicit_hydrogens="0"><point x="282.0385" y="337.93108"/></atom>
+    <atom id="hydroxyl_oxygen" name="O" explicit_hydrogens="1"><point x="326.94691" y="467.82045"/></atom>
+    <atom id="phosphate_bridge" name="O" explicit_hydrogens="0"><point x="386.98021" y="156.0321"/></atom>
+    <atom id="phosphorus" name="P" explicit_hydrogens="0"><point x="506.98021" y="156.0321"/></atom>
+    <atom id="phosphoryl_oxygen" name="O" explicit_hydrogens="0"><point x="566.94691" y="52.08983"/></atom>
+    <atom id="phosphate_oxygen_right" name="O" explicit_hydrogens="0" charge="-1"><point x="626.98021" y="156.0321"/></atom>
+    <atom id="phosphate_oxygen_bottom" name="O" explicit_hydrogens="0" charge="-1"><point x="566.94691" y="259.97437"/></atom>
     <bond id="phosphoglycerate_b1" start="carboxyl_carbon" end="carboxyl_oxygen" type="n2"/>
     <bond id="phosphoglycerate_b2" start="carboxyl_carbon" end="carboxylate_oxygen" type="n1"/>
     <bond id="phosphoglycerate_b3" start="carboxyl_carbon" end="carbon_2" type="n1"/>

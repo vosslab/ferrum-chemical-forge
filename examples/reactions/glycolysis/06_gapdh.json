@@ -1,7 +1,7 @@
 {
   "schema": "ferrum-reaction-v2",
   "initial": {"cdml_file": "06_gapdh_initial.cdml"},
-  "canvas": {"width": 1400, "height": 767, "background": "#ffffff"},
+  "canvas": {"width": 1440, "height": 767, "background": "#ffffff"},
   "molecule_names": [
     {"text": "GAP", "x": 241, "y": 744, "size": 46},
     {"text": "Inorganic phosphate", "x": 649, "y": 744, "size": 46},
@@ -31,7 +31,7 @@
           "atoms": [
             "reaction/pi", "reaction/pio", "reaction/pia", "reaction/pib", "reaction/pih"
           ],
-          "by": {"x": 100, "y": -210}
+          "by": {"x": 82.96731, "y": -239.5015}
         },
         {
           "kind": "move_atom",

@@ -24,6 +24,7 @@ ferrum-document-projection = { path = "../document-projection" }
 ferrum-document-model = { path = "../document-model" }
 ferrum-render-contract = { path = "../render-contract" }
 serde = { workspace = true, features = ["derive"] }
+schemars.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 thiserror.workspace = true
 ttf-parser.workspace = true

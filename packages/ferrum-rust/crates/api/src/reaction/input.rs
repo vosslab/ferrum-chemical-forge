@@ -312,6 +312,7 @@ fn project_atom(
         },
         marks,
         hydrogen_side: None,
+        entity_attachment: None,
     })
 }
 

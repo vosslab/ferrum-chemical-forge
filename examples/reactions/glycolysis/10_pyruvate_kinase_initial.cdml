@@ -1,26 +1,26 @@
 <cdml xmlns="urn:ferrum:cdml" version="26.07">
   <molecule id="reaction">
-    <atom id="c1" name="C" explicit_hydrogens="0"><point x="221.15472" y="380.89279"/></atom>
-    <atom id="o1" name="O" explicit_hydrogens="0"><point x="130.51512" y="302.14977"/></atom>
-    <atom id="o1minus" name="O" explicit_hydrogens="0" charge="-1"><point x="198.25602" y="498.68773"/></atom>
-    <atom id="c2" name="C" explicit_hydrogens="0"><point x="334.69303" y="341.84085"/></atom>
-    <atom id="c3" name="C" explicit_hydrogens="2"><point x="425.33263" y="420.58387"/></atom>
-    <atom id="enol_oxygen" name="O" explicit_hydrogens="0"><point x="357.59173" y="224.04591"/></atom>
-    <atom id="gamma_p" name="P" explicit_hydrogens="0"><point x="471.57525" y="186.52581"/></atom>
-    <atom id="gamma_oxo" name="O" explicit_hydrogens="0"><point x="438.74516" y="86.79023"/></atom>
-    <atom id="gamma_left" name="O" explicit_hydrogens="0" charge="-1"><point x="509.94259" y="289.63715"/></atom>
-    <atom id="gamma_right" name="O" explicit_hydrogens="0" charge="-1"><point x="587.29342" y="199.10775"/></atom>
+    <atom id="c1" name="C" explicit_hydrogens="0"><point x="220.96187" y="381.32798"/></atom>
+    <atom id="o1" name="O" explicit_hydrogens="0"><point x="130.37258" y="302.62867"/></atom>
+    <atom id="o1minus" name="O" explicit_hydrogens="0" charge="-1"><point x="198.06317" y="499.12293"/></atom>
+    <atom id="c2" name="C" explicit_hydrogens="0"><point x="334.43715" y="342.29772"/></atom>
+    <atom id="c3" name="C" explicit_hydrogens="2"><point x="425.02643" y="420.99703"/></atom>
+    <atom id="enol_oxygen" name="O" explicit_hydrogens="0"><point x="357.33585" y="224.50278"/></atom>
+    <atom id="gamma_p" name="P" explicit_hydrogens="0"><point x="471.31936" y="186.98268"/></atom>
+    <atom id="gamma_oxo" name="O" explicit_hydrogens="0"><point x="433.79926" y="72.99916"/></atom>
+    <atom id="gamma_left" name="O" explicit_hydrogens="0" charge="-1"><point x="513.16773" y="299.44918"/></atom>
+    <atom id="gamma_right" name="O" explicit_hydrogens="0" charge="-1"><point x="590.61627" y="199.95373"/></atom>
     <atom id="proton" name="H" explicit_hydrogens="0" charge="1"><point x="375" y="520"/></atom>
-    <atom id="alpha_p" name="P" explicit_hydrogens="0"><point x="1074" y="155"/></atom>
-    <atom id="alpha_oxo" name="O" explicit_hydrogens="0"><point x="1074" y="50"/></atom>
-    <atom id="alpha_minus" name="O" explicit_hydrogens="0" charge="-1"><point x="1074" y="270"/></atom>
-    <atom id="adenosine_oxygen" name="O" explicit_hydrogens="0"><point x="1184" y="155"/></atom>
-    <atom id="adenosine_methyl" name="C" explicit_hydrogens="3"><point x="1279" y="210"/></atom>
-    <atom id="beta_bridge" name="O" explicit_hydrogens="0"><point x="940" y="155"/></atom>
-    <atom id="beta_p" name="P" explicit_hydrogens="0"><point x="830" y="155"/></atom>
-    <atom id="beta_oxo" name="O" explicit_hydrogens="0"><point x="830" y="50"/></atom>
-    <atom id="beta_minus_a" name="O" explicit_hydrogens="0" charge="-1"><point x="830" y="270"/></atom>
-    <atom id="beta_acceptor" name="O" explicit_hydrogens="0" charge="-1"><point x="720" y="155"/></atom>
+    <atom id="alpha_p" name="P" explicit_hydrogens="0"><point x="1069.11488" y="156.48756"/></atom>
+    <atom id="alpha_oxo" name="O" explicit_hydrogens="0"><point x="1069.11488" y="36.48756"/></atom>
+    <atom id="alpha_minus" name="O" explicit_hydrogens="0" charge="-1"><point x="1069.11488" y="276.48756"/></atom>
+    <atom id="adenosine_oxygen" name="O" explicit_hydrogens="0"><point x="1189.11488" y="156.48756"/></atom>
+    <atom id="adenosine_methyl" name="C" explicit_hydrogens="3"><point x="1292.96604" y="216.61192"/></atom>
+    <atom id="beta_bridge" name="O" explicit_hydrogens="0"><point x="949.11488" y="156.48756"/></atom>
+    <atom id="beta_p" name="P" explicit_hydrogens="0"><point x="829.11488" y="156.48756"/></atom>
+    <atom id="beta_oxo" name="O" explicit_hydrogens="0"><point x="829.11488" y="36.48756"/></atom>
+    <atom id="beta_minus_a" name="O" explicit_hydrogens="0" charge="-1"><point x="829.11488" y="276.48756"/></atom>
+    <atom id="beta_acceptor" name="O" explicit_hydrogens="0" charge="-1"><point x="709.11488" y="156.48756"/></atom>
     <bond id="c1_o1" start="c1" end="o1" type="n2"/>
     <bond id="c1_o1minus" start="c1" end="o1minus" type="n1"/>
     <bond id="c1_c2" start="c1" end="c2" type="n1"/>

@@ -2,12 +2,48 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ferrum_render::{AtomLabelFacts, ReactionScene};
+use ferrum_render::{AtomLabelFacts, ReactionEntityAttachment, ReactionScene};
 
 use super::{
-    ArrowSource, ArrowTarget, AtomId, BondRef, Highlight, ReactionEntity, ReactionError,
-    ReactionFrame,
+    ArrowSource, ArrowTarget, AtomId, BondRef, Highlight, PreparedReaction, ReactionEntity,
+    ReactionError, ReactionFrame, sample_reaction, scene::scene_from_frame,
 };
+
+/// A detached frame has no preferred side. Conflicting attached poses keep
+/// the centered label across the whole clip, including between sample times.
+pub(super) fn assign_attachments(plan: &mut PreparedReaction) -> Result<(), ReactionError> {
+    let mut selected: BTreeMap<_, Option<ReactionEntityAttachment>> = plan
+        .input
+        .entities
+        .iter()
+        .filter(|entity| entity.label.len() > 1)
+        .map(|entity| (entity.anchor.0.clone(), None))
+        .collect();
+    if selected.is_empty() {
+        return Ok(());
+    }
+    for at_ms in plan.sample_times_ms() {
+        let scene = scene_from_frame(&sample_reaction(plan, at_ms)?)?;
+        for atom in &scene.atoms {
+            if let Some(chosen) = selected.get_mut(&atom.id)
+                && let Some(preferred) = scene.preferred_entity_attachment(atom)
+            {
+                *chosen = Some(match *chosen {
+                    Some(prior) if prior != preferred => ReactionEntityAttachment::Center,
+                    _ => preferred,
+                });
+            }
+        }
+    }
+    for frame in &mut plan.endpoints {
+        for atom in &mut frame.atoms {
+            atom.entity_attachment = selected
+                .get(atom.id.as_str())
+                .map(|choice| choice.unwrap_or_default());
+        }
+    }
+    Ok(())
+}
 
 /// A label occupies its anchor. A bond to any other member would have no
 /// visible endpoint, so check every chemical state, including imported frames.
@@ -127,6 +163,8 @@ pub(super) fn project(
             .map(|id| i64::from(frame.atoms[indices[id]].charge))
             .sum();
         atom.entity = Some(entity.label.clone());
+        // Owned frames produced before attachment was recorded use a centered label.
+        atom.entity_attachment = Some(atom.entity_attachment.unwrap_or_default());
         atom.formal_charge = i8::try_from(charge).map_err(|_| {
             ReactionError::Invalid(format!(
                 "entity charge at {} is outside renderer range",

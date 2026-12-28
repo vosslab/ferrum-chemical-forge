@@ -11,14 +11,39 @@ use super::{
 };
 use crate::reaction::{AtomId, ReactionBondChange, ReactionCanvas};
 
-/// Position during the free part of the transfer, including the exact endpoints.
-pub(super) fn position(start: Point, end: Point, route: Point, fraction: f64) -> Point {
-    let t = smoothstep(fraction);
-    let travel = smoothstep(t);
-    let bend = 4.0 * t * (1.0 - t);
-    Point {
-        x: start.x + (end.x - start.x) * travel + route.x * bend,
-        y: start.y + (end.y - start.y) * travel + route.y * bend,
+/// The mid-flight excursion and lateral spread of its two cubic controls.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Flight {
+    bend: Point,
+    spread: Point,
+}
+
+const ZERO: Point = Point { x: 0.0, y: 0.0 };
+const STRAIGHT: Flight = Flight {
+    bend: ZERO,
+    spread: ZERO,
+};
+
+impl Flight {
+    fn offset(self, fraction: f64) -> Point {
+        let t = smoothstep(fraction);
+        let weight = 4.0 * t * (1.0 - t);
+        // Linear blending selects the departure control (bend - spread)
+        // and arrival control (bend + spread). Both vanish at the endpoints.
+        let side = 2.0 * t - 1.0;
+        Point {
+            x: (self.bend.x + side * self.spread.x) * weight,
+            y: (self.bend.y + side * self.spread.y) * weight,
+        }
+    }
+
+    pub(super) fn position(self, start: Point, end: Point, fraction: f64) -> Point {
+        let travel = smoothstep(smoothstep(fraction));
+        let offset = self.offset(fraction);
+        Point {
+            x: start.x + (end.x - start.x) * travel + offset.x,
+            y: start.y + (end.y - start.y) * travel + offset.y,
+        }
     }
 }
 
@@ -87,56 +112,95 @@ pub(super) fn route(
         }
     }
     if moving.is_empty() {
+        trajectory.poses = super::super::effects::prepare(before, after, step, changes, trajectory);
         return Ok(());
     }
     // Reserve compact paths first. Each later route has to clear them at
     // the same points in time, even if their curves cross on the page.
     moving.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(b.1)));
-    let canvas = &before.canvas;
-    let label_size = before.label_size;
-    let mut obstacles = Obstacles::sample(before, after, step, trajectory, &moving, label_size)?;
-    for (_, id) in moving {
-        let motion = trajectory.atoms.get_mut(id).expect("mapped hydrogen");
-        let charged = before
+    // Try each hydrogen on the release/arrival clock before creating poses.
+    // A clear one-sided flight keeps the ordinary fragment interpolation.
+    for &(_, id) in &moving {
+        trajectory
             .atoms
-            .iter()
-            .chain(&after.atoms)
-            .any(|atom| &atom.id == id && atom.charge != 0);
-        let attachments = attachment(before, id)
-            .zip(attachment(after, id))
-            .filter(|(from, to)| from.partner != to.partner)
-            .map(|(from, to)| [from, to]);
-        // Evaluate the moving endpoints once, then try each bend against the
-        // same poses. An unobstructed exchange still follows both partners.
-        let endpoints: Vec<_> = obstacles
-            .poses
-            .iter()
-            .map(|(_, atoms)| {
-                attachments
-                    .as_ref()
-                    .map_or([motion.start, motion.end], |ends| {
-                        ends.each_ref()
-                            .map(|a| a.position(super::point(atoms[obstacles.indices[&a.partner]])))
-                    })
-            })
-            .collect();
-        if let Some(bend) = obstacles.detour(&endpoints, canvas, label_size, charged)?
-            && (attachments.is_some() || bend.x != 0.0 || bend.y != 0.0)
+            .get_mut(id)
+            .expect("mapped hydrogen")
+            .flight = Some(STRAIGHT);
+        if let Some((donor, acceptor)) = attachment(before, id).zip(attachment(after, id))
+            && donor.partner != acceptor.partner
         {
-            motion.route = bend;
-            motion.transfer = true;
-            if let Some(ends) = attachments {
-                trajectory.attachments.insert(id.clone(), ends);
+            trajectory.attachments.insert(id.clone(), [donor, acceptor]);
+        }
+    }
+    select_bends(before, after, step, trajectory, &moving, true)?;
+    // Release and arrival clocks determine the energetic poses. Once the
+    // clocks are fixed, check the bends against the actual retimed motion.
+    trajectory.poses = super::super::effects::prepare(before, after, step, changes, trajectory);
+    if !trajectory.poses.is_empty()
+        && moving
+            .iter()
+            .any(|(_, id)| trajectory.atoms[*id].flight.is_some())
+    {
+        select_bends(before, after, step, trajectory, &moving, false)?;
+    }
+    Ok(())
+}
+
+fn select_bends(
+    before: &ReactionFrame,
+    after: &ReactionFrame,
+    step: &ReactionStep,
+    trajectory: &mut Trajectory,
+    moving: &[(f64, &AtomId)],
+    select_timing: bool,
+) -> Result<(), ReactionError> {
+    let mut obstacles = Obstacles::sample(before, after, step, trajectory, moving)?;
+    for &(_, id) in moving {
+        let motion = trajectory.atoms.get_mut(id).expect("mapped hydrogen");
+        let mut track = obstacles.tracks.remove(id).expect("sampled hydrogen");
+        if let Some(flight) = motion.flight {
+            // Remove only the analytic bend from the sampled final positions.
+            // This centerline includes the host motion and the H's own recoil.
+            let straight = track
+                .iter()
+                .zip(&obstacles.poses)
+                .map(|(p, (time, _))| {
+                    let offset = flight.offset(*time);
+                    Point {
+                        x: p.x - offset.x,
+                        y: p.y - offset.y,
+                    }
+                })
+                .collect::<Vec<_>>();
+            let charged = before
+                .atoms
+                .iter()
+                .chain(&after.atoms)
+                .any(|a| &a.id == id && a.charge != 0);
+            let bend = obstacles.detour(&straight, &before.canvas, before.label_size, charged)?;
+            if let Some(bend) = bend
+                && (!select_timing || trajectory.attachments.contains_key(id) || bend != STRAIGHT)
+            {
+                motion.flight = Some(bend);
+                for ((p, center), (time, _)) in track.iter_mut().zip(straight).zip(&obstacles.poses)
+                {
+                    let offset = bend.offset(*time);
+                    *p = Point {
+                        x: center.x + offset.x,
+                        y: center.y + offset.y,
+                    };
+                }
+            } else if select_timing {
+                motion.flight = None;
+                trajectory.attachments.remove(id);
+                for (p, (time, _)) in track.iter_mut().zip(&obstacles.poses) {
+                    let progress = step_progress(step, *time);
+                    *p = super::interpolated_position(motion, progress, smoothstep(progress))?;
+                }
             }
         }
-        for ((time, points), [start, end]) in obstacles.poses.iter_mut().zip(endpoints) {
-            let point = if motion.transfer {
-                position(start, end, motion.route, *time)
-            } else {
-                let progress = step_progress(step, *time);
-                super::interpolated_position(motion, progress, smoothstep(progress))?
-            };
-            points.push(point2(point)?);
+        for (point, (_, atoms)) in track.into_iter().zip(&mut obstacles.poses) {
+            atoms.push(point2(point)?);
         }
     }
     Ok(())
@@ -148,7 +212,7 @@ fn step_progress(step: &ReactionStep, time: f64) -> f64 {
 }
 
 struct Obstacles {
-    indices: BTreeMap<AtomId, usize>,
+    tracks: BTreeMap<AtomId, Vec<Point>>,
     poses: Vec<(f64, Vec<Point2>)>,
     bonds: Vec<(usize, usize)>,
 }
@@ -160,7 +224,6 @@ impl Obstacles {
         step: &ReactionStep,
         trajectory: &Trajectory,
         moving: &[(f64, &AtomId)],
-        label_size: f64,
     ) -> Result<Self, ReactionError> {
         let fixed = before
             .atoms
@@ -185,15 +248,25 @@ impl Obstacles {
         let distance = moving.last().expect("transfer").0;
         let (release, arrival) = choreography::transfer_window(step);
         let limit = (arrival - release).min(crate::reaction::engine::MAX_FRAMES as u32 - 1);
-        let count = ((4.0 * distance / label_size.max(1.0)).ceil() as u32)
+        let count = ((4.0 * distance / before.label_size.max(1.0)).ceil() as u32)
             .max(2)
             .min(limit);
         let mut poses = Vec::new();
         let mut pose = before.clone();
+        let mut tracks = BTreeMap::<AtomId, Vec<Point>>::new();
         for index in 0..=count {
             let time = f64::from(index) / f64::from(count);
             let ms = release + (time * f64::from(arrival - release)).round() as u32;
             super::apply(trajectory, &mut pose, before, after, step, ms)?;
+            for atom in &pose.atoms {
+                if !indices.contains_key(&atom.id) {
+                    tracks
+                        .entry(atom.id.clone())
+                        .or_default()
+                        .push(atom.position);
+                }
+            }
+            let time = f64::from(ms - release) / f64::from(arrival - release);
             let points = fixed
                 .iter()
                 .map(|&i| point2(pose.atoms[i].position))
@@ -202,23 +275,27 @@ impl Obstacles {
         }
         Ok(Self {
             poses,
+            tracks,
             bonds,
-            indices,
         })
     }
 
     fn detour(
         &self,
-        endpoints: &[[Point; 2]],
+        centerline: &[Point],
         canvas: &ReactionCanvas,
         label_size: f64,
         charged: bool,
-    ) -> Result<Option<Point>, ReactionError> {
+    ) -> Result<Option<Flight>, ReactionError> {
         let width = f64::from(canvas.width);
         let height = f64::from(canvas.height);
-        let clear = |bend| -> Result<bool, ReactionError> {
-            for ((time, atoms), &[start, end]) in self.poses.iter().zip(endpoints) {
-                let p = point2(position(start, end, bend, *time))?;
+        let clear = |flight: Flight| -> Result<bool, ReactionError> {
+            for ((time, atoms), center) in self.poses.iter().zip(centerline) {
+                let offset = flight.offset(*time);
+                let p = point2(Point {
+                    x: center.x + offset.x,
+                    y: center.y + offset.y,
+                })?;
                 if p.x() < label_size * 0.5
                     || p.x() > width - label_size * 0.5
                     || p.y() < label_size * 0.5
@@ -243,25 +320,36 @@ impl Obstacles {
             }
             Ok(true)
         };
-        let straight = Point { x: 0.0, y: 0.0 };
-        if clear(straight)? {
-            return Ok(Some(straight));
+        if clear(STRAIGHT)? {
+            return Ok(Some(STRAIGHT));
         }
-
-        // Search by increasing bend so the first clear arc is compact.
-        let mut bend = label_size.max(1.0);
-        while bend <= width.max(height) {
-            for offset in [
-                Point { x: bend, y: 0.0 },
-                Point { x: -bend, y: 0.0 },
-                Point { x: 0.0, y: bend },
-                Point { x: 0.0, y: -bend },
-            ] {
-                if clear(offset)? {
-                    return Ok(Some(offset));
+        // Prefer compact single bends. If both ends of a branch obstruct
+        // the same arc, depart on one side and approach on the other.
+        for spreads in [&[0.0][..], &[0.5, -0.5, 1.0, -1.0][..]] {
+            let increment = label_size.max(1.0);
+            let mut amount = increment;
+            while amount <= width.max(height) {
+                for bend in [
+                    Point { x: amount, y: 0.0 },
+                    Point { x: -amount, y: 0.0 },
+                    Point { x: 0.0, y: amount },
+                    Point { x: 0.0, y: -amount },
+                ] {
+                    for &spread in spreads {
+                        let flight = Flight {
+                            bend,
+                            spread: Point {
+                                x: -bend.y * spread,
+                                y: bend.x * spread,
+                            },
+                        };
+                        if clear(flight)? {
+                            return Ok(Some(flight));
+                        }
+                    }
                 }
+                amount += increment;
             }
-            bend += label_size.max(1.0);
         }
         // The geometric screen is conservative. If no arc fits, keep the
         // normal trajectory and let the native ink check decide.

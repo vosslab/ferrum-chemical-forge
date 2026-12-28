@@ -213,11 +213,11 @@ impl Brush<'_> {
         let afterglow = strength * (1.0 - t).powi(2);
         let cloud_scale = (1.0 - t) * (1.0 + 0.34 * t);
         for (width, color) in [
-            (1.0, [233, 238, 255]),
-            (0.84, [215, 226, 255]),
-            (0.68, [197, 212, 255]),
-            (0.48, [181, 202, 255]),
-            (0.30, [211, 245, 255]),
+            (1.0, [255, 246, 203]),
+            (0.84, [255, 232, 152]),
+            (0.68, [255, 213, 103]),
+            (0.48, [255, 189, 65]),
+            (0.30, [255, 239, 110]),
         ] {
             self.polygon(&self.tint(color, afterglow), width * cloud_scale, STORM)?;
         }
@@ -237,9 +237,9 @@ impl Brush<'_> {
 
         let core_scale = (1.0 - t).powi(2);
         for (width, color) in [
-            (1.0, [142, 145, 255]),
-            (0.74, [105, 232, 255]),
-            (0.49, [255, 255, 255]),
+            (1.0, [255, 126, 0]),
+            (0.74, [255, 234, 0]),
+            (0.49, [255, 255, 226]),
         ] {
             self.polygon(&self.tint(color, afterglow), width * core_scale, FLARE)?;
         }
@@ -259,10 +259,10 @@ impl Brush<'_> {
         // Paint each layer across the whole fork so the junctions stay bright.
         let thickness = energy.sqrt();
         for (width, color) in [
-            (1.0, [140, 112, 245]),
-            (0.77, [62, 151, 255]),
-            (0.54, [109, 234, 255]),
-            (0.31, [255, 255, 255]),
+            (1.0, [224, 112, 0]),
+            (0.77, [255, 199, 0]),
+            (0.54, [255, 248, 0]),
+            (0.31, [255, 255, 205]),
         ] {
             let color = self.tint(color, energy);
             for path in paths {

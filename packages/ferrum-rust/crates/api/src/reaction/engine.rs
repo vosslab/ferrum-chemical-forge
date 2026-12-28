@@ -108,6 +108,7 @@ pub fn prepare_reaction(
         &prepared.input.canvas,
         prepared.sample_times_ms().len() as u64,
     )?;
+    super::entities::assign_attachments(&mut prepared)?;
     frames::assign_hydrogen_sides(&mut prepared)?;
     Ok(prepared)
 }

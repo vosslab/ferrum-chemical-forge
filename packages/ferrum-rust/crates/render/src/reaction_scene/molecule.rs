@@ -225,8 +225,18 @@ fn molecule_request(
                     atom.id
                 ));
             }
-            AtomLabelFacts::entity(name, atom.formal_charge)?
+            let attachment = atom
+                .entity_attachment
+                .or_else(|| scene.preferred_entity_attachment(atom))
+                .unwrap_or_default();
+            AtomLabelFacts::entity(name, atom.formal_charge, attachment)?
         } else {
+            if atom.entity_attachment.is_some() {
+                return invalid_scene(format!(
+                    "{} has an entity attachment without an entity name",
+                    atom.id
+                ));
+            }
             AtomLabelFacts::new(
                 &atom.element,
                 atom.isotope_mass_number,
@@ -273,10 +283,7 @@ fn molecule_request(
         let built = build_bond(index, bond, &atom_records, depiction)?;
         // A fully split or not-yet-started line has no ink to clip. Its
         // chemical bond and paint slot still exist in the sampled scene.
-        if bond.transition.is_some_and(|change| {
-            (change.from_order == 0 && change.progress == 0.0)
-                || (change.to_order == 0 && change.progress == 1.0)
-        }) {
+        if !bond.has_ink() {
             continue;
         }
         bonds.push(built);

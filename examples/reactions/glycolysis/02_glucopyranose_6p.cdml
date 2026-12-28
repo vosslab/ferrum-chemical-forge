@@ -1,30 +1,30 @@
 <cdml xmlns="urn:ferrum:cdml" version="26.07">
   <molecule id="sugar" projection="haworth">
-    <atom id="c1" name="C" explicit_hydrogens="0" show="no"><point x="784.58333" y="360.33333"/></atom>
-    <atom id="o1" name="O" explicit_hydrogens="0"><point x="784.58333" y="470.33333"/></atom>
-    <atom id="c2" name="C" explicit_hydrogens="0" show="no"><point x="669.08333" y="484.08333"/></atom>
-    <atom id="o2" name="O" explicit_hydrogens="0"><point x="669.08333" y="594.08333"/></atom>
-    <atom id="h2o" name="H" explicit_hydrogens="0"><point x="747.82793" y="618.69102"/></atom>
-    <atom id="h2c" name="H" explicit_hydrogens="0"><point x="669.08333" y="401.58333"/></atom>
-    <atom id="c3" name="C" explicit_hydrogens="1" show="no"><point x="487.58333" y="484.08333"/></atom>
-    <atom id="o3" name="O" explicit_hydrogens="1"><point x="487.58333" y="374.08333"/></atom>
-    <atom id="c4" name="C" explicit_hydrogens="1" show="no"><point x="372.08333" y="360.33333"/></atom>
-    <atom id="o4" name="O" explicit_hydrogens="1"><point x="372.08333" y="470.33333"/></atom>
-    <atom id="c5" name="C" explicit_hydrogens="1" show="no"><point x="487.58333" y="236.58333"/></atom>
-    <atom id="o5" name="O" explicit_hydrogens="0"><point x="669.08333" y="236.58333"/></atom>
-    <atom id="h5" name="H" explicit_hydrogens="0"><point x="860.61825" y="438.31863"/></atom>
-    <atom id="c6" name="C" explicit_hydrogens="2" hydrogens="on"><point x="487.58333" y="126.58333"/></atom>
-    <atom id="o6" name="O" explicit_hydrogens="0"><point x="377.58333" y="126.58333"/></atom>
-    <atom id="p6" name="P" explicit_hydrogens="0"><point x="267.58333" y="126.58333"/></atom>
-    <atom id="po1" name="O" explicit_hydrogens="0"><point x="175.08347" y="67.05372"/></atom>
-    <atom id="po2" name="O" explicit_hydrogens="0" charge="-1"><point x="175.08347" y="186.11295"/></atom>
-    <atom id="po3" name="O" explicit_hydrogens="0" charge="-1"><point x="267.58333" y="236.58333"/></atom>
-    <atom id="h1" name="H" explicit_hydrogens="0"><point x="784.58333" y="277.83333"/></atom>
+    <atom id="c1" name="C" explicit_hydrogens="0" show="no"><point x="797.00000" y="443.75000"/></atom>
+    <atom id="o1" name="O" explicit_hydrogens="0"><point x="797.00000" y="553.75000"/></atom>
+    <atom id="c2" name="C" explicit_hydrogens="0" show="no"><point x="912.50000" y="320.00000"/></atom>
+    <atom id="o2" name="O" explicit_hydrogens="0"><point x="912.50000" y="430.00000"/></atom>
+    <atom id="h2o" name="H" explicit_hydrogens="0"><point x="991.24460" y="454.60769"/></atom>
+    <atom id="h2c" name="H" explicit_hydrogens="0"><point x="912.50000" y="237.50000"/></atom>
+    <atom id="c3" name="C" explicit_hydrogens="1" show="no"><point x="797.00000" y="196.25000"/></atom>
+    <atom id="o3" name="O" explicit_hydrogens="1"><point x="797.00000" y="86.25000"/></atom>
+    <atom id="c4" name="C" explicit_hydrogens="1" show="no"><point x="615.50000" y="196.25000"/></atom>
+    <atom id="o4" name="O" explicit_hydrogens="1"><point x="615.50000" y="306.25000"/></atom>
+    <atom id="c5" name="C" explicit_hydrogens="1" show="no"><point x="500.00000" y="320.00000"/></atom>
+    <atom id="o5" name="O" explicit_hydrogens="0"><point x="615.50000" y="443.75000"/></atom>
+    <atom id="h5" name="H" explicit_hydrogens="0"><point x="879.50000" y="553.75000"/></atom>
+    <atom id="c6" name="C" explicit_hydrogens="2" hydrogens="on"><point x="500.00000" y="210.00000"/></atom>
+    <atom id="o6" name="O" explicit_hydrogens="0"><point x="412.15009" y="143.80035"/></atom>
+    <atom id="p6" name="P" explicit_hydrogens="0"><point x="302.15009" y="143.80035"/></atom>
+    <atom id="po1" name="O" explicit_hydrogens="0"><point x="209.65023" y="84.27074"/></atom>
+    <atom id="po2" name="O" explicit_hydrogens="0" charge="-1"><point x="209.65023" y="203.32997"/></atom>
+    <atom id="po3" name="O" explicit_hydrogens="0" charge="-1"><point x="302.15009" y="253.80035"/></atom>
+    <atom id="h1" name="H" explicit_hydrogens="0"><point x="797.00000" y="361.25000"/></atom>
     <bond id="o5_c1" start="o5" end="c1" type="n1" haworth_position="back"/>
-    <bond id="c1_c2" start="c1" end="c2" type="w1" haworth_position="front"/>
-    <bond id="c2_c3" start="c2" end="c3" type="q1" haworth_position="front"/>
-    <bond id="c3_c4" start="c4" end="c3" type="w1" haworth_position="front"/>
-    <bond id="c4_c5" start="c4" end="c5" type="n1" haworth_position="back"/>
+    <bond id="c1_c2" start="c1" end="c2" type="n1" haworth_position="back"/>
+    <bond id="c2_c3" start="c2" end="c3" type="w1" haworth_position="front"/>
+    <bond id="c3_c4" start="c3" end="c4" type="q1" haworth_position="front"/>
+    <bond id="c4_c5" start="c5" end="c4" type="w1" haworth_position="front"/>
     <bond id="c5_o5" start="c5" end="o5" type="n1" haworth_position="back"/>
     <bond id="c5_c6" start="c5" end="c6" type="n1"/>
     <bond id="c1_o1" start="c1" end="o1" type="n1"/>

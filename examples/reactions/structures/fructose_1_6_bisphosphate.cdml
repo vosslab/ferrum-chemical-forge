@@ -85,10 +85,10 @@
       <point x="724.64006" y="567.18648"/>
     </atom>
     <atom id="h5" name="H" explicit_hydrogens="0">
-      <point x="1033.70756" y="525.2785"/>
+      <point x="1007.40020" y="553.97818"/>
     </atom>
     <atom id="hc" name="H" explicit_hydrogens="0">
-      <point x="955.7797" y="270.25352"/>
+      <point x="924.99377" y="275.68269"/>
     </atom>
     <bond id="c6_c5" start="c6" end="c5" type="n1"/>
     <bond id="c5_c4" start="c5" end="c4" type="n1"/>

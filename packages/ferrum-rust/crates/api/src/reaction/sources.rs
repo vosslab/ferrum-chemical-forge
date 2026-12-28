@@ -313,6 +313,7 @@ fn frame_from_smiles(
             },
             marks: Vec::new(),
             hydrogen_side: None,
+            entity_attachment: None,
         })
         .collect::<Vec<_>>();
     // Bond order and stereo indices belong to the same prepared drawing.

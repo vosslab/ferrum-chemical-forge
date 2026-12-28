@@ -62,6 +62,7 @@ pub use error::ReactionError;
 pub use export::{
     encode_reaction_webp, render_reaction_png, render_reaction_rgba, render_reaction_svg,
 };
+pub use ferrum_render::ReactionEntityAttachment;
 pub use frames::sample_reaction;
 pub use inspect::{ReactionInspection, ReactionStepInspection, inspect_reaction, reaction_schema};
 pub use layout::standardize_reaction_pose;

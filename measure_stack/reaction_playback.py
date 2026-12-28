@@ -9,8 +9,6 @@ against an already captured public-API reaction run and the matching WebPs.
 # Standard Library
 import argparse
 import concurrent.futures
-import copy
-import functools
 import json
 import pathlib
 import subprocess
@@ -21,11 +19,11 @@ import xml.etree.ElementTree
 import cv2
 import defusedxml.ElementTree
 import numpy
-import resvg_py
 
 # Local modules
 import measure_stack.animation
 import measure_stack.animation_hydrogen
+import measure_stack.animation_svg
 import measure_stack.contracts
 import measure_stack.measure
 
@@ -152,45 +150,6 @@ def _mask(path: pathlib.Path, composite: bool = False) -> numpy.ndarray:
 
 
 # ============================================
-@functools.lru_cache(maxsize=48)
-def _svg_mask(svg: str, composite: bool) -> numpy.ndarray:
-	"""Rasterize actual SVG outlines in-process, caching repeated static layers."""
-	png = resvg_py.svg_to_bytes(svg_string=svg, skip_system_fonts=True)
-	image = cv2.imdecode(numpy.frombuffer(png, numpy.uint8), cv2.IMREAD_UNCHANGED)
-	if image is None:
-		raise ValueError("independent SVG rasterization produced no image")
-	if image.ndim != 3 or image.shape[2] not in {3, 4}:
-		raise ValueError("independent SVG rasterization has unsupported channels")
-	if composite and image.shape[2] == 4:
-		result = (image[:, :, 3] > 8) & (numpy.min(image[:, :, :3], axis=2) < 245)
-	elif composite:
-		result = numpy.min(image[:, :, :3], axis=2) < 245
-	elif image.shape[2] == 4:
-		result = image[:, :, 3] > 8
-	else:
-		result = numpy.any(image[:, :, :3] < 245, axis=2)
-	return result
-
-
-# ============================================
-def _raster(root: xml.etree.ElementTree.Element, composite: bool = False) -> numpy.ndarray:
-	"""Rasterize only producer SVG paths through an independent SVG engine."""
-	svg = xml.etree.ElementTree.tostring(root, encoding="unicode")
-	result = _svg_mask(svg, composite)
-	return result
-
-
-# ============================================
-def _standalone(root: xml.etree.ElementTree.Element,
-			groups: list[xml.etree.ElementTree.Element]) -> xml.etree.ElementTree.Element:
-	"""Make a transparent layer SVG from actual serialized source-order groups."""
-	result = xml.etree.ElementTree.Element(root.tag, dict(root.attrib))
-	for group in groups:
-		result.append(copy.deepcopy(group))
-	return result
-
-
-# ============================================
 def _groups(root: xml.etree.ElementTree.Element) -> dict[int, xml.etree.ElementTree.Element]:
 	"""Return actual SVG batches indexed by their public source order."""
 	result = {}
@@ -282,8 +241,9 @@ def _scene(root: xml.etree.ElementTree.Element, frame: dict[str, object]) -> tup
 			continue
 		if group is None or group.attrib.get("data-ferrum-space") != "atom-local":
 			raise ValueError(f"atom batch missing or nonlocal at source order {index}")
-		core = _raster(_standalone(root, [measure_stack.animation.core_group(group, atom.get("core_glyphs", 1))]))
-		full = _raster(_standalone(root, [group]))
+		core_layer = measure_stack.animation_svg.core_layer(root, group, atom)
+		core = measure_stack.animation_svg.raster(core_layer)
+		full = measure_stack.animation_svg.raster(measure_stack.animation_svg.standalone(root, [group]))
 		atom_layers[atom_id] = measure_stack.contracts.AtomLayer(
 			atom_id, str(atom["element"]), core, full,
 		)
@@ -301,7 +261,7 @@ def _scene(root: xml.etree.ElementTree.Element, frame: dict[str, object]) -> tup
 			raise ValueError(f"visible non-substroke bond batch omitted: {bond_id}")
 		if group.attrib.get("data-ferrum-space") != "scene":
 			raise ValueError(f"bond batch is not scene-local: {bond_id}")
-		footprint = _raster(_standalone(root, [group]))
+		footprint = measure_stack.animation_svg.raster(measure_stack.animation_svg.standalone(root, [group]))
 		style = styles[frozenset((bond["bond"]["a"], bond["bond"]["b"]))]
 		bond_layers.append(measure_stack.contracts.BondLayer(
 			bond_id, str(bond["bond"]["a"]), str(bond["bond"]["b"]), style, footprint,
@@ -322,7 +282,8 @@ def _scene(root: xml.etree.ElementTree.Element, frame: dict[str, object]) -> tup
 	# Chemical alignment admission considers only atom and bond ink.  Highlights
 	# and arrows remain in the independently checked full presentation SVG.
 	molecular_groups.sort(key=lambda group: int(group.attrib["data-ferrum-source-order"]))
-	composite = _raster(_standalone(root, molecular_groups), composite=True)
+	chemistry = measure_stack.animation_svg.standalone(root, molecular_groups)
+	composite = measure_stack.animation_svg.raster(chemistry, composite=True)
 	profile = measure_stack.contracts.CaptureProfile(
 		"reaction-raw-final-ink-v1", (0.0, 0.0, float(width), float(height)),
 		width, height, 1.0, "raw_final_ink",
@@ -391,7 +352,7 @@ def _audit_reaction(capture: pathlib.Path, webp: pathlib.Path) -> dict[str, obje
 					violations.append(f"{atom_id}: attached hydrogen side changed from {prior} to {side}")
 			frame_index = _encoded_index(timeline, at_ms)
 			webp_mask = _mask(scratch / f"encoded-{frame_index:04d}.png", composite=True)
-			full_svg_mask = _raster(root, composite=True)
+			full_svg_mask = measure_stack.animation_svg.raster(root, composite=True)
 			iou = _webp_iou(full_svg_mask, webp_mask)
 			if iou < 0.940:
 				violations.append(f"decoded WebP ink differs from independent SVG raster ({iou:.5f})")

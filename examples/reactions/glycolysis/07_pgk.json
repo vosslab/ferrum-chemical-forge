@@ -1,10 +1,10 @@
 {
   "schema": "ferrum-reaction-v2",
   "initial": {"cdml_file": "07_pgk_initial.cdml"},
-  "canvas": {"width": 1590, "height": 565, "background": "#ffffff"},
+  "canvas": {"width": 1590, "height": 586, "background": "#ffffff"},
   "molecule_names": [
-    {"text": "1,3-Bisphosphoglycerate", "x": 396, "y": 542, "size": 46},
-    {"text": "ADP", "x": 1139, "y": 542, "size": 46}
+    {"text": "1,3-Bisphosphoglycerate", "x": 396, "y": 562, "size": 46},
+    {"text": "ADP", "x": 1139, "y": 562, "size": 46}
   ],
   "timing": {"fps": 25, "end_hold_ms": 1600},
   "entities": [
@@ -25,8 +25,8 @@
     {
       "duration_ms": 2200,
       "molecule_names": [
-        {"text": "3-Phosphoglycerate", "x": 396, "y": 542, "size": 46},
-        {"text": "ATP", "x": 1139, "y": 542, "size": 46}
+        {"text": "3-Phosphoglycerate", "x": 396, "y": 562, "size": 46},
+        {"text": "ATP", "x": 1139, "y": 562, "size": 46}
       ],
       "edits": [
         {"kind": "break_bond", "bond": {"a": "reaction/donor_o", "b": "reaction/gamma_p"}},
@@ -35,7 +35,7 @@
         {"kind": "set_charge", "atom": "reaction/donor_o", "charge": -1}
       ],
       "motions": [
-        {"kind": "translate_group", "atoms": {"fragment": "reaction/gamma_p"}, "by": {"x": 175, "y": 0}}
+        {"kind": "translate_group", "atoms": {"fragment": "reaction/gamma_p"}, "by": {"x": 192.82545, "y": 93.98984}}
       ],
       "highlights": [
         {"kind": "bond", "bond": {"a": "reaction/donor_o", "b": "reaction/gamma_p"}, "color": "#f08479"},

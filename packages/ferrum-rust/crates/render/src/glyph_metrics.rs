@@ -436,6 +436,14 @@ impl LaidOutAtomLabel {
             .run_roles
             .iter()
             .position(|role| *role == AtomLabelRunRole::FormalCharge);
+        let name_bounds = match self
+            .run_roles
+            .iter()
+            .position(|role| *role == AtomLabelRunRole::EntityRemainder)
+        {
+            Some(index) => union_bounds(core_bounds, run_bounds[index])?,
+            None => core_bounds,
+        };
         let hydrogen_group = hydrogen_index
             .zip(hydrogen_end)
             .map(|(start, end)| union_bounds(run_bounds[start], run_bounds[end]))
@@ -447,7 +455,7 @@ impl LaidOutAtomLabel {
                     .transpose()?;
                 let charge_candidates = charge_translations(
                     charge_index.map(|index| run_bounds[index]),
-                    core_bounds,
+                    name_bounds,
                     hydrogen_bounds,
                     size,
                     spacing,
@@ -766,7 +774,7 @@ fn decoration_candidate_is_clear(
 
 fn semantic_group(role: AtomLabelRunRole) -> u8 {
     match role {
-        AtomLabelRunRole::CoreElement => 0,
+        AtomLabelRunRole::CoreElement | AtomLabelRunRole::EntityRemainder => 0,
         AtomLabelRunRole::Isotope => 1,
         AtomLabelRunRole::ExplicitHydrogen | AtomLabelRunRole::HydrogenCount => 2,
         AtomLabelRunRole::FormalCharge => 3,

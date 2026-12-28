@@ -297,12 +297,12 @@ impl Brush<'_> {
         // tails catch up and the rays vanish.
         let travel = 1.0 - (1.0 - t).powi(3);
         for (u, v, color) in [
-            (-0.49, -0.63, "ed5422"),
-            (-0.13, -0.98, "ffad00"),
-            (0.47, -0.68, "ed5422"),
-            (0.51, 0.53, "ffad00"),
-            (0.16, 0.96, "ed5422"),
-            (-0.48, 0.71, "ffad00"),
+            (-0.49, -0.63, "e2161d"),
+            (-0.13, -0.98, "ff5e08"),
+            (0.47, -0.68, "e2161d"),
+            (0.51, 0.53, "ff5e08"),
+            (0.16, 0.96, "e2161d"),
+            (-0.48, 0.71, "ff5e08"),
         ] {
             let tip = 0.55 + 0.45 * travel;
             let base = tip - 0.38 * (1.0 - t);
@@ -317,9 +317,9 @@ impl Brush<'_> {
                 ],
             )?;
         }
-        self.polygon("dc401c", size, FLARE)?;
-        self.polygon("ffbf18", size * 0.78, FLARE)?;
-        self.polygon("fff9d9", size * 0.45, FLARE)
+        self.polygon("e2161d", size, FLARE)?;
+        self.polygon("ff5e08", size * 0.78, FLARE)?;
+        self.polygon("ffe658", size * 0.45, FLARE)
     }
 
     fn snap(&mut self, t: f64) -> Result<(), RenderError> {
@@ -334,15 +334,15 @@ impl Brush<'_> {
             (-0.085, -0.15),
         ];
         let size = 0.62 * (1.0 - t);
-        self.polygon("0579ae", size, GLINT)?;
-        self.polygon("54efed", size * 0.73, GLINT)?;
+        self.polygon("0758d6", size, GLINT)?;
+        self.polygon("54deff", size * 0.73, GLINT)?;
         self.polygon("ffffff", size * 0.43, GLINT)?;
         for side in [-1.0, 1.0] {
             let x = side * (0.21 + 0.19 * t);
             let y = -side * (0.31 + 0.26 * t);
             let r = 0.055 * (1.0 - t);
             self.polygon(
-                "06abbc",
+                "078cff",
                 1.0,
                 &[(x - r, y), (x, y - 2.2 * r), (x + r, y), (x, y + 2.2 * r)],
             )?;

@@ -52,12 +52,12 @@
           "kind": "move_atom",
           "atom": "phosphoglycerate/transferred_hydrogen",
           "to": {
-            "x": 330,
-            "y": 478
+            "x": 236.97068,
+            "y": 465.75203
           },
           "control": {
-            "x": 244,
-            "y": 441
+            "x": 197.50459,
+            "y": 434.84156
           }
         }
       ],

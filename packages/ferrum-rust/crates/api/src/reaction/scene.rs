@@ -224,6 +224,7 @@ fn scene_atom(atom: &FrameAtom, ring: bool) -> Result<ReactionSceneAtom, Reactio
         && atom.marks.is_empty();
     Ok(ReactionSceneAtom {
         entity: None,
+        entity_attachment: atom.entity_attachment,
         skeletal,
         id: atom.id.0.clone(),
         element: atom.element.clone(),

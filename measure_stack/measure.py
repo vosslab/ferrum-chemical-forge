@@ -207,23 +207,31 @@ def _lane_count(values: list[bool]) -> int:
 
 
 # ============================================
-def _footprint_terminal_widths(mask: numpy.ndarray, start: numpy.ndarray, end: numpy.ndarray) -> tuple[int, int]:
+def _footprint_terminal_widths(mask: numpy.ndarray, start: numpy.ndarray, end: numpy.ndarray) -> tuple[float, float]:
 	"""Measure both wedge terminals within the visible footprint, not the atom span."""
-	unit, axis_length = _axis(start, end)
+	unit, _ = _axis(start, end)
 	rows, columns = numpy.where(mask)
 	points = numpy.column_stack((rows, columns)).astype(numpy.float64)
 	if len(points) == 0:
-		return 0, 0
+		return 0.0, 0.0
 	projections = (points - start) @ unit
 	first = float(projections.min())
-	final = float(projections.max())
-	span = final - first
+	span = float(projections.max()) - first
 	if not math.isfinite(span) or span <= 1.0:
-		return 0, 0
-	# The 20/80 percent terminal sections stay inside final ink even when
-	# clipping shortens a wedge well before its opposite atom-center anchor.
-	fractions = tuple((first + span * portion) / axis_length for portion in (0.20, 0.80))
-	return tuple(sum(_cross_section(mask, start, end, fraction)) for fraction in fractions)
+		return 0.0, 0.0
+	# A symmetric band has the same mean width as the middle section of a
+	# linear taper. Average over a tenth of the footprint centered at
+	# 20% and 80% of its visible length to average over pixel-grid phase.
+	band = span / 10
+	pixel_span = abs(unit[0]) + abs(unit[1])
+	widths = []
+	for fraction in (0.20, 0.80):
+		distance = numpy.abs(projections - (first + span * fraction))
+		# Fractional coverage at the band boundaries avoids whole-row jumps
+		# when a nearly horizontal or vertical footprint moves by a subpixel.
+		overlap = numpy.clip((band + pixel_span) / 2 - distance, 0, min(band, pixel_span))
+		widths.append(float(overlap.sum() / (pixel_span * band)))
+	return widths[0], widths[1]
 
 
 # ============================================

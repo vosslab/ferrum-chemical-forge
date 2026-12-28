@@ -7,10 +7,10 @@ use super::{Brush, RenderError};
 type Point = (f64, f64);
 
 // Vermilion is the darkest fill. It keeps more than 5.5:1 contrast with black ink.
-const VERMILION: [u8; 3] = [225, 96, 57];
-const ORANGE: [u8; 3] = [255, 146, 52];
-const GOLD: [u8; 3] = [255, 200, 65];
-const YELLOW: [u8; 3] = [255, 232, 111];
+const VERMILION: [u8; 3] = [255, 56, 32];
+const ORANGE: [u8; 3] = [255, 94, 8];
+const GOLD: [u8; 3] = [255, 161, 21];
+const YELLOW: [u8; 3] = [255, 222, 78];
 const WHITE_HOT: [u8; 3] = [255, 251, 216];
 
 const BURST: [Point; 24] = [
