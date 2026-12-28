@@ -120,28 +120,29 @@ the anchor. Add the rest of the connected group to `members`. Leave
 
 ## Split a Haworth ring
 
-The [aldolase script](../examples/reactions/glycolysis/04_aldolase.json)
-uses two document-level [regions](REACTION_API.md#moving-color-regions).
-Anchor each color to an atom that stays with its product, C6 on the left
-and C1 on the right. The two polygons share a boundary in the starting
-pose. Moving the fragments carries the colors apart automatically.
+The aldolase script uses six document-level atom highlights. Rounded gold
+highlights (`#ffd580`) follow C1-C3 into DHAP. Rounded teal highlights
+(`#86e0ca`) follow C4-C6 into GAP.
+[04_aldolase.json](../examples/reactions/glycolysis/04_aldolase.json)
 
 ```bash
 aldolase=examples/reactions/glycolysis/04_aldolase.json
 build/bin/ferrum reaction validate "$aldolase"
-for ms in 0 3200 4720 4840 5720; do
+for ms in 0 2219 2220 4739 4740 4840 5720; do
   build/bin/ferrum reaction render "$aldolase" --at-ms "$ms" \
     -o "$reaction_output/aldolase-$ms.svg"
 done
 build/bin/ferrum reaction inspect "$aldolase" --at-ms 4840 --json
 ```
 
-At 3,200 ms the ring is open and a step highlight marks the thick front
-edge. At 4,720 ms the stroke has a gap, while C3 and C4 are still bonded.
-The graph changes at 4,740 ms. At 4,840 ms look for the C3-C4 pair in
-`accents`. At 5,720 ms the two regions remain behind GAP and DHAP through
-the final hold. See [Haworth ring transitions](REACTION_API.md#haworth-ring-transitions)
-for the CDML edge styles.
+At 2,220 ms the smooth O5-C2 break opens the ring and the surviving
+Haworth edges return to ordinary strokes. The six-carbon chain remains
+connected. At 4,740 ms the energetic C3-C4 break splits it into two
+products. At 4,840 ms look for the C3-C4 pair in `accents`. A second burst
+marks O4-H4 breaking in the simplified net transfer of H4 to C3. This
+transfer is part of the cleavage step, after the ring opening. At 5,720 ms
+each product still carries its three carbon highlights through the final
+hold. [Haworth ring transitions](REACTION_API.md#haworth-ring-transitions)
 
 ## Follow glycolysis steps 4 and 5
 

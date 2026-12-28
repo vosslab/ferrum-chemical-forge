@@ -7,9 +7,12 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Additions and New Features
 
-- Kept [aldolase](GLYCOLYSIS_GALLERY.md#4-aldolase) in the Haworth view.
-  The ring opens in place, then the thick C3-C4 bond splits. Cyan follows
-  GAP on the left and pink follows DHAP on the right.
+- Started [aldolase](GLYCOLYSIS_GALLERY.md#4-aldolase) in the Haworth view.
+  The ring opens smoothly, returning the surviving ring edges to ordinary
+  strokes. An orange burst marks the later C3-C4 cleavage.
+  Gold follows C1-C3 into DHAP and teal follows C4-C6 into GAP. Rotated
+  the O5-H5 bond angle 20 degrees to clear the C6 highlight in the open-chain
+  pose.
 - Added [moving color regions](REACTION_API.md#moving-color-regions) to
   reaction highlights. Each polygon follows an atom behind the molecular ink.
 - Added [bold labels for reaction entities](REACTION_API.md#labeled-entities).
@@ -23,9 +26,11 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
+- Rendered reaction atom highlights as rounded rectangles throughout playback.
 - Made US Letter portrait (612 by 792 points) the default for new Ferrum Qt
-  documents at startup and through **File > New**. CDML documents without
-  paper settings use the A4 portrait fallback. See [USAGE.md](USAGE.md#quick-start).
+  documents at startup and through **File > New**. Existing CDML uses saved
+  paper or drawing-standard settings, with A4 portrait as the built-in
+  fallback. See [USAGE.md](USAGE.md#quick-start).
 - Unified [CDML lengths](CDML_FORMAT_SPEC.md#coordinate-system-and-units)
   in points. Generated and changed values use bare points, and untouched
   values retain their authored spelling. Widths with `cm`, `mm`, or `in`
@@ -59,6 +64,10 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
+- Normalized solid-wedge endpoint gaps against the median pixel-derived width
+  of distinct, topology-valid incident normal bonds. Reports retain the raw
+  wedge footprint width and add the reference width and its source. The same
+  gap limits apply to the new reference.
 - Rendered negative atomic charges with the true minus glyph using the ASCII
   Rust escape `\u{2212}`. Charge layout tries the four label corners first
   and leaves more clearance when a crowded atom needs a centered sign. The

@@ -275,9 +275,9 @@ class MainWindow(ferrum_qt.ferrum.main_window.FerrumNativeMainWindow):
 	def _create_empty_native_tab(
 			self,
 			) -> ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab:
-		"""Create a revision-zero Rust document."""
+		"""Create a revision-zero US Letter portrait document."""
 		import ferrum_qt.ferrum.engine as engine
-		session = engine.DocumentSession.create_empty_document_v1()
+		session = engine.DocumentSession.create_empty_document_v1(paper_type="Letter")
 		return ferrum_qt.ferrum.document_tab.FerrumNativeDocumentTab.from_session(
 			session, self.tr("Untitled"), self._require_document_display_palette(),
 		)

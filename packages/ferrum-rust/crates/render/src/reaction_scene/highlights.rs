@@ -123,14 +123,15 @@ pub(super) fn lower_highlights(
                     ))
                 })?;
             let source = &scene.atoms[index];
+            let paint = RenderPaintV3::authored_rgb24(color.clone());
             if source.skeletal {
-                let radius = PositiveFinite::new(0.55 * label_size)?;
-                operations.push(DocumentVectorOpV1::ellipse(
+                let half_size = 0.5 * label_size;
+                operations.push(highlight_rectangle(
                     source.position,
-                    radius,
-                    radius,
-                    None,
-                    Some(RenderPaintV3::authored_rgb24(color.clone())),
+                    half_size,
+                    half_size,
+                    label_size,
+                    paint,
                 )?);
                 continue;
             }
@@ -157,20 +158,63 @@ pub(super) fn lower_highlights(
                 atom.atom_local_anchor().x() + ink_center.x(),
                 atom.atom_local_anchor().y() + ink_center.y(),
             )?;
-            let x_radius =
-                PositiveFinite::new((bounds.max_x() - bounds.min_x()) * 0.6 + 0.225 * label_size)?;
-            let y_radius =
-                PositiveFinite::new((bounds.max_y() - bounds.min_y()) * 0.6 + 0.225 * label_size)?;
-            operations.push(DocumentVectorOpV1::ellipse(
+            let padding = 0.2 * label_size;
+            operations.push(highlight_rectangle(
                 center,
-                x_radius,
-                y_radius,
-                None,
-                Some(RenderPaintV3::authored_rgb24(color.clone())),
+                0.5 * (bounds.max_x() - bounds.min_x()) + padding,
+                0.5 * (bounds.max_y() - bounds.min_y()) + padding,
+                label_size,
+                paint,
             )?);
         }
     }
     Ok(operations)
+}
+
+fn highlight_rectangle(
+    center: RenderPoint,
+    half_width: f64,
+    half_height: f64,
+    label_size: f64,
+    paint: RenderPaintV3,
+) -> Result<DocumentVectorOpV1, RenderError> {
+    // Keep at least 30% of the short side flat. The diagonal rounds off
+    // 20% of the corner span, so capping it at label size keeps the ink covered.
+    let span = (0.7 * half_width.min(half_height)).min(label_size);
+    let left = center.x() - half_width;
+    let right = center.x() + half_width;
+    let top = center.y() - half_height;
+    let bottom = center.y() + half_height;
+    let mut path = Vec::with_capacity(14);
+    path.push(PathCommandV1::MoveTo(RenderPoint::new(left + span, top)?));
+    for (corner_x, corner_y, tangent_x, tangent_y) in [
+        (right, top, 1.0, 0.0),
+        (right, bottom, 0.0, 1.0),
+        (left, bottom, -1.0, 0.0),
+        (left, top, 0.0, -1.0),
+    ] {
+        let point = |along, across| {
+            RenderPoint::new(
+                corner_x + span * (along * tangent_x - across * tangent_y),
+                corner_y + span * (along * tangent_y + across * tangent_x),
+            )
+        };
+        path.push(PathCommandV1::LineTo(point(-1.0, 0.0)?));
+        // Mirrored cubics meet at the diagonal. Two controls on each straight
+        // edge give the corner zero curvature where it joins that edge.
+        path.push(PathCommandV1::CubicTo {
+            control_1: point(-0.65, 0.0)?,
+            control_2: point(-0.4, 0.0)?,
+            end: point(-0.2, 0.2)?,
+        });
+        path.push(PathCommandV1::CubicTo {
+            control_1: point(0.0, 0.4)?,
+            control_2: point(0.0, 0.65)?,
+            end: point(0.0, 1.0)?,
+        });
+    }
+    path.push(PathCommandV1::Close);
+    DocumentVectorOpV1::path(path, None, Some(paint))
 }
 
 fn highlight_line(

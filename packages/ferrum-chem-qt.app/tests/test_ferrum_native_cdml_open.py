@@ -1,4 +1,4 @@
-"""Behavior coverage for ordinary asynchronous local-CDML Open."""
+"""Behavior coverage for creating and opening native Ferrum documents."""
 
 # Standard Library
 import collections.abc
@@ -226,6 +226,85 @@ def _wait_for_open_queue(
 
 
 #============================================
+@pytest.mark.parametrize("use_file_new", (False, True), ids=("startup", "file-new"))
+def test_new_document_starts_with_letter_portrait(
+		main_window: ferrum_qt.main_window.MainWindow,
+		use_file_new: bool,
+		) -> None:
+	"""Both new-document commands start with a clean, serialized Letter page."""
+	startup_tab = _current_native_tab(main_window)
+	if use_file_new:
+		file_action = next(
+			action for action in main_window.menuBar().actions() if action.text() == "File"
+		)
+		new_action = next(
+			action for action in file_action.menu().actions() if action.text() == "New"
+		)
+		new_action.trigger()
+	tab = _current_native_tab(main_window)
+	assert (tab is not startup_tab) == use_file_new
+	page = tab.view.scene().sceneRect()
+	assert (page.x(), page.y(), page.width(), page.height()) == pytest.approx(
+		(0.0, 0.0, 612.0, 792.0), abs=1e-9, rel=0.0,
+	)
+	snapshot = tab.current_snapshot
+	assert snapshot.revision == 0
+	assert not tab.is_dirty and not tab.can_undo() and not tab.can_redo()
+	reloaded = ferrum_chem.DocumentSession.load(snapshot.cdml)
+	paper = reloaded.observe(0).projection.paper_layout
+	assert paper.paper_present
+	attrs = paper.paper_attributes
+	assert (attrs.type_name, attrs.orientation) == ("Letter", "portrait")
+
+
+#============================================
+@pytest.mark.parametrize(
+	"paper_xml, expected_paper, page_mm, expected_crop_margin",
+	(
+		(
+			'<paper type="Legal" orientation="landscape" crop_margin="20"/>',
+			("Legal", "landscape"),
+			(355.6, 215.9),
+			"20",
+		),
+		("", ("A4", "portrait"), (210.0, 297.0), None),
+	),
+	ids=("authored-paper", "no-paper"),
+)
+def test_open_cdml_preserves_authored_and_implicit_paper(
+		main_window: ferrum_qt.main_window.MainWindow,
+		tmp_path: pathlib.Path,
+		monkeypatch: pytest.MonkeyPatch,
+		paper_xml: str,
+		expected_paper: tuple[str, str],
+		page_mm: tuple[float, float],
+		expected_crop_margin: str | None,
+		) -> None:
+	"""Opening a CDML page preserves authored and implicit paper settings."""
+	cdml = f'<cdml xmlns="urn:ferrum:cdml" version="1.0">{paper_xml}</cdml>'
+	source = tmp_path / "opened.cdml"
+	source.write_text(cdml, encoding="utf-8")
+	refusals: list[ferrum_qt.dialogs.refusal_presenter.RefusalRequest] = []
+	monkeypatch.setattr(
+		ferrum_qt.ferrum.window_refusals, "show_refusal",
+		lambda _window, request: refusals.append(request),
+	)
+	opened = _wait_for_open_queue(main_window, lambda: main_window.open_file_path(str(source)))
+	assert opened, refusals
+	tab = _current_native_tab(main_window)
+	assert tab.file_path == source
+	layout = tab.paper_layout_projection()
+	attrs = layout.effective_paper_attributes
+	assert (attrs.type_name, attrs.orientation) == expected_paper
+	assert (layout.page.width_mm, layout.page.height_mm) == page_mm
+	reloaded = ferrum_chem.DocumentSession.load(tab.current_snapshot.cdml)
+	paper = reloaded.observe(0).projection.paper_layout
+	assert paper.paper_present == bool(paper_xml)
+	attrs = paper.effective_paper_attributes
+	assert (attrs.type_name, attrs.orientation) == expected_paper
+	assert attrs.crop_margin == expected_crop_margin
+
+
 #============================================
 def test_visible_open_actions_pass_distinct_interchange_and_current_tab_filters(
 		qapp: PySide6.QtWidgets.QApplication,

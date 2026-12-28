@@ -148,14 +148,15 @@ impl PyDocumentSession {
     ///
     /// The Rust backend owns the root namespace and version. This creates no
     /// selectable roots and does not claim the nonempty authored-26.07 profile.
+    /// Pass an exact catalog name as `paper_type` to record a fixed portrait page.
     #[staticmethod]
-    fn create_empty_document_v1(py: Python<'_>) -> PyResult<Self> {
-        let session = document_result(py, DocumentSession::create_empty_document_v1())?;
-        Ok(Self {
-            session: RenderInteractionSessionV1::new(session),
-            live_smarts: super::live_document_smarts_query_v1::LiveDocumentSmartsBridge::new(),
-            published_presentation_plan: None,
-        })
+    #[pyo3(signature = (*, paper_type=None))]
+    fn create_empty_document_v1(py: Python<'_>, paper_type: Option<String>) -> PyResult<Self> {
+        let session = match paper_type {
+            Some(paper_type) => DocumentSession::create_empty_document_with_paper_v1(paper_type),
+            None => DocumentSession::create_empty_document_v1(),
+        };
+        document_result(py, session).map(Self::from_session)
     }
 
     /// Create a session from already-allocated CDML copied during this call.

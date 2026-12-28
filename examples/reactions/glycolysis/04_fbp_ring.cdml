@@ -1,5 +1,8 @@
 <cdml xmlns="urn:ferrum:cdml" version="26.07">
   <molecule id="sugar" projection="haworth">
+    <atom id="h7" name="H" explicit_hydrogens="0"><point x="1041.6" y="661.2"/></atom>
+    <atom id="h8" name="H" explicit_hydrogens="0"><point x="782.4" y="445.2"/></atom>
+    <atom id="hc" name="H" explicit_hydrogens="0"><point x="655.2" y="501.6"/></atom>
     <atom id="o5" name="O" explicit_hydrogens="0"><point x="912" y="286.8"/></atom>
     <atom id="c1" name="C" explicit_hydrogens="2" hydrogens="on"><point x="1168.8" y="543.6"/></atom>
     <atom id="c2" name="C" explicit_hydrogens="0" show="no"><point x="1168.8" y="392.4"/></atom>
@@ -20,12 +23,9 @@
     <atom id="ox6" name="O" explicit_hydrogens="0"><point x="330" y="129.6"/></atom>
     <atom id="oa6" name="O" explicit_hydrogens="0" charge="-1"><point x="330" y="357.6"/></atom>
     <atom id="ob6" name="O" explicit_hydrogens="0" charge="-1"><point x="270" y="243.6"/></atom>
-    <atom id="h7" name="H" explicit_hydrogens="0"><point x="1041.6" y="661.2"/></atom>
-    <atom id="h8" name="H" explicit_hydrogens="0"><point x="782.4" y="445.2"/></atom>
     <atom id="h4" name="H" explicit_hydrogens="0"><point x="884.4" y="681.6"/></atom>
     <atom id="h3" name="H" explicit_hydrogens="0"><point x="939.6" y="417.6"/></atom>
     <atom id="h5" name="H" explicit_hydrogens="0"><point x="1168.8" y="156"/></atom>
-    <atom id="hc" name="H" explicit_hydrogens="0"><point x="655.2" y="501.6"/></atom>
     <bond id="c2_o5" start="o5" end="c2" type="n1" haworth_position="back"/>
     <bond id="c2_c3" start="c2" end="c3" type="w1" haworth_position="front"/>
     <bond id="c3_c4" start="c3" end="c4" type="q1" haworth_position="front"/>
@@ -53,10 +53,10 @@
     <bond id="o3_h3" start="o3" end="h3" type="n1"/>
     <bond id="c5_hc" start="c5" end="hc" type="n1"/>
     <stereoSemantics>
-      <tetrahedral center="2" ligands="0,1,3,12" parity="counterClockwise"/>
-      <tetrahedral center="3" ligands="2,4,13,20" parity="counterClockwise"/>
-      <tetrahedral center="4" ligands="3,5,14,21" parity="clockwise"/>
-      <tetrahedral center="5" ligands="0,4,6,25" parity="clockwise"/>
+      <tetrahedral center="5" ligands="3,4,6,15" parity="counterClockwise"/>
+      <tetrahedral center="6" ligands="0,5,7,16" parity="clockwise"/>
+      <tetrahedral center="7" ligands="1,6,8,17" parity="counterClockwise"/>
+      <tetrahedral center="8" ligands="2,3,7,9" parity="counterClockwise"/>
     </stereoSemantics>
   </molecule>
 </cdml>

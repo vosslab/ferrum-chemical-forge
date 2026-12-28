@@ -22,8 +22,8 @@ ferrum reaction animate examples/reactions/carbonyl_hydration.json -o hydration.
 | [structure_interpolation.json](structure_interpolation.json) | Smooth registration from one hand-authored water pose to another. | 900 |
 | [smiles_pose.json](smiles_pose.json) | A generated SMILES pose with stable atom-map identities. | 600 |
 | [mapped_proton_transfer.json](mapped_proton_transfer.json) | Three CDML keyframes, complete maps, and a proton waypoint. | 900 |
-| [highlight_oxygen.json](highlight_oxygen.json) | One atom halo picks out ethanol's oxygen. | 1600 |
-| [highlight_carbonyl.json](highlight_carbonyl.json) | An oxygen halo leads into a highlight on the whole carbonyl group in acetaldehyde. | 2200 |
+| [highlight_oxygen.json](highlight_oxygen.json) | A rounded rectangle highlights ethanol's oxygen. | 1600 |
+| [highlight_carbonyl.json](highlight_carbonyl.json) | A rounded oxygen highlight leads into a highlight on the whole carbonyl group in acetaldehyde. | 2200 |
 | [rigid_water_motion.json](rigid_water_motion.json) | A curved translation and a rotation preserve the water molecule's bond lengths and angle. | 2960 |
 | [proton_transfer.json](proton_transfer.json) | The mapped hydrogen moves from hydronium to methoxide, yielding water and methanol. | 3040 |
 | [bond_order_change.json](bond_order_change.json) | Net ethene hydrogenation changes the C=C to a single bond as the two C-H bonds form. | 3760 |
@@ -42,8 +42,8 @@ the reacting groups visible.
 Watch [all ten steps](../../docs/GLYCOLYSIS_GALLERY.md). Each script in
 `glycolysis/` references separate CDML drawings. In
 [step 4](glycolysis/04_aldolase.json), the [Haworth ring](glycolysis/04_fbp_ring.cdml)
-opens in place. Two colored regions follow the fragments as the front
-edge splits. The [gallery command](../../docs/USAGE.md#refresh-the-biochemistry-galleries)
+opens in place, then the C3-C4 bond splits. Gold and teal atom highlights
+follow the two fragments. The [gallery command](../../docs/USAGE.md#refresh-the-biochemistry-galleries)
 uses `enolase.json` for step 9. To render steps 4 and 5 separately, run
 
 ```bash

@@ -88,10 +88,12 @@ their results.
 
 ## Follow-up verification
 
-| Workstream | Scope | Verification pending |
+| Workstream | Scope | Verification and review |
 | --- | --- | --- |
-| `letter_new`, `letter_coverage` | Use US Letter portrait for new blank Ferrum Qt documents. Existing CDML without paper settings uses A4 portrait. | Check blank startup, **File > New**, saved page dimensions, and both explicit and missing paper settings on reopened documents. |
-| `global_examples` | Share the authored CDML pose checks between `reaction_audit` and `reaction_gallery`. Check all standalone studies before writing any gallery images. | Run the gallery on the bundled studies and confirm that an out-of-range authored bond prevents gallery image output. |
+| `letter_new`, `letter_coverage` | Use US Letter portrait for new blank Ferrum Qt documents. Resolve paper settings on existing CDML as before, with A4 portrait as the built-in fallback. | `letter_spec`, `letter_quality`, `letter_retest_spec`, and `letter_retest_quality` passed. Qt startup and **File > New** created clean 612 by 792 pt Letter portrait documents with zero history. Offscreen Save As, close, reopen, and Document Properties succeeded. Explicit Legal landscape and missing-paper A4 controls passed. Inherited A5 landscape remained intact. |
+| `global_examples` | Share the authored CDML pose checks between `reaction_audit` and `reaction_gallery`. Check all standalone studies before writing any gallery images. | Automatic Rust preflight checked all 13 standalone clips (1,368 decoded frames). `reaction_audit` passed on all ten glycolysis scripts. Mutated heavy-bond and H-bond cases, including a mapped target, were rejected before image creation. The separate methanol API consumer passed. |
+
+`./build.sh` and `./check_rust.sh` passed. `./all_test.sh` exited 0 with 10,550 repository tests, all CLI and Qt E2E checks, 298 PyO3 tests, and 454 Qt tests. `letter_integration` approved after the full gate passed. The related changelog entry is in place.
 
 ## Plan archive
 

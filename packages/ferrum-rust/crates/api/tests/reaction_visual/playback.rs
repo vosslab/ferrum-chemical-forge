@@ -31,7 +31,7 @@ const WATER_AND_HYDROXIDE: &str = r#"
 </cdml>"#;
 
 #[test]
-fn aldolase_opens_in_place_then_splits_the_front_stroke_and_color_fields() {
+fn aldolase_opens_quietly_then_splits_with_six_tracked_carbons() {
     let script = include_str!("../../../../../../examples/reactions/glycolysis/04_aldolase.json");
     let sugar = include_str!("../../../../../../examples/reactions/glycolysis/04_fbp_ring.cdml");
     let sources = BTreeMap::from([("04_fbp_ring.cdml".to_owned(), sugar.to_owned())]);
@@ -39,7 +39,7 @@ fn aldolase_opens_in_place_then_splits_the_front_stroke_and_color_fields() {
     let size = (input.canvas.width, input.canvas.height);
     input.timing.fps = 2;
     let plan = reaction::prepare_reaction(input, &ReactionSources::new(&sources)).unwrap();
-    let [ring, _, open, ready, products] = plan.endpoints() else {
+    let [ring, hold, open, ready, products] = plan.endpoints() else {
         panic!("expected a pause before ring opening and before cleavage");
     };
     let order = |frame: &reaction::ReactionFrame, a: &str, b: &str| {
@@ -52,41 +52,186 @@ fn aldolase_opens_in_place_then_splits_the_front_stroke_and_color_fields() {
             })
             .map_or(0, |edge| edge.order)
     };
-    assert_eq!(order(ring, "sugar/c2", "sugar/o5"), 1);
-    assert_eq!(order(open, "sugar/c2", "sugar/o5"), 0);
-    assert_eq!(order(open, "sugar/c2", "sugar/o2"), 2);
-    assert_eq!(order(open, "sugar/c3", "sugar/c4"), 1);
-    assert_eq!(order(products, "sugar/c3", "sugar/c4"), 0);
-    assert_eq!(order(products, "sugar/c4", "sugar/o4"), 2);
+    let [_, opening_step, _, cleavage_step] = plan.input().steps.as_slice() else {
+        unreachable!();
+    };
+    let opening = hold.at_ms + opening_step.commit_ms();
+    let cleavage = ready.at_ms + cleavage_step.commit_ms();
+    assert_eq!((opening, cleavage), (2220, 4740));
+    assert_eq!(
+        opening_step.animation.style,
+        reaction::AnimationStyle::Smooth
+    );
+    let sample = |ms| reaction::sample_reaction(&plan, ms).unwrap();
+    let closed = sample(opening - 1);
+    let opened = sample(opening);
+    let splitting = sample(cleavage - 1);
+    let cleaved = sample(cleavage);
+    assert_eq!(order(&closed, "sugar/c2", "sugar/o5"), 1);
+    assert_eq!(order(&opened, "sugar/c2", "sugar/o5"), 0);
+    assert_eq!(order(&opened, "sugar/c2", "sugar/o2"), 2);
+    assert_eq!(order(&opened, "sugar/c3", "sugar/c4"), 1);
+    assert_eq!(order(&splitting, "sugar/c3", "sugar/c4"), 1);
+    assert_eq!(order(&cleaved, "sugar/c3", "sugar/c4"), 0);
+    assert_eq!(order(&cleaved, "sugar/c4", "sugar/o4"), 2);
+    assert_eq!(order(&opened, "sugar/o5", "sugar/h5"), 1);
+    assert_eq!(order(&cleaved, "sugar/c3", "sugar/h4"), 1);
+    for frame in [ring, &closed] {
+        assert_eq!(
+            frame
+                .bonds
+                .iter()
+                .filter(|edge| edge.haworth.is_some())
+                .count(),
+            5
+        );
+        assert!(
+            frame
+                .bonds
+                .iter()
+                .any(|edge| { edge.haworth == Some(reaction::HaworthEdge::FrontStroke) })
+        );
+    }
+    for frame in [&opened, open, &splitting, &cleaved, products] {
+        assert!(frame.bonds.iter().all(|edge| edge.haworth.is_none()));
+    }
+    assert!(closed.accents.is_empty() && opened.accents.is_empty());
+    assert!(cleaved.accents.iter().any(|accent| {
+        let ids = [accent.bond.a.as_str(), accent.bond.b.as_str()];
+        accent.phase == reaction::AccentPhase::Burst
+            && ids.contains(&"sugar/c3")
+            && ids.contains(&"sugar/c4")
+    }));
     for id in ["sugar/c3", "sugar/c4"] {
         assert_eq!(atom_position(ring, id), atom_position(open, id));
     }
-    let cleavage = ready.at_ms + plan.input().steps.last().unwrap().commit_ms();
-    let render = |ms| {
-        let frame = reaction::sample_reaction(&plan, ms).unwrap();
-        reaction::render_reaction_rgba(&frame).unwrap()
-    };
-    let connected = render(ready.at_ms);
-    let split = render(cleavage - 1);
-    let apart = render(products.at_ms);
-    let before = Pixels::new(&connected, size);
-    let during = Pixels::new(&split, size);
-    let after = Pixels::new(&apart, size);
     let left = atom_position(open, "sugar/c4");
     let right = atom_position(open, "sugar/c3");
     let x = ((left.x + right.x) * 0.5) as u32;
     let y = left.y as u32;
-    assert!(pixels::is_dark(before.get(x, y)));
-    assert!(!pixels::is_dark(during.get(x, y)));
-    assert_eq!(after.get(x, y), [255; 4]);
-    // The fields separate with their products, keeping the original left/right order.
-    let left_color = before.get(x - 50, y - 50);
-    let right_color = before.get(x + 50, y - 50);
-    assert!(left_color[2] > left_color[0] && right_color[0] > right_color[1]);
-    assert_eq!(after.get(x - 50, y - 50), [255; 4]);
-    assert_eq!(after.get(x + 50, y - 50), [255; 4]);
-    assert_eq!(after.get(x - 180, y - 50), left_color);
-    assert_eq!(after.get(x + 180, y - 50), right_color);
+    assert!(atom_position(products, "sugar/c4").x < left.x);
+    assert!(atom_position(products, "sugar/c3").x > right.x);
+    for frame in [
+        &closed,
+        &opened,
+        &sample(ready.at_ms),
+        &splitting,
+        &sample(plan.duration_ms()),
+    ] {
+        let rgba = reaction::render_reaction_rgba(frame).unwrap();
+        let image = Pixels::new(&rgba, size);
+        assert_aldolase_carbon_colors(frame, image, size);
+        assert_eq!(image.get(x - 50, y - 50), [255; 4]);
+        assert_eq!(image.get(x + 50, y - 50), [255; 4]);
+        if frame.at_ms == ready.at_ms {
+            assert_continuous_backbone_stroke(image, frame, "sugar/c3", "sugar/c4");
+        } else if frame.at_ms >= cleavage - 1 {
+            assert_eq!(image.get(x, y), [255; 4]);
+        }
+        if frame.at_ms == ready.at_ms || frame.at_ms == plan.duration_ms() {
+            for (a, b) in [
+                ("sugar/c2", "sugar/c3"),
+                ("sugar/c4", "sugar/c5"),
+                ("sugar/c5", "sugar/o5"),
+            ] {
+                assert_continuous_backbone_stroke(image, frame, a, b);
+            }
+        }
+    }
+}
+
+fn assert_continuous_backbone_stroke(
+    image: Pixels,
+    frame: &reaction::ReactionFrame,
+    a: &str,
+    b: &str,
+) {
+    let start = atom_position(frame, a);
+    let end = atom_position(frame, b);
+    for step in 6..=14 {
+        let t = f64::from(step) / 20.0;
+        let x = start.x + t * (end.x - start.x);
+        let y = start.y + t * (end.y - start.y);
+        assert!(
+            pixels::is_dark(image.get(x as u32, y as u32)),
+            "{a}-{b} has a gap near ({x}, {y}) at {} ms",
+            frame.at_ms
+        );
+    }
+}
+
+fn assert_aldolase_carbon_colors(frame: &reaction::ReactionFrame, image: Pixels, size: (u32, u32)) {
+    const GOLD: Pixel = [255, 213, 128, 255];
+    const TEAL: Pixel = [134, 224, 202, 255];
+    assert_eq!(frame.highlights.len(), 6);
+    for (atoms, color, pixel) in [
+        (["sugar/c1", "sugar/c2", "sugar/c3"], "#ffd580", GOLD),
+        (["sugar/c4", "sugar/c5", "sugar/c6"], "#86e0ca", TEAL),
+    ] {
+        let anchors = atoms.map(|id| {
+            assert!(frame.highlights.iter().any(|highlight| matches!(
+                highlight, reaction::Highlight::Atom { atom, color: paint }
+                if atom.as_str() == id && paint == color
+            )));
+            let center = atom_position(frame, id);
+            let (x, y) = (center.x as u32, center.y as u32);
+            let count = image.count(x - 25..x + 25, y - 25..y + 25, |p| p == pixel);
+            assert!(
+                count > 100,
+                "{id} has {count} colored pixels at {}",
+                frame.at_ms
+            );
+            (id, x, y)
+        });
+        for y in 0..size.1 {
+            for x in 0..size.0 {
+                if image.get(x, y) == pixel {
+                    assert!(
+                        anchors.iter().any(|&(id, ax, ay)| {
+                            // A CH2 label's halo can extend across its attached hydrogens.
+                            let (width, height) = if matches!(id, "sugar/c1" | "sugar/c6") {
+                                (1.65, 1.65)
+                            } else {
+                                (0.55, 0.55)
+                            };
+                            f64::from(x.abs_diff(ax)) <= width * frame.label_size
+                                && f64::from(y.abs_diff(ay)) <= height * frame.label_size
+                        }),
+                        "stray {color} pixel at ({x}, {y}) at {} ms",
+                        frame.at_ms
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn highlight_region_follows_its_anchor_during_motion_and_hold() {
+    let sources = BTreeMap::from([("fixture.cdml".to_owned(), WATER_AND_HYDROXIDE.to_owned())]);
+    let input = serde_json::from_value(json!({
+        "schema": "ferrum-reaction-v2",
+        "initial": {"cdml_file": "fixture.cdml"},
+        "canvas": {"width": CANVAS.0, "height": CANVAS.1},
+        "timing": {"fps": 10, "end_hold_ms": 200},
+        "highlights": [{
+            "kind": "region", "atom": "water/donor", "color": "#b0dfb9",
+            "offsets": [[42, -68], [68, -68], [68, -52], [42, -52]],
+        }],
+        "steps": [{
+            "duration_ms": 1000,
+            "motions": [{"kind": "move_atom", "atom": "water/donor", "to": {"x": 110, "y": 245}}],
+        }],
+    }))
+    .unwrap();
+    let plan = reaction::prepare_reaction(input, &ReactionSources::new(&sources)).unwrap();
+    for (at_ms, y, outside_y) in [(0, 95, 140), (500, 140, 95), (1200, 185, 95)] {
+        let frame = reaction::sample_reaction(&plan, at_ms).unwrap();
+        let rgba = reaction::render_reaction_rgba(&frame).unwrap();
+        let image = Pixels::new(&rgba, CANVAS);
+        assert_eq!(image.get(165, y), [176, 223, 185, 255]);
+        assert_eq!(image.get(165, outside_y), [255; 4]);
+    }
 }
 
 #[test]

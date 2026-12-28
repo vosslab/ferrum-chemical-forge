@@ -375,7 +375,14 @@ def _style_topology(bond: BondLayer, start: numpy.ndarray, end: numpy.ndarray) -
 
 
 # ============================================
-def _endpoint_report(scene: SceneLayers, bond: BondLayer, target_id: str, other_id: str) -> dict[str, object]:
+def _endpoint_report(
+	scene: SceneLayers,
+	bond: BondLayer,
+	target_id: str,
+	other_id: str,
+	footprint_stroke_width: float,
+	incident_stroke_width: float | None,
+) -> dict[str, object]:
 	"""Core pixels select attachment; full label pixels own all collision checks."""
 	target = scene.atoms[target_id]
 	other = scene.atoms[other_id]
@@ -400,14 +407,21 @@ def _endpoint_report(scene: SceneLayers, bond: BondLayer, target_id: str, other_
 		bond.style in {"double", "triple"},
 	)
 	height = _glyph_height(core, target_id)
-	stroke = _stroke_width(bond.footprint_mask)
+	if incident_stroke_width is None:
+		gap_stroke_width = footprint_stroke_width
+		gap_stroke_source = "bond_footprint"
+	else:
+		gap_stroke_width = incident_stroke_width
+		gap_stroke_source = "incident_normal_bonds"
 	return {
 		"target_atom": target_id,
 		"target_element": target.element,
 		"glyph_height_px": height,
-		"bond_stroke_width_px": stroke,
+		"bond_stroke_width_px": footprint_stroke_width,
+		"gap_reference_stroke_width_px": gap_stroke_width,
+		"gap_reference_stroke_width_source": gap_stroke_source,
 		"signed_gap_px": gap,
-		"signed_gap_strokes": gap / stroke,
+		"signed_gap_strokes": gap / gap_stroke_width,
 		"signed_gap_glyph_height": gap / height,
 		"perpendicular_error_px": perpendicular,
 		"perpendicular_error_glyph_height": perpendicular / height,
@@ -574,23 +588,37 @@ def _composition(scene: SceneLayers) -> dict[str, object] | None:
 def measure_scene(scene: SceneLayers) -> dict[str, object]:
 	"""Produce deterministic V2 final-ink metrics for one validated scene."""
 	bonds: list[dict[str, object]] = []
+	normal_strokes: dict[str, dict[str, float]] = {}
 	for bond in scene.bonds:
 		pixels = int(numpy.count_nonzero(bond.footprint_mask))
 		coverage = float(numpy.count_nonzero(bond.footprint_mask & scene.composite) / pixels) if pixels else 0.0
 		start = _center(scene.atoms[bond.start_atom].core_mask, bond.start_atom)
 		end = _center(scene.atoms[bond.end_atom].core_mask, bond.end_atom)
+		topology = _style_topology(bond, start, end)
+		if bond.style == "normal" and topology["style_topology_pass"]:
+			for atom_id in (bond.start_atom, bond.end_atom):
+				normal_strokes.setdefault(atom_id, {})[bond.bond_id] = topology["stroke_width_px"]
 		bonds.append({
 			"bond_id": bond.bond_id,
 			"style": bond.style,
 			"final_footprint_pixels": pixels,
 			"final_footprint_coverage": coverage,
 			"connectivity_components": _component_count(bond.footprint_mask),
-			"style_topology": _style_topology(bond, start, end),
-			"endpoints": [
-				_endpoint_report(scene, bond, bond.start_atom, bond.end_atom),
-				_endpoint_report(scene, bond, bond.end_atom, bond.start_atom),
-			],
+			"style_topology": topology,
 		})
+	for bond, report in zip(scene.bonds, bonds, strict=True):
+		footprint_stroke_width = report["style_topology"]["stroke_width_px"]
+		incident_stroke_width = None
+		if bond.style == "solid-wedge":
+			# A filled triangle has varying thickness. Nearby ordinary single
+			# bonds supply a physical stroke reference for both wedge ends.
+			incident = normal_strokes.get(bond.start_atom, {}) | normal_strokes.get(bond.end_atom, {})
+			if incident:
+				incident_stroke_width = float(numpy.median(list(incident.values())))
+		report["endpoints"] = [
+			_endpoint_report(scene, bond, target_id, other_id, footprint_stroke_width, incident_stroke_width)
+			for target_id, other_id in ((bond.start_atom, bond.end_atom), (bond.end_atom, bond.start_atom))
+		]
 	return {
 		"schema": REPORT_SCHEMA,
 		"input_schema": scene.schema,

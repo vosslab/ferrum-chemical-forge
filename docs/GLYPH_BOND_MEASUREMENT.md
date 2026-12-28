@@ -85,13 +85,18 @@ checks measure the following proportions.
 - Horizontal single strokes occupy 10 to 15 percent of core height. Three
   interior columns of the isolated bond provide the median alpha-weighted
   width. This separates antialiasing from an actual change in line weight.
-  For gap normalization, `bond_stroke_width_px` measures typical thickness
+  The `bond_stroke_width_px` metric measures typical thickness
   along the center of the binary ink. A one-pixel line and a two-pixel
   line both have a maximum distance of one pixel to the background.
-  Measuring both halves of the stroke distinguishes them. A three-pixel
-  gap on the moving C-O bond measures 1.5 stroke widths. The same gap
-  on a one-pixel hairline fails the 1.75-stroke limit. Sampling the
-  center also keeps short hatches from looking thinner than long ones.
+  Measuring both halves of the stroke distinguishes them. Solid wedges have
+  varying width, so `gap_reference_stroke_width_px` uses the median pixel
+  width of distinct, topology-valid incident normal bonds at either endpoint.
+  The `gap_reference_stroke_width_source` field records `incident_normal_bonds` or the
+  `bond_footprint` fallback. The raw wedge width remains in
+  `bond_stroke_width_px`. Other styles use their own footprint width for both
+  metrics. A three-pixel gap on the moving C-O bond measures 1.5 stroke widths.
+  The same gap on a one-pixel hairline fails the 1.75-stroke limit. Sampling
+  the center also keeps short hatches from looking thinner than long ones.
   Use the alpha measurement for line weight.
 - The reaction visual tests check C-O and H-H spacing and line weight in
   enlarged SVG, native PNG and RGBA, and decoded WebP motion frames.
@@ -314,7 +319,9 @@ perpendicular error is 0.0375 glyph heights.
 | Statistic | Meaning | Strict policy |
 | --- | --- | --- |
 | `signed_gap_px` | Along-axis distance from target core-glyph edge to the nearest bond footprint. Negative means bond ink overlaps the full label. | Reported in pixels and normalized forms. |
-| `signed_gap_strokes` | Gap divided by measured bond stroke width. | At least 0.20 strokes for single-stroke styles and 0.60 for double/triple bonds; no more than 1.75. |
+| `signed_gap_strokes` | Gap divided by `gap_reference_stroke_width_px`. | At least 0.20 strokes for single-stroke styles and 0.60 for double/triple bonds. Maximum of 1.75 strokes. |
+| `bond_stroke_width_px` | Pixel-derived typical width of this bond's final footprint. | Reported for diagnosis and used as the default gap reference. |
+| `gap_reference_stroke_width_px` / `gap_reference_stroke_width_source` | Pixel-derived denominator used for `signed_gap_strokes` and its source. Solid wedges use the median width from distinct, topology-valid incident normal bonds at either endpoint when available. The default source is `bond_footprint`. | The same `signed_gap_strokes` limits apply to either source. |
 | `signed_gap_glyph_height` | Gap divided by target-core glyph height. | No more than 0.22 glyph heights. |
 | `perpendicular_error_px` | Sideways displacement of the local endpoint footprint from the core-to-core axis. | Reported in pixels and normalized form. |
 | `perpendicular_error_glyph_height` | Sideways error divided by target-core glyph height. | No more than 0.12 glyph heights. |

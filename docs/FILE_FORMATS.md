@@ -154,11 +154,12 @@ when JSON arrives on standard input. Inline SMILES needs the trusted chemistry
 runtime and does not provide file access.
 
 The optional `entities` array assigns [bold group labels](REACTION_API.md#labeled-entities)
-to persistent atoms. Document and step `highlights` accept atom halos, bond halos
-and [moving regions](REACTION_API.md#moving-color-regions). CDML supplies
-[Haworth depth cues](REACTION_API.md#haworth-ring-transitions). Ferrum derives
-the sampled frame's `transitions` and [`accents`](REACTION_API.md#bond-accents)
-from the changing bonds and the step's `animation` settings.
+to persistent atoms. Document and step `highlights` accept rounded atom
+highlights, bond halos and [moving regions](REACTION_API.md#moving-color-regions).
+CDML supplies [Haworth depth cues](REACTION_API.md#haworth-ring-transitions).
+Ferrum derives the sampled frame's `transitions` and
+[`accents`](REACTION_API.md#bond-accents) from the changing bonds and the step's
+`animation` settings.
 
 Group motions accept an atom ID list or a selector such as
 `{"fragment":"sugar/c3"}`. A sampled frame can carry a `stereo` array with

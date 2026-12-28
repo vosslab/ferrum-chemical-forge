@@ -63,7 +63,10 @@ or content-hash evidence.
 native and Qt fixtures also use `static_bond_proportion_violations` to catch
 gap and line-weight changes within those limits. Measurements include
 
-- signed target-core gap, normalized to glyph height and stroke width;
+- Signed target-core gap, normalized to glyph height and stroke width. Solid
+  wedges use the median pixel-derived width of topology-valid incident normal
+  bonds as the gap reference when available. Reports also give the wedge
+  footprint width.
 - centerline/perpendicular error to the target core glyph;
 - target-label overlap and non-endpoint full-label collision;
 - final-footprint coverage, endpoint connectivity, and component health; and

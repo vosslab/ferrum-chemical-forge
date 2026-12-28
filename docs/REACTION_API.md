@@ -12,6 +12,7 @@ See [REACTION_COOKBOOK.md](REACTION_COOKBOOK.md) for runnable examples.
 | --- | --- | --- |
 | [Show AMP or NAD](#labeled-entities) | Document `entities` | `entities` alongside the original atoms and bonds |
 | [Emphasize a break or join](#bond-accents) | Step `animation.style` and `animation.intensity` | Generated `accents` and separate stroke `transitions` |
+| [Follow individual atoms](#highlight-scope-and-color) | Document or step `highlights` with `kind: "atom"` | Atom ID and color in `highlights` |
 | [Track a colored fragment](#moving-color-regions) | Document or step `highlights` with `kind: "region"` | Anchor ID and relative vertices in `highlights` |
 | [Split a ring in place](#haworth-ring-transitions) | CDML ring edges and a step with `edits` or `to` | Depth on `bonds[].haworth` and stroke progress in `transitions` |
 
@@ -343,10 +344,12 @@ uses three single-bond styles.
 | `w1` | `front` | `front_wedge` | Stable shoulder from the narrow end toward the viewer. |
 | `q1` | `front` | `front_stroke` | Thick front edge that can split or join at its center. |
 
-In [aldolase](../examples/reactions/glycolysis/04_aldolase.json), break
-C2-O5 first. The rear bond opens while the carbon positions stay fixed.
-Then break C3-C4 and move the two [fragments](#move-a-fragment) apart.
-The shoulders keep their depth cues and each new carbonyl gains a visible C.
+In aldolase, a smooth step breaks O5-C2 with the carbons still in place.
+At the 2,220 ms commit, the surviving Haworth edges return to ordinary
+strokes. An energetic step breaks C3-C4 at 4,740 ms and moves the two
+fragments apart. [04_aldolase.json](../examples/reactions/glycolysis/04_aldolase.json),
+[fragment selection](#move-a-fragment).
+
 Use a `to` drawing with a `q1` edge to form a heavy front stroke. An explicit
 `form_bond` edit creates an ordinary bond. To switch projections in a single
 cut, use an `instant` target as in
@@ -357,7 +360,9 @@ cut, use an `instant` target as in
 Document `highlights` stay active through the final hold. Step `highlights`
 add to them for that step only. Use opaque `#rgb` or `#rrggbb` colors with
 at least 5.5:1 contrast against black. The renderer paints regions, accents,
-bond halos, atom halos, molecular ink and electron arrows in that order.
+bond halos, rounded atom highlights, molecular ink and electron arrows in
+that order. Each `atom` highlight is a rounded rectangle that moves with
+its atom.
 
 A step can highlight a bond present at either endpoint, whether you supply
 a target structure or explicit edits. The highlight follows the sampled graph.
@@ -372,20 +377,18 @@ from that atom. Positive values point right and down.
 
 ```json
 {
-  "kind": "region", "atom": "sugar/c6", "color": "#bff4ff",
-  "offsets": [[-366,-152], [314,-152], [314,61], [214,116], [214,484], [-366,484]]
+  "kind": "region", "atom": "smiles/2", "color": "#e8ddff",
+  "offsets": [[-16,-12], [16,-12], [0,18]]
 }
 ```
 
 Put this object in `highlights`. List 3 to 32 integer pairs in perimeter
 order. Ferrum closes the polygon. At each sample, add each offset to the
 anchor's current position. The polygon translates without rotating or scaling.
-For example, C6 starts at (546, 184), so the first vertex is (180, 32).
+If the anchor is at (100, 80), the first vertex is at (84, 68).
 Keep every vertex inside the canvas throughout the motion. Run
 `reaction validate` to catch excursions between endpoints. Frame `bounds`
 cover atom centers only.
-In the [aldolase loop](GLYCOLYSIS_GALLERY.md#4-aldolase), two polygons
-share a boundary until C6 and C1 move apart.
 
 ## Stereochemistry
 
@@ -419,7 +422,7 @@ apply these rules before measuring labels.
   total `formal_charge`, clear isotope and hydrogen decorations and set
   `skeletal` to `false`. Omit hidden members, internal bonds and their accents.
 - Handle `ReactionSceneHighlight::Region` and `ReactionSceneHighlight::Accent`
-  in addition to atom and bond halos. Pass the elapsed phase fraction to
+  in addition to atom and bond highlights. Pass the elapsed phase fraction to
   `ReactionAccent::Burst`, `ReactionAccent::Gather` or `ReactionAccent::Snap`.
   Both endpoint atoms must be visible even when the bond has disappeared.
 - For `ReactionBondStyle::HaworthFrontStroke`, keep the visible bond's

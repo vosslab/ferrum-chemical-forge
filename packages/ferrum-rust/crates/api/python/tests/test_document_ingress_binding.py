@@ -1,4 +1,4 @@
-"""Installed-wheel checks for explicit, no-default CDML/CD-SVG admission."""
+"""Installed-wheel checks for empty sessions and explicit CDML/CD-SVG admission."""
 
 from __future__ import annotations
 
@@ -77,6 +77,43 @@ def test_budget_is_frozen_exact_and_extension_owned() -> None:
 	for invalid in (True, -1, 2**200):
 		with pytest.raises(TypeError):
 			ferrum_chem.XmlInputBudgetV1(invalid, 1, 1, 1, 1)
+
+
+@pytest.mark.parametrize(
+	("paper_type", "dimensions"),
+	[("Letter", (215.9, 279.4)), ("A5", (148.0, 210.0))],
+)
+def test_empty_session_with_a_fixed_catalog_page(
+		paper_type: str, dimensions: tuple[float, float],
+		) -> None:
+	session = ferrum_chem.DocumentSession.create_empty_document_v1(paper_type=paper_type)
+	observation = session.observe(0)
+	snapshot = observation.snapshot
+	layout = observation.projection.paper_layout
+	assert (snapshot.revision, snapshot.is_dirty) == (0, False)
+	assert not session.can_undo and not session.can_redo
+	assert layout.paper_present
+	assert layout.paper_attributes.type_name == paper_type
+	assert layout.paper_attributes.orientation == "portrait"
+	assert (layout.page.width_mm, layout.page.height_mm) == dimensions
+	assert layout.page.issue is None
+
+
+@pytest.mark.parametrize(
+	("paper_type", "reason"),
+	[("letter", "unsupported"), ("custom", "requires dimensions")],
+)
+def test_empty_session_requires_a_fixed_catalog_page_name(paper_type: str, reason: str) -> None:
+	with pytest.raises(ferrum_chem.OperationValidationError, match=reason):
+		ferrum_chem.DocumentSession.create_empty_document_v1(paper_type=paper_type)
+
+
+def test_empty_session_without_a_paper_option_keeps_the_implicit_page() -> None:
+	session = ferrum_chem.DocumentSession.create_empty_document_v1()
+	layout = session.observe(0).projection.paper_layout
+	assert not layout.paper_present
+	assert layout.effective_paper_attributes.type_name == "A4"
+	assert layout.effective_paper_attributes.orientation == "portrait"
 
 
 def test_cdml_bytes_are_exact_and_ordinary_load_stays_available() -> None:

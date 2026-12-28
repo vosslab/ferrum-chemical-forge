@@ -104,6 +104,9 @@ pub(crate) fn map_document_error(py: Python<'_>, error: DocumentSessionError) ->
             OperationValidationError::new_err("document operation rejected")
         }
         DocumentSessionError::Load(error) => DocumentLoadError::new_err(error.to_string()),
+        DocumentSessionError::InitialPaper(error) => {
+            operation_validation_error(py, error.to_string())
+        }
         DocumentSessionError::Serialize(error) => {
             DocumentSerializationError::new_err(error.to_string())
         }

@@ -4,7 +4,9 @@ use super::{
     DocumentSession, DocumentSessionError, GeneratedIdSequences, RevisionState, SavedBaseline,
     TypedDocument,
 };
-use crate::AuthoringCapabilityIssuerV1;
+use crate::{
+    AuthoringCapabilityIssuerV1, PaperOrientationV1, PaperPropertiesPatchV1, PaperPropertyChangeV1,
+};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_RENDERER_ADMISSION_ISSUER_V1: AtomicU64 = AtomicU64::new(1);
@@ -19,8 +21,24 @@ impl DocumentSession {
     /// does not expose an XML template, assign selectable roots, or assert the
     /// nonempty `authored-26.07` profile.
     pub fn create_empty_document_v1() -> Result<Self, DocumentSessionError> {
-        let document =
-            TypedDocument::parse(EMPTY_DOCUMENT_SOURCE_V1).map_err(DocumentSessionError::Load)?;
+        Self::load(EMPTY_DOCUMENT_SOURCE_V1)
+    }
+
+    /// Create a clean revision-zero document with a named portrait page from the catalog.
+    ///
+    /// # Errors
+    /// Returns an initial paper error for an unknown name or custom paper, or a load
+    /// error if the backend-owned document cannot be admitted.
+    pub fn create_empty_document_with_paper_v1(
+        paper_type: String,
+    ) -> Result<Self, DocumentSessionError> {
+        let paper = PaperPropertiesPatchV1::new(vec![
+            PaperPropertyChangeV1::Type(paper_type),
+            PaperPropertyChangeV1::Orientation(PaperOrientationV1::Portrait),
+        ])?;
+        let document = TypedDocument::parse(EMPTY_DOCUMENT_SOURCE_V1)
+            .and_then(|document| document.with_paper_properties(&paper))
+            .map_err(DocumentSessionError::Load)?;
         Self::from_admitted_document(document)
     }
 

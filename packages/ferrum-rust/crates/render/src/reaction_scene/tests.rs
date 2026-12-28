@@ -9,6 +9,7 @@ use crate::{
 
 use super::*;
 
+mod highlights;
 mod hydrogen;
 mod labels;
 

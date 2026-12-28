@@ -4,20 +4,18 @@
   "canvas": {"width": 1824, "height": 840, "background": "#ffffff"},
   "timing": {"fps": 25, "end_hold_ms": 2000},
   "highlights": [
-    {
-      "kind": "region", "atom": "sugar/c6", "color": "#bff4ff",
-      "offsets": [[-439,-182], [377,-182], [377,73], [257,139], [257,581], [-439,581]]
-    },
-    {
-      "kind": "region", "atom": "sugar/c1", "color": "#ffdaed",
-      "offsets": [[-137,-514], [439,-514], [439,250], [-257,250], [-257,-192], [-137,-258]]
-    }
+    {"kind": "atom", "atom": "sugar/c1", "color": "#ffd580"},
+    {"kind": "atom", "atom": "sugar/c2", "color": "#ffd580"},
+    {"kind": "atom", "atom": "sugar/c3", "color": "#ffd580"},
+    {"kind": "atom", "atom": "sugar/c4", "color": "#86e0ca"},
+    {"kind": "atom", "atom": "sugar/c5", "color": "#86e0ca"},
+    {"kind": "atom", "atom": "sugar/c6", "color": "#86e0ca"}
   ],
   "steps": [
     {"duration_ms": 1400},
     {
       "duration_ms": 1640,
-      "animation": {"style": "energetic", "intensity": 0.55},
+      "animation": {"style": "smooth"},
       "edits": [
         {"kind": "break_bond", "bond": {"a": "sugar/o5", "b": "sugar/c2"}},
         {"kind": "break_bond", "bond": {"a": "sugar/o2", "b": "sugar/h5"}},
@@ -27,15 +25,10 @@
       "motions": [
         {"kind": "move_atom", "atom": "sugar/o2", "to": {"x": 1262.4, "y": 297.6}},
         {"kind": "move_atom", "atom": "sugar/o5", "to": {"x": 781.2, "y": 337.2}},
-        {"kind": "move_atom", "atom": "sugar/h5", "to": {"x": 781.2, "y": 235.2}}
+        {"kind": "move_atom", "atom": "sugar/h5", "to": {"x": 816.09, "y": 241.35}}
       ]
     },
-    {
-      "duration_ms": 720,
-      "highlights": [
-        {"kind": "bond", "bond": {"a": "sugar/c3", "b": "sugar/c4"}, "color": "#ffbf64"}
-      ]
-    },
+    {"duration_ms": 720},
     {
       "duration_ms": 1960,
       "animation": {"style": "energetic", "intensity": 1.0},

@@ -134,6 +134,7 @@ impl<'a> Graph<'a> {
             }
         }
 
+        self.clear_opened_haworth_rings(&mut candidate.bonds, &broken_bonds);
         let mut index = 0;
         candidate.bonds.retain(|_| {
             let keep = !broken_bonds.contains(&index);
@@ -143,6 +144,66 @@ impl<'a> Graph<'a> {
         candidate.bonds.extend(formed_bonds);
         Ok(())
     }
+
+    fn clear_opened_haworth_rings(&self, bonds: &mut [FrameBond], broken: &BTreeSet<usize>) {
+        let opened: Vec<_> = broken
+            .iter()
+            .map(|&index| &bonds[index])
+            .filter(|bond| bond.haworth.is_some())
+            .flat_map(|bond| [self.atoms[&bond.bond.a], self.atoms[&bond.bond.b]])
+            .collect();
+        if opened.is_empty() {
+            return;
+        }
+
+        // Only the surviving edges of the authored projection count. An ordinary
+        // bond forming elsewhere in the same edit cannot complete that projection.
+        let mut neighbors = vec![Vec::new(); self.atoms.len()];
+        for (index, bond) in bonds.iter().enumerate() {
+            if bond.haworth.is_some() && !broken.contains(&index) {
+                let a = self.atoms[&bond.bond.a];
+                let b = self.atoms[&bond.bond.b];
+                neighbors[a].push(b);
+                neighbors[b].push(a);
+            }
+        }
+        let mut affected = vec![false; neighbors.len()];
+        let mut stack = opened;
+        while let Some(atom) = stack.pop() {
+            if !std::mem::replace(&mut affected[atom], true) {
+                stack.extend(&neighbors[atom]);
+            }
+        }
+        for (index, bond) in bonds.iter_mut().enumerate() {
+            if bond.haworth.is_some() && !broken.contains(&index) {
+                let a = self.atoms[&bond.bond.a];
+                let b = self.atoms[&bond.bond.b];
+                if affected[a] && !has_other_path(&neighbors, a, b) {
+                    bond.haworth = None;
+                }
+            }
+        }
+    }
+}
+
+// A cycle edge has a second path between its endpoints after that edge is removed.
+fn has_other_path(neighbors: &[Vec<usize>], start: usize, end: usize) -> bool {
+    let mut seen = vec![false; neighbors.len()];
+    seen[start] = true;
+    let mut stack: Vec<_> = neighbors[start]
+        .iter()
+        .copied()
+        .filter(|&atom| atom != end)
+        .collect();
+    while let Some(atom) = stack.pop() {
+        if atom == end {
+            return true;
+        }
+        if !std::mem::replace(&mut seen[atom], true) {
+            stack.extend(&neighbors[atom]);
+        }
+    }
+    false
 }
 
 fn validate_order(bond: &BondRef, order: u8) -> Result<(), ReactionError> {

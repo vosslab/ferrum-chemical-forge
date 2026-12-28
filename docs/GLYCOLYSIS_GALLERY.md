@@ -3,7 +3,8 @@
 Start with six carbons in one glucose. Follow the bond that breaks between
 carbons 3 and 4, then see why **one glucose gives two pyruvates**. Each loop
 pauses on the reactants and products. Watch the highlighted atoms through the change.
-An orange burst marks a broken bond. A blue helix tightens into each new bond.
+In steps with bond accents, an orange burst marks a broken bond and a blue
+helix tightens into a new bond.
 These cues show which atoms change partners. They carry no information about reaction energy.
 
 | Phase | Reactions | Per glucose |
@@ -61,26 +62,28 @@ on the other side of the bond that will break.
 
 **Fructose 1,6-bisphosphate &rarr; dihydroxyacetone phosphate (DHAP) + glyceraldehyde 3-phosphate (GAP)**
 
-Find the two bonds that cross the color boundary. First the ring opens
-at the top right, between C2 and the ring oxygen. The six carbons are
-still connected. Then the thick front bond between C3 and C4 splits.
-The cyan half on the left (C4-C6) becomes GAP. The pink half on the right
-(C1-C3) becomes DHAP. Each half keeps one phosphate.
+Follow the six highlighted carbons. First the ring opens smoothly at the
+top right as the bond from the ring oxygen (O5) to C2 breaks. The ring's
+depth cues disappear and the six carbons remain connected. Later, the
+central orange burst marks the C3-C4 split. The other burst marks O4-H4
+breaking as part of the simplified hydrogen transfer to C3. These cues show
+the animation's simplified representation, not the enzyme mechanism. Gold
+C1-C3 go into DHAP on the right, and teal C4-C6 go into GAP
+on the left. Each product keeps one phosphate.
 
-![The ring opens in place, then the thick front edge splits into cyan GAP on the left and pink DHAP on the right.](screenshots/glycolysis_04_aldolase.webp)
+![The O5-C2 bond opens the ring. Then C3-C4 cleavage separates gold C1-C3 in DHAP from teal C4-C6 in GAP.](screenshots/glycolysis_04_aldolase.webp)
 
-Why open the ring first? Fructose 1,6-bisphosphate is mostly cyclic in
-solution. [Kinetic measurements](https://pubmed.ncbi.nlm.nih.gov/15025449/)
-support a role for aldolase in opening the ring. The
-[rabbit muscle aldolase structure](https://www.rcsb.org/structure/1ZAI)
-shows an open-chain intermediate attached to the enzyme before cleavage.
-The animation keeps the Haworth viewing angle so you can trace the carbons.
+Fructose 1,6-bisphosphate is mostly cyclic in solution. Kinetic measurements
+support a role for aldolase in opening the ring. A structure of rabbit muscle
+aldolase shows an open-chain intermediate attached to the enzyme before
+C3-C4 cleavage. [Kinetic study](https://pubmed.ncbi.nlm.nih.gov/15025449/),
+[rabbit muscle aldolase structure](https://www.rcsb.org/structure/1ZAI).
 
 ## 5. Triose phosphate isomerase
 
 **DHAP &rarr; GAP**
 
-Here is the pink half from step 4, redrawn with its phosphate still on the right.
+Follow DHAP from step 4, redrawn with its phosphate still on the right.
 Follow the C=O bond from the gold middle carbon to the teal end carbon.
 The product now matches the GAP made directly by aldolase.
 

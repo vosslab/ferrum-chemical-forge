@@ -221,6 +221,9 @@ pub enum DocumentSessionError {
     /// The supplied text did not produce a valid retained CDML document.
     #[error("cannot load CDML document: {0}")]
     Load(#[source] TypedDocumentError),
+    /// The requested initial paper type is not a fixed catalog size.
+    #[error(transparent)]
+    InitialPaper(#[from] super::PaperPropertiesPatchV1Error),
     /// A bounded native clipboard fragment was not insertion-valid for this session.
     #[error(transparent)]
     ClipboardPaste(#[from] super::DocumentClipboardPasteErrorV1),

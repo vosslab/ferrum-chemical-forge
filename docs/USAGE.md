@@ -23,8 +23,8 @@ build/bin/ferrum-qt drawing.cdml
 
 Ferrum Qt starts with a blank US Letter portrait page when opened without a
 file. **File > New** uses the same 8.5 by 11 inch page (612 by 792 points).
-An existing CDML document without paper settings opens with the A4 portrait
-fallback.
+Existing CDML documents use their saved paper settings or the drawing
+standard's settings, with A4 portrait as the built-in fallback.
 
 For repository Python tools or tests, first select the staged extension from
 the same local program:

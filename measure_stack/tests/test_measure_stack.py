@@ -231,6 +231,112 @@ def test_hatch_lengths_do_not_change_the_measured_stroke_weight() -> None:
 
 
 # ============================================
+def _solid_wedge_scene(gap: int, reverse: bool = False) -> SceneLayers:
+	"""Place a narrow wedge between two bonds of different stroke widths."""
+	shape = (152, 368)
+	atoms = {}
+	for atom_id, left in (("left", 16), ("a", 104), ("b", 240), ("right", 328)):
+		core = numpy.zeros(shape, dtype=bool)
+		core[48:104, left:left + 24] = True
+		atoms[atom_id] = AtomLayer(atom_id, "C", core, core.copy())
+	left_stroke = numpy.zeros(shape, dtype=bool)
+	right_stroke = numpy.zeros(shape, dtype=bool)
+	left_stroke[74:78, 45:99] = True
+	right_stroke[72:80, 269:323] = True
+	wedge = numpy.zeros(shape, dtype=bool)
+	tip, base = (240 - gap, 127 + gap) if reverse else (127 + gap, 240 - gap)
+	vertices = numpy.array([(tip, 76), (base, 73), (base, 79)], dtype=numpy.int32)
+	cv2.fillConvexPoly(wedge.view(numpy.uint8), vertices, 1)
+	composite = left_stroke | right_stroke | wedge
+	for atom in atoms.values():
+		composite |= atom.full_label_mask
+	return SceneLayers(
+		RASTER_LAYER_MANIFEST_V2_SCHEMA,
+		composite,
+		atoms,
+		(
+			BondLayer("left-bond", "left", "a", "normal", left_stroke),
+			BondLayer("wedge", "a", "b", "solid-wedge", wedge),
+			BondLayer("right-bond", "b", "right", "normal", right_stroke),
+		),
+		1.0,
+		shape[1],
+		shape[0],
+	)
+
+
+# ============================================
+def test_solid_wedge_uses_incident_normal_stroke_weight_in_either_direction() -> None:
+	"""Ordinary neighboring ink supplies the physical reference at both wedge ends."""
+	policy = MeasurementPolicy()
+	for reverse in (False, True):
+		report = measure_scene(_solid_wedge_scene(gap=8, reverse=reverse))
+		assert not violations(report, policy)
+		left, wedge, right = report["bonds"]
+		for endpoint in wedge["endpoints"]:
+			assert endpoint["signed_gap_px"] == 8
+			assert endpoint["bond_stroke_width_px"] < 8 / policy.max_gap_strokes
+			assert endpoint["gap_reference_stroke_width_px"] == 6
+			assert endpoint["gap_reference_stroke_width_source"] == "incident_normal_bonds"
+			assert endpoint["signed_gap_strokes"] == 8 / 6
+		for bond, width in ((left, 4), (right, 8)):
+			for endpoint in bond["endpoints"]:
+				assert endpoint["gap_reference_stroke_width_px"] == width
+				assert endpoint["gap_reference_stroke_width_source"] == "bond_footprint"
+
+
+# ============================================
+def test_solid_wedge_reference_preserves_tight_detached_and_collision_checks() -> None:
+	"""The normal reference still exposes a slight touch, excessive gap and overlap."""
+	policy = MeasurementPolicy()
+	tight = measure_scene(_solid_wedge_scene(gap=1))
+	assert "wedge:a: bond overlaps or touches target label" in violations(tight, policy)
+
+	detached = measure_scene(_solid_wedge_scene(gap=11))
+	assert detached["bonds"][1]["endpoints"][0]["signed_gap_glyph_height"] < policy.max_gap_glyph_height
+	assert "wedge:a: bond is visibly detached from target character" in violations(detached, policy)
+
+	overlap = measure_scene(_solid_wedge_scene(gap=-1))
+	assert "wedge:a: bond collides with target full label" in violations(overlap, policy)
+
+
+# ============================================
+def test_solid_wedge_reference_ignores_disconnected_normal_ink() -> None:
+	"""A detached eight-pixel island cannot replace the valid four-pixel reference."""
+	scene = _solid_wedge_scene(gap=8)
+	left, wedge, right = scene.bonds
+	disconnected = numpy.zeros_like(left.footprint_mask)
+	disconnected[112:120, 55:75] = True
+	decoy = BondLayer("split-normal", "a", "b", "normal", disconnected)
+	scene = dataclasses.replace(
+		scene,
+		bonds=(left, wedge, dataclasses.replace(right, style="bold"), decoy),
+	)
+
+	report = measure_scene(scene)
+	assert report["bonds"][3]["style_topology"]["style_topology_pass"] is False
+	for endpoint in report["bonds"][1]["endpoints"]:
+		assert endpoint["gap_reference_stroke_width_px"] == 4
+		assert endpoint["gap_reference_stroke_width_source"] == "incident_normal_bonds"
+
+
+# ============================================
+def test_wedge_reference_falls_back_without_valid_normal_neighbors() -> None:
+	"""Bold neighbors cannot set gap scale, and a Haworth wedge uses its own ink."""
+	scene = _solid_wedge_scene(gap=8)
+	left, wedge, right = scene.bonds
+	bold_bonds = (dataclasses.replace(left, style="bold"), wedge, dataclasses.replace(right, style="bold"))
+	haworth_bonds = (left, dataclasses.replace(wedge, style="haworth-front-wedge"), right)
+	policy = MeasurementPolicy()
+	for bonds in (bold_bonds, haworth_bonds):
+		report = measure_scene(dataclasses.replace(scene, bonds=bonds))
+		for endpoint in report["bonds"][1]["endpoints"]:
+			assert endpoint["gap_reference_stroke_width_source"] == "bond_footprint"
+			assert endpoint["gap_reference_stroke_width_px"] == endpoint["bond_stroke_width_px"]
+		assert "wedge:a: bond is visibly detached from target character" in violations(report, policy)
+
+
+# ============================================
 def test_parallel_gap_detects_a_drop_at_fixed_scale() -> None:
 	"""Distinguish the tight and corrected diagonal receipts on a 32-pixel cap."""
 	scene = _regular_horizontal_scene()

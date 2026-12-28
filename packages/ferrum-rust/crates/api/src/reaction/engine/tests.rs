@@ -115,6 +115,93 @@ fn authored_bond_median_sets_one_label_size_across_canvases_and_frames() {
 }
 
 #[test]
+fn ring_opening_releases_depth_at_commit_and_preserves_a_connected_ring() {
+    let drawing = r#"<cdml xmlns="urn:ferrum:cdml" version="26.07">
+      <molecule id="m" projection="haworth">
+        <atom id="a" name="C"><point x="48" y="100"/></atom>
+        <atom id="b" name="C"><point x="100" y="66"/></atom>
+        <atom id="c" name="C"><point x="100" y="132"/></atom>
+        <atom id="d" name="C"><point x="160" y="132"/></atom>
+        <atom id="e" name="C"><point x="220" y="100"/></atom>
+        <atom id="f" name="C"><point x="160" y="66"/></atom>
+        <atom id="g" name="C"><point x="48" y="166"/></atom>
+        <bond id="ab" start="a" end="b" type="n1" haworth_position="back"/>
+        <bond id="bc" start="b" end="c" type="q1" haworth_position="front"/>
+        <bond id="cg" start="c" end="g" type="w1" haworth_position="front"/>
+        <bond id="ga" start="g" end="a" type="n1" haworth_position="back"/>
+        <bond id="de" start="d" end="e" type="n1" haworth_position="back"/>
+        <bond id="ef" start="e" end="f" type="q1" haworth_position="front"/>
+        <bond id="fd" start="f" end="d" type="w1" haworth_position="front"/>
+        <bond id="cd" start="c" end="d" type="n1"/>
+      </molecule>
+      </cdml>"#;
+    let sources = sources(&[("rings.cdml", drawing)]);
+    let step = ReactionStep {
+        duration_ms: 400,
+        edits: vec![
+            Edit::BreakBond {
+                bond: bond("m/b", "m/a"),
+            },
+            Edit::BreakBond {
+                bond: bond("m/c", "m/g"),
+            },
+            Edit::SetBondOrder {
+                bond: bond("m/b", "m/c"),
+                order: 2,
+            },
+            Edit::SetBondOrder {
+                bond: bond("m/g", "m/a"),
+                order: 2,
+            },
+        ],
+        ..ReactionStep::default()
+    };
+    let plan = prepare_reaction(
+        document("rings.cdml", vec![step]),
+        &ReactionSources::new(&sources),
+    )
+    .unwrap();
+    let commit = plan.input().steps[0].commit_ms();
+    let before = frames::sample_reaction(&plan, commit - 1).unwrap();
+    let after = frames::sample_reaction(&plan, commit).unwrap();
+    let marked_bonds = |frame: &ReactionFrame| {
+        frame
+            .bonds
+            .iter()
+            .filter_map(|bond| bond.haworth.map(|depth| (bond.bond.clone(), depth)))
+            .collect::<Vec<_>>()
+    };
+    let before_marked = marked_bonds(&before);
+    assert_eq!(before_marked.len(), 7);
+    assert_eq!(marked_bonds(&after), before_marked[4..]);
+    assert_eq!(after.bonds.len(), before.bonds.len() - 2);
+    assert_eq!(after.label_size, before.label_size);
+
+    let before_scene = scene::scene_from_frame(&before).unwrap();
+    let after_scene = scene::scene_from_frame(&after).unwrap();
+    let left_front = |scene: &ferrum_render::ReactionScene| {
+        scene
+            .bonds
+            .iter()
+            .find(|bond| bond.first == "m/b" && bond.second == "m/c")
+            .unwrap()
+            .style
+    };
+    assert_eq!(
+        left_front(&before_scene),
+        Some(ferrum_render::ReactionBondStyle::HaworthFrontStroke)
+    );
+    assert_eq!(left_front(&after_scene), None);
+    for (before_atom, after_atom) in before_scene.atoms.iter().zip(&after_scene.atoms) {
+        assert!(before_atom.skeletal);
+        assert_eq!(
+            after_atom.skeletal,
+            matches!(after_atom.id.as_str(), "m/d" | "m/e" | "m/f")
+        );
+    }
+}
+
+#[test]
 fn entity_follows_its_mapped_anchor_without_changing_the_chemical_frame() {
     let sources = sources(&[("initial.cdml", CARBON), ("target.cdml", RENAMED_CARBON)]);
     let mut input = document(
