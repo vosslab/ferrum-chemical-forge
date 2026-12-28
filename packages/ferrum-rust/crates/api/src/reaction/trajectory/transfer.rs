@@ -38,7 +38,9 @@ impl Flight {
     }
 
     pub(super) fn position(self, start: Point, end: Point, fraction: f64) -> Point {
-        let travel = smoothstep(smoothstep(fraction));
+        // Quintic easing gives H time to clear the donor before a faster mid-flight jump.
+        let t = smoothstep(fraction);
+        let travel = t * t * t * (t * (6.0 * t - 15.0) + 10.0);
         let offset = self.offset(fraction);
         Point {
             x: start.x + (end.x - start.x) * travel + offset.x,
@@ -177,9 +179,16 @@ fn select_bends(
                 .iter()
                 .chain(&after.atoms)
                 .any(|a| &a.id == id && a.charge != 0);
-            let bend = obstacles.detour(&straight, &before.canvas, before.label_size, charged)?;
+            let exchange = trajectory.attachments.contains_key(id);
+            let bend = obstacles.detour(
+                &straight,
+                &before.canvas,
+                before.label_size,
+                charged,
+                exchange,
+            )?;
             if let Some(bend) = bend
-                && (!select_timing || trajectory.attachments.contains_key(id) || bend != STRAIGHT)
+                && (!select_timing || exchange || bend != STRAIGHT)
             {
                 motion.flight = Some(bend);
                 for ((p, center), (time, _)) in track.iter_mut().zip(straight).zip(&obstacles.poses)
@@ -286,6 +295,7 @@ impl Obstacles {
         canvas: &ReactionCanvas,
         label_size: f64,
         charged: bool,
+        exchange: bool,
     ) -> Result<Option<Flight>, ReactionError> {
         let width = f64::from(canvas.width);
         let height = f64::from(canvas.height);
@@ -320,7 +330,27 @@ impl Obstacles {
             }
             Ok(true)
         };
-        if clear(STRAIGHT)? {
+        // A simple dissociation or association keeps its authored stroke timing.
+        let direct = clear(STRAIGHT)?;
+        if direct && !exchange {
+            return Ok(Some(STRAIGHT));
+        }
+        // Give H a visible leap proportional to its travel when either side is clear.
+        let start = centerline[0];
+        let end = centerline[centerline.len() - 1];
+        for side in [0.25, -0.25] {
+            let flight = Flight {
+                bend: Point {
+                    x: (start.y - end.y) * side,
+                    y: (end.x - start.x) * side,
+                },
+                spread: ZERO,
+            };
+            if clear(flight)? {
+                return Ok(Some(flight));
+            }
+        }
+        if direct {
             return Ok(Some(STRAIGHT));
         }
         // Prefer compact single bends. If both ends of a branch obstruct

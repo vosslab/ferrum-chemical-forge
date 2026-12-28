@@ -163,7 +163,9 @@ cargo run --release --locked -p ferrum-api --example refine_reaction_layout -- \
 Repeat `--swing PIVOT:BRANCH` for each substituent that can rotate around
 its attachment. Use `--seed` to reproduce a search on the same inputs or to
 try a different search. The score includes clearance at earlier authored
-poses and along the final motion. For a validated proposal, the preview
+poses and along the final motion. A lone hydrogen can land on either side
+of its new partner at the same bond length. A free proton can move across
+the canvas. For a validated proposal, the preview
 reports before and after scores and the number of playback samples checked.
 Add `--write` to apply an improving, validated layout. It updates atom
 coordinates in the starting CDML drawing and motion in the reaction JSON.

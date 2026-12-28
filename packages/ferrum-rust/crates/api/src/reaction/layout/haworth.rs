@@ -10,10 +10,10 @@ pub(super) fn place_rings(
     graph: &PoseGraph<'_>,
     points: &mut [Point],
     bond_length: f64,
-) -> Result<Vec<bool>, ReactionError> {
-    let mut placed = vec![false; points.len()];
+) -> Result<Vec<Option<f64>>, ReactionError> {
+    let mut placed = vec![None; points.len()];
     for (start, atom) in graph.frame.atoms.iter().enumerate() {
-        if placed[start] || atom.element != "O" || graph.marked[start].is_empty() {
+        if placed[start].is_some() || atom.element != "O" || graph.marked[start].is_empty() {
             continue;
         }
         let invalid = || {
@@ -49,8 +49,7 @@ pub(super) fn place_rings(
                 return Err(invalid());
             }
         }
-        // Front corners establish left/right and their height relative to the oxygen
-        // establishes up/down, including a reflected or half-turned authored ring.
+        // Turn both axes together so the thick edge faces down without mirroring the sugar.
         let front_a = points[ring[2]];
         let front_b = points[ring[3]];
         let horizontal = front_a.x - front_b.x;
@@ -64,8 +63,9 @@ pub(super) fn place_rings(
         let template = ring_template(form);
         let count = ring.len() as f64;
         let scale = bond_length * (HAWORTH_BOND / HAWORTH_ARM);
-        let x_scale = horizontal.signum() * scale;
-        let y_scale = vertical.signum() * scale;
+        let turn = vertical.signum();
+        let x_scale = horizontal.signum() * turn * scale;
+        let y_scale = scale;
         let x_offset = ring
             .iter()
             .zip(template)
@@ -99,10 +99,12 @@ pub(super) fn place_rings(
                 x: x_offset + x_scale * x,
                 y: y_offset + y_scale * y,
             };
-            placed[i] = true;
+            placed[i] = Some(turn);
         }
     }
-    if let Some(index) = (0..points.len()).find(|&i| !placed[i] && !graph.marked[i].is_empty()) {
+    if let Some(index) =
+        (0..points.len()).find(|&i| placed[i].is_none() && !graph.marked[i].is_empty())
+    {
         return Err(ReactionError::Invalid(format!(
             "{} has a marked edge outside an oxygen-containing Haworth ring",
             graph.frame.atoms[index].id

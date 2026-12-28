@@ -1,170 +1,73 @@
 {
   "schema": "ferrum-reaction-v2",
-  "canvas": {
-    "width": 800,
-    "height": 590,
-    "background": "#ffffff"
-  },
+  "initial": {"cdml_file": "structures/enolase.cdml"},
+  "canvas": {"width": 1012, "height": 676, "background": "#ffffff"},
   "molecule_names": [
-    {"text": "2-Phosphoglycerate", "x": 417, "y": 569, "size": 32}
+    {"text": "2-Phosphoglycerate", "x": 366, "y": 651, "size": 50}
   ],
-  "timing": {
-    "fps": 25,
-    "end_hold_ms": 2000
-  },
+  "timing": {"fps": 50, "end_hold_ms": 200},
+  "highlights": [{"kind": "atom", "atom": "phosphoglycerate/phosphorus", "color": "#ffd580"}],
   "steps": [
+    {"duration_ms": 1200},
     {
-      "duration_ms": 1360
-    },
-    {
-      "duration_ms": 1280,
+      "duration_ms": 840,
       "highlights": [
-        {
-          "kind": "bond",
-          "bond": {
-            "a": "phosphoglycerate/carbon_2",
-            "b": "phosphoglycerate/transferred_hydrogen"
-          },
-          "color": "#f5c88d"
-        },
-        {
-          "kind": "bond",
-          "bond": {
-            "a": "phosphoglycerate/carbon_3",
-            "b": "phosphoglycerate/hydroxyl_oxygen"
-          },
-          "color": "#a8d9ed"
-        },
-        {
-          "kind": "atom",
-          "atom": "phosphoglycerate/hydroxyl_oxygen",
-          "color": "#a8d9ed"
-        }
+        {"kind": "atom", "atom": "phosphoglycerate/hydroxyl_oxygen", "color": "#88d6ff"},
+        {"kind": "atom", "atom": "phosphoglycerate/hydroxyl_hydrogen", "color": "#88d6ff"},
+        {"kind": "atom", "atom": "phosphoglycerate/transferred_hydrogen", "color": "#88d6ff"}
       ]
     },
     {
-      "duration_ms": 1240,
-      "molecule_names": [
-        {"text": "Phosphoenolpyruvate (PEP) + water", "x": 417, "y": 569, "size": 32}
-      ],
-      "motions": [
-        {
-          "kind": "move_atom",
-          "atom": "phosphoglycerate/transferred_hydrogen",
-          "to": {
-            "x": 236.97068,
-            "y": 465.75203
-          },
-          "control": {
-            "x": 197.50459,
-            "y": 434.84156
-          }
-        }
-      ],
+      "duration_ms": 320,
       "highlights": [
-        {
-          "kind": "bond",
-          "bond": {
-            "a": "phosphoglycerate/carbon_2",
-            "b": "phosphoglycerate/transferred_hydrogen"
-          },
-          "color": "#f5c88d"
-        },
-        {
-          "kind": "bond",
-          "bond": {
-            "a": "phosphoglycerate/carbon_3",
-            "b": "phosphoglycerate/hydroxyl_oxygen"
-          },
-          "color": "#a8d9ed"
-        },
-        {
-          "kind": "atom",
-          "atom": "phosphoglycerate/hydroxyl_oxygen",
-          "color": "#a8d9ed"
-        }
+        {"kind": "atom", "atom": "phosphoglycerate/hydroxyl_oxygen", "color": "#88d6ff"},
+        {"kind": "atom", "atom": "phosphoglycerate/hydroxyl_hydrogen", "color": "#88d6ff"},
+        {"kind": "atom", "atom": "phosphoglycerate/transferred_hydrogen", "color": "#88d6ff"},
+        {"kind": "bond", "bond": {"a": "phosphoglycerate/carbon_2", "b": "phosphoglycerate/transferred_hydrogen"}, "color": "#ff7448"},
+        {"kind": "bond", "bond": {"a": "phosphoglycerate/carbon_3", "b": "phosphoglycerate/hydroxyl_oxygen"}, "color": "#ff7448"}
+      ]
+    },
+    {
+      "duration_ms": 1600,
+      "highlights": [
+        {"kind": "atom", "atom": "phosphoglycerate/hydroxyl_oxygen", "color": "#88d6ff"},
+        {"kind": "atom", "atom": "phosphoglycerate/hydroxyl_hydrogen", "color": "#88d6ff"},
+        {"kind": "atom", "atom": "phosphoglycerate/transferred_hydrogen", "color": "#88d6ff"},
+        {"kind": "bond", "bond": {"a": "phosphoglycerate/carbon_2", "b": "phosphoglycerate/transferred_hydrogen"}, "color": "#ff7448"},
+        {"kind": "bond", "bond": {"a": "phosphoglycerate/carbon_3", "b": "phosphoglycerate/hydroxyl_oxygen"}, "color": "#ff7448"},
+        {"kind": "bond", "bond": {"a": "phosphoglycerate/carbon_2", "b": "phosphoglycerate/carbon_3"}, "color": "#fff053"},
+        {"kind": "atom", "atom": "phosphoglycerate/carbon_2", "color": "#fff053"},
+        {"kind": "atom", "atom": "phosphoglycerate/carbon_3", "color": "#fff053"}
+      ],
+      "molecule_names": [
+        {"text": "Phosphoenolpyruvate (PEP)", "x": 336, "y": 651, "size": 50},
+        {"text": "Water", "x": 876, "y": 651, "size": 50}
       ],
       "edits": [
-        {
-          "kind": "break_bond",
-          "bond": {
-            "a": "phosphoglycerate/carbon_2",
-            "b": "phosphoglycerate/transferred_hydrogen"
-          }
-        },
-        {
-          "kind": "break_bond",
-          "bond": {
-            "a": "phosphoglycerate/carbon_3",
-            "b": "phosphoglycerate/hydroxyl_oxygen"
-          }
-        },
-        {
-          "kind": "form_bond",
-          "bond": {
-            "a": "phosphoglycerate/hydroxyl_oxygen",
-            "b": "phosphoglycerate/transferred_hydrogen"
-          },
-          "order": 1
-        },
-        {
-          "kind": "set_bond_order",
-          "bond": {
-            "a": "phosphoglycerate/carbon_2",
-            "b": "phosphoglycerate/carbon_3"
-          },
-          "order": 2
-        }
+        {"kind": "break_bond", "bond": {"a": "phosphoglycerate/carbon_2", "b": "phosphoglycerate/transferred_hydrogen"}},
+        {"kind": "break_bond", "bond": {"a": "phosphoglycerate/carbon_3", "b": "phosphoglycerate/hydroxyl_oxygen"}},
+        {"kind": "form_bond", "bond": {"a": "phosphoglycerate/hydroxyl_oxygen", "b": "phosphoglycerate/transferred_hydrogen"}, "order": 1},
+        {"kind": "set_bond_order", "bond": {"a": "phosphoglycerate/carbon_2", "b": "phosphoglycerate/carbon_3"}, "order": 2}
       ],
-      "animation": {
-        "style": "energetic",
-        "intensity": 0.8,
-        "commit_ms": 620
-      }
-    },
-    {
-      "duration_ms": 1680,
       "motions": [
+        {"kind": "move_atom", "atom": "phosphoglycerate/transferred_hydrogen", "to": {"x": 809.12033, "y": 526.29127}, "control": {"x": 486, "y": 535}},
         {
           "kind": "translate_group",
-          "atoms": [
-            "phosphoglycerate/hydroxyl_oxygen",
-            "phosphoglycerate/transferred_hydrogen"
-          ],
-          "by": {
-            "x": 250,
-            "y": 7
-          },
-          "control": {
-            "x": 124,
-            "y": 31
-          }
+          "atoms": {"fragment": "phosphoglycerate/hydroxyl_oxygen"},
+          "by": {"x": 294.49, "y": -20},
+          "control": {"x": 26, "y": 8}
         }
       ],
-      "highlights": [
-        {
-          "kind": "bond",
-          "bond": {
-            "a": "phosphoglycerate/carbon_2",
-            "b": "phosphoglycerate/carbon_3"
-          },
-          "color": "#a8d9ed"
-        },
-        {
-          "kind": "bond",
-          "bond": {
-            "a": "phosphoglycerate/hydroxyl_oxygen",
-            "b": "phosphoglycerate/transferred_hydrogen"
-          },
-          "color": "#f5c88d"
-        }
-      ]
+      "animation": {"style": "energetic", "intensity": 1, "commit_ms": 800}
     },
     {
-      "duration_ms": 1440
+      "duration_ms": 2120,
+      "highlights": [
+        {"kind": "atom", "atom": "phosphoglycerate/hydroxyl_oxygen", "color": "#88d6ff"},
+        {"kind": "atom", "atom": "phosphoglycerate/hydroxyl_hydrogen", "color": "#88d6ff"},
+        {"kind": "atom", "atom": "phosphoglycerate/transferred_hydrogen", "color": "#88d6ff"},
+        {"kind": "bond", "bond": {"a": "phosphoglycerate/carbon_2", "b": "phosphoglycerate/carbon_3"}, "color": "#53e2b3"}
+      ]
     }
-  ],
-  "initial": {
-    "cdml_file": "structures/enolase.cdml"
-  }
+  ]
 }

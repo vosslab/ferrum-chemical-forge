@@ -52,6 +52,19 @@ fn fits_the_shared_furanose_template_and_both_faces_of_a_ketose() {
 }
 
 #[test]
+fn turns_an_inverted_ring_and_its_branches_together() {
+    let inverted = KETOSE
+        .replace(r#"y="180""#, r#"y="380""#)
+        .replace(r#"y="340""#, r#"y="110""#)
+        .replace(r#"y="330""#, r#"y="120""#);
+    let p = standardize_reaction_pose(&inverted, &ReactionCanvas::default(), 60.0).unwrap();
+    assert!(p["sugar/c3"][1] > p["sugar/o5"][1]);
+    assert!(p["sugar/c2"][0] < p["sugar/c5"][0]);
+    assert!(p["sugar/o2"][1] > p["sugar/c2"][1]);
+    assert!(p["sugar/h1"][0] < p["sugar/o1"][0]);
+}
+
+#[test]
 fn rejects_two_arms_that_would_occupy_the_same_face() {
     let source = KETOSE.replace(r#"x="450" y="140""#, r#"x="450" y="290""#);
     let error = standardize_reaction_pose(&source, &ReactionCanvas::default(), 100.0).unwrap_err();

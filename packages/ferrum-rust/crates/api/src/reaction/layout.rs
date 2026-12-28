@@ -16,8 +16,8 @@ mod validation;
 /// Place marked Haworth rings and scale their arms, pendant branches, and free acyclic components.
 ///
 /// The returned positions use qualified `molecule/atom` IDs. Each marked ring keeps its center
-/// and its foreground orientation. Its immediate branches follow their authored up/down faces.
-/// Other branches retain their bond directions, including those of stereochemical ligands.
+/// and turns its foreground edge to the bottom. Attached branches turn with the ring,
+/// preserving their relative faces and the directions of stereochemical ligands.
 /// Ordinary cyclic cores and the chains connecting them retain their geometry.
 /// A free acyclic component keeps its centroid.
 /// Changed coordinates use five decimal places in points. A coordinate within two rounding
@@ -43,8 +43,8 @@ pub fn standardize_reaction_pose(
     let frame = input::frame_with_source_stereo(cdml, canvas, |molecule| stereo.push(molecule))?;
     let graph = PoseGraph::new(&frame);
     let mut positions: Vec<_> = frame.atoms.iter().map(|atom| atom.position).collect();
-    let ring_atoms = haworth::place_rings(&graph, &mut positions, bond_length)?;
-    graph.place_branches(&ring_atoms, &mut positions, bond_length)?;
+    let ring_turns = haworth::place_rings(&graph, &mut positions, bond_length)?;
+    graph.place_branches(&ring_turns, &mut positions, bond_length)?;
     validation::finalize(&frame, &mut positions, &stereo)?;
     Ok(frame
         .atoms
@@ -89,7 +89,7 @@ impl<'a> PoseGraph<'a> {
 
     fn place_branches(
         &self,
-        ring_atoms: &[bool],
+        ring_turns: &[Option<f64>],
         points: &mut [Point],
         bond_length: f64,
     ) -> Result<(), ReactionError> {
@@ -115,7 +115,7 @@ impl<'a> PoseGraph<'a> {
         if let Some(i) = degree
             .iter()
             .enumerate()
-            .find_map(|(i, &n)| (ring_atoms[i] && n > 2).then_some(i))
+            .find_map(|(i, &n)| (ring_turns[i].is_some() && n > 2).then_some(i))
         {
             return Err(ReactionError::Invalid(format!(
                 "cannot move Haworth ring {} independently of its linked cyclic core",
@@ -130,7 +130,7 @@ impl<'a> PoseGraph<'a> {
             let b = &self.frame.atoms[child];
             let mut dx = b.position.x - a.position.x;
             let dy = b.position.y - a.position.y;
-            if ring_atoms[parent] {
+            if ring_turns[parent].is_some() {
                 if dx != 0.0
                     && self.frame.stereo.iter().any(|fact| match fact {
                         FrameStereo::Tetrahedral { center, .. } => *center == b.id,
@@ -156,9 +156,10 @@ impl<'a> PoseGraph<'a> {
             } else {
                 bond_length
             };
+            let turn = ring_turns[roots[child]].unwrap_or(1.0);
             points[child] = Point {
-                x: points[parent].x + dx / norm * length,
-                y: points[parent].y + dy / norm * length,
+                x: points[parent].x + dx / norm * length * turn,
+                y: points[parent].y + dy / norm * length * turn,
             };
         }
 

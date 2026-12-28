@@ -48,9 +48,20 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
+- Placed the thick edge of standardized Haworth rings at the bottom. The
+  ring and its branches turn together to preserve the sugar's relative faces.
+- Gave [transferring hydrogens](REACTION_API.md#route-a-moving-hydrogen)
+  a faster mid-flight motion and room to arc around the skeleton. The Rust
+  layout search can place a lone H on either side of its new partner.
+- Adapted the lecture [enolase animation](galleries/GLYCOLYSIS_GALLERY.md#9-enolase)
+  for the gallery. The 6.28-second loop tracks both hydrogens and the oxygen
+  into water, shows the C2-C3 bond changing from single to double, and names
+  phosphoenolpyruvate and water separately.
 - Recolored [bond accents](REACTION_API.md#bond-accents) across the renderer.
   Breaks use red and orange fire or yellow lightning. Forming bonds wind
-  together in an ice-blue helix with a white glint at contact.
+  together in an ice-blue helix with a white glint at contact. Refreshed the
+  [split and join example](REACTION_COOKBOOK.md#inspect-a-split-and-join)
+  and the [glycolysis gallery](galleries/GLYCOLYSIS_GALLERY.md).
 - Standardized the editable source poses for all ten
   [glycolysis reactions](galleries/GLYCOLYSIS_GALLERY.md) and the
   [15-second aldolase and triose isomerase example](REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5).
@@ -59,7 +70,7 @@ archive navigation continues chronologically back through 2026-08-11.
 - Made [phosphoglucose isomerase](galleries/GLYCOLYSIS_GALLERY.md#2-phosphoglucose-isomerase)
   continuously open the glucose ring, swing the open chain, shift the
   carbonyl from C1 to C2 and close the fructose ring. Both Haworth poses put
-  the near edge at the top and hold the C6 phosphate at the same spot to help
+  the near edge at the bottom and hold the C6 phosphate on the right to help
   readers track the highlighted carbons.
 - Trimmed all ten [glycolysis loops](galleries/GLYCOLYSIS_GALLERY.md) to the
   area used across each reaction, with a fixed 12-pixel margin on every side.

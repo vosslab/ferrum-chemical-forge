@@ -99,6 +99,10 @@ fn exchanging_hydrogen_tracks_its_partner_while_the_stroke_is_attached() {
     let changes = super::super::changes::bond_changes(&before, &after);
     let trajectory = prepare(&before, &after, &step, &changes).unwrap();
     let (release, arrival) = choreography::transfer_window(&step);
+    let mut pose = before.clone();
+    let mid = step.commit_ms();
+    apply(&trajectory, &mut pose, &before, &after, &step, mid).unwrap();
+    assert!((pose.atoms[1].position.y - pose.atoms[0].position.y).abs() > before.label_size);
     assert_eq!(
         trajectory.stroke_time(&step, &before.bonds[0].bond, false),
         release
@@ -108,7 +112,6 @@ fn exchanging_hydrogen_tracks_its_partner_while_the_stroke_is_attached() {
         arrival
     );
     for (t, partner, dx) in [(release, 0, 18.0), (arrival, 2, -18.0)] {
-        let mut pose = before.clone();
         apply(&trajectory, &mut pose, &before, &after, &step, t).unwrap();
         let host = pose.atoms[partner].position;
         assert_ne!(host.y, before.atoms[partner].position.y);

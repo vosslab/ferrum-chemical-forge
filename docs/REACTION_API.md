@@ -140,17 +140,17 @@ auditing playback in scripts with inline SMILES. See
 `ferrum_api::reaction::standardize_reaction_pose(cdml, canvas, bond_length)`
 returns positions in points keyed by `molecule_id/atom_id`. It places marked
 Haworth rings on Ferrum's five- or six-membered templates with the original
-ring center and foreground orientation. The attached arms follow their
-authored up or down faces. The API scales pendant branches and free acyclic
-components at the requested heavy-atom bond length. Their explicit bonds to
-hydrogen take 75 percent of that length. Ordinary cyclic cores and the
+ring center and the thick edge at the bottom. If the foreground is above
+the ring oxygen, Ferrum turns the ring and all its branches together by
+180 degrees to preserve the relative faces. The API scales pendant branches
+and free acyclic components at the requested heavy-atom bond length.
+Explicit bonds to hydrogen take 75 percent of that length. Ordinary cyclic cores and the
 chains connecting them retain their shape. Free acyclic components retain
 their centers.
 
-The placement preserves ordinary branch directions, including the authored
-bearings of phosphate oxygens. It checks the saved coordinates against the
-canvas and rejects placement that would superimpose previously distinct
-atoms or require changing an authored stereo mark.
+Ordinary branches keep their directions relative to the ring. Ferrum checks
+the saved coordinates against the canvas. It rejects placements that would
+superimpose previously distinct atoms or require changing an authored stereo mark.
 
 Use the returned positions to update the CDML as an authoring step. Preparation
 and playback read the saved poses and let bond lengths vary during motion.
@@ -418,10 +418,14 @@ with `.into()`. Preparation expands the selection to stable IDs once per step.
 On an interpolated `to` step, give H its own atom ID. In the target drawing,
 add, remove or change its bond partner. When H exchanges partners along a
 generated route, it follows the moving donor at departure and the moving
-acceptor at arrival. Ferrum samples the moving skeleton and other atoms to
-look for a short clear arc. A free proton also needs room for its charge
-mark. On a detour the old bond retracts before H travels and the new bond
-grows after it arrives. The chemical commit time stays fixed. An authored
+acceptor at arrival. Ferrum tries an arc on either side of the exchange,
+then a direct route or a detour if space is tight. The hydrogen picks up
+speed in the middle of the flight. Hydrogens that stay bonded travel with
+their fragment. Explicit `motions` keep their authored paths and timing.
+
+A free proton also needs room for its charge mark. On a detour the old
+bond retracts before H travels and the new bond grows after it arrives.
+The chemical commit time stays fixed. An authored
 path for H takes precedence. If the playback audit reports a collision,
 adjust the drawing or supply waypoints. The
 [glycolysis example](REACTION_COOKBOOK.md#follow-glycolysis-steps-4-and-5)

@@ -53,6 +53,7 @@ pub(crate) struct EarlierEndpoint {
 }
 
 struct Travel {
+    hydrogen: bool,
     atoms: Vec<usize>,
     anchor: usize,
     delta: Position,
@@ -142,7 +143,7 @@ impl Layout {
             end,
             controls,
         };
-        let travel = resolve_travel(selected, &indices, &original, scale, &shared, &joins)?;
+        let travel = resolve_travel(selected, first, &indices, &original, scale, &shared, &joins)?;
         let TravelOrder { owner, landings } = travel_order(&travel, count)?;
         for path in &travel {
             for &atom in &path.atoms {
@@ -268,14 +269,27 @@ impl Layout {
         }
         bounds.extend(std::iter::repeat_n((-0.85, 0.85), self.hinges.len()));
         for path in &self.travel {
-            if path.landing.is_some() {
+            if path.hydrogen {
+                // A lone H can land on either side of its partner or cross the drawing.
+                if path.landing.is_some() {
+                    bounds.push((-std::f64::consts::PI, std::f64::consts::PI));
+                } else {
+                    let end = self.original.end[path.anchor];
+                    bounds.extend([0, 1].map(|i| (-end[i], self.viewport[i] - end[i])));
+                }
+            } else if path.landing.is_some() {
                 bounds.push((-1.05, 1.05));
             } else if path.atoms.len() == 1 {
                 bounds.extend([(-1.45, 1.45), (-1.45, 1.45)]);
             } else {
                 bounds.extend([(-0.25, 1.8), (-0.63, 0.63)]);
             }
-            bounds.push((-2.05, 2.05));
+            let bend = if path.hydrogen {
+                self.viewport[0].min(self.viewport[1])
+            } else {
+                2.05
+            };
+            bounds.push((-bend, bend));
         }
         bounds
     }
@@ -384,6 +398,7 @@ const UNSUPPORTED_STEP: &str =
 
 fn resolve_travel(
     step: &ReactionStep,
+    first: &ReactionFrame,
     indices: &Indices<'_>,
     original: &Pose,
     scale: f64,
@@ -449,6 +464,7 @@ fn resolve_travel(
             subtract(absolute, multiply(add(from, to), 0.5))
         });
         travel.push(Travel {
+            hydrogen: atoms.len() == 1 && first.atoms[anchor].element == "H",
             atoms,
             anchor,
             delta,

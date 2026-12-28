@@ -103,8 +103,8 @@ const EXAMPLES: &[Example] = &[
     Example {
         name: "enolase",
         svg_ms: 4880,
-        duration_ms: 9000,
-        proof_ms: &[0, 1960, 2640, 3320, 3680, 3880, 4880, 7000],
+        duration_ms: 6280,
+        proof_ms: &[0, 1200, 2040, 2360, 3160, 3460, 3960, 4880],
         verify: check_enolase,
     },
     Example {
@@ -206,7 +206,6 @@ fn write_example(
     let inspection = reaction::inspect_reaction(reaction);
     assert_eq!(inspection.duration_ms, example.duration_ms);
     assert_eq!(inspection.canvas.background, "#ffffff");
-    assert_eq!(inspection.timing.fps, 25);
     check_atom_conservation(reaction);
     (example.verify)(reaction)?;
 
@@ -277,9 +276,7 @@ fn decode_proof_frames(
             previous_end_ms < end_ms,
             "WebP frame must have positive duration"
         );
-        // Choreography landmarks (bond commits and authored waypoints) are
-        // deliberately retained between regular 25 fps samples, so an
-        // encoded frame boundary need not be a 40 ms grid point.
+        // Bond commits and authored waypoints can fall between regular samples.
         assert!(
             end_ms <= reaction.duration_ms(),
             "WebP frame end must not exceed the reaction duration"
@@ -624,18 +621,21 @@ fn check_enolase(reaction: &PreparedReaction) -> Result<()> {
     const C2: &str = "phosphoglycerate/carbon_2";
     const C3: &str = "phosphoglycerate/carbon_3";
     const WATER_O: &str = "phosphoglycerate/hydroxyl_oxygen";
+    const HYDROXYL_H: &str = "phosphoglycerate/hydroxyl_hydrogen";
     const TRANSFERRED_H: &str = "phosphoglycerate/transferred_hydrogen";
-    let before = &reaction.endpoints()[2];
-    let after = &reaction.endpoints()[3];
+    let before = &reaction.endpoints()[0];
+    let after = &reaction::sample_reaction(reaction, reaction.duration_ms())?;
     check_bond(before, C2, C3, Some(1));
     check_bond(before, C2, TRANSFERRED_H, Some(1));
     check_bond(before, C3, WATER_O, Some(1));
+    check_bond(before, WATER_O, HYDROXYL_H, Some(1));
     check_bond(after, C2, C3, Some(2));
     check_bond(after, C2, TRANSFERRED_H, None);
     check_bond(after, C3, WATER_O, None);
     check_bond(after, WATER_O, TRANSFERRED_H, Some(1));
+    check_bond(after, WATER_O, HYDROXYL_H, Some(1));
     check_bond(after, C2, "phosphoglycerate/phosphate_bridge", Some(1));
-    assert_eq!(atom(after, WATER_O).explicit_hydrogens, Some(1));
+    assert_eq!(atom(after, WATER_O).explicit_hydrogens, Some(0));
     assert_eq!(atom(after, WATER_O).charge, 0);
     assert_eq!(net_charge(after), -3);
     Ok(())

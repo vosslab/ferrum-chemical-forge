@@ -1,7 +1,7 @@
 # Reaction animation examples
 
 These scripts start with a single atom highlight and build toward mapped reactions.
-The CDML examples run at 25 frames per second. Most use a 1280 x 640 canvas.
+Most CDML examples run at 25 frames per second on a 1280 x 640 canvas.
 The combined glycolysis example uses 1600 x 660 to show both products. `smiles_pose.json`
 uses a 640 x 360 canvas at 30 frames per second.
 
@@ -70,11 +70,12 @@ clearance. See [DEVEL_README.md](../../devel/DEVEL_README.md#standardize-a-react
 The hydration script draws paired electron-flow arrows at its three chemical commits. Inspect
 the states immediately before, at, and after those commits with `reaction inspect --at-ms`.
 
-The hemiacetal and enolase scripts each play for 9 seconds, including a
-2-second final hold. They depict net connectivity changes. The enolase scene
-uses the trianionic forms of 2-phospho-D-glycerate and phosphoenolpyruvate.
-The C2 stereocenter disappears as the double bond forms. Each moving hydrogen has its
-own atom ID throughout the reaction.
+The hemiacetal example plays for 9 seconds, including a 2-second final hold.
+The [enolase loop](../../docs/galleries/GLYCOLYSIS_GALLERY.md#9-enolase)
+plays for 6.28 seconds at 50 frames per second. It shows the net conversion
+of 2-phospho-D-glycerate to phosphoenolpyruvate, both in their trianionic
+forms. The C2 stereocenter disappears as the double bond forms. Both water
+hydrogens keep their own atom IDs throughout the reaction.
 
 The `hcl_cleavage`, `association`, `structure_interpolation`, `smiles_pose`, and
 `mapped_proton_transfer` examples isolate the new choreography and source features before the

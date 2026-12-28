@@ -7,8 +7,8 @@ carbons 3 and 4, then see why **one glucose gives two pyruvates**. Each loop
 pauses on the reactants and products. Watch the highlighted atoms through the change.
 The names below the molecules switch when their bonds change.
 Yellow lightning marks the main breaks in steps 1, 3 and 10. In step 4,
-a red-orange fireball marks C3-C4 cleavage. Smaller breaks use red sparks.
-An ice-blue helix tightens into each new bond. These cues show which atoms
+a red-orange fireball marks C3-C4 cleavage. Red sparks mark smaller breaks.
+An ice-blue helix tightens as a bond forms. These cues show which atoms
 change partners and carry no information about reaction energy.
 
 | Phase | Reactions | Per glucose |
@@ -17,9 +17,10 @@ change partners and carry no information about reaction energy.
 | Split | [4](#4-aldolase) &middot; [5](#5-triose-phosphate-isomerase) | Obtain 2 glyceraldehyde 3-phosphates |
 | Collect | [6](#6-glyceraldehyde-3-phosphate-dehydrogenase) &middot; [7](#7-phosphoglycerate-kinase) &middot; [8](#8-phosphoglycerate-mutase) &middot; [9](#9-enolase) &middot; [10](#10-pyruvate-kinase) | Make 4 ATP and 2 NADH |
 
-In the first four steps, the heavy foreground edge of each Haworth ring faces
-you. Step 2 connects the two ring forms through open-chain poses. In step 4,
-the ring opens into an extended chain before it splits.
+In the first four steps, the thick line at the bottom of each Haworth ring
+marks the edge nearest you. Step 2 connects the two ring forms through
+open-chain poses. In step 4, the ring opens into an extended chain before
+it splits.
 
 **AMP** includes the phosphate closest to adenosine. Count two more
 phosphates in ATP and one more in ADP. The superscript minus on **AMP**
@@ -63,10 +64,9 @@ and C2 toward Glu357, the catalytic base. [Mouse structure and study (1U0F)](htt
 Rabbit phosphoglucose isomerase also shows the bound cyclic fructose
 product. [Rabbit structure (1HOX)](https://www.rcsb.org/structure/1HOX).
 
-Both Haworth drawings show the ring from slightly below. The thick edge at
-the top is the edge closest to you. The C6 phosphate stays fixed on the left
-as the drawings change, giving you a reference point for following the
-highlighted carbons. The hydrogen motion depicts the net exchange.
+Use the C6 phosphate on the right as a fixed reference while you follow
+the highlighted carbons on the left. The moving hydrogens show the net
+exchange.
 [Step 2 reaction script](../../examples/reactions/glycolysis/02_isomerase.json).
 
 ## 3. Phosphofructokinase-1
@@ -145,11 +145,12 @@ an active-site histidine donates a phosphate to C2 before accepting one from C3.
 
 **2-Phosphoglycerate &rarr; phosphoenolpyruvate (PEP) + water**
 
-Find the hydrogen on C2 and the OH on C3. They leave as one molecule of
-water. A second stroke appears between C2 and C3. The phosphate remains
-attached through the oxygen on C2.
+Follow the three blue atoms into water. One hydrogen comes from C2, and
+the oxygen and its other hydrogen come from the OH on C3. Watch the yellow
+C2-C3 bond gain a second stroke. The double bond turns teal as the water
+settles on the right. The phosphate stays attached through the oxygen on C2.
 
-![Water separates from 2-phosphoglycerate as the C2-C3 double bond forms.](../screenshots/glycolysis/glycolysis_09_enolase.webp)
+![Two blue hydrogens and a blue oxygen form water beside PEP, whose new double bond is teal.](../screenshots/glycolysis/glycolysis_09_enolase.webp)
 
 ## 10. Pyruvate kinase
 
