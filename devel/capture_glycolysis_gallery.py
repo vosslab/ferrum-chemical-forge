@@ -62,7 +62,14 @@ def prepare_scripts(examples: pathlib.Path, scripts: pathlib.Path) -> None:
 	# Stop at the first target drawing, where triose phosphate isomerase takes over.
 	aldolase = json.loads((examples / "glycolysis.json").read_text(encoding="utf-8"))
 	steps = aldolase["steps"]
-	aldolase["steps"] = steps[:next(i for i, step in enumerate(steps) if "to" in step)]
+	aldolase["initial"] = {"cdml_file": "04_fbp_ring.cdml"}
+	aldolase["steps"] = [
+		{
+			"duration_ms": 940,
+			"to": {"cdml_file": "structures/fructose_1_6_bisphosphate.cdml"},
+			"animation": {"style": "instant"},
+		},
+	] + steps[:next(i for i, step in enumerate(steps) if "to" in step)]
 	aldolase["timing"]["end_hold_ms"] = 1800
 	(scripts / "04_aldolase.json").write_text(json.dumps(aldolase), encoding="utf-8")
 

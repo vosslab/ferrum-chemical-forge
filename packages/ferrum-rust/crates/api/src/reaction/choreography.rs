@@ -1,15 +1,53 @@
 //! Deterministic temporal choreography for chemical bond changes.
 //!
-//! The renderer owns visible stroke clipping. This module owns only the scalar
-//! progress supplied for a change, so a temporary center gap can never move a
-//! bond endpoint away from its atom glyph.
+//! Fragment motion and stroke splitting share one clock. The renderer clips
+//! the resulting strokes against the glyphs at each sampled pose.
 
 use super::{AnimationStyle, ReactionStep};
 
-// The damped recoil in `effects` reaches its first visible overshoot about
-// 3.9% of the time after a chemistry commit. Keep this integer ratio here so
-// timeline sampling can preserve that motion without sharing effect internals.
-const RECOIL_PEAK_THOUSANDTHS: u32 = 39;
+/// Milliseconds relative to the step start. Keep the stroke whole through
+/// the hold and the first half of the push, while the clipped bond may
+/// still be too short to fit two round ends and a visible center gap.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct BreakTiming {
+    pub(super) compressed: u32,
+    pub(super) release: u32,
+    pub(super) peak: u32,
+    pub(super) settled: u32,
+}
+
+impl BreakTiming {
+    pub(super) fn new(commit: u32, duration: u32) -> Self {
+        let release = commit - commit / 4;
+        let tail = duration - commit;
+        Self {
+            compressed: release - release / 5,
+            release,
+            peak: commit + (commit / 10).min(tail / 4),
+            settled: commit + tail.min(commit),
+        }
+    }
+
+    fn split_start(commit: u32) -> u32 {
+        commit - commit / 8
+    }
+
+    fn add_samples(self, times: &mut Vec<u32>, commit: u32) {
+        times.extend([
+            self.compressed,
+            self.release,
+            Self::split_start(commit),
+            Self::split_start(commit) + (commit - Self::split_start(commit)) / 2,
+            self.peak,
+            self.settled,
+        ]);
+    }
+}
+
+pub(super) fn ramp(elapsed: u32, start: u32, end: u32) -> f64 {
+    let t = f64::from(elapsed.saturating_sub(start)) / f64::from((end - start).max(1));
+    smoothstep(t.min(1.0))
+}
 
 /// Leave the middle of the step for transit. The two outer intervals scale
 /// with the authored chemical commit so release and arrival stay on its sides.
@@ -52,18 +90,11 @@ pub(super) fn landmarks(step: &ReactionStep) -> Vec<u32> {
     }
 
     if step.animation.style == AnimationStyle::Energetic {
-        // Tension rises before the split. The renderer supplies glyph clipping,
-        // while this landmark supplies a reliably sampled anticipation pose.
-        add_interior_landmark(&mut times, commit.saturating_mul(3) / 5, duration);
-
-        // `effects::damped` has its first recoil peak just after the commit.
-        // Sampling it explicitly prevents a low-FPS export from skipping the
-        // most energetic visible movement.
-        add_interior_landmark(
-            &mut times,
-            commit + tail.saturating_mul(RECOIL_PEAK_THOUSANDTHS) / 1000,
-            duration,
-        );
+        BreakTiming::new(commit, duration).add_samples(&mut times, commit);
+        if step.to.is_some() {
+            let (release, _) = transfer_window(step);
+            BreakTiming::new(release, duration).add_samples(&mut times, release);
+        }
     }
     times.sort_unstable();
     times.dedup();
@@ -105,6 +136,9 @@ pub(super) fn transition_progress(
 fn finish_before_commit(style: AnimationStyle, elapsed_ms: u32, commit_ms: u32) -> f64 {
     if elapsed_ms >= commit_ms || commit_ms == 0 {
         return 1.0;
+    }
+    if style == AnimationStyle::Energetic {
+        return ramp(elapsed_ms, BreakTiming::split_start(commit_ms), commit_ms);
     }
     ease(style, f64::from(elapsed_ms) / f64::from(commit_ms))
 }
@@ -179,7 +213,7 @@ mod tests {
         assert!(
             transition_progress(
                 reaction_step.animation.style,
-                250,
+                450,
                 reaction_step.duration_ms,
                 reaction_step.commit_ms(),
                 1,
@@ -233,10 +267,11 @@ mod tests {
             atom: AtomId("a".to_owned()),
             charge: 1,
         });
-        assert_eq!(
-            landmarks(&reaction_step),
-            [0, 250, 300, 500, 519, 750, 1000]
-        );
+        let samples = landmarks(&reaction_step);
+        let timing = BreakTiming::new(500, 1000);
+        assert!(samples.contains(&timing.compressed) && samples.contains(&timing.release));
+        assert!(samples.iter().any(|&ms| ms > timing.release && ms < 500));
+        assert!(samples.contains(&timing.peak) && samples.contains(&timing.settled));
     }
 
     #[test]

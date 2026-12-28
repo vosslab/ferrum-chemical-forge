@@ -55,13 +55,15 @@ Ferrum uses stable CDML atom IDs to derive the chemical difference and movement.
 ## Direct the choreography
 
 `auto` is the default choreography style. Ferrum resolves it to energetic choreography for a
-chemical change and to smooth interpolation for position-only motion. Energetic motion makes a
-breaking bond tense, split, and recoil before the chemical commit. A forming bond approaches,
-grows inward from both glyph-aligned tips, connects, and settles. The model retains exact initial
-and final positions.
+chemical change and to smooth interpolation for position-only motion. In an energetic
+cleavage the departing group draws inward and holds while the bond is still intact.
+The bond extends quickly and splits at its center. The fragment follows through
+after the chemical commit and settles along an arc. A forming bond grows inward
+from both glyph-aligned tips. The model retains exact initial and final positions.
 
-Replace the single step in `cleavage.json` with this object to bend the
-hydrogen's path. Use a new output name when rendering the second animation.
+Replace the single step in `cleavage.json` with this object to direct the
+hydrogen's path yourself. The waypoint overrides the automatic wind-up for
+this cleavage. Use a new output name when rendering the second animation.
 
 ```json
 {

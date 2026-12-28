@@ -10,16 +10,35 @@ records the original failures. H01-H15 refer to its [execution ledger](ferrum_26
 
 ## Bond anticipation and release
 
-See the [motion brief and measured example](ferrum_26_12_handoff.md#open-request-for-bond-anticipation).
+See the [motion brief, commands and measurements](ferrum_26_12_handoff.md#bond-anticipation-and-release).
 
-- [ ] Show a readable inward wind-up with the breaking bond still connected. Follow
+- [x] Show a readable inward wind-up with the breaking bond still connected. Follow
   with one quicker outward release. Keep the scaffold steady and avoid repeated recoil.
-- [ ] Sample the endpoint distances and visible stroke through compression and release.
+- [x] Sample the endpoint distances and visible stroke through compression and release.
   Check enolase and an unrelated cleavage in another orientation. Preserve the chemical
   commit, authored paths, stereochemistry, and final products.
-- [ ] Have an independent agent review the exported loops at lecture speed. Check that
+- [x] Have an independent agent review the exported loops at lecture speed. Check that
   the wind-up and snap read clearly without frame stepping, label collisions, or shake.
   Record the example commands and findings here.
+
+An independent agent played enolase, HCl cleavage, proton transfer and the
+combined glycolysis example at their encoded WebP durations and reviewed
+the captured frames. The agent found a clear release without repeated shake
+or label collisions. The long highlighted lead-in in enolase precedes the
+93 ms compressed hold. The headless player used wall-clock timing after
+QMovie failed to start. This check covers WebP playback only.
+
+The [glycolysis gallery](../../GLYCOLYSIS_GALLERY.md) passed the decoded
+WebP and SVG ink checks at 1,387 sample times across all ten reactions.
+An independent review of the first four loops at encoded timing found
+the Haworth projections clear and the departing H easy to track during
+phosphate transfer. The kinase pause reads more subtly than the aldolase
+break. Steps 2 and 4 cut between ring and open-chain drawings.
+
+```bash
+cd packages/ferrum-rust
+cargo run --release --locked -p ferrum-api --example reaction_gallery -- ../../examples/reactions ../../output_reactions
+```
 
 ## Internal hydrogen labels
 

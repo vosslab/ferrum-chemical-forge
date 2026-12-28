@@ -53,7 +53,7 @@
         },
         {
           "const": "energetic",
-          "description": "Tension, snapping, recoil, connection, and settling.",
+          "description": "Compression, hold, release, connection and settling.",
           "type": "string"
         },
         {
@@ -2896,6 +2896,17 @@
           "$ref": "#/$defs/BondRef",
           "description": "Atoms connected by this bond."
         },
+        "haworth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HaworthEdge"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Ring depth is independent of chemical stereochemistry."
+        },
         "order": {
           "description": "Bond order at this instant.",
           "format": "uint8",
@@ -3063,6 +3074,26 @@
             "configuration"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "HaworthEdge": {
+      "description": "Depth cue on an edge of a projected Haworth ring.",
+      "oneOf": [
+        {
+          "const": "back",
+          "description": "Ordinary rear ring edge.",
+          "type": "string"
+        },
+        {
+          "const": "front_wedge",
+          "description": "Shoulder directed from its narrow end toward the foreground.",
+          "type": "string"
+        },
+        {
+          "const": "front_stroke",
+          "description": "Heavy edge nearest the viewer.",
+          "type": "string"
         }
       ]
     },

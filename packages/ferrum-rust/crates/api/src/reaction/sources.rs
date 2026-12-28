@@ -280,6 +280,7 @@ fn frame_from_smiles(
         .bonds()
         .iter()
         .map(|bond| FrameBond {
+            haworth: None,
             bond: BondRef {
                 a: atoms[bond.start()].id.clone(),
                 b: atoms[bond.end()].id.clone(),

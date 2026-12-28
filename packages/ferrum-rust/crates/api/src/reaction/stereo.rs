@@ -8,7 +8,7 @@ use ferrum_document::{
     DocumentStereoSemanticReportV1, DocumentTetrahedralParityV1 as Parity,
 };
 use ferrum_geometry::Point2;
-use ferrum_render::{ReactionSceneBond, ReactionWedge};
+use ferrum_render::{ReactionBondStyle, ReactionSceneBond};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -284,6 +284,15 @@ pub(super) fn project(
                         })?);
                     }
                 }
+                // The near edge and substituent directions already depict
+                // these centers. A second tetrahedral wedge would conflict.
+                if carriers
+                    .iter()
+                    .flatten()
+                    .any(|&i| frame.bonds[i].haworth.is_some())
+                {
+                    continue;
+                }
                 // Keep the assignment on the sampled graph, but wait for its
                 // ligands to be connected before drawing the wedge. Moving
                 // the wedge to a neighbor would suggest a second reaction.
@@ -299,16 +308,18 @@ pub(super) fn project(
                 for (slot, index) in carriers.into_iter().enumerate() {
                     let Some(index) = index else { continue };
                     let bond = &mut bonds[index];
-                    if bond.order != 1 || bond.wedge.is_some() {
+                    if bond.order != 1 || bond.style.is_some() {
                         continue;
                     }
                     let mut face = points;
                     face[slot..].rotate_left(1);
                     let [a, b, c, _] = face;
-                    bond.wedge = match parity.presentation_on_page(slot, [a, b, c]) {
-                        Some(DocumentBondPresentationV1::SolidWedge) => Some(ReactionWedge::Solid),
+                    bond.style = match parity.presentation_on_page(slot, [a, b, c]) {
+                        Some(DocumentBondPresentationV1::SolidWedge) => {
+                            Some(ReactionBondStyle::SolidWedge)
+                        }
                         Some(DocumentBondPresentationV1::HashedWedge) => {
-                            Some(ReactionWedge::Hashed)
+                            Some(ReactionBondStyle::HashedWedge)
                         }
                         _ => continue,
                     };

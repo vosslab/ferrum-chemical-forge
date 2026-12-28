@@ -20,8 +20,8 @@ use crate::{
 };
 
 use super::{
-    ReactionBondTransition, ReactionHydrogenSide, ReactionScene, ReactionSceneBond,
-    ReactionSceneError, ReactionWedge, invalid_scene, object_id, scene_scale,
+    ReactionBondStyle, ReactionBondTransition, ReactionHydrogenSide, ReactionScene,
+    ReactionSceneBond, ReactionSceneError, invalid_scene, object_id, scene_scale,
 };
 
 /// Discover placements on the chosen hydrogen axis at a key frame.
@@ -200,6 +200,15 @@ fn molecule_request(
     let mut atom_records = HashMap::new();
     for (index, atom) in scene.atoms.iter().enumerate() {
         let order = paint_order(scene.bonds.len() + index)?;
+        if atom.skeletal
+            && (atom.element != "C"
+                || atom.formal_charge != 0
+                || atom.isotope_mass_number.is_some()
+                || atom.explicit_hydrogens != 0
+                || !atom.marks.is_empty())
+        {
+            return invalid_scene(format!("{} is not a plain carbon vertex", atom.id));
+        }
         let record = record_id(RecordKind::Atom, &atom.id)?;
         if atom_records
             .insert(atom.id.as_str(), record.clone())
@@ -218,7 +227,11 @@ fn molecule_request(
                 entry_context(record, order),
                 atom.position,
                 label,
-                TargetVisibility::Visible,
+                if atom.skeletal {
+                    TargetVisibility::SkeletalCarbon
+                } else {
+                    TargetVisibility::Visible
+                },
             )?
             .with_marks(atom.marks.clone())
             .with_hydrogen_side(match mode {
@@ -638,15 +651,17 @@ fn build_bond(
         return invalid_scene(format!("bond endpoints both refer to {}", bond.first));
     }
     let (rendered_order, spacing_factor) = animated_bond_style(bond)?;
-    if bond.wedge.is_some() && (bond.order != 1 || bond.transition.is_some()) {
+    if bond.style.is_some() && (bond.order != 1 || bond.transition.is_some()) {
         return invalid_scene(format!(
-            "stereochemical wedge {}--{} requires a stable single bond",
+            "bond style on {}--{} requires a stable single bond",
             bond.first, bond.second
         ));
     }
-    let style = match bond.wedge {
-        Some(ReactionWedge::Solid) => BondStyle::SolidWedge,
-        Some(ReactionWedge::Hashed) => BondStyle::HashedWedge,
+    let style = match bond.style {
+        Some(ReactionBondStyle::SolidWedge) => BondStyle::SolidWedge,
+        Some(ReactionBondStyle::HashedWedge) => BondStyle::HashedWedge,
+        Some(ReactionBondStyle::HaworthFrontWedge) => BondStyle::HaworthFrontWedge,
+        Some(ReactionBondStyle::HaworthFrontStroke) => BondStyle::HaworthFrontStroke,
         None => match rendered_order {
             1 => BondStyle::NormalSingle,
             2 => BondStyle::Double,
@@ -664,23 +679,23 @@ fn build_bond(
         style,
         TargetVisibility::Visible,
     )?;
-    let target = match (bond.wedge, spacing_factor) {
-        (Some(_), _) => target.with_appearance(
+    let target = if bond.style.is_some() {
+        target.with_appearance(
             depiction.line_width,
             depiction.lane_spacing,
             depiction.wedge_width,
             RenderPaintV3::document_foreground(),
-        ),
-        (None, Some(spacing_factor)) => {
-            let spacing = PositiveFinite::new(depiction.lane_spacing.get() * spacing_factor)?;
-            target.with_appearance(
-                depiction.line_width,
-                spacing,
-                spacing,
-                RenderPaintV3::document_foreground(),
-            )
-        }
-        (None, None) => target,
+        )
+    } else if let Some(spacing_factor) = spacing_factor {
+        let spacing = PositiveFinite::new(depiction.lane_spacing.get() * spacing_factor)?;
+        target.with_appearance(
+            depiction.line_width,
+            spacing,
+            spacing,
+            RenderPaintV3::document_foreground(),
+        )
+    } else {
+        target
     };
     Ok(target)
 }

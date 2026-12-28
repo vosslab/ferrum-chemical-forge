@@ -121,6 +121,7 @@ impl<'a> Graph<'a> {
                         )));
                     }
                     formed_bonds.push(FrameBond {
+                        haworth: None,
                         bond: bond.clone(),
                         order: *order,
                     });

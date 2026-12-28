@@ -1,23 +1,24 @@
 <cdml xmlns="urn:ferrum:cdml" version="26.07">
   <molecule id="sugar">
-    <atom id="c1" name="C" explicit_hydrogens="1"><point x="180" y="290"/></atom>
-    <atom id="o1" name="O" explicit_hydrogens="0"><point x="180" y="150"/></atom>
-    <atom id="c2" name="C" explicit_hydrogens="0"><point x="360" y="250"/></atom>
-    <atom id="o2" name="O" explicit_hydrogens="0"><point x="395" y="130"/></atom>
-    <atom id="h2o" name="H" explicit_hydrogens="0"><point x="105" y="150"/></atom>
-    <atom id="h2c" name="H" explicit_hydrogens="0"><point x="260" y="355"/></atom>
-    <atom id="c3" name="C" explicit_hydrogens="1"><point x="540" y="310"/></atom>
-    <atom id="o3" name="O" explicit_hydrogens="1"><point x="540" y="430"/></atom>
-    <atom id="c4" name="C" explicit_hydrogens="1"><point x="720" y="250"/></atom>
-    <atom id="o4" name="O" explicit_hydrogens="1"><point x="720" y="130"/></atom>
-    <atom id="c5" name="C" explicit_hydrogens="1"><point x="900" y="310"/></atom>
-    <atom id="o5" name="O" explicit_hydrogens="1"><point x="865" y="430"/></atom>
-    <atom id="c6" name="C" explicit_hydrogens="2"><point x="1080" y="250"/></atom>
-    <atom id="o6" name="O" explicit_hydrogens="0"><point x="1160" y="340"/></atom>
-    <atom id="p6" name="P" explicit_hydrogens="0"><point x="1270" y="250"/></atom>
-    <atom id="po1" name="O" explicit_hydrogens="0"><point x="1270" y="110"/></atom>
-    <atom id="po2" name="O" explicit_hydrogens="0" charge="-1"><point x="1380" y="310"/></atom>
-    <atom id="po3" name="O" explicit_hydrogens="0" charge="-1"><point x="1235" y="390"/></atom>
+    <atom id="c1" name="C" explicit_hydrogens="1"><point x="200" y="385"/></atom>
+    <atom id="o1" name="O" explicit_hydrogens="0"><point x="200" y="245"/></atom>
+    <atom id="c2" name="C" explicit_hydrogens="0"><point x="380" y="345"/></atom>
+    <atom id="o2" name="O" explicit_hydrogens="0"><point x="415" y="225"/></atom>
+    <atom id="h2o" name="H" explicit_hydrogens="0"><point x="125" y="245"/></atom>
+    <atom id="h2c" name="H" explicit_hydrogens="0"><point x="280" y="450"/></atom>
+    <atom id="c3" name="C" explicit_hydrogens="1"><point x="560" y="405"/></atom>
+    <atom id="o3" name="O" explicit_hydrogens="1"><point x="560" y="525"/></atom>
+    <atom id="c4" name="C" explicit_hydrogens="1"><point x="740" y="345"/></atom>
+    <atom id="o4" name="O" explicit_hydrogens="1"><point x="740" y="225"/></atom>
+    <atom id="c5" name="C" explicit_hydrogens="1"><point x="920" y="405"/></atom>
+    <atom id="o5" name="O" explicit_hydrogens="0"><point x="885" y="525"/></atom>
+    <atom id="h5" name="H" explicit_hydrogens="0"><point x="845" y="580"/></atom>
+    <atom id="c6" name="C" explicit_hydrogens="2"><point x="1100" y="345"/></atom>
+    <atom id="o6" name="O" explicit_hydrogens="0"><point x="1180" y="435"/></atom>
+    <atom id="p6" name="P" explicit_hydrogens="0"><point x="1290" y="345"/></atom>
+    <atom id="po1" name="O" explicit_hydrogens="0"><point x="1290" y="205"/></atom>
+    <atom id="po2" name="O" explicit_hydrogens="0" charge="-1"><point x="1400" y="405"/></atom>
+    <atom id="po3" name="O" explicit_hydrogens="0" charge="-1"><point x="1255" y="485"/></atom>
     <bond id="c1_o1" start="c1" end="o1" type="n1"/>
     <bond id="o1_h2o" start="o1" end="h2o" type="n1"/>
     <bond id="c1_h2c" start="c1" end="h2c" type="n1"/>
@@ -29,6 +30,7 @@
     <bond id="c4_o4" start="c4" end="o4" type="h1"/>
     <bond id="c4_c5" start="c4" end="c5" type="n1"/>
     <bond id="c5_o5" start="c5" end="o5" type="w1"/>
+    <bond id="o5_h5" start="o5" end="h5" type="n1"/>
     <bond id="c5_c6" start="c5" end="c6" type="n1"/>
     <bond id="c6_o6" start="c6" end="o6" type="n1"/>
     <bond id="o6_p6" start="o6" end="p6" type="n1"/>
@@ -38,7 +40,7 @@
     <stereoSemantics>
       <tetrahedral center="6" ligands="2,7,8,H" parity="clockwise"/>
       <tetrahedral center="8" ligands="6,9,10,H" parity="counterClockwise"/>
-      <tetrahedral center="10" ligands="8,11,12,H" parity="counterClockwise"/>
+      <tetrahedral center="10" ligands="8,11,13,H" parity="counterClockwise"/>
     </stereoSemantics>
     <stereoDepictions>
       <tetrahedralDirectedBond bondIndex="6" start="6" end="7" presentation="h1"/>

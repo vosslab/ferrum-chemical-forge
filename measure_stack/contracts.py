@@ -25,12 +25,13 @@ _MAX_BONDS = 256
 
 @dataclasses.dataclass(frozen=True)
 class AtomLayer:
-    """One target atom character's isolated core-ink mask."""
+    """A glyph core or a skeletal point with an empty full-label mask."""
 
     atom_id: str
     element: str
     core_mask: numpy.ndarray
     full_label_mask: numpy.ndarray
+    skeletal: bool = False
 
 
 @dataclasses.dataclass(frozen=True)

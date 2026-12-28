@@ -41,9 +41,11 @@ pub struct ReactionScene {
     pub arrows: Vec<ReactionSceneArrow>,
 }
 
-/// One labeled atom in the active reaction frame.
+/// One atom in the active reaction frame.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReactionSceneAtom {
+    /// Join bonds at a plain carbon vertex without any printed label or marks.
+    pub skeletal: bool,
     /// Stable, unique scene ID supplied by the reaction evaluator.
     pub id: String,
     /// Exact Ferrum element symbol.
@@ -71,11 +73,8 @@ pub struct ReactionSceneBond {
     pub second: String,
     /// Normal bond order, from 1 through 3.
     pub order: u8,
-    /// Optional stereochemical presentation on this stable single-bond carrier.
-    ///
-    /// The first atom is the narrow end at the stereocenter. The reaction
-    /// evaluator supplies this only after it has validated source stereo facts.
-    pub wedge: Option<ReactionWedge>,
+    /// Stereo and projection cues are mutually exclusive. Both need a stable single bond.
+    pub style: Option<ReactionBondStyle>,
     /// Optional animated visual transition for this committed bond.
     ///
     /// The bond remains part of the chemical scene while this transition is
@@ -84,13 +83,17 @@ pub struct ReactionSceneBond {
     pub transition: Option<ReactionBondTransition>,
 }
 
-/// The two native directed presentations for a tetrahedral single bond.
+/// Special ink for a stable single bond. The first atom is the narrow end of a wedge.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ReactionWedge {
-    /// A filled wedge extending from the first atom to the second atom.
-    Solid,
-    /// A hashed wedge extending from the first atom to the second atom.
-    Hashed,
+pub enum ReactionBondStyle {
+    /// Filled stereochemical wedge.
+    SolidWedge,
+    /// Hashed stereochemical wedge.
+    HashedWedge,
+    /// Directed shoulder of a Haworth ring.
+    HaworthFrontWedge,
+    /// Broad front edge of a Haworth ring.
+    HaworthFrontStroke,
 }
 
 /// One time-varying normal-bond presentation.

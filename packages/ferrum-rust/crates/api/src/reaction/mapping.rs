@@ -207,6 +207,7 @@ mod tests {
         let before = frame(&["left/a", "right/b"]);
         let mut target = frame(&["product/b2", "product/a2"]);
         target.bonds.push(FrameBond {
+            haworth: None,
             bond: BondRef {
                 a: AtomId("product/b2".to_owned()),
                 b: AtomId("product/a2".to_owned()),

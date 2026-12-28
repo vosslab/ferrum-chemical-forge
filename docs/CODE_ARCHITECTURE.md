@@ -93,14 +93,14 @@ a `PreparedReaction` and sample an owned `ReactionFrame` at any playback time.
 | Identify changed bonds and charges | [changes.rs](../packages/ferrum-rust/crates/api/src/reaction/changes.rs) compares the two endpoints once per step. Routing, stereochemistry, playback and [inspection](../packages/ferrum-rust/crates/api/src/reaction/inspect.rs) use the same differences. |
 | Change when a bond breaks or forms | [choreography.rs](../packages/ferrum-rust/crates/api/src/reaction/choreography.rs) sets timing. [frames.rs](../packages/ferrum-rust/crates/api/src/reaction/frames.rs) selects the committed graph and visible highlights. |
 | Move an atom or group by explicit instructions | [motion.rs](../packages/ferrum-rust/crates/api/src/reaction/motion.rs) applies authored paths, translations and rotations, including attached marks. |
-| Interpolate between structures | [trajectory.rs](../packages/ferrum-rust/crates/api/src/reaction/trajectory.rs) interpolates poses and applies waypoints. [effects.rs](../packages/ferrum-rust/crates/api/src/reaction/effects.rs) adds tension and recoil. |
+| Interpolate between structures | [trajectory.rs](../packages/ferrum-rust/crates/api/src/reaction/trajectory.rs) interpolates poses and applies waypoints. [effects.rs](../packages/ferrum-rust/crates/api/src/reaction/effects.rs) prepares compression, release and follow-through poses for conserved fragments. |
 | Convert a frame to renderer inputs | [scene.rs](../packages/ferrum-rust/crates/api/src/reaction/scene.rs) maps atoms, bonds, highlights and arrows into a native scene. Validation and export use the same render plan. |
 | Draw wedges, labels and partial strokes | [stereo.rs](../packages/ferrum-rust/crates/api/src/reaction/stereo.rs) projects configured centers using the same [geometry](../packages/ferrum-rust/crates/document/src/chemistry/stereo_placement.rs) as static drawings. [reaction_scene/molecule.rs](../packages/ferrum-rust/crates/render/src/reaction_scene/molecule.rs) clips bonds to glyphs before splitting them at the center. |
 | Encode a still or animation | [export.rs](../packages/ferrum-rust/crates/api/src/reaction/export.rs) produces SVG, PNG, RGBA pixels and looping WebP. |
 
 Preparation resolves automatic motion before checking the final sample count.
 Hydrogen placement, validation and WebP export use the same timestamps so
-even a short recoil contributes to the choice of a stable H position.
+even a brief compression contributes to the choice of a stable H position.
 
 ## Testing and verification
 

@@ -86,7 +86,7 @@ fn internal_hydrogen_stays_clear_of_both_bonds_and_the_canvas_during_cleavage() 
             first: "amine".to_owned(),
             second: id.to_owned(),
             order: 1,
-            wedge: None,
+            style: None,
             transition: None,
         });
     }
@@ -139,7 +139,7 @@ fn third_party_bond_eliminates_only_the_colliding_hydrogen_side() {
         first: "bond_top".to_owned(),
         second: "bond_bottom".to_owned(),
         order: 1,
-        wedge: None,
+        style: None,
         transition: None,
     });
     let mut layout = ReactionHydrogenLayout::default();

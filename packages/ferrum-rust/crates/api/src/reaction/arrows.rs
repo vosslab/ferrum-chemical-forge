@@ -424,6 +424,7 @@ mod tests {
             canvas: ReactionCanvas::default(),
             atoms: vec![carbon, oxygen, water],
             bonds: vec![FrameBond {
+                haworth: None,
                 bond: carbonyl_bond,
                 order: 2,
             }],
@@ -442,6 +443,7 @@ mod tests {
         after.atoms[2].charge = 1;
         after.bonds[0].order = 1;
         after.bonds.push(FrameBond {
+            haworth: None,
             bond: new_bond,
             order: 1,
         });

@@ -1,20 +1,20 @@
 //! Lower one owned reaction frame into Ferrum's native reaction scene.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ferrum_render::{
     AtomMarkRenderFacts, AtomMarkRenderKind, DocumentRenderPlanV1, PositiveFinite,
-    ReactionBondTransition, ReactionHydrogenSide, ReactionScene, ReactionSceneArrow,
-    ReactionSceneAtom, ReactionSceneBond, ReactionSceneHighlight, RenderPaintV3, RenderPoint,
-    Rgb24, render_reaction_scene,
+    ReactionBondStyle, ReactionBondTransition, ReactionHydrogenSide, ReactionScene,
+    ReactionSceneArrow, ReactionSceneAtom, ReactionSceneBond, ReactionSceneHighlight,
+    RenderPaintV3, RenderPoint, Rgb24, render_reaction_scene,
 };
 
 use super::arrows::resolve_frame_arrows;
 use super::engine::{admitted_color, validate_render_frame};
 use super::error::render_error;
 use super::{
-    BondTransition, FrameAtom, FrameMark, Highlight, HydrogenSide, Point, ReactionError,
-    ReactionFrame,
+    BondTransition, FrameAtom, FrameMark, HaworthEdge, Highlight, HydrogenSide, Point,
+    ReactionError, ReactionFrame,
 };
 
 const ELECTRON_ARROW_COLOR: &str = "243d76";
@@ -35,10 +35,16 @@ pub(super) fn render_plan(frame: &ReactionFrame) -> Result<DocumentRenderPlanV1,
 
 /// Translate owned reaction facts into renderer-owned geometry inputs.
 pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, ReactionError> {
+    let ring: BTreeSet<_> = frame
+        .bonds
+        .iter()
+        .filter(|bond| bond.haworth.is_some())
+        .flat_map(|bond| [&bond.bond.a, &bond.bond.b])
+        .collect();
     let atoms = frame
         .atoms
         .iter()
-        .map(scene_atom)
+        .map(|atom| scene_atom(atom, ring.contains(&atom.id)))
         .collect::<Result<_, _>>()?;
     let transitions = transition_map(&frame.transitions)?;
     let mut bonds = frame
@@ -50,7 +56,11 @@ pub(super) fn scene_from_frame(frame: &ReactionFrame) -> Result<ReactionScene, R
                 first: bond.bond.a.0.clone(),
                 second: bond.bond.b.0.clone(),
                 order: bond.order,
-                wedge: None,
+                style: match bond.haworth {
+                    Some(HaworthEdge::FrontWedge) => Some(ReactionBondStyle::HaworthFrontWedge),
+                    Some(HaworthEdge::FrontStroke) => Some(ReactionBondStyle::HaworthFrontStroke),
+                    Some(HaworthEdge::Back) | None => None,
+                },
                 transition: transitions
                     .get(&key)
                     .copied()
@@ -143,7 +153,7 @@ fn reaction_transition(
     })
 }
 
-fn scene_atom(atom: &FrameAtom) -> Result<ReactionSceneAtom, ReactionError> {
+fn scene_atom(atom: &FrameAtom, ring: bool) -> Result<ReactionSceneAtom, ReactionError> {
     let explicit_hydrogens = u8::try_from(atom.explicit_hydrogens.unwrap_or_default())
         .map_err(|_| render_error(format!("atom {} has too many attached hydrogens", atom.id)))?;
     let formal_charge = i8::try_from(atom.charge)
@@ -154,10 +164,16 @@ fn scene_atom(atom: &FrameAtom) -> Result<ReactionSceneAtom, ReactionError> {
             atom.id
         ))
     })?;
+    let skeletal = ring
+        && atom.element == "C"
+        && formal_charge == 0
+        && atom.isotope.is_none()
+        && atom.marks.is_empty();
     Ok(ReactionSceneAtom {
+        skeletal,
         id: atom.id.0.clone(),
         element: atom.element.clone(),
-        explicit_hydrogens,
+        explicit_hydrogens: if skeletal { 0 } else { explicit_hydrogens },
         formal_charge,
         isotope_mass_number,
         position: render_point(atom.position)?,

@@ -30,7 +30,7 @@ pub use sources::{ReactionResolver, ReactionSources};
 pub use stereo::{AlkeneConfiguration, FrameLigand, FrameStereo, TetrahedralParity};
 pub use types::{
     Animation, AnimationStyle, ArrowSource, ArrowTarget, AtomId, AtomPath, BondRef, BondTransition,
-    Edit, ElectronArrow, FrameAtom, FrameBond, FrameBounds, FrameMark, Highlight, HydrogenSide,
-    Motion, MotionAtoms, Point, PreparedReaction, REACTION_SCHEMA_V2, ReactionCanvas,
+    Edit, ElectronArrow, FrameAtom, FrameBond, FrameBounds, FrameMark, HaworthEdge, Highlight,
+    HydrogenSide, Motion, MotionAtoms, Point, PreparedReaction, REACTION_SCHEMA_V2, ReactionCanvas,
     ReactionDocument, ReactionFrame, ReactionStep, ReactionTiming, StructureSource, Waypoint,
 };

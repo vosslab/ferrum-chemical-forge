@@ -76,6 +76,18 @@ pub(super) fn lower_highlights(
                         "highlight refers to unknown atom {atom_id}"
                     ))
                 })?;
+            let source = &scene.atoms[index];
+            if source.skeletal {
+                let radius = PositiveFinite::new(super::BASE_LABEL_SIZE * 0.55 * scale)?;
+                operations.push(DocumentVectorOpV1::ellipse(
+                    source.position,
+                    radius,
+                    radius,
+                    None,
+                    Some(RenderPaintV3::authored_rgb24(color.clone())),
+                )?);
+                continue;
+            }
             let atom_order = scene.bonds.len() + index;
             let Some(batch) = plan
                 .batches()

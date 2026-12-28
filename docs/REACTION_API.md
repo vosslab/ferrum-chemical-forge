@@ -122,9 +122,17 @@ motion. `intensity` is finite from 0 through 1. The default commit is the transi
 motions, or an earlier `commit_ms`. A non-instant chemical transition needs a commit strictly
 inside its interval.
 
-An energetic break builds tension, splits the rendered stroke at its center, recoils bounded
-fragments, and settles. Formation approaches, grows inward from both clipped ends, connects,
-and settles. During a change between a single and a multiple bond, one centered stroke
+An energetic break pulls the departing fragment inward while the bond stays
+intact. It holds briefly, extends faster, splits at the center and follows
+an arc that settles once. The smaller fragment moves as a unit. Equal
+fragments share the motion unless one gains a new partner. The larger
+scaffold stays at rest through the wind-up. A waypoint on either fragment
+takes precedence over that automatic motion. A bond whose removal leaves
+both ends in the same fragment splits in place. The poses exaggerate the
+change for teaching. They do not represent a molecular dynamics trajectory.
+
+Formation approaches, grows inward from both clipped ends, connects and
+settles. During a change between a single and a multiple bond, one centered stroke
 remains until the parallel lanes can leave a full stroke width of background between them.
 Double-to-triple changes grow or retract the center lane. Chemistry stays discrete throughout.
 
@@ -165,6 +173,14 @@ Ferrum retains the previous assignment when it satisfies the new aromatic
 bond-order sum at every atom. Unsupported drawing styles, compact groups,
 disconnected drawing labels, radicals and unsupported reactive valences
 produce errors.
+
+For Haworth rings, use expanded CDML with `projection="haworth"`, explicit
+stereo semantics and the usual `haworth_position` on ring edges. The frame's
+optional bond field `haworth` records `back`, `front_wedge` or `front_stroke`.
+The renderer uses the ring depth cues instead of adding a tetrahedral wedge
+at each ring carbon. Use an `instant` target for a change between projections,
+then animate the chemistry in the open chain, as in
+[phosphoglucose isomerase](../examples/reactions/glycolysis/02_isomerase.json).
 
 Explicit edits keep total formal charge and persistent atom identity. A proton transfer needs an individually identified H atom. Attached-hydrogen counts describe a label and do not create a transferable atom.
 

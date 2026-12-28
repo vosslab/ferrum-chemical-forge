@@ -14,11 +14,14 @@ pub(super) fn apply(
     step: &ReactionStep,
     progress: f64,
 ) -> Result<(), ReactionError> {
-    if !(0.0..=1.0).contains(&progress) {
-        return Err(ReactionError::Invalid(
-            "motion progress must be between 0 and 1".to_owned(),
-        ));
-    }
+    apply_at(frame, step, |_| progress)
+}
+
+pub(super) fn apply_at(
+    frame: &mut ReactionFrame,
+    step: &ReactionStep,
+    time: impl Fn(&AtomId) -> f64,
+) -> Result<(), ReactionError> {
     if step.motions.is_empty() {
         return Ok(());
     }
@@ -44,6 +47,12 @@ pub(super) fn apply(
         if atoms.is_empty() {
             return Err(ReactionError::Invalid(
                 "motion group must contain at least one atom".to_owned(),
+            ));
+        }
+        let progress = time(&atoms[0]);
+        if !(0.0..=1.0).contains(&progress) {
+            return Err(ReactionError::Invalid(
+                "motion progress must be between 0 and 1".to_owned(),
             ));
         }
         for id in atoms {

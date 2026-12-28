@@ -170,7 +170,7 @@ pub enum AnimationStyle {
     /// Select energetic chemistry or smooth position-only motion during preparation.
     #[default]
     Auto,
-    /// Tension, snapping, recoil, connection, and settling.
+    /// Compression, hold, release, connection and settling.
     Energetic,
     /// Smooth endpoint interpolation without reaction effects.
     Smooth,
@@ -488,6 +488,18 @@ pub struct FrameMark {
     pub dotted: bool,
 }
 
+/// Depth cue on an edge of a projected Haworth ring.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HaworthEdge {
+    /// Ordinary rear ring edge.
+    Back,
+    /// Shoulder directed from its narrow end toward the foreground.
+    FrontWedge,
+    /// Heavy edge nearest the viewer.
+    FrontStroke,
+}
+
 /// Bond facts owned by a reaction frame.
 #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -496,6 +508,9 @@ pub struct FrameBond {
     pub bond: BondRef,
     /// Bond order at this instant.
     pub order: u8,
+    /// Ring depth is independent of chemical stereochemistry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub haworth: Option<HaworthEdge>,
 }
 
 /// Visible transition state for one bond during an active reaction step.

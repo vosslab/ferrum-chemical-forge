@@ -10,8 +10,9 @@ pauses on the reactants and products. Watch the highlighted atoms through the ch
 | Split | [4](#4-aldolase) &middot; [5](#5-triose-phosphate-isomerase) | Obtain 2 glyceraldehyde 3-phosphates |
 | Collect | [6](#6-glyceraldehyde-3-phosphate-dehydrogenase) &middot; [7](#7-phosphoglycerate-kinase) &middot; [8](#8-phosphoglycerate-mutase) &middot; [9](#9-enolase) &middot; [10](#10-pyruvate-kinase) | Make 4 ATP and 2 NADH |
 
-The equations name the complete reactants. The drawings show net bond changes
-with open-chain sugars. To keep the transfer sites large, a methyl group caps
+The first four loops use Haworth projections. The heavy edge faces you.
+Steps 2 and 4 cut to the open chain so you can see the carbonyl chemistry.
+The equations name the complete reactants. To keep the transfer sites large, a methyl group caps
 the phosphate chain in place of adenosine and the nicotinamide ring in place
 of the rest of NAD. The paths of hydrogen atoms illustrate the net exchange.
 Enzymes, solvent relays and short-lived intermediates are omitted.
@@ -22,8 +23,9 @@ Enzymes, solvent relays and short-lived intermediates are omitted.
 
 **Glucose + ATP &rarr; glucose 6-phosphate + ADP + H<sup>+</sup>**
 
-Find the end of glucose farthest from the aldehyde. The oxygen on carbon 6
-keeps its bond to carbon and gains a bond to the terminal phosphorus of ATP.
+Find carbon 6 just outside the six-membered ring of alpha-D-glucopyranose.
+Its oxygen keeps its bond to carbon and gains a bond to the terminal phosphorus of ATP.
+In both kinase reactions, follow the teal phosphorus and the departing hydrogen in red.
 
 ![The terminal phosphoryl group of ATP transfers to the oxygen at glucose C6.](screenshots/glycolysis_01_hexokinase.webp)
 
@@ -31,9 +33,9 @@ keeps its bond to carbon and gains a bond to the terminal phosphorus of ATP.
 
 **Glucose 6-phosphate &rarr; fructose 6-phosphate**
 
-Watch the C=O double bond shift from the gold carbon to the teal one. The
-aldehyde at C1 becomes an alcohol, leaving C1 ready for the next phosphate.
-The phosphate on C6 stays in place.
+When the ring opens, watch the C=O double bond shift from C1 (gold) to C2
+(teal). C1 becomes an alcohol, ready for the next phosphate. The sugar
+closes into a five-membered ring along the teal bond. The phosphate stays attached at C6.
 
 ![The carbonyl changes from an aldehyde on C1 to a ketone on C2.](screenshots/glycolysis_02_isomerase.webp)
 
@@ -41,9 +43,9 @@ The phosphate on C6 stays in place.
 
 **Fructose 6-phosphate + ATP &rarr; fructose 1,6-bisphosphate + ADP + H<sup>+</sup>**
 
-Compare this loop with step 1. The new phosphate goes to the opposite end of
-the sugar. The two phosphates now sit on separate carbons, one on each side
-of the bond that will break.
+Both C1 and C6 lie outside the ring of beta-D-fructofuranose. Find the
+phosphate already attached at C6. ATP supplies the second phosphate at C1,
+on the other side of the bond that will break.
 
 ![A second ATP contributes a phosphoryl group to the oxygen at fructose C1.](screenshots/glycolysis_03_pfk.webp)
 
@@ -51,7 +53,8 @@ of the bond that will break.
 
 **Fructose 1,6-bisphosphate &rarr; dihydroxyacetone phosphate (DHAP) + glyceraldehyde 3-phosphate (GAP)**
 
-The red bond joins C3 and C4. Watch it open at the center. The gold half
+Follow the ring into the open chain. The red bond joins C3 and C4.
+Watch it shorten, then split at the center. The gold half
 becomes DHAP, with a carbonyl on its middle carbon. The teal half becomes
 GAP, with a carbonyl at the end. Each half keeps one phosphate.
 

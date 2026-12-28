@@ -107,7 +107,7 @@ fn decoded_proton_transfer_shows_bond_and_charge_changes_at_the_authored_boundar
 }
 
 #[test]
-fn energetic_transfer_exposes_split_and_growing_bonds_only_around_its_commit() {
+fn energetic_transfer_winds_up_before_its_single_release_and_connection() {
     let old_bond = json!({"a": "water/donor", "b": "water/proton"});
     let new_bond = json!({"a": "water/proton", "b": "hydroxide/acceptor"});
     let plan = prepare(
@@ -125,29 +125,50 @@ fn energetic_transfer_exposes_split_and_growing_bonds_only_around_its_commit() {
         }]),
     );
 
-    let breaking = reaction::sample_reaction(&plan, 100).expect("sample split bond");
-    assert!(
-        breaking
-            .bonds
-            .iter()
-            .any(|bond| bond.bond.a.0 == "water/donor" || bond.bond.b.0 == "water/donor")
+    let initial = reaction::sample_reaction(&plan, 0).expect("sample initial pose");
+    let windup = reaction::sample_reaction(&plan, 140).expect("sample compressed wind-up");
+    let initial_donor = atom_position(&initial, "water/donor");
+    let initial_proton = atom_position(&initial, "water/proton");
+    let windup_donor = atom_position(&windup, "water/donor");
+    let windup_proton = atom_position(&windup, "water/proton");
+    assert_eq!(
+        windup_donor, initial_donor,
+        "the donor scaffold stays still"
     );
+    assert!(
+        distance(windup_donor, windup_proton) < distance(initial_donor, initial_proton),
+        "the breaking bond compresses during anticipation"
+    );
+    let windup_split = windup
+        .transitions
+        .iter()
+        .find(|transition| transition.from_order == 1 && transition.to_order == 0)
+        .expect("breaking bond has transition facts during wind-up");
+    assert_eq!(
+        windup_split.progress, 0.0,
+        "the breaking stroke stays connected through the wind-up"
+    );
+    let windup_svg = reaction::render_reaction_svg(&windup).expect("render compressed wind-up");
+    assert_eq!(
+        painted_spans(&windup_svg).len(),
+        1,
+        "the compressed bond is one readable connected stroke"
+    );
+
+    let breaking = reaction::sample_reaction(&plan, 188).expect("sample release");
     let split = breaking
         .transitions
         .iter()
         .find(|transition| transition.from_order == 1 && transition.to_order == 0)
-        .expect("breaking bond has transient visual geometry");
-    assert!(split.progress > 0.0 && split.progress < 1.0);
-    let split_svg = reaction::render_reaction_svg(&breaking).expect("render split bond");
-    let split_raster = pixels::decode_svg(&split_svg, CANVAS, 1);
-    let split_pixels = Pixels::new(split_raster.data(), CANVAS);
+        .expect("breaking bond has transient visual geometry during release");
     assert!(
-        split_pixels.count(125..150, 151..160, pixels::is_dark) > 0,
-        "the donor-side stroke remains attached during the split"
+        split.progress > 0.0 && split.progress < 1.0,
+        "release splits once"
     );
-    assert!(
-        split_pixels.count(175..225, 151..160, pixels::is_dark) == 0,
-        "the bond center opens before the chemical graph commits"
+    assert_visible_clipped_halves(
+        &breaking,
+        CANVAS,
+        "the breaking bond releases from its compressed pose",
     );
 
     let forming = reaction::sample_reaction(&plan, 260).expect("sample growing bond");
@@ -161,18 +182,10 @@ fn energetic_transfer_exposes_split_and_growing_bonds_only_around_its_commit() {
         .find(|transition| transition.from_order == 0 && transition.to_order == 1)
         .expect("forming bond has transient visual geometry");
     assert!(growing.progress > 0.0 && growing.progress < 1.0);
-    let forming_svg = reaction::render_reaction_svg(&forming).expect("render growing bond");
-    let forming_raster = pixels::decode_svg(&forming_svg, CANVAS, 1);
-    let forming_pixels = Pixels::new(forming_raster.data(), CANVAS);
-    assert!(
-        forming_pixels.count(274..283, 151..160, pixels::is_dark) > 0
-            && forming_pixels.count(415..423, 151..160, pixels::is_dark) > 0,
-        "the forming stroke grows from both clipped glyph endpoints"
-    );
-    assert_eq!(
-        forming_pixels.count(300..390, 151..160, pixels::is_dark),
-        0,
-        "the forming-bond center remains open until the stroke reaches it"
+    assert_visible_clipped_halves(
+        &forming,
+        CANVAS,
+        "the forming bond grows from both clipped glyph endpoints",
     );
     let committed = reaction::sample_reaction(&plan, 200).expect("sample commit");
     assert_eq!(
@@ -194,6 +207,19 @@ fn energetic_transfer_exposes_split_and_growing_bonds_only_around_its_commit() {
         0
     );
     assert!(committed.highlights.is_empty() && committed.arrows.is_empty());
+}
+
+fn atom_position(frame: &reaction::ReactionFrame, id: &str) -> reaction::Point {
+    frame
+        .atoms
+        .iter()
+        .find(|atom| atom.id.0 == id)
+        .expect("known atom")
+        .position
+}
+
+fn distance(left: reaction::Point, right: reaction::Point) -> f64 {
+    (left.x - right.x).hypot(left.y - right.y)
 }
 
 #[test]
@@ -284,8 +310,8 @@ fn assert_visible_clipped_halves(
     let mut full_frame = frame.clone();
     full_frame.transitions.clear();
     let full_svg = reaction::render_reaction_svg(&full_frame).expect("render full bond SVG");
-    let split = painted_horizontal_spans(&split_svg);
-    let full = painted_horizontal_spans(&full_svg);
+    let split = painted_spans(&split_svg);
+    let full = painted_spans(&full_svg);
     assert_eq!(full.len(), 1, "{description} has one full native bond line");
     assert_eq!(
         split.len(),
@@ -293,19 +319,19 @@ fn assert_visible_clipped_halves(
         "{description} keeps two nonzero glyph-facing transition halves"
     );
     let [
-        (left_start, left_end, left_y),
-        (right_start, right_end, right_y),
+        (left_start, left_end, left_y, _),
+        (right_start, right_end, _, right_y),
     ] = split.as_slice()
     else {
         unreachable!("the length assertion above establishes two split lines")
     };
-    let [(full_start, full_end, full_y)] = full.as_slice() else {
+    let [(full_start, full_end, full_y, end_y)] = full.as_slice() else {
         unreachable!("the length assertion above establishes one full line")
     };
     assert_close(*left_start, *full_start, description);
     assert_close(*right_end, *full_end, description);
     assert_close(*left_y, *full_y, description);
-    assert_close(*right_y, *full_y, description);
+    assert_close(*right_y, *end_y, description);
     assert!(
         left_end < right_start,
         "{description} retains an open center between the two halves"
@@ -323,7 +349,7 @@ fn assert_visible_clipped_halves(
         center_start < center_end,
         "{description} needs a visible center gap"
     );
-    let line_y = full_y.round() as u32;
+    let line_y = ((full_y + end_y) / 2.0).round() as u32;
     assert_eq!(
         pixels.count(
             center_start..center_end,
@@ -335,8 +361,8 @@ fn assert_visible_clipped_halves(
     );
 }
 
-/// Measure the painted limits of the horizontal first bond, including its caps.
-fn painted_horizontal_spans(svg: &[u8]) -> Vec<(f64, f64, f64)> {
+/// Measure the painted limits of the first left-to-right bond, including its caps.
+fn painted_spans(svg: &[u8]) -> Vec<(f64, f64, f64, f64)> {
     let svg = std::str::from_utf8(svg).expect("reaction SVG is UTF-8");
     let (_, after_start) = svg
         .split_once("data-ferrum-source-order=\"0\"")
@@ -355,6 +381,7 @@ fn painted_horizontal_spans(svg: &[u8]) -> Vec<(f64, f64, f64)> {
                 svg_number(line, "x1") - radius,
                 svg_number(line, "x2") + radius,
                 svg_number(line, "y1"),
+                svg_number(line, "y2"),
             )
         })
         .collect()

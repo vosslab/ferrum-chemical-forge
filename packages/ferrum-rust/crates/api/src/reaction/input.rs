@@ -11,11 +11,12 @@ use ferrum_document::{
 };
 use ferrum_document_projection::{
     AtomMarkKindV1, AtomProjectionV1, BondEndpointKindV1, BondProjectionV1,
+    DocumentHaworthPositionV1,
 };
 
 use super::{
-    AtomId, BondRef, FrameAtom, FrameBond, FrameBounds, FrameMark, Point, ReactionCanvas,
-    ReactionError, ReactionFrame, frames,
+    AtomId, BondRef, FrameAtom, FrameBond, FrameBounds, FrameMark, HaworthEdge, Point,
+    ReactionCanvas, ReactionError, ReactionFrame, frames,
 };
 
 // Qualified selectors repeat molecule IDs on several records and every endpoint.
@@ -35,6 +36,12 @@ pub(super) fn frame_from_cdml(
             .map_err(source_error)?;
     validate_source_profile(document.root())?;
 
+    let haworth_molecules: HashSet<_> = document
+        .root()
+        .children_of(TypedClass::Molecule)
+        .filter(|record| record.attribute("projection") == Some("haworth"))
+        .filter_map(|record| record.attribute("id").map(str::to_owned))
+        .collect();
     let session = DocumentSession::from_admitted_document(document).map_err(source_error)?;
     let observation = session.observe(0).map_err(source_error)?;
     let projection = observation.projection();
@@ -64,7 +71,13 @@ pub(super) fn frame_from_cdml(
         let mut bond_pairs = HashSet::new();
         let mut directed_sources = Vec::new();
         for (bond_index, bond) in molecule.bonds().iter().enumerate() {
-            if let Some(source_type @ ("w1" | "h1")) = bond.source_type() {
+            if bond.haworth_position().is_some() {
+                if !haworth_molecules.contains(molecule_id) {
+                    return Err(source_error(format!(
+                        "bond depth requires a Haworth projection in {molecule_id}"
+                    )));
+                }
+            } else if let Some(source_type @ ("w1" | "h1")) = bond.source_type() {
                 directed_sources.push((bond_index, source_type));
             }
             let frame_bond = project_bond(molecule_id, bond, &source_ids)?;
@@ -294,17 +307,27 @@ fn project_bond(
             "atom {molecule_id}/{start} has a self-bond"
         )));
     }
-    let order = match (
+    use DocumentHaworthPositionV1::{Back, Front};
+    let (order, haworth) = match (
         bond.source_type(),
         bond.order(),
         bond.style(),
         bond.haworth_position(),
     ) {
+        (Some("n1"), Some(BondOrder::Single), Some(BondStyle::Normal), Some(Back)) => {
+            (1, Some(HaworthEdge::Back))
+        }
+        (Some("q1"), Some(BondOrder::Single), Some(BondStyle::HaworthFront), Some(Front)) => {
+            (1, Some(HaworthEdge::FrontStroke))
+        }
+        (Some("w1"), Some(BondOrder::Single), Some(BondStyle::Wedge), Some(Front)) => {
+            (1, Some(HaworthEdge::FrontWedge))
+        }
         (Some("n1"), Some(BondOrder::Single), Some(BondStyle::Normal), None)
         | (Some("w1"), Some(BondOrder::Single), Some(BondStyle::Wedge), None)
-        | (Some("h1"), Some(BondOrder::Single), Some(BondStyle::Hashed), None) => 1,
-        (Some("n2"), Some(BondOrder::Double), Some(BondStyle::Normal), None) => 2,
-        (Some("n3"), Some(BondOrder::Triple), Some(BondStyle::Normal), None) => 3,
+        | (Some("h1"), Some(BondOrder::Single), Some(BondStyle::Hashed), None) => (1, None),
+        (Some("n2"), Some(BondOrder::Double), Some(BondStyle::Normal), None) => (2, None),
+        (Some("n3"), Some(BondOrder::Triple), Some(BondStyle::Normal), None) => (3, None),
         _ => {
             return Err(source_error(format!(
                 "bond {molecule_id}/{start} to {molecule_id}/{end} has unsupported type {:?} or depth",
@@ -313,6 +336,7 @@ fn project_bond(
         }
     };
     Ok(FrameBond {
+        haworth,
         bond: BondRef {
             a: AtomId(format!("{molecule_id}/{start}")),
             b: AtomId(format!("{molecule_id}/{end}")),

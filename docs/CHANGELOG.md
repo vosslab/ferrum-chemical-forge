@@ -25,6 +25,10 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
+- Drew the opening [glycolysis reactions](GLYCOLYSIS_GALLERY.md) with
+  Haworth rings and explicit open-chain states. Reaction frames retain ring
+  depth separately from chemical parity. The renderer uses one
+  `ReactionBondStyle` for stereochemical wedges and Haworth foreground edges.
 - Kept skeletal double bonds connected at substituted ring junctions and
   exocyclic alkenes. The [steroid plates](STEROID_GALLERY.md) exposed gaps
   where both strokes missed the carbon vertices. Gallery measurements now
@@ -42,8 +46,9 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Fixes and Maintenance
 
-- Recorded an [open bond animation request](active_plans/audits/ferrum_26_12_handoff.md#open-request-for-bond-anticipation)
-  with measured enolase motion and checks for compression before release.
+- Replaced oscillating recoil with [compression, release and follow-through](active_plans/audits/ferrum_26_12_handoff.md#bond-anticipation-and-release)
+  on conserved fragments. Recorded enolase and HCl measurements and
+  [visual examples alongside Lasseter's paper](active_plans/audits/ferrum_26_12_handoff.md#animation-reference-for-ferrum).
 - Separated authored motion, chemical changes and scene conversion in the
   [reaction API](CODE_ARCHITECTURE.md#reaction-flow). Playback and inspection
   now reuse the bond and charge differences computed during step preparation.

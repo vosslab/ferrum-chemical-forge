@@ -21,6 +21,7 @@ fn rgb(value: &str) -> Rgb24 {
 
 fn atom(id: &str, element: &str, position: RenderPoint) -> ReactionSceneAtom {
     ReactionSceneAtom {
+        skeletal: false,
         id: id.to_owned(),
         element: element.to_owned(),
         explicit_hydrogens: 0,
@@ -62,7 +63,7 @@ fn scene() -> ReactionScene {
             first: "one/oxygen".to_owned(),
             second: "one/carbon".to_owned(),
             order: 2,
-            wedge: None,
+            style: None,
             transition: None,
         }],
         highlights: vec![
@@ -174,11 +175,11 @@ fn stable_tetrahedral_wedges_use_native_directed_ink() {
     scene.arrows.clear();
     scene.bonds[0].order = 1;
 
-    scene.bonds[0].wedge = Some(ReactionWedge::Solid);
+    scene.bonds[0].style = Some(ReactionBondStyle::SolidWedge);
     let solid = reaction_bond_operations(&scene);
     assert!(matches!(solid.as_slice(), [BondRenderOpV1::Path(_)]));
 
-    scene.bonds[0].wedge = Some(ReactionWedge::Hashed);
+    scene.bonds[0].style = Some(ReactionBondStyle::HashedWedge);
     let hashed = reaction_bond_operations(&scene);
     assert!(hashed.len() > 1);
     assert!(
@@ -186,6 +187,28 @@ fn stable_tetrahedral_wedges_use_native_directed_ink() {
             .iter()
             .all(|operation| matches!(operation, BondRenderOpV1::Line(_)))
     );
+}
+
+#[test]
+fn haworth_front_edges_use_native_paths() {
+    let mut scene = scene();
+    scene.highlights.clear();
+    scene.arrows.clear();
+    scene.bonds[0].order = 1;
+    scene.atoms[1].skeletal = true;
+    scene.atoms[1].explicit_hydrogens = 1;
+    assert!(reaction_hydrogen_sides(&scene).is_err());
+    scene.atoms[1].explicit_hydrogens = 0;
+    for style in [
+        ReactionBondStyle::HaworthFrontWedge,
+        ReactionBondStyle::HaworthFrontStroke,
+    ] {
+        scene.bonds[0].style = Some(style);
+        assert!(matches!(
+            reaction_bond_operations(&scene).as_slice(),
+            [BondRenderOpV1::Path(_)]
+        ));
+    }
 }
 
 #[test]
@@ -197,14 +220,14 @@ fn bond_highlights_follow_solid_and_hashed_wedge_ink() {
         .retain(|highlight| matches!(highlight, ReactionSceneHighlight::Bond { .. }));
     scene.bonds[0].order = 1;
 
-    scene.bonds[0].wedge = Some(ReactionWedge::Solid);
+    scene.bonds[0].style = Some(ReactionBondStyle::SolidWedge);
     let solid = reaction_highlight_operations(&scene);
     assert!(matches!(
         solid.as_slice(),
         [DocumentVectorOpV1::Path { fill: Some(_), .. }]
     ));
 
-    scene.bonds[0].wedge = Some(ReactionWedge::Hashed);
+    scene.bonds[0].style = Some(ReactionBondStyle::HashedWedge);
     let hashed = reaction_highlight_operations(&scene);
     assert!(hashed.len() > 1);
     assert!(
@@ -217,7 +240,7 @@ fn bond_highlights_follow_solid_and_hashed_wedge_ink() {
 #[test]
 fn tetrahedral_wedge_requires_a_stable_single_bond() {
     let mut scene = scene();
-    scene.bonds[0].wedge = Some(ReactionWedge::Solid);
+    scene.bonds[0].style = Some(ReactionBondStyle::SolidWedge);
     let error = render_reaction_scene(&scene).expect_err("double bond cannot carry a wedge");
     assert!(matches!(
         error,
@@ -315,7 +338,7 @@ fn a_bridge_stays_open_when_the_crossing_bond_breaks() {
         first: a.to_owned(),
         second: b.to_owned(),
         order: 1,
-        wedge: None,
+        style: None,
         transition: None,
     };
     scene.bonds = vec![bond("left", "right"), bond("top", "bottom")];

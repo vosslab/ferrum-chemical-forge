@@ -3,9 +3,9 @@
 Track progress in the [Ferrum 26.12 handoff checklist](ferrum_26_12_handoff_checklist.md).
 This handoff holds the reproduction steps, evidence and execution ledger.
 
-## Open request for bond anticipation
+## Bond anticipation and release
 
-See the [open animation checks](ferrum_26_12_handoff_checklist.md#bond-anticipation-and-release).
+See the [animation checks](ferrum_26_12_handoff_checklist.md#bond-anticipation-and-release).
 The intended motion resembles a standing jump. A jumper crouches before pushing off.
 Keep the scaffold still, draw the leaving group inward along the intact bond, pause
 briefly at maximum compression, then pop the group outward as the stroke splits.
@@ -17,18 +17,36 @@ C3-O together. Keep the O-H pair together during the wind-up. The C2-C3 bond gai
 its second stroke in place. This is a visual cue for a net reaction. The compression
 does not describe a physical intermediate or the energy released.
 
-### Reproduce the outward stretch
+### Animation reference for Ferrum
+
+Compare the [pitcher's wind-up](https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation#Anticipation)
+with the [bouncing balls](https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation#Squash_and_stretch).
+The pitcher shows when to move in the opposite direction. The balls show how spacing
+changes the sense of speed. In enolase, move H and OH toward their carbons together.
+Keep atom labels and the O-H group rigid. Let the changing C-H and C-O distances
+carry the squash and stretch.
+
+John Lasseter's [1987 SIGGRAPH paper on traditional animation in 3D](https://www.cs.utexas.edu/~fussell/courses/cs384g-fall2013/projects/animator/lasseter.pdf#page=4)
+illustrates how to make a quick action easy to follow. Start with anticipation and
+staging on PDF page 4 (sections 2.3 and 2.4). For the bond, show the compressed pose
+clearly before the stroke opens. Pages 5-7 cover follow-through, key poses, spacing
+and arcs. Space the positions farther apart during release and closer as water settles.
+
+### Check the compressed pose and release
 
 Run from the Ferrum root. Compare the distance between the centers of `carbon_3` and
 `hydroxyl_oxygen`, then track `carboxyl_carbon` as a reference on the scaffold.
 
 ```bash
-for ms in 2640 2960 3260 3280 3420; do
+for ms in 2640 2960 3012 3105 3183 3200 3240 3260 3320; do
   build/bin/ferrum reaction inspect examples/reactions/enolase.json --at-ms "$ms" --json
+done
+for ms in 0 451 563 657 750 1500; do
+  build/bin/ferrum reaction inspect examples/reactions/hcl_cleavage.json --at-ms "$ms" --json
 done
 ```
 
-Local 26.12.0 measurements on 2026-12-27, in canvas pixels, illustrate the problem.
+Original 26.12.0 measurements on 2026-12-27, in canvas pixels, illustrate the problem.
 
 | Time (ms) | C3-O distance | Scaffold displacement from start |
 | --- | ---: | ---: |
@@ -38,17 +56,32 @@ Local 26.12.0 measurements on 2026-12-27, in canvas pixels, illustrate the probl
 | 3280 | 128.3 | 5.7 |
 | 3420 | 117.9 | 1.5 |
 
-The endpoints spread before the break and spring back afterward.
-[Generated motion](../../../packages/ferrum-rust/crates/api/src/reaction/effects.rs)
-applies `Separate` to both sides before the commit. The
-[stroke timing](../../../packages/ferrum-rust/crates/api/src/reaction/choreography.rs)
-already starts opening the gap during that interval. Coordinate both effects so
-the compressed pose still shows an intact bond. Preserve authored paths.
+The original motion pushed both ends outward before the break. The revised
+[fragment poses](../../../packages/ferrum-rust/crates/api/src/reaction/effects.rs)
+share [timing](../../../packages/ferrum-rust/crates/api/src/reaction/choreography.rs)
+with the visible stroke. A slide trial used a 340 ms compression and 80 ms hold.
+Ferrum scales the phases to the authored commit. No enolase offsets are required.
 
-A separate slide trial used Ferrum group motions to pull H and OH inward by about
-a quarter of their respective bond lengths over 340 ms, held for 80 ms, then split
-the bonds over 120 ms. These are example timings. Please make this possible through
-Ferrum's shared reaction choreography without per-molecule offsets in slide recipes.
+| Time (ms) | C3-O (px) | C2-H (px) | Breaking strokes |
+| --- | ---: | ---: | --- |
+| 2640 | 117.3 | 118.5 | Intact |
+| 3012 and 3105 | 93.8 | 94.8 | Intact, compressed |
+| 3183 | 104.1 | 105.5 | Last intact pose |
+| 3200 | 108.0 | 109.6 | Splitting |
+| 3240 | 117.4 | 119.5 | Almost gone |
+| 3260 | 121.7 | 124.1 | Absent at commit |
+| 3320 | 128.5 | 131.8 | Released |
+
+The carboxyl carbon stayed fixed at (446, 320). The horizontal H-Cl example
+compressed from 160 to 120 px and held from 451 through 563 ms. Its stroke
+was still intact at 657 ms, disappeared at 750 ms and the ions finished
+340 px apart. The same code handles both orientations.
+
+The two [kinase loops](../../GLYCOLYSIS_GALLERY.md#1-hexokinase) use the
+same timing with different product positions. The terminal P-O bond
+measured 110 px at 1200 ms and 82.5 px from 1920 through 2100 ms. The
+bridging oxygen stayed fixed. The red highlight follows the hydrogen
+through the charge change at 2400 ms. Both Haworth rings stay intact.
 
 ## BIOL 301 acceptance recheck
 

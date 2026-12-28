@@ -236,6 +236,10 @@ For a hashed wedge, measure each hash across the bond axis. This checks
 widening in the same direction as the drawn base even when the molecule
 rotates. The [reaction audit](REACTION_COOKBOOK.md#check-a-full-animation)
 uses the actual solid or hashed presentation of each sampled frame.
+In a Haworth frame, each incident stroke must reach the unlabeled ring
+carbon vertex. The audit checks the vertex pixel and its immediate neighbors
+to allow for raster rounding. Printed labels, including the ring oxygen,
+retain the usual glyph clearance and centerline checks.
 
 ## Run the lanes
 

@@ -379,6 +379,18 @@ def _endpoint_report(scene: SceneLayers, bond: BondLayer, target_id: str, other_
 	"""Core pixels select attachment; full label pixels own all collision checks."""
 	target = scene.atoms[target_id]
 	other = scene.atoms[other_id]
+	third_collision = sum(
+		int(numpy.count_nonzero(bond.footprint_mask & _full_label_mask(atom)))
+		for atom_id, atom in scene.atoms.items()
+		if atom_id not in {target_id, other_id}
+	)
+	if target.skeletal:
+		# Vertex attachment is measured in the composition check. There is
+		# no glyph for a clearance, height or centerline measurement.
+		return {
+			"target_atom": target_id, "target_element": target.element,
+			"skeletal": True, "third_full_label_collision_pixels": third_collision,
+		}
 	core = target.core_mask
 	full = _full_label_mask(target)
 	target_center = _center(core, target_id)
@@ -386,11 +398,6 @@ def _endpoint_report(scene: SceneLayers, bond: BondLayer, target_id: str, other_
 	gap, perpendicular, core_collision, full_collision = _endpoint_metrics(
 		bond.footprint_mask, core, full, target_center, other_center,
 		bond.style in {"double", "triple"},
-	)
-	third_collision = sum(
-		int(numpy.count_nonzero(bond.footprint_mask & _full_label_mask(atom)))
-		for atom_id, atom in scene.atoms.items()
-		if atom_id not in {target_id, other_id}
 	)
 	height = _glyph_height(core, target_id)
 	stroke = _stroke_width(bond.footprint_mask)
@@ -516,12 +523,19 @@ def _composition(scene: SceneLayers) -> dict[str, object] | None:
 		degrees[bond.end_atom] += 1
 		for target_id, other_id in ((bond.start_atom, bond.end_atom), (bond.end_atom, bond.start_atom)):
 			atom = scene.atoms[target_id]
-			relation = _endpoint_neighborhood(
-				bond.footprint_mask,
-				atom.core_mask,
-				_center(atom.core_mask, target_id),
-				_center(scene.atoms[other_id].core_mask, other_id),
-			)
+			if atom.skeletal:
+				# Include the neighboring pixels because a vertex can fall
+				# exactly between four raster cells.
+				row, column = numpy.argwhere(atom.core_mask)[0]
+				patch = bond.footprint_mask[max(row - 1, 0):row + 2, max(column - 1, 0):column + 2]
+				relation = {"connected": bool(patch.any())}
+			else:
+				relation = _endpoint_neighborhood(
+					bond.footprint_mask,
+					atom.core_mask,
+					_center(atom.core_mask, target_id),
+					_center(scene.atoms[other_id].core_mask, other_id),
+				)
 			connections.append({"bond_id": bond.bond_id, "target_atom": target_id, **relation})
 			if relation["connected"]:
 				connected.add(target_id)
@@ -600,6 +614,10 @@ def violations(report: Mapping[str, object], policy: MeasurementPolicy) -> list[
 			failures.append(f"{bond_id}: final footprint style topology is invalid")
 		for endpoint in bond["endpoints"]:
 			label = f"{bond_id}:{endpoint['target_atom']}"
+			if endpoint["third_full_label_collision_pixels"] > policy.max_third_collision_pixels:
+				failures.append(f"{label}: bond collides with non-endpoint full label")
+			if endpoint.get("skeletal"):
+				continue
 			names = [
 				name
 				for name, value in endpoint.items()
@@ -626,8 +644,6 @@ def violations(report: Mapping[str, object], policy: MeasurementPolicy) -> list[
 				failures.append(f"{label}: bond misses target-character centerline")
 			if endpoint["own_full_label_collision_pixels"] > policy.max_own_collision_pixels:
 				failures.append(f"{label}: bond collides with target full label")
-			if endpoint["third_full_label_collision_pixels"] > policy.max_third_collision_pixels:
-				failures.append(f"{label}: bond collides with non-endpoint full label")
 	composition = report["composition"]
 	if composition is not None:
 		if composition["scene_evaluation"] == "presentation":

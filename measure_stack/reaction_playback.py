@@ -260,20 +260,42 @@ def _webp_iou(svg_mask: numpy.ndarray, webp_mask: numpy.ndarray) -> float:
 
 # ============================================
 def _scene(root: xml.etree.ElementTree.Element, frame: dict[str, object]) -> tuple[measure_stack.contracts.SceneLayers,
-			list[measure_stack.animation.TransitionExpectation], list[str]]:
+			list[measure_stack.animation.TransitionExpectation], list[str], frozenset[str]]:
 	"""Build strict in-memory independent ink layers for one captured frame."""
 	groups = _groups(root)
 	atoms = frame["atoms"]
 	bonds = frame["bonds"]
 	if type(atoms) is not list or type(bonds) is not list:
 		raise ValueError("sampled frame atoms and bonds must be lists")
+	canvas = frame["canvas"]
+	width = int(canvas["width"])
+	height = int(canvas["height"])
+	skeletal_atoms = measure_stack.animation.haworth_skeletal_atom_ids(frame)
 	atom_layers = {}
 	molecular_groups = []
 	for index, atom in enumerate(atoms):
 		group = groups.get(len(bonds) + index)
+		atom_id = str(atom["id"])
+		if atom_id in skeletal_atoms:
+			if group is not None:
+				raise ValueError(f"skeletal Haworth carbon {atom_id} has an SVG label batch")
+			position = atom.get("position")
+			if type(position) is not dict:
+				raise ValueError(f"skeletal Haworth carbon {atom_id} lacks a position")
+			x, y = position.get("x"), position.get("y")
+			if type(x) not in {int, float} or type(y) not in {int, float}:
+				raise ValueError(f"skeletal Haworth carbon {atom_id} has an invalid position")
+			column, row = round(x), round(y)
+			if not 0 <= column < width or not 0 <= row < height:
+				raise ValueError(f"skeletal Haworth carbon {atom_id} lies outside the canvas")
+			vertex = numpy.zeros((height, width), dtype=bool)
+			vertex[row, column] = True
+			atom_layers[atom_id] = measure_stack.contracts.AtomLayer(
+				atom_id, "C", vertex, numpy.zeros_like(vertex), skeletal=True,
+			)
+			continue
 		if group is None or group.attrib.get("data-ferrum-space") != "atom-local":
 			raise ValueError(f"atom batch missing or nonlocal at source order {index}")
-		atom_id = str(atom["id"])
 		core = _raster(_standalone(root, [_core_group(group)]))
 		full = _raster(_standalone(root, [group]))
 		atom_layers[atom_id] = measure_stack.contracts.AtomLayer(
@@ -316,9 +338,6 @@ def _scene(root: xml.etree.ElementTree.Element, frame: dict[str, object]) -> tup
 	# and arrows remain in the independently checked full presentation SVG.
 	molecular_groups.sort(key=lambda group: int(group.attrib["data-ferrum-source-order"]))
 	composite = _raster(_standalone(root, molecular_groups), composite=True)
-	canvas = frame["canvas"]
-	width = int(canvas["width"])
-	height = int(canvas["height"])
 	profile = measure_stack.contracts.CaptureProfile(
 		"reaction-raw-final-ink-v1", (0.0, 0.0, float(width), float(height)),
 		width, height, 1.0, "raw_final_ink",
@@ -327,7 +346,7 @@ def _scene(root: xml.etree.ElementTree.Element, frame: dict[str, object]) -> tup
 		"ferrum-reaction-playback-v1", composite, atom_layers, tuple(bond_layers), 1.0,
 		width, height, capture_profile=profile,
 	)
-	return result, expectations, omissions
+	return result, expectations, omissions, skeletal_atoms
 
 
 # ============================================
@@ -364,9 +383,13 @@ def _audit_reaction(capture: pathlib.Path, webp: pathlib.Path) -> dict[str, obje
 			if cached_row is None:
 				unique_svg_count += 1
 				root = defusedxml.ElementTree.fromstring(svg_text, forbid_dtd=True)
-				scene, expectations, omissions = _scene(root, frame)
+				scene, expectations, omissions, skeletal_atoms = _scene(root, frame)
 				report = measure_stack.animation.measure_animation_frame(scene, expectations)
-				hydrogen = measure_stack.animation_hydrogen.hydrogen_tallies(root, frame)
+				visible_frame = dict(frame)
+				visible_frame["atoms"] = [
+					atom for atom in frame["atoms"] if atom["id"] not in skeletal_atoms
+				]
+				hydrogen = measure_stack.animation_hydrogen.hydrogen_tallies(root, visible_frame)
 				cached_row = (scene, report, hydrogen, omissions)
 				last_measurement_key = measurement_key
 				last_row = cached_row

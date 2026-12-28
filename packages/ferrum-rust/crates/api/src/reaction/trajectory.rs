@@ -19,6 +19,7 @@ use super::{
 pub(crate) struct Trajectory {
     atoms: BTreeMap<AtomId, AtomTrajectory>,
     paths: BTreeMap<AtomId, Vec<Waypoint>>,
+    poses: BTreeMap<AtomId, super::effects::Poses>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -65,11 +66,13 @@ pub(super) fn prepare(
     }
 
     let paths = prepare_paths(&step.paths, &before_atoms, &after_atoms, step.duration_ms)?;
+    let mut trajectory = Trajectory {
+        paths,
+        ..Trajectory::default()
+    };
     if step.to.is_none() {
-        return Ok(Trajectory {
-            paths,
-            ..Trajectory::default()
-        });
+        trajectory.poses = super::effects::prepare(before, after, step, changes, &trajectory);
+        return Ok(trajectory);
     }
     let components = conserved_components(before, after);
     let mut atoms = BTreeMap::new();
@@ -115,10 +118,11 @@ pub(super) fn prepare(
             );
         }
     }
-    let mut trajectory = Trajectory { atoms, paths };
+    trajectory.atoms = atoms;
     if step.animation.style != super::AnimationStyle::Instant {
         transfer::route(before, after, step, &mut trajectory, changes)?;
     }
+    trajectory.poses = super::effects::prepare(before, after, step, changes, &trajectory);
     Ok(trajectory)
 }
 
@@ -137,12 +141,23 @@ pub(super) fn apply(
         ));
     }
     let progress = f64::from(elapsed_ms) / f64::from(step.duration_ms.max(1));
-    let eased = smoothstep(progress);
+    let travel = |id: &AtomId| {
+        trajectory.poses.get(id).map_or(progress, |poses| {
+            poses.progress(elapsed_ms, step.duration_ms)
+        })
+    };
+    let offset = |atom: &mut FrameAtom| {
+        if let Some(poses) = trajectory.poses.get(&atom.id) {
+            let delta = poses.offset(elapsed_ms, step.duration_ms);
+            atom.position.x += delta.x;
+            atom.position.y += delta.y;
+        }
+    };
     let before_atoms = atom_index(before)?;
     let after_atoms = atom_index(after)?;
     if step.to.is_none() {
         let mut pose = before.clone();
-        super::motion::apply(&mut pose, step, progress)?;
+        super::motion::apply_at(&mut pose, step, travel)?;
         let pose_atoms = atom_index(&pose)?;
         for atom in &mut frame.atoms {
             let source = pose_atoms.get(&atom.id).ok_or_else(|| {
@@ -168,10 +183,13 @@ pub(super) fn apply(
                     step.duration_ms,
                 )?;
             }
+            offset(atom);
         }
         return Ok(());
     }
     for atom in &mut frame.atoms {
+        let progress = travel(&atom.id);
+        let eased = smoothstep(progress);
         let motion = trajectory.atoms.get(&atom.id).ok_or_else(|| {
             ReactionError::Invalid(format!("trajectory omitted atom {}", atom.id))
         })?;
@@ -197,6 +215,7 @@ pub(super) fn apply(
             })
             .transpose()?
             .unwrap_or(generated);
+        offset(atom);
         interpolate_marks(
             atom,
             before_atoms[&atom.id],
@@ -782,6 +801,7 @@ mod tests {
             atom("smiles/3", 320.0, 158.0),
         ]);
         before.bonds.push(FrameBond {
+            haworth: None,
             bond: BondRef {
                 a: AtomId("smiles/1".to_owned()),
                 b: AtomId("smiles/2".to_owned()),
@@ -795,6 +815,7 @@ mod tests {
         ]);
         after.bonds.extend([
             FrameBond {
+                haworth: None,
                 bond: BondRef {
                     a: AtomId("smiles/1".to_owned()),
                     b: AtomId("smiles/2".to_owned()),
@@ -802,6 +823,7 @@ mod tests {
                 order: 1,
             },
             FrameBond {
+                haworth: None,
                 bond: BondRef {
                     a: AtomId("smiles/2".to_owned()),
                     b: AtomId("smiles/3".to_owned()),

@@ -19,6 +19,11 @@ _STATES = frozenset((
 	"order_1_2_single", "order_1_2_pair",
 	"order_1_3_single", "order_1_3_triple",
 ))
+_HAWORTH_STYLES = {
+	"back": "normal",
+	"front_stroke": "haworth-front-stroke",
+	"front_wedge": "haworth-front-wedge",
+}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -30,15 +35,41 @@ class TransitionExpectation:
 
 
 # ============================================
+def haworth_skeletal_atom_ids(frame: Mapping[str, object]) -> frozenset[str]:
+	"""Only unmarked, neutral ring carbons are drawn without a glyph."""
+	ring = {
+		atom_id for bond in frame["bonds"] if bond.get("haworth") is not None
+		for atom_id in (bond["bond"]["a"], bond["bond"]["b"])
+	}
+	return frozenset(
+		atom["id"] for atom in frame["atoms"]
+		if atom["id"] in ring and atom["element"] == "C"
+		and not atom.get("charge") and not atom.get("isotope") and not atom.get("marks")
+	)
+
+
+# ============================================
 def expected_bond_styles(frame: dict[str, object]) -> dict[frozenset[str], str]:
 	"""Predict the ink to measure from ordered ligands and the sampled page positions."""
 	def pair(record: dict) -> frozenset[str]:
 		return frozenset((record["bond"]["a"], record["bond"]["b"]))
 
-	styles = {
-		pair(bond): {1: "normal", 2: "double", 3: "triple"}[bond["order"]]
-		for bond in frame["bonds"]
-	}
+	styles = {}
+	haworth_atoms = set()
+	for bond in frame["bonds"]:
+		key = pair(bond)
+		style = {1: "normal", 2: "double", 3: "triple"}[bond["order"]]
+		haworth = bond.get("haworth")
+		if haworth is not None:
+			if (
+				type(haworth) is not str
+				or bond["order"] != 1
+				or haworth not in _HAWORTH_STYLES
+			):
+				raise ValueError("Haworth bonds must be single and name a supported face")
+			style = _HAWORTH_STYLES[haworth]
+			haworth_atoms.update(key)
+		styles[key] = style
 	moving = {
 		atom for change in frame.get("transitions", [])
 		if transition_visibility(change) != "full" for atom in pair(change)
@@ -48,6 +79,10 @@ def expected_bond_styles(frame: dict[str, object]) -> dict[frozenset[str], str]:
 		if site["kind"] != "tetrahedral":
 			continue
 		center = site["center"]
+		# Haworth faces are authored presentation facts. Reconstructing a
+		# tetrahedral carrier at these centers would draw a second wedge.
+		if center in haworth_atoms:
+			continue
 		if center in moving:
 			continue
 		neighbors = [
@@ -256,7 +291,7 @@ def measure_animation_frame(
 			))
 			if bond_report["style_topology"]["midpoint_lane_count"] > 1:
 				for endpoint in bond_report["endpoints"]:
-					if endpoint["signed_gap_strokes"] < policy.min_parallel_gap_strokes:
+					if not endpoint.get("skeletal") and endpoint["signed_gap_strokes"] < policy.min_parallel_gap_strokes:
 						failures.append(
 							f"{expectation.bond_id}: parallel transition lane overlaps or touches target label",
 						)

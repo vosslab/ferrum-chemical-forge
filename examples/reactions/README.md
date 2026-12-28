@@ -17,7 +17,7 @@ ferrum reaction animate examples/reactions/carbonyl_hydration.json -o hydration.
 
 | Script | What to look for | Frame time (ms) |
 | --- | --- | ---: |
-| [hcl_cleavage.json](hcl_cleavage.json) | A target-derived H-Cl cleavage, tension, split, and recoil. | 360 |
+| [hcl_cleavage.json](hcl_cleavage.json) | H-Cl compresses, pauses, then splits as the fragments separate. | 360 |
 | [association.json](association.json) | Two mapped structures approach and form a bond from both glyph-aligned ends. | 1080 |
 | [structure_interpolation.json](structure_interpolation.json) | Smooth registration from one hand-authored water pose to another. | 900 |
 | [smiles_pose.json](smiles_pose.json) | A generated SMILES pose with stable atom-map identities. | 600 |
@@ -36,8 +36,9 @@ ferrum reaction animate examples/reactions/carbonyl_hydration.json -o hydration.
 
 Watch [all ten steps](../../docs/GLYCOLYSIS_GALLERY.md). Each script in
 `glycolysis/` references separate CDML drawings. The
-[gallery command](../../docs/USAGE.md#refresh-the-biochemistry-galleries) takes
-step 4 from the first part of `glycolysis.json` and step 9 from `enolase.json`.
+[gallery command](../../docs/USAGE.md#refresh-the-biochemistry-galleries)
+opens [the Haworth ring](glycolysis/04_fbp_ring.cdml) before playing the
+aldolase part of `glycolysis.json` in step 4. Step 9 uses `enolase.json`.
 To render the triose isomerase close-up alone, run
 
 ```bash

@@ -64,9 +64,6 @@ pub fn sample_reaction(
         let trajectory = &prepared.trajectory;
         let changes = &prepared.changes;
         trajectory::apply(trajectory, &mut frame, before, after, step, elapsed_ms)?;
-        if step.animation.style == AnimationStyle::Energetic {
-            super::effects::apply(&mut frame, &changes.bonds, step, elapsed_ms, trajectory);
-        }
         frame.transitions = transitions(&changes.bonds, step, elapsed_ms, trajectory);
         frame.highlights = global_highlights(&frame, &plan.input().highlights);
         frame
@@ -264,6 +261,7 @@ mod tests {
                 atom("c", point(120.0, 40.0)),
             ],
             bonds: vec![FrameBond {
+                haworth: None,
                 bond: bond("a", "b"),
                 order: 1,
             }],
@@ -325,6 +323,7 @@ mod tests {
         update_bounds(&mut after).unwrap();
         after.at_ms = 100;
         after.bonds = vec![FrameBond {
+            haworth: None,
             bond: bond("b", "c"),
             order: 2,
         }];
