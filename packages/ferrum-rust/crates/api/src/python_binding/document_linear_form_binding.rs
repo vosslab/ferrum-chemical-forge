@@ -9,7 +9,7 @@ use ferrum_document::{
 };
 use ferrum_document::{
     DocumentObjectIdV1, DocumentSession, DocumentSessionError, SessionOperationError,
-    SessionOperationResultV1, TypedClass,
+    SessionOperationResult, TypedClass,
 };
 use pyo3::create_exception;
 use pyo3::prelude::*;
@@ -31,7 +31,7 @@ pub(crate) fn convert_linear_form_v1(
     expected_digest: &Bound<'_, PyString>,
     molecule_id: &Bound<'_, PyString>,
     selected_atom_ids: &Bound<'_, PyAny>,
-) -> PyResult<SessionOperationResultV1> {
+) -> PyResult<SessionOperationResult> {
     let expected_digest = match expected_digest.to_str() {
         Ok(value) => value,
         Err(_) => return Err(linear_form_error(py, DIGEST_TEXT_REASON)?),

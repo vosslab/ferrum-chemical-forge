@@ -2,7 +2,7 @@
 
 use super::{
     DocumentSession, DocumentSessionError, SessionOperation, SessionOperationError,
-    SessionOperationV1, TypedDocumentError,
+    TypedDocumentError,
 };
 use crate::{
     CDML_NAMESPACE, DocumentObjectIdV1, PlusPropertiesPatchV1, PlusPropertiesPatchV1Error,
@@ -19,10 +19,10 @@ const SOURCE: &str = concat!(
 );
 
 fn patch(session: &DocumentSession, changes: Vec<PlusPropertyChangeV1>) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::SetPlusProperties {
+    SessionOperation::SetPlusProperties {
         patch: PlusPropertiesPatchV1::new(plus_object_id(session), changes)
             .expect("valid Plus patch"),
-    })
+    }
 }
 
 fn test_object_id() -> DocumentObjectIdV1 {
@@ -69,7 +69,7 @@ fn plus_properties_commit_once_preserve_extensions_and_follow_history() {
     ];
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let changed = session
-        .apply_document_operation_v1(0, patch(&session, changes))
+        .apply_document_operation(0, patch(&session, changes))
         .expect("patch must commit");
     let projected = plus(changed.observation());
     assert_eq!(changed.observation().snapshot().revision(), 1);
@@ -145,10 +145,7 @@ fn plus_properties_reject_invalid_intent_and_targets_without_mutation() {
         PlusPropertiesPatchV1::new(test_object_id(), vec![PlusPropertyChangeV1::FontSize(18)])
             .unwrap();
     assert!(matches!(
-        session.apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetPlusProperties { patch: unknown })
-        ),
+        session.apply_document_operation(0, SessionOperation::SetPlusProperties { patch: unknown }),
         Err(DocumentSessionError::Operation(
             SessionOperationError::UnknownPlus(_)
         ))
@@ -181,10 +178,8 @@ fn plus_properties_reject_invalid_intent_and_targets_without_mutation() {
         .expect("valid cross-kind patch");
     let before = cross_kind.snapshot().expect("snapshot");
     assert!(matches!(
-        cross_kind.apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetPlusProperties { patch: foreign })
-        ),
+        cross_kind
+            .apply_document_operation(0, SessionOperation::SetPlusProperties { patch: foreign }),
         Err(DocumentSessionError::Operation(
             SessionOperationError::UnknownPlus(_)
         ))
@@ -198,7 +193,7 @@ fn plus_properties_reject_invalid_intent_and_targets_without_mutation() {
     let mut ambiguous = DocumentSession::load(&ambiguous_source).expect("source loads");
     let before = ambiguous.snapshot().expect("snapshot");
     assert!(matches!(
-        ambiguous.apply_document_operation_v1(
+        ambiguous.apply_document_operation(
             0,
             patch(
                 &ambiguous,
@@ -218,18 +213,16 @@ fn plus_properties_reject_invalid_intent_and_targets_without_mutation() {
 fn stale_plus_properties_patch_is_atomic_and_equal_intent_is_history_free() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let equal = session
-        .apply_document_operation_v1(0, patch(&session, vec![PlusPropertyChangeV1::FontSize(14)]))
+        .apply_document_operation(0, patch(&session, vec![PlusPropertyChangeV1::FontSize(14)]))
         .expect("equal patch must be accepted");
     assert_eq!(equal.observation().snapshot().revision(), 0);
     session
-        .apply_document_operation_v1(0, patch(&session, vec![PlusPropertyChangeV1::FontSize(18)]))
+        .apply_document_operation(0, patch(&session, vec![PlusPropertyChangeV1::FontSize(18)]))
         .expect("first change must commit");
     let before = session.snapshot().expect("snapshot");
     assert!(matches!(
-        session.apply_document_operation_v1(
-            0,
-            patch(&session, vec![PlusPropertyChangeV1::FontSize(20)])
-        ),
+        session
+            .apply_document_operation(0, patch(&session, vec![PlusPropertyChangeV1::FontSize(20)])),
         Err(DocumentSessionError::RevisionConflict {
             expected: 0,
             actual: 1

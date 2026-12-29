@@ -30,8 +30,8 @@ def _entry_id(session: object, index: int) -> str:
 def test_presentation_deletion_is_exact_revisioned_and_preserves_opaque_content() -> None:
 	kinds = ferrum_chem.DocumentPresentationRootKindV1
 	session = ferrum_chem.DocumentSession.load(SOURCE)
-	changed = session.apply_document_operation_v1(
-		0, ferrum_chem.DocumentOperationV1.delete_presentation_root(_entry_id(session, 0), kinds.text),
+	changed = session.apply_document_operation(
+		0, ferrum_chem.SessionOperation.delete_presentation_root(_entry_id(session, 0), kinds.text),
 	).observation
 
 	assert changed.snapshot.revision == 1
@@ -48,11 +48,11 @@ def test_presentation_deletion_is_exact_revisioned_and_preserves_opaque_content(
 def test_presentation_deletion_rejects_wrong_kind_without_state_change() -> None:
 	session = ferrum_chem.DocumentSession.load(SOURCE)
 	before = session.snapshot()
-	operation = ferrum_chem.DocumentOperationV1.delete_presentation_root(
+	operation = ferrum_chem.SessionOperation.delete_presentation_root(
 		_entry_id(session, 0), ferrum_chem.DocumentPresentationRootKindV1.plus,
 	)
 	with pytest.raises(ferrum_chem.UnknownDocumentObjectError):
-		session.apply_document_operation_v1(0, operation)
+		session.apply_document_operation(0, operation)
 	after = session.snapshot()
 	assert (after.revision, after.digest) == (before.revision, before.digest)
 
@@ -61,10 +61,10 @@ def test_complete_bracket_pair_deletes_atomically_through_frozen_selectors() -> 
 	kind = ferrum_chem.DocumentPresentationRootKindV1.polyline
 	selector = ferrum_chem.DocumentPresentationRootSelectorV1.create
 	session = ferrum_chem.DocumentSession.load(BRACKET_SOURCE)
-	operation = ferrum_chem.DocumentOperationV1.delete_presentation_roots((
+	operation = ferrum_chem.SessionOperation.delete_presentation_roots((
 		selector(_entry_id(session, 0), kind), selector(_entry_id(session, 1), kind),
 	))
-	changed = session.apply_document_operation_v1(0, operation).observation
+	changed = session.apply_document_operation(0, operation).observation
 	assert not changed.projection.presentation_stack.entries
 	restored = session.undo(1).observation.projection.presentation_stack
 	assert tuple(restored.bracket_pairs[0].members) == tuple(
@@ -89,7 +89,7 @@ def test_bracket_pair_members_match_projected_root_durable_ids_in_left_right_ord
 def test_presentation_deletion_set_rejects_empty_target_tuple() -> None:
 	"""An atomic deletion must name at least one durable root."""
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.delete_presentation_roots(())
+		ferrum_chem.SessionOperation.delete_presentation_roots(())
 
 
 #============================================

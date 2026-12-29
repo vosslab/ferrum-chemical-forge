@@ -9,10 +9,10 @@ use std::fmt;
 use thiserror::Error;
 
 use crate::{
-    AuthoringCapabilityAccessErrorV1, AuthoringCapabilityV1, CreateReactionV1, DeleteReactionV1,
-    DirectReactionRoleV1, DocumentFenceV1, DocumentObjectIdV1, ReactionOperationRefusalV1,
-    ReplaceReactionMembersV1, SessionOperation, SessionOperationTransitionRequestV1,
-    SessionOperationV1, TransitionAuthorizationV1, TypedClass,
+    AuthoringCapabilityAccessErrorV1, AuthoringCapabilityV1, CreateReaction, DeleteReaction,
+    DirectReactionRoleV1, DocumentFenceV1, DocumentObjectIdV1, ReactionOperationRefusal,
+    ReplaceReactionMembers, SessionOperation, SessionOperationTransitionRequest,
+    TransitionAuthorization, TypedClass,
     session_operation::{validate_reaction_members, validate_reaction_members_against_document},
 };
 
@@ -36,7 +36,7 @@ impl DocumentReactionMemberTargetsV1 {
         products: Vec<DocumentObjectIdV1>,
         conditions: Vec<DocumentObjectIdV1>,
         pluses: Vec<DocumentObjectIdV1>,
-    ) -> Result<Self, ReactionOperationRefusalV1> {
+    ) -> Result<Self, ReactionOperationRefusal> {
         let targets = Self {
             reactants,
             arrow,
@@ -149,7 +149,7 @@ pub enum DocumentReactionAuthoringCommandKindV1 {
 pub enum ReactionAuthoringCommandRefusalV1 {
     /// The complete role-separated target set violates the direct reaction contract.
     #[error(transparent)]
-    InvalidMembers(#[from] ReactionOperationRefusalV1),
+    InvalidMembers(#[from] ReactionOperationRefusal),
     /// The selected reaction is no longer a valid complete session capability.
     #[error(transparent)]
     InvalidSelection(#[from] ReactionMemberSelectionRefusalV1),
@@ -228,13 +228,13 @@ impl fmt::Debug for DocumentDeleteReactionCommandV1 {
 }
 
 enum ReactionAuthoringCommandPayloadV1 {
-    Create(CreateReactionV1),
+    Create(CreateReaction),
     Replace {
-        request: ReplaceReactionMembersV1,
+        request: ReplaceReactionMembers,
         selection: DocumentReactionMemberSelectionV1,
     },
     Delete {
-        request: DeleteReactionV1,
+        request: DeleteReaction,
         selection: DocumentReactionMemberSelectionV1,
     },
 }
@@ -277,7 +277,7 @@ impl DocumentSession {
         self.validate_reaction_authoring_capability_v1(&capability)?;
         self.require_reaction_authoring_fence_v1(fence)?;
         let members = self.lower_reaction_targets_v1(&targets, None)?;
-        let request = CreateReactionV1::new(members)?;
+        let request = CreateReaction::new(members)?;
         Ok(DocumentCreateReactionCommandV1 {
             command: ReactionAuthoringCommandCoreV1 {
                 capability,
@@ -298,11 +298,11 @@ impl DocumentSession {
         self.validate_reaction_selection_v1(&selection)?;
         let reaction_id = self.lower_selected_reaction_v1(&selection)?;
         let members = self.lower_reaction_targets_v1(&targets, Some(reaction_id.as_str()))?;
-        let request = ReplaceReactionMembersV1::new(reaction_id, members)?;
+        let request = ReplaceReactionMembers::new(reaction_id, members)?;
         Ok(DocumentReplaceReactionMembersCommandV1 {
             command: ReactionAuthoringCommandCoreV1 {
                 capability,
-                fence: DocumentFenceV1::new(self.current_revision_v1(), self.current_digest_v1()),
+                fence: DocumentFenceV1::new(self.current_revision(), self.current_digest()),
                 payload: ReactionAuthoringCommandPayloadV1::Replace { request, selection },
             },
         })
@@ -317,11 +317,11 @@ impl DocumentSession {
         self.validate_reaction_authoring_capability_v1(&capability)?;
         self.validate_reaction_selection_v1(&selection)?;
         let reaction_id = self.lower_selected_reaction_v1(&selection)?;
-        let request = DeleteReactionV1::new(reaction_id)?;
+        let request = DeleteReaction::new(reaction_id)?;
         Ok(DocumentDeleteReactionCommandV1 {
             command: ReactionAuthoringCommandCoreV1 {
                 capability,
-                fence: DocumentFenceV1::new(self.current_revision_v1(), self.current_digest_v1()),
+                fence: DocumentFenceV1::new(self.current_revision(), self.current_digest()),
                 payload: ReactionAuthoringCommandPayloadV1::Delete { request, selection },
             },
         })
@@ -331,7 +331,7 @@ impl DocumentSession {
     pub fn resolve_create_reaction_command_v1(
         &self,
         command: DocumentCreateReactionCommandV1,
-    ) -> Result<SessionOperationTransitionRequestV1, ReactionAuthoringCommandRefusalV1> {
+    ) -> Result<SessionOperationTransitionRequest, ReactionAuthoringCommandRefusalV1> {
         self.resolve_reaction_authoring_command_v1(command.command)
     }
 
@@ -339,7 +339,7 @@ impl DocumentSession {
     pub fn resolve_replace_reaction_members_command_v1(
         &self,
         command: DocumentReplaceReactionMembersCommandV1,
-    ) -> Result<SessionOperationTransitionRequestV1, ReactionAuthoringCommandRefusalV1> {
+    ) -> Result<SessionOperationTransitionRequest, ReactionAuthoringCommandRefusalV1> {
         self.resolve_reaction_authoring_command_v1(command.command)
     }
 
@@ -347,33 +347,33 @@ impl DocumentSession {
     pub fn resolve_delete_reaction_command_v1(
         &self,
         command: DocumentDeleteReactionCommandV1,
-    ) -> Result<SessionOperationTransitionRequestV1, ReactionAuthoringCommandRefusalV1> {
+    ) -> Result<SessionOperationTransitionRequest, ReactionAuthoringCommandRefusalV1> {
         self.resolve_reaction_authoring_command_v1(command.command)
     }
 
     fn resolve_reaction_authoring_command_v1(
         &self,
         command: ReactionAuthoringCommandCoreV1,
-    ) -> Result<SessionOperationTransitionRequestV1, ReactionAuthoringCommandRefusalV1> {
+    ) -> Result<SessionOperationTransitionRequest, ReactionAuthoringCommandRefusalV1> {
         self.validate_reaction_authoring_capability_v1(&command.capability)?;
         self.require_reaction_authoring_fence_v1(command.fence)?;
         let operation = match command.payload {
             ReactionAuthoringCommandPayloadV1::Create(request) => {
-                SessionOperation::V1(SessionOperationV1::CreateReactionV1(request))
+                SessionOperation::CreateReaction(request)
             }
             ReactionAuthoringCommandPayloadV1::Replace { request, selection } => {
                 self.validate_reaction_selection_v1(&selection)?;
-                SessionOperation::V1(SessionOperationV1::ReplaceReactionMembersV1(request))
+                SessionOperation::ReplaceReactionMembers(request)
             }
             ReactionAuthoringCommandPayloadV1::Delete { request, selection } => {
                 self.validate_reaction_selection_v1(&selection)?;
-                SessionOperation::V1(SessionOperationV1::DeleteReactionV1(request))
+                SessionOperation::DeleteReaction(request)
             }
         };
-        Ok(SessionOperationTransitionRequestV1::new(
+        Ok(SessionOperationTransitionRequest::new(
             command.fence.revision(),
             operation,
-            TransitionAuthorizationV1::authoring_capability(command.capability),
+            TransitionAuthorization::authoring_capability(command.capability),
         ))
     }
 
@@ -398,10 +398,10 @@ impl DocumentSession {
         &self,
         fence: DocumentFenceV1,
     ) -> Result<(), ReactionAuthoringCommandRefusalV1> {
-        if self.current_revision_v1() != fence.revision() {
+        if self.current_revision() != fence.revision() {
             return Err(ReactionAuthoringCommandRefusalV1::StaleRevision);
         }
-        if self.current_digest_v1() != fence.digest() {
+        if self.current_digest() != fence.digest() {
             return Err(ReactionAuthoringCommandRefusalV1::StaleDigest);
         }
         Ok(())
@@ -418,7 +418,7 @@ impl DocumentSession {
             .collect::<Result<Vec<_>, _>>()?;
         validate_reaction_members(&members)?;
         validate_reaction_members_against_document(
-            self.current_document_v1(),
+            self.current_document(),
             &members,
             excluded_reaction,
         )?;
@@ -430,20 +430,20 @@ impl DocumentSession {
         role: DirectReactionRoleV1,
         object_id: &DocumentObjectIdV1,
     ) -> Result<(DirectReactionRoleV1, String), ReactionAuthoringCommandRefusalV1> {
-        let document = self.current_document_v1();
+        let document = self.current_document();
         let record = document
             .resolve_document_object_id(object_id)
             .map_err(ReactionMemberSelectionRefusalV1::InvalidIdentity)?
-            .ok_or(ReactionOperationRefusalV1::MissingMember)?;
+            .ok_or(ReactionOperationRefusal::MissingMember)?;
         if record.path().components().len() != 1
             || !reaction_role_matches_class(role, record.class())
         {
-            return Err(ReactionOperationRefusalV1::WrongMemberKind.into());
+            return Err(ReactionOperationRefusal::WrongMemberKind.into());
         }
         let source_id = document
             .source_id_for_document_object_id_v1(object_id)
             .map_err(ReactionMemberSelectionRefusalV1::InvalidIdentity)?
-            .ok_or(ReactionOperationRefusalV1::MissingMember)?;
+            .ok_or(ReactionOperationRefusal::MissingMember)?;
         Ok((role, source_id.as_str().to_owned()))
     }
 
@@ -451,7 +451,7 @@ impl DocumentSession {
         &self,
         selection: &DocumentReactionMemberSelectionV1,
     ) -> Result<String, ReactionAuthoringCommandRefusalV1> {
-        let document = self.current_document_v1();
+        let document = self.current_document();
         let record = document
             .resolve_document_object_id(selection.reaction_object_id_v1())
             .map_err(ReactionMemberSelectionRefusalV1::InvalidIdentity)?
@@ -488,7 +488,7 @@ mod tests {
 
     fn object(session: &DocumentSession, source: &str) -> DocumentObjectIdV1 {
         session
-            .current_document_v1()
+            .current_document()
             .document_object_id_for_source_id_v1(&PersistentId::new(source).expect("source ID"))
             .expect("durable identity projection must succeed")
             .expect("durable object ID")
@@ -526,13 +526,13 @@ mod tests {
 
     fn prepare_and_commit(
         session: &mut DocumentSession,
-        request: SessionOperationTransitionRequestV1,
+        request: SessionOperationTransitionRequest,
     ) {
         let mut prepared = session
-            .prepare_session_operation_transition_v1(request)
+            .prepare_session_operation_transition(request)
             .expect("generic transition");
         session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("generic commit");
     }
 
@@ -615,7 +615,7 @@ mod tests {
                 wrong_role,
             ),
             Err(ReactionAuthoringCommandRefusalV1::InvalidMembers(
-                ReactionOperationRefusalV1::WrongMemberKind
+                ReactionOperationRefusal::WrongMemberKind
             ))
         ));
         assert!(matches!(
@@ -626,7 +626,7 @@ mod tests {
                 Vec::new(),
                 Vec::new(),
             ),
-            Err(ReactionOperationRefusalV1::DuplicateMember)
+            Err(ReactionOperationRefusal::DuplicateMember)
         ));
         assert!(matches!(
             session.begin_create_reaction_v1(
@@ -635,7 +635,7 @@ mod tests {
                 targets(&session, "left", "new-arrow", "new-right"),
             ),
             Err(ReactionAuthoringCommandRefusalV1::InvalidMembers(
-                ReactionOperationRefusalV1::CrossReactionReuse
+                ReactionOperationRefusal::CrossReactionReuse
             ))
         ));
         assert!(matches!(

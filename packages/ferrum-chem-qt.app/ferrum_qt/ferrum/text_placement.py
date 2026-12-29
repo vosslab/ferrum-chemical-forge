@@ -12,10 +12,7 @@ _STYLE_TO_DIALOG = {
 	"subscript": "sub",
 	"superscript": "sup",
 }
-_STYLE_TO_RUST = {
-	"sub": "subscript",
-	"sup": "superscript",
-}
+_STYLE_TO_RUST = {tag: name for name, tag in _STYLE_TO_DIALOG.items()}
 
 
 #============================================
@@ -32,7 +29,7 @@ class FerrumTextPlacementDialogModel:
 def dialog_model_from_defaults(defaults: object) -> FerrumTextPlacementDialogModel:
 	"""Copy only the closed Rust values representable by the P1 Text dialog."""
 	import ferrum_qt.ferrum.engine as engine
-	if type(defaults) is not engine.TextPlacementDefaultsV1:
+	if type(defaults) is not engine.TextPlacementDefaults:
 		raise TypeError("Ferrum Text placement requires exact Rust defaults")
 	if defaults.bold_supported or defaults.italic_supported or defaults.font_family_supported:
 		raise ValueError("Ferrum Text placement received an unsupported dialog capability")
@@ -43,15 +40,15 @@ def dialog_model_from_defaults(defaults: object) -> FerrumTextPlacementDialogMod
 		raise ValueError("Ferrum Text placement defaults are not representable")
 	runs = []
 	for run in defaults.runs:
-		if type(run) is not engine.DocumentTextEditRunV1:
+		if type(run) is not engine.AuthoredTextRun:
 			raise TypeError("Ferrum Text placement has an invalid Rust run")
 		styles = []
 		for style in run.styles:
 			name = next((name for name in _STYLE_TO_DIALOG if style == getattr(
-				engine.DocumentTextEditStyleV1, name,
+				engine.AuthoredTextStyle, name,
 			)), None)
 			if name is None:
-				raise ValueError("Text placement supports baseline, subscript, and superscript")
+				raise ValueError("Text supports baseline, subscript, and superscript")
 			styles.append(_STYLE_TO_DIALOG[name])
 		runs.append((run.text, tuple(styles)))
 	return FerrumTextPlacementDialogModel(tuple(runs), font_size, defaults.paint)
@@ -61,22 +58,22 @@ def dialog_model_from_defaults(defaults: object) -> FerrumTextPlacementDialogMod
 def runs_from_dialog(runs: tuple[tuple[str, tuple[str, ...]], ...]) -> tuple[object, ...]:
 	"""Convert immutable plain dialog runs into exact Rust run DTOs."""
 	if type(runs) is not tuple:
-		raise TypeError("Ferrum Text placement requires immutable dialog runs")
+		raise TypeError("Ferrum Text requires immutable dialog runs")
 	import ferrum_qt.ferrum.engine as engine
 	converted = []
 	for run in runs:
 		if type(run) is not tuple or len(run) != 2:
-			raise TypeError("Ferrum Text placement runs require text/style pairs")
+			raise TypeError("Ferrum Text runs require text/style pairs")
 		text, styles = run
 		if type(text) is not str or type(styles) is not tuple:
-			raise TypeError("Ferrum Text placement runs must be immutable plain values")
+			raise TypeError("Ferrum Text runs must be immutable plain values")
 		converted_styles = []
 		for style in styles:
 			name = _STYLE_TO_RUST.get(style)
 			if name is None:
-				raise ValueError("Text placement supports baseline, subscript, and superscript")
-			converted_styles.append(getattr(engine.DocumentTextEditStyleV1, name))
-		converted.append(engine.DocumentTextEditRunV1.create(text, tuple(converted_styles)))
+				raise ValueError("Text supports baseline, subscript, and superscript")
+			converted_styles.append(getattr(engine.AuthoredTextStyle, name))
+		converted.append(engine.AuthoredTextRun.create(text, tuple(converted_styles)))
 	return tuple(converted)
 
 

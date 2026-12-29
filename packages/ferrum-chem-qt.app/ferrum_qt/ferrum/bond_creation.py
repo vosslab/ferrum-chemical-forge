@@ -27,12 +27,12 @@ class FerrumNativeBondCreationMixin:
 		request = self._session.resolve_create_bond_v1(
 			self.current_snapshot.revision, start_atom_id, end_atom_id, presentation,
 		)
-		prepared = self._session.prepare_session_operation_transition_v1(request)
-		result = self._session.commit_session_operation_transition_v1(prepared)
+		prepared = self._session.prepare_session_operation_transition(request)
+		result = self._session.commit_session_operation_transition(prepared)
 		outcome = result.outcome
-		if outcome.kind != "bond_created_v1" or outcome.bond_created is None:
+		if type(outcome) is not engine.BondCreatedOutcome:
 			raise FerrumNativeDocumentTabError("Ferrum bond creation returned an unknown operation outcome")
-		self._install_mutation_result(result, (outcome.bond_created.bond_identifier,))
+		self._install_mutation_result(result, (outcome.bond_identifier,))
 		return result
 
 	#============================================

@@ -14,7 +14,7 @@ use ferrum_document::{
     DocumentRenderObservationV2, DocumentSession, DocumentSessionError,
     PresentationCreationGestureV1, PresentationGestureErrorV1, PresentationGestureKindV1,
     PresentationGesturePoint2V1, PresentationGestureSnapPolicyV1, PresentationGestureStyleV1,
-    PresentationRecordKindV1, SessionOperationResultV1, TopLevelRootKindV1,
+    PresentationRecordKindV1, SessionOperationResult, TopLevelRootKindV1,
 };
 use ferrum_geometry::drawing_standard::BOND_LENGTH_PT;
 use ferrum_render::{
@@ -620,7 +620,7 @@ impl StructureInteractionSelectionV1 {
 /// Authoritative receipt for the one atomic direct-structure deletion.
 #[derive(Clone, Debug)]
 pub struct CommittedStructureDeletionV1 {
-    result: SessionOperationResultV1,
+    result: SessionOperationResult,
     removed_atom_count: usize,
     removed_bond_count: usize,
     removed_compact_group_count: usize,
@@ -628,7 +628,7 @@ pub struct CommittedStructureDeletionV1 {
 impl CommittedStructureDeletionV1 {
     /// Borrow the document operation result and updated observation.
     #[must_use]
-    pub fn result(&self) -> &SessionOperationResultV1 {
+    pub fn result(&self) -> &SessionOperationResult {
         &self.result
     }
     /// Return the actual count of removed atoms.
@@ -698,7 +698,7 @@ impl RenderInteractionTranslationPreviewV1 {
 #[derive(Clone, Debug)]
 pub struct CommittedRenderInteractionTranslationV1 {
     changed: bool,
-    result: SessionOperationResultV1,
+    result: SessionOperationResult,
     selection: RenderInteractionSelectionV1,
 }
 impl CommittedRenderInteractionTranslationV1 {
@@ -709,7 +709,7 @@ impl CommittedRenderInteractionTranslationV1 {
     }
     /// Borrow the document result carrying the committed operation's observation.
     #[must_use]
-    pub fn result(&self) -> &SessionOperationResultV1 {
+    pub fn result(&self) -> &SessionOperationResult {
         &self.result
     }
     /// Borrow the original fenced selection captured before applying the displacement.

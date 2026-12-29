@@ -11,52 +11,50 @@ impl SessionOperation {
         current_digest: &[u8; 32],
     ) -> Result<Candidate, SessionOperationError> {
         match self {
-            Self::V1(SessionOperationV1::MaterializeCompactGroupV1(_)) => {
+            Self::MaterializeCompactGroup(_) => {
                 Err(SessionOperationError::CompactGroupMaterializationRequiresTransitionCore)
             }
-            Self::V1(SessionOperationV1::MaterializeMoleculeHydrogensV1(_)) => {
+            Self::MaterializeMoleculeHydrogens(_) => {
                 Err(SessionOperationError::HydrogenMaterializationRequiresTransitionCore)
             }
-            Self::V1(SessionOperationV1::InsertMoleculeV1(_)) => {
+            Self::InsertMolecule(_) => {
                 Err(SessionOperationError::MoleculeInsertionRequiresTransitionCore)
             }
-            Self::V1(SessionOperationV1::CreateHaworthMoleculeV1(_)) => {
+            Self::CreateHaworthMolecule(_) => {
                 Err(SessionOperationError::MoleculeInsertionRequiresTransitionCore)
             }
-            Self::V1(SessionOperationV1::InsertInterchangeRecordBatchV1(_)) => {
+            Self::InsertInterchangeRecordBatch(_) => {
                 Err(SessionOperationError::InterchangeRecordBatchInsertionRequiresTransitionCore)
             }
-            Self::V1(
-                SessionOperationV1::CreateCurvedTerminalArrowV1(_)
-                | SessionOperationV1::CreateCurvedEquilibriumArrowV1(_)
-                | SessionOperationV1::CreatePresentationPathV1(_)
-                | SessionOperationV1::CreatePresentationVectorV1(_)
-                | SessionOperationV1::CreatePresentationRootV1(_),
-            ) => Err(SessionOperationError::PresentationCreateRequiresTransitionCore),
-            Self::V1(SessionOperationV1::PlaceCatalogMoleculeV1(_)) => {
-                Err(SessionOperationError::InvalidCatalogPlacement(
-                    "catalog placement must be prepared by the session transition core".to_owned(),
-                ))
-            }
-            Self::V1(SessionOperationV1::CreateDirectBondV1(_)) => {
-                Err(DirectBondAdmissionRefusalV1::UnsupportedChemistryAdmission.into())
-            }
-            Self::V1(SessionOperationV1::CreateAtomV1(_) | SessionOperationV1::CreateBondV1(_)) => {
+            Self::CreateCurvedTerminalArrow(_)
+            | Self::CreateCurvedEquilibriumArrow(_)
+            | Self::CreatePresentationPath(_)
+            | Self::CreatePresentationVector(_)
+            | Self::CreatePresentationRoot(_) => {
                 Err(SessionOperationError::PresentationCreateRequiresTransitionCore)
             }
-            Self::V1(SessionOperationV1::CreateReactionV1(request)) => {
+            Self::PlaceCatalogMolecule(_) => Err(SessionOperationError::InvalidCatalogPlacement(
+                "catalog placement must be prepared by the session transition core".to_owned(),
+            )),
+            Self::CreateDirectBond(_) => {
+                Err(DirectBondAdmissionRefusalV1::UnsupportedChemistryAdmission.into())
+            }
+            Self::CreateAtom(_) | Self::CreateBond(_) => {
+                Err(SessionOperationError::PresentationCreateRequiresTransitionCore)
+            }
+            Self::CreateReaction(request) => {
                 let (candidate, _) = prepare_create_reaction(current, request)?;
                 Ok(Candidate::Changed(Box::new(candidate)))
             }
-            Self::V1(SessionOperationV1::ReplaceReactionMembersV1(request)) => {
+            Self::ReplaceReactionMembers(request) => {
                 let (candidate, _) = prepare_replace_reaction_members(current, request)?;
                 Ok(Candidate::Changed(Box::new(candidate)))
             }
-            Self::V1(SessionOperationV1::DeleteReactionV1(request)) => {
+            Self::DeleteReaction(request) => {
                 let (candidate, _) = prepare_delete_reaction(current, request)?;
                 Ok(Candidate::Changed(Box::new(candidate)))
             }
-            Self::V1(SessionOperationV1::SetAtomElement { atom_id, element }) => {
+            Self::SetAtomElement { atom_id, element } => {
                 if !valid_atom_element(element) {
                     return Err(SessionOperationError::InvalidAtomElement);
                 }
@@ -71,7 +69,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetAtomProperties { patch }) => {
+            Self::SetAtomProperties { patch } => {
                 let candidate = current.with_atom_properties(patch)?;
                 let candidate = candidate.ok_or_else(|| {
                     SessionOperationError::UnknownAtom(patch.atom_id().as_str().to_owned())
@@ -82,12 +80,12 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetAtomNumber {
+            Self::SetAtomNumber {
                 molecule_id,
                 atom_id,
                 number,
                 show_number,
-            }) => {
+            } => {
                 let valid_pair = matches!((number, show_number), (Some(value), Some(_)) if *value > 0)
                     || matches!((number, show_number), (None, None));
                 if !valid_pair {
@@ -107,7 +105,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetMoleculeName { molecule_id, name }) => {
+            Self::SetMoleculeName { molecule_id, name } => {
                 let name = name.as_deref().filter(|value| !value.is_empty());
                 let candidate = current.with_molecule_name(molecule_id, name)?;
                 let candidate = candidate.ok_or(SessionOperationError::UnknownMolecule)?;
@@ -117,13 +115,13 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::ApplyAtomMark {
+            Self::ApplyAtomMark {
                 molecule_id,
                 atom_id,
                 action,
                 kind,
                 matching_mark_index,
-            }) => {
+            } => {
                 if *action == AtomMarkActionV1::Add && matching_mark_index.is_some() {
                     return Err(SessionOperationError::InvalidAtomMarkSelector);
                 }
@@ -146,7 +144,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetAtomPosition { atom_id, position }) => {
+            Self::SetAtomPosition { atom_id, position } => {
                 let identifier = PersistentId::new(atom_id.clone())
                     .map_err(|_| SessionOperationError::UnknownAtom(atom_id.clone()))?;
                 let candidate = current.with_atom_position(&identifier, *position)?;
@@ -158,7 +156,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::RotateAtoms { rotation }) => {
+            Self::RotateAtoms { rotation } => {
                 let candidate = current.with_atom_rotation(rotation)?;
                 if candidate.to_xml()? == current.to_xml()? {
                     Ok(Candidate::NoChange)
@@ -166,7 +164,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::RepairGeometry { repair }) => {
+            Self::RepairGeometry { repair } => {
                 let candidate = current.with_geometry_repair(repair)?;
                 if candidate.to_xml()? == current.to_xml()? {
                     Ok(Candidate::NoChange)
@@ -174,7 +172,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::DeleteAtom { atom_id }) => {
+            Self::DeleteAtom { atom_id } => {
                 let identifier = PersistentId::new(atom_id.clone())
                     .map_err(|_| SessionOperationError::UnknownAtom(atom_id.clone()))?;
                 let candidate = current.with_delete_atom(&identifier)?;
@@ -182,7 +180,7 @@ impl SessionOperation {
                     candidate.ok_or_else(|| SessionOperationError::UnknownAtom(atom_id.clone()))?;
                 Ok(Candidate::Changed(Box::new(candidate)))
             }
-            Self::V1(SessionOperationV1::DeleteBond { bond_id }) => {
+            Self::DeleteBond { bond_id } => {
                 let identifier = PersistentId::new(bond_id.clone())
                     .map_err(|_| SessionOperationError::UnknownBond(bond_id.clone()))?;
                 let candidate = current.with_delete_bond(&identifier)?;
@@ -190,17 +188,17 @@ impl SessionOperation {
                     candidate.ok_or_else(|| SessionOperationError::UnknownBond(bond_id.clone()))?;
                 Ok(Candidate::Changed(Box::new(candidate)))
             }
-            Self::V1(SessionOperationV1::DeleteStructure {
+            Self::DeleteStructure {
                 molecule_id,
                 atom_ids,
                 bond_ids,
-            }) => {
+            } => {
                 let _ = (molecule_id, atom_ids, bond_ids, current);
                 Err(SessionOperationError::Candidate(
                     TypedDocumentError::StructuralDeletionRequiresSession,
                 ))
             }
-            Self::V1(SessionOperationV1::DeletePresentationRoot { deletion }) => {
+            Self::DeletePresentationRoot { deletion } => {
                 let candidate = current.with_delete_presentation_root(deletion)?;
                 let candidate = candidate.ok_or_else(|| {
                     SessionOperationError::UnknownPresentationRoot(
@@ -209,7 +207,7 @@ impl SessionOperation {
                 })?;
                 Ok(Candidate::Changed(Box::new(candidate)))
             }
-            Self::V1(SessionOperationV1::DeletePresentationRoots { deletions }) => {
+            Self::DeletePresentationRoots { deletions } => {
                 let candidate = current.with_delete_presentation_roots(deletions)?;
                 let candidate = candidate.ok_or_else(|| {
                     SessionOperationError::UnknownPresentationRoot(
@@ -221,7 +219,7 @@ impl SessionOperation {
                 })?;
                 Ok(Candidate::Changed(Box::new(candidate)))
             }
-            Self::V1(SessionOperationV1::ReorderPresentationRoots { reorder }) => {
+            Self::ReorderPresentationRoots { reorder } => {
                 let candidate = current.with_reorder_presentation_roots(reorder)?;
                 let candidate = candidate.ok_or_else(|| {
                     SessionOperationError::UnknownPresentationRoot(
@@ -237,7 +235,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::ApplyTopLevelRootLayoutTransformV1(transform)) => {
+            Self::ApplyTopLevelRootLayoutTransform(transform) => {
                 let candidate = current.with_top_level_transform(transform.common_transform())?;
                 if candidate.to_xml()? == current.to_xml()? {
                     Ok(Candidate::NoChange)
@@ -245,7 +243,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::TranslateTopLevelRootsV1(transform)) => {
+            Self::TranslateTopLevelRoots(transform) => {
                 let candidate = current.with_top_level_transform(transform.common_transform())?;
                 if candidate.to_xml()? == current.to_xml()? {
                     Ok(Candidate::NoChange)
@@ -253,7 +251,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetBondOrder { bond_id, order }) => {
+            Self::SetBondOrder { bond_id, order } => {
                 let identifier = PersistentId::new(bond_id.clone())
                     .map_err(|_| SessionOperationError::UnknownBond(bond_id.clone()))?;
                 let candidate = current.with_bond_order(&identifier, *order)?;
@@ -265,7 +263,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetBondProperties { patch }) => {
+            Self::SetBondProperties { patch } => {
                 let candidate = current.with_bond_properties(patch)?;
                 let candidate = candidate.ok_or_else(|| {
                     SessionOperationError::UnknownBond(patch.bond_id().as_str().to_owned())
@@ -276,14 +274,14 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::ReverseDirectedBondEndpointsV1(reverse)) => {
+            Self::ReverseDirectedBondEndpoints(reverse) => {
                 let candidate = current.with_reversed_directed_bond_endpoints(reverse)?;
                 let candidate = candidate.ok_or_else(|| {
                     SessionOperationError::UnknownBond(reverse.source_bond_id().as_str().to_owned())
                 })?;
                 Ok(Candidate::Changed(Box::new(candidate)))
             }
-            Self::V1(SessionOperationV1::SetPlusProperties { patch }) => {
+            Self::SetPlusProperties { patch } => {
                 let candidate = current.with_plus_properties(patch)?;
                 let candidate = candidate.ok_or_else(|| {
                     SessionOperationError::UnknownPlus(patch.plus_object_id().as_str().to_owned())
@@ -294,7 +292,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetTextProperties { patch }) => {
+            Self::SetTextProperties { patch } => {
                 let candidate = current.with_text_properties(patch)?;
                 let candidate = candidate.ok_or_else(|| {
                     SessionOperationError::UnknownText(patch.text_object_id().as_str().to_owned())
@@ -305,7 +303,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetPaperProperties { patch }) => {
+            Self::SetPaperProperties { patch } => {
                 if patch.changes().is_empty() {
                     return Ok(Candidate::NoChange);
                 }
@@ -332,7 +330,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetDrawingStandard { patch }) => {
+            Self::SetDrawingStandard { patch } => {
                 if patch.changes().is_empty() {
                     return Ok(Candidate::NoChange);
                 }
@@ -343,7 +341,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetArrowProperties { patch }) => {
+            Self::SetArrowProperties { patch } => {
                 let candidate = current.with_arrow_properties(patch)?;
                 let candidate = candidate.ok_or_else(|| {
                     SessionOperationError::UnknownArrow(patch.arrow_object_id().as_str().to_owned())
@@ -354,7 +352,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetGeometricProperties { patch }) => {
+            Self::SetGeometricProperties { patch } => {
                 let candidate = current.with_geometric_properties(patch)?;
                 let candidate = candidate.ok_or_else(|| {
                     SessionOperationError::UnknownGeometricPresentation(
@@ -367,7 +365,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetWavyProperties { patch }) => {
+            Self::SetWavyProperties { patch } => {
                 let candidate = current.with_wavy_properties(patch)?;
                 let candidate = candidate
                     .ok_or_else(|| SessionOperationError::UnknownWavy(patch.wavy_id().clone()))?;
@@ -377,7 +375,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetBracketProperties { patch }) => {
+            Self::SetBracketProperties { patch } => {
                 let candidate = current.with_bracket_properties(patch)?;
                 let candidate = candidate.ok_or_else(|| {
                     SessionOperationError::UnknownBracketPair(patch.members().clone())
@@ -388,7 +386,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetMoleculeAtomPositions { update }) => {
+            Self::SetMoleculeAtomPositions { update } => {
                 if update.source_revision() != current_revision {
                     return Err(SessionOperationError::MoleculeCoordinateRevisionMismatch {
                         prepared: update.source_revision(),
@@ -438,7 +436,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetMoleculeAtomPositionsBatch { update }) => {
+            Self::SetMoleculeAtomPositionsBatch { update } => {
                 if update.source_revision() != current_revision {
                     return Err(SessionOperationError::MoleculeCoordinateRevisionMismatch {
                         prepared: update.source_revision(),
@@ -513,7 +511,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::SetCleanGeometry { update }) => {
+            Self::SetCleanGeometry { update } => {
                 if update.source_revision() != current_revision {
                     return Err(SessionOperationError::MoleculeCoordinateRevisionMismatch {
                         prepared: update.source_revision(),
@@ -596,7 +594,7 @@ impl SessionOperation {
                     Ok(Candidate::Changed(Box::new(candidate)))
                 }
             }
-            Self::V1(SessionOperationV1::ApplyPreparedStraightenDepictions { update }) => {
+            Self::ApplyPreparedStraightenDepictions { update } => {
                 if update.source_revision() != current_revision {
                     return Err(SessionOperationError::MoleculeCoordinateRevisionMismatch {
                         prepared: update.source_revision(),
@@ -646,35 +644,31 @@ impl SessionOperation {
         current: &TypedDocument,
         current_revision: u64,
         current_digest: &[u8; 32],
-    ) -> Result<(Candidate, Option<ReactionOperationOutcomeStagingV1>), SessionOperationError> {
+    ) -> Result<(Candidate, Option<ReactionOperationOutcomeStaging>), SessionOperationError> {
         match self {
-            Self::V1(SessionOperationV1::CreateReactionV1(request)) => {
+            Self::CreateReaction(request) => {
                 let (candidate, reaction_id) = prepare_create_reaction(current, request)?;
                 Ok((
                     Candidate::Changed(Box::new(candidate)),
-                    Some(ReactionOperationOutcomeStagingV1::ReactionCreatedV1(
+                    Some(ReactionOperationOutcomeStaging::Created(reaction_id)),
+                ))
+            }
+            Self::ReplaceReactionMembers(request) => {
+                let (candidate, reaction_id) = prepare_replace_reaction_members(current, request)?;
+                Ok((
+                    Candidate::Changed(Box::new(candidate)),
+                    Some(ReactionOperationOutcomeStaging::MembershipReplaced(
                         reaction_id,
                     )),
                 ))
             }
-            Self::V1(SessionOperationV1::ReplaceReactionMembersV1(request)) => {
-                let (candidate, reaction_id) = prepare_replace_reaction_members(current, request)?;
-                Ok((
-                    Candidate::Changed(Box::new(candidate)),
-                    Some(
-                        ReactionOperationOutcomeStagingV1::ReactionMembershipReplacedV1(
-                            reaction_id,
-                        ),
-                    ),
-                ))
-            }
-            Self::V1(SessionOperationV1::DeleteReactionV1(request)) => {
+            Self::DeleteReaction(request) => {
                 let (candidate, reaction_id) = prepare_delete_reaction(current, request)?;
                 Ok((
                     Candidate::Changed(Box::new(candidate)),
-                    Some(
-                        ReactionOperationOutcomeStagingV1::ReactionDefinitionDeletedV1(reaction_id),
-                    ),
+                    Some(ReactionOperationOutcomeStaging::DefinitionDeleted(
+                        reaction_id,
+                    )),
                 ))
             }
             _ => self

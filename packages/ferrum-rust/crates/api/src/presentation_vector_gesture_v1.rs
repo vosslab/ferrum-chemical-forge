@@ -5,7 +5,7 @@
 
 use ferrum_document::{
     DocumentFenceV1, DocumentSession, PresentationGesturePoint2V1,
-    SessionOperationTransitionRequestV1,
+    SessionOperationTransitionRequest,
 };
 pub use ferrum_document_render::{
     PresentationVectorGestureCategoryV1, PresentationVectorGestureErrorV1,
@@ -68,6 +68,6 @@ pub fn resolve_api_presentation_vector_gesture_v1(
     session: &DocumentSession,
     gesture: ApiPresentationVectorGestureV1,
     preview: ApiPresentationVectorPreviewV1,
-) -> Result<SessionOperationTransitionRequestV1, PresentationVectorGestureErrorV1> {
+) -> Result<SessionOperationTransitionRequest, PresentationVectorGestureErrorV1> {
     ferrum_document_render::resolve_presentation_vector_gesture_v1(session, gesture.0, preview.0)
 }

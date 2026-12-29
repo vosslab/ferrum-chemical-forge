@@ -5,27 +5,27 @@ use crate::{
 };
 
 use super::{
-    AdmittedSessionTransitionRefusalV1, DocumentSession, DocumentSessionError, RevisionState,
-    SessionOperationResultV1,
+    AdmittedSessionTransitionRefusal, DocumentSession, DocumentSessionError, RevisionState,
+    SessionOperationResult,
 };
 
 /// Exact authoritative outcome of one accepted native Paste.
 #[derive(Debug)]
 pub struct DocumentClipboardPasteResultV1 {
-    operation: SessionOperationResultV1,
+    operation: SessionOperationResult,
     pasted_roots: Vec<DocumentClipboardPastedRootV1>,
 }
 
 impl DocumentClipboardPasteResultV1 {
     /// Borrow the authoritative post-paste operation observation.
     #[must_use]
-    pub fn operation_result(&self) -> &SessionOperationResultV1 {
+    pub fn operation_result(&self) -> &SessionOperationResult {
         &self.operation
     }
 
     /// Take the post-paste operation result for further session processing.
     #[must_use]
-    pub fn into_operation_result(self) -> SessionOperationResultV1 {
+    pub fn into_operation_result(self) -> SessionOperationResult {
         self.operation
     }
 
@@ -54,7 +54,7 @@ impl DocumentSession {
         dy: f64,
     ) -> Result<DocumentClipboardPasteResultV1, DocumentSessionError> {
         self.require_current(expected_revision)?;
-        if self.current_state_v1().digest() != expected_digest {
+        if self.current_state().digest() != expected_digest {
             return Err(DocumentClipboardPasteErrorV1::DigestMismatch.into());
         }
         let (generated, effects, source_revision, source_digest, revision) = {
@@ -62,7 +62,7 @@ impl DocumentSession {
                 self.reserve_generated_ids_for_transition_v1(|ids, indexed| {
                     ids.reserve_fragment_import(indexed, plan.declared_id_count())
                 })?;
-            let current = self.current_state_v1();
+            let current = self.current_state();
             (
                 generated,
                 effects,
@@ -74,7 +74,7 @@ impl DocumentSession {
         let revision = revision.ok_or(DocumentSessionError::RevisionExhausted)?;
         let (candidate, pasted_roots) =
             super::super::clipboard_paste_v1::compose_clipboard_paste_candidate_v1(
-                self.current_state_v1().document(),
+                self.current_state().document(),
                 plan,
                 &generated,
                 dx,
@@ -82,14 +82,14 @@ impl DocumentSession {
             )?;
         let state = RevisionState::from_document(revision, candidate)
             .map_err(DocumentSessionError::Load)?;
-        let mut transition = self.prepare_changed_session_transition_v1(
+        let mut transition = self.prepare_changed_session_transition(
             source_revision,
             source_digest,
             state,
             effects,
         )?;
         let operation = self
-            .commit_session_operation_transition_v1(&mut transition)
+            .commit_session_operation_transition(&mut transition)
             .map_err(|refusal| map_transition_refusal(self, expected_revision, refusal))?;
         Ok(DocumentClipboardPasteResultV1 {
             operation,
@@ -101,23 +101,21 @@ impl DocumentSession {
 fn map_transition_refusal(
     session: &DocumentSession,
     expected_revision: u64,
-    refusal: AdmittedSessionTransitionRefusalV1,
+    refusal: AdmittedSessionTransitionRefusal,
 ) -> DocumentSessionError {
     match refusal {
-        AdmittedSessionTransitionRefusalV1::ForeignSession => {
+        AdmittedSessionTransitionRefusal::ForeignSession => {
             DocumentSessionError::PreparedOperationForeignSession
         }
-        AdmittedSessionTransitionRefusalV1::Consumed
-        | AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        AdmittedSessionTransitionRefusal::Consumed
+        | AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             DocumentSessionError::PreparedOperationConsumed
         }
-        AdmittedSessionTransitionRefusalV1::StaleSnapshot => {
-            DocumentSessionError::RevisionConflict {
-                expected: expected_revision,
-                actual: session.current_revision_v1(),
-            }
-        }
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        AdmittedSessionTransitionRefusal::StaleSnapshot => DocumentSessionError::RevisionConflict {
+            expected: expected_revision,
+            actual: session.current_revision(),
+        },
+        AdmittedSessionTransitionRefusal::RendererAdmission => {
             DocumentSessionError::RendererAdmission
         }
     }

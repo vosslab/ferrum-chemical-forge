@@ -425,7 +425,7 @@ class FerrumNativeDocumentSelectionMixin:
 		self._require_mutable()
 		selected = self.selected_molecule_bond_address().bond_id
 		import ferrum_qt.ferrum.engine as engine
-		operation = engine.DocumentOperationV1.delete_bond(selected)
+		operation = engine.SessionOperation.delete_bond(selected)
 		result = self._apply_current_selection_operation_v1(operation)
 		self._install_mutation_result(result)
 		return result
@@ -438,7 +438,7 @@ class FerrumNativeDocumentSelectionMixin:
 		if type(order) is not engine.DocumentBondOrderV1:
 			raise TypeError("Ferrum bond order requires an exact Ferrum order value")
 		selected = self.selected_molecule_bond_address().bond_id
-		operation = engine.DocumentOperationV1.set_bond_order(selected, order)
+		operation = engine.SessionOperation.set_bond_order(selected, order)
 		result = self._apply_current_selection_operation_v1(operation)
 		self._install_mutation_result(result, (selected,))
 		return result
@@ -455,7 +455,7 @@ class FerrumNativeDocumentSelectionMixin:
 				"selected Rust bond has no durable source identifier",
 			)
 		import ferrum_qt.ferrum.engine as engine
-		operation = engine.DocumentOperationV1.reverse_directed_bond_endpoints(source_bond_id)
+		operation = engine.SessionOperation.reverse_directed_bond_endpoints(source_bond_id)
 		result = self._apply_current_selection_operation_v1(operation)
 		self._install_mutation_result(result, (address.bond_id,))
 		return result
@@ -464,7 +464,7 @@ class FerrumNativeDocumentSelectionMixin:
 	def _apply_current_selection_operation_v1(self, operation: object) -> object:
 		"""Apply one verified closed operation against the installed selection fence."""
 		import ferrum_qt.ferrum.engine as engine
-		if type(operation) is not engine.DocumentOperationV1:
+		if type(operation) is not engine.SessionOperation:
 			raise TypeError("Ferrum selection mutation requires an exact closed operation")
 		return self._apply_current_document_operation_v1(operation)
 

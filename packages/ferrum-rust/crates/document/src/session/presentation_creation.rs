@@ -1,9 +1,9 @@
 //! Transactional document-owned creation of durable presentation roots.
 
-use super::{DocumentSession, PersistentId, PreparedSessionTransitionV1, RevisionState};
+use super::{DocumentSession, PersistentId, PreparedSessionTransition, RevisionState};
 use crate::DocumentSessionError;
 use crate::{
-    CurvedTerminalArrowKindV1, GeometricLineWidthV1, PresentationGesturePoint2V1,
+    CurvedTerminalArrowKind, GeometricLineWidthV1, PresentationGesturePoint2V1,
     PresentationPathGestureV1, PresentationPathKindV1, PresentationRecordKindV1,
     PresentationRootSelectorV1, Rgb24V1, TypedDocument,
 };
@@ -94,7 +94,7 @@ pub enum PresentationCreateRequestV1 {
     /// Create a curved arrow with a terminal head of the requested kind.
     CurvedTerminalArrow {
         /// Select an electron, retrosynthetic, or normal arrow.
-        kind: CurvedTerminalArrowKindV1,
+        kind: CurvedTerminalArrowKind,
         /// Curve start in document coordinates.
         start: PresentationGesturePoint2V1,
         /// Curve control point in document coordinates.
@@ -325,11 +325,11 @@ impl DocumentSession {
         &mut self,
         expected_revision: u64,
         request: PresentationCreateRequestV1,
-        kind: crate::CreatedPresentationRootKindV1,
+        kind: crate::CreatedPresentationRootKind,
         authorization_claim: crate::AuthoringCapabilityClaimV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
         self.require_current(expected_revision)?;
-        let source_digest = self.current_digest_v1();
+        let source_digest = self.current_digest();
         let root_kind = request.root_kind();
         let (identifier, effects) = self
             .reserve_generated_ids_for_transition_v1(|sequences, indexed| {
@@ -337,7 +337,7 @@ impl DocumentSession {
             })
             .map_err(DocumentSessionError::Operation)?;
         let document = request
-            .lower_document(self.current_document_v1(), &identifier)
+            .lower_document(self.current_document(), &identifier)
             .map_err(|_| {
                 DocumentSessionError::Operation(
                     crate::SessionOperationError::PresentationCreateRequiresTransitionCore,
@@ -350,12 +350,12 @@ impl DocumentSession {
                 crate::SessionOperationError::PresentationCreateRequiresTransitionCore,
             ))?;
         let revision = self
-            .next_revision_v1()
+            .next_revision()
             .ok_or(DocumentSessionError::RevisionExhausted)?;
         let candidate =
             RevisionState::from_document(revision, document).map_err(DocumentSessionError::Load)?;
-        let transition = self.prepare_changed_session_transition_with_presentation_outcome_v1(
-            super::admitted_transition_v1::ChangedSessionTransitionRequestV1::new(
+        let transition = self.prepare_changed_session_transition_with_presentation_outcome(
+            super::admitted_transition_v1::ChangedSessionTransitionRequest::new(
                 expected_revision,
                 source_digest,
                 candidate,
@@ -383,58 +383,52 @@ mod tests {
     fn generic_presentation_transition_requires_authorization_and_returns_committed_root() {
         let mut session = DocumentSession::load(EMPTY).expect("session");
         assert!(matches!(
-            session.prepare_session_operation_transition_v1(
-                crate::SessionOperationTransitionRequestV1::new(
+            session.prepare_session_operation_transition(
+                crate::SessionOperationTransitionRequest::new(
                     0,
-                    crate::SessionOperation::V1(
-                        crate::SessionOperationV1::CreatePresentationVectorV1(
-                            crate::CreatePresentationVectorV1::new(
-                                PresentationVectorCreateKindV1::Rectangle,
-                                point(0.0, 0.0),
-                                point(12.0, 8.0),
-                                PresentationAppearanceV1::new(
-                                    Rgb24V1::new("#000000").expect("color"),
-                                    GeometricLineWidthV1::new(1.0).expect("width"),
-                                    None,
-                                ),
+                    crate::SessionOperation::CreatePresentationVector(
+                        crate::CreatePresentationVector::new(
+                            PresentationVectorCreateKindV1::Rectangle,
+                            point(0.0, 0.0),
+                            point(12.0, 8.0),
+                            PresentationAppearanceV1::new(
+                                Rgb24V1::new("#000000").expect("color"),
+                                GeometricLineWidthV1::new(1.0).expect("width"),
+                                None,
                             ),
-                        )
+                        ),
                     ),
-                    crate::TransitionAuthorizationV1::None,
+                    crate::TransitionAuthorization::None,
                 )
             ),
             Err(DocumentSessionError::TransitionAuthorization(
-                crate::TransitionAuthorizationRefusalV1::AuthoringCapabilityRequired
+                crate::TransitionAuthorizationRefusal::AuthoringCapabilityRequired
             ))
         ));
 
         let capability = session.issue_authoring_capability_v1();
         let mut prepared = session
-            .prepare_session_operation_transition_v1(
-                crate::SessionOperationTransitionRequestV1::new(
-                    0,
-                    crate::SessionOperation::V1(
-                        crate::SessionOperationV1::CreatePresentationVectorV1(
-                            crate::CreatePresentationVectorV1::new(
-                                PresentationVectorCreateKindV1::Rectangle,
-                                point(0.0, 0.0),
-                                point(12.0, 8.0),
-                                PresentationAppearanceV1::new(
-                                    Rgb24V1::new("#000000").expect("color"),
-                                    GeometricLineWidthV1::new(1.0).expect("width"),
-                                    None,
-                                ),
-                            ),
+            .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
+                0,
+                crate::SessionOperation::CreatePresentationVector(
+                    crate::CreatePresentationVector::new(
+                        PresentationVectorCreateKindV1::Rectangle,
+                        point(0.0, 0.0),
+                        point(12.0, 8.0),
+                        PresentationAppearanceV1::new(
+                            Rgb24V1::new("#000000").expect("color"),
+                            GeometricLineWidthV1::new(1.0).expect("width"),
+                            None,
                         ),
                     ),
-                    crate::TransitionAuthorizationV1::authoring_capability(capability),
                 ),
-            )
+                crate::TransitionAuthorization::authoring_capability(capability),
+            ))
             .expect("generic presentation transition");
         let result = session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("generic presentation commit");
-        let crate::SessionOperationOutcomeV1::CreatedPresentationRootV1(outcome) = result.outcome()
+        let crate::SessionOperationOutcome::CreatedPresentationRoot(outcome) = result.outcome()
         else {
             panic!("generic presentation result includes its committed root");
         };

@@ -70,8 +70,8 @@ def insert_smiles(
 		f'orientation="portrait" size_x="{width_mm}" size_y="{height_mm}"/></cdml>'
 	)
 	session = ferrum_chem.DocumentSession.load(document)
-	operation = ferrum_chem.DocumentOperationV1.insert_molecule_v1(molecule)
-	result = session.apply_document_operation_v1(0, operation)
+	operation = ferrum_chem.SessionOperation.insert_molecule(molecule)
+	result = session.apply_document_operation(0, operation)
 	return session, result.observation
 
 

@@ -17,7 +17,7 @@ impl DocumentSession {
             .iter()
             .map(|(object_id, kind)| {
                 let record = self
-                    .current_document_v1()
+                    .current_document()
                     .resolve_document_object_id(object_id)?
                     .ok_or_else(|| {
                         SessionOperationError::UnknownDocumentObject(object_id.as_str().to_owned())
@@ -64,7 +64,7 @@ mod tests {
 
     fn object(session: &DocumentSession, source: &str) -> DocumentObjectIdV1 {
         session
-            .current_document_v1()
+            .current_document()
             .document_object_id_for_source_id_v1(
                 &PersistentId::new(source).expect("test source identifier"),
             )

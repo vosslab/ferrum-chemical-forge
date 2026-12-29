@@ -102,9 +102,9 @@ def test_reaction_selection_refuses_foreign_and_stale_observations_without_mutat
 	assert "different document session" in foreign_error.value.reason
 	assert foreign.snapshot().digest == foreign_before.digest
 	owner_before = owner.snapshot()
-	owner.apply_document_operation_v1(
+	owner.apply_document_operation(
 		owner_before.revision,
-		ferrum_chem.DocumentOperationV1.set_atom_element("left-a", "N"),
+		ferrum_chem.SessionOperation.set_atom_element("left-a", "N"),
 	)
 	stale_before = owner.snapshot()
 	with pytest.raises(ferrum_chem.ReactionCommandError) as stale_error:
@@ -124,11 +124,11 @@ def test_reaction_lifecycle_resolves_to_generic_transition_and_replays_no_commit
 	)
 	command = session.begin_delete_reaction_v1(selection)
 	request = session.resolve_delete_reaction_command_v1(command)
-	prepared = session.prepare_session_operation_transition_v1(request)
-	commit = session.commit_session_operation_transition_v1(prepared)
+	prepared = session.prepare_session_operation_transition(request)
+	commit = session.commit_session_operation_transition(prepared)
 
-	assert commit.outcome.kind == "reaction_definition_deleted_v1"
-	assert commit.outcome.reaction_definition_deleted.reaction_document_object_id == (
+	assert type(commit.outcome) is ferrum_chem.ReactionDefinitionDeletedOutcome
+	assert commit.outcome.reaction_document_object_id == (
 		selection.reaction_document_object_id
 	)
 	assert commit.observation.snapshot.revision == before.revision + 1
@@ -137,4 +137,4 @@ def test_reaction_lifecycle_resolves_to_generic_transition_and_replays_no_commit
 	)
 	assert not root.findall("{urn:ferrum:cdml}reaction")
 	with pytest.raises(ferrum_chem.PreparedOperationConsumedError):
-		session.commit_session_operation_transition_v1(prepared)
+		session.commit_session_operation_transition(prepared)

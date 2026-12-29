@@ -4,12 +4,12 @@ use super::{
     DocumentSession, DocumentSessionError, PersistentId, Point3V1, RevisionState,
     SessionOperationError,
 };
-use crate::{CatalogMoleculePlacementContentV1, CatalogMoleculePlacementV1, CatalogPlacementKeyV1};
+use crate::{CatalogMoleculePlacement, CatalogMoleculePlacementContent, CatalogPlacementKey};
 
 /// Private facts staged with one generic catalog transition until it commits.
 #[derive(Debug)]
-pub(super) struct CatalogMoleculePlacementOutcomeStagingV1 {
-    pub(super) catalog_key: CatalogPlacementKeyV1,
+pub(super) struct CatalogMoleculePlacementOutcomeStaging {
+    pub(super) catalog_key: CatalogPlacementKey,
     pub(super) anchor: super::PresentationGesturePoint2V1,
     pub(super) root_identifier: PersistentId,
 }
@@ -19,14 +19,14 @@ impl DocumentSession {
     pub(super) fn prepare_place_catalog_molecule_v1(
         &mut self,
         expected_revision: u64,
-        request: CatalogMoleculePlacementV1,
-    ) -> Result<super::PreparedSessionTransitionV1, DocumentSessionError> {
+        request: CatalogMoleculePlacement,
+    ) -> Result<super::PreparedSessionTransition, DocumentSessionError> {
         self.require_current(expected_revision)?;
-        let source_digest = self.current_digest_v1();
+        let source_digest = self.current_digest();
         let catalog_key = request.catalog_key().clone();
         let anchor = request.anchor();
         match request.content() {
-            CatalogMoleculePlacementContentV1::Molecule(molecule) => {
+            CatalogMoleculePlacementContent::Molecule(molecule) => {
                 let (identities, effects) =
                     self.reserve_generated_ids_for_transition_v1(|ids, indexed| {
                         ids.reserve_molecule(
@@ -36,7 +36,7 @@ impl DocumentSession {
                         )
                     })?;
                 let candidate = self
-                    .current_document_v1()
+                    .current_document()
                     .with_insert_molecule(
                         &identities.molecule,
                         &identities.atoms,
@@ -45,19 +45,19 @@ impl DocumentSession {
                     )
                     .map_err(SessionOperationError::Candidate)?;
                 let state = catalog_revision_state(self, candidate)?;
-                self.prepare_changed_session_transition_with_catalog_outcome_v1(
+                self.prepare_changed_session_transition_with_catalog_outcome(
                     expected_revision,
                     source_digest,
                     state,
                     effects,
-                    CatalogMoleculePlacementOutcomeStagingV1 {
+                    CatalogMoleculePlacementOutcomeStaging {
                         catalog_key,
                         anchor,
                         root_identifier: identities.molecule,
                     },
                 )
             }
-            CatalogMoleculePlacementContentV1::StandaloneHaworth(recipe) => {
+            CatalogMoleculePlacementContent::StandaloneHaworth(recipe) => {
                 let (graph, layout) = recipe.projection().map_err(|error| {
                     DocumentSessionError::Operation(SessionOperationError::InvalidCatalogPlacement(
                         error.to_string(),
@@ -77,25 +77,25 @@ impl DocumentSession {
                         )
                     })?;
                 let candidate = self
-                    .current_document_v1()
+                    .current_document()
                     .with_insert_standalone_haworth(&identities, &graph, &layout, point)
                     .map_err(DocumentSessionError::Operation)?;
                 let state = catalog_revision_state(self, candidate)?;
-                let token_effect = self.issue_transition_provisional_token_effect_v1()?;
+                let token_effect = self.issue_transition_provisional_token_effect()?;
                 let effects =
-                    Self::compose_transition_effects_v1(effects, token_effect).map_err(|_| {
+                    Self::compose_transition_effects(effects, token_effect).map_err(|_| {
                         DocumentSessionError::Operation(
                             SessionOperationError::InvalidCatalogPlacement(
                                 "conflicting deferred catalog transition effects".to_owned(),
                             ),
                         )
                     })?;
-                self.prepare_changed_session_transition_with_catalog_outcome_v1(
+                self.prepare_changed_session_transition_with_catalog_outcome(
                     expected_revision,
                     source_digest,
                     state,
                     effects,
-                    CatalogMoleculePlacementOutcomeStagingV1 {
+                    CatalogMoleculePlacementOutcomeStaging {
                         catalog_key,
                         anchor,
                         root_identifier: identities.molecule,
@@ -111,7 +111,7 @@ fn catalog_revision_state(
     candidate: crate::TypedDocument,
 ) -> Result<RevisionState, DocumentSessionError> {
     let revision = session
-        .next_revision_v1()
+        .next_revision()
         .ok_or(DocumentSessionError::RevisionExhausted)?;
     RevisionState::from_document(revision, candidate).map_err(DocumentSessionError::Load)
 }
@@ -120,8 +120,8 @@ fn catalog_revision_state(
 mod tests {
     use super::*;
     use crate::{
-        MoleculeInsertionAtomV1, MoleculeInsertionV1, SessionOperation, SessionOperationOutcomeV1,
-        SessionOperationV1, TransitionAuthorizationV1,
+        MoleculeInsertionAtomV1, MoleculeInsertionV1, SessionOperation, SessionOperationOutcome,
+        TransitionAuthorization,
     };
 
     #[test]
@@ -136,27 +136,24 @@ mod tests {
             None,
         )
         .expect("atom");
-        let request = CatalogMoleculePlacementV1::new(
-            CatalogPlacementKeyV1::new("system/test/carbon".to_owned()).expect("key"),
+        let request = CatalogMoleculePlacement::new(
+            CatalogPlacementKey::new("system/test/carbon".to_owned()).expect("key"),
             anchor,
-            CatalogMoleculePlacementContentV1::Molecule(
+            CatalogMoleculePlacementContent::Molecule(
                 MoleculeInsertionV1::new(vec![atom], Vec::new()).expect("molecule"),
             ),
         );
         let mut prepared = session
-            .prepare_session_operation_transition_v1(
-                crate::SessionOperationTransitionRequestV1::new(
-                    0,
-                    SessionOperation::V1(SessionOperationV1::PlaceCatalogMoleculeV1(request)),
-                    TransitionAuthorizationV1::None,
-                ),
-            )
+            .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
+                0,
+                SessionOperation::PlaceCatalogMolecule(request),
+                TransitionAuthorization::None,
+            ))
             .expect("generic preparation");
         let result = session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("generic commit");
-        let SessionOperationOutcomeV1::CatalogMoleculePlacementV1(outcome) = result.outcome()
-        else {
+        let SessionOperationOutcome::CatalogMoleculePlacement(outcome) = result.outcome() else {
             panic!("catalog outcome");
         };
         assert_eq!(outcome.catalog_key().as_str(), "system/test/carbon");

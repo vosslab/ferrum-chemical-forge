@@ -1,10 +1,10 @@
 //! Closed Python factories for authoritative Rust document operations.
 
 use ferrum_document::{
-    AtomMarkActionV1, AtomPropertiesPatchV1, BondPropertiesPatchV1, CreateAtomV1, CreateBondV1,
+    AtomMarkActionV1, AtomPropertiesPatchV1, BondPropertiesPatchV1, CreateAtom, CreateBond,
     DetachedRegularRingInsertionV1, MoleculeInsertionRequestV1, Point3V1, RegularRingOrientationV1,
     RegularRingSizeV1, ReverseDirectedBondEndpointsV1, SessionOperation,
-    SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+    SessionOperationTransitionRequest, TransitionAuthorization,
 };
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBool, PyInt, PyTuple};
@@ -19,20 +19,20 @@ use super::drawing_standard_binding;
 use super::interchange_insertion_binding::PyInterchangeRecordBatchInsertionV1;
 use super::molecule_insertion_binding::PyMoleculeInsertionV1;
 use super::paper_properties_binding::{PyDocumentPaperPropertyChangeV1, validate_patch};
-use super::prepared_transition_binding::PySessionOperationTransitionRequestV1;
+use super::prepared_transition_binding::PySessionOperationTransitionRequest;
 
 /// Closed V1 operation grammar for authoritative session mutations.
 ///
 /// This value owns a Rust enum rather than a mapping or XML fragment. It can only
 /// be created by a named factory and is consumed by no Python-side parser.
-#[pyclass(frozen, module = "ferrum_chem", name = "DocumentOperationV1")]
+#[pyclass(frozen, module = "ferrum_chem", name = "SessionOperation")]
 #[derive(Clone)]
-pub(crate) struct PyDocumentOperationV1 {
+pub(crate) struct PySessionOperation {
     pub(crate) operation: SessionOperation,
 }
 
 pub(crate) fn atom_element_operation(atom_id: String, element: String) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::SetAtomElement { atom_id, element })
+    SessionOperation::SetAtomElement { atom_id, element }
 }
 
 pub(crate) fn atom_position_operation(
@@ -46,14 +46,11 @@ pub(crate) fn atom_position_operation(
         Ok(position) => position,
         Err(error) => return Err(projection_error(py, error)?),
     };
-    Ok(SessionOperation::V1(SessionOperationV1::SetAtomPosition {
-        atom_id,
-        position,
-    }))
+    Ok(SessionOperation::SetAtomPosition { atom_id, position })
 }
 
 pub(crate) fn delete_atom_operation(atom_id: String) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::DeleteAtom { atom_id })
+    SessionOperation::DeleteAtom { atom_id }
 }
 
 pub(crate) fn bond_properties_operation(
@@ -84,9 +81,7 @@ pub(crate) fn bond_properties_operation(
         .collect::<PyResult<Vec<_>>>()?;
     let patch = BondPropertiesPatchV1::new(bond_id, changes)
         .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(
-        SessionOperationV1::SetBondProperties { patch },
-    ))
+    Ok(SessionOperation::SetBondProperties { patch })
 }
 
 pub(crate) fn atom_properties_operation(
@@ -117,9 +112,7 @@ pub(crate) fn atom_properties_operation(
         .collect::<PyResult<Vec<_>>>()?;
     let patch = AtomPropertiesPatchV1::new(atom_id, changes)
         .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(
-        SessionOperationV1::SetAtomProperties { patch },
-    ))
+    Ok(SessionOperation::SetAtomProperties { patch })
 }
 
 pub(crate) fn atom_number_operation(
@@ -150,24 +143,24 @@ pub(crate) fn atom_number_operation(
             "atom number visibility must be an exact bool".to_owned(),
         ));
     }
-    Ok(SessionOperation::V1(SessionOperationV1::SetAtomNumber {
+    Ok(SessionOperation::SetAtomNumber {
         molecule_id,
         atom_id,
         number: Some(number),
         show_number: Some(show_number.extract::<bool>()?),
-    }))
+    })
 }
 
 pub(crate) fn clear_atom_number_operation(
     molecule_id: String,
     atom_id: String,
 ) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::SetAtomNumber {
+    SessionOperation::SetAtomNumber {
         molecule_id,
         atom_id,
         number: None,
         show_number: None,
-    })
+    }
 }
 
 pub(crate) fn atom_mark_operation(
@@ -200,42 +193,38 @@ pub(crate) fn atom_mark_operation(
             "an add operation cannot select an existing mark".to_owned(),
         ));
     }
-    Ok(SessionOperation::V1(SessionOperationV1::ApplyAtomMark {
+    Ok(SessionOperation::ApplyAtomMark {
         molecule_id,
         atom_id,
         action,
         kind: (*kind).into(),
         matching_mark_index,
-    }))
+    })
 }
 
 #[pymethods]
-impl PyDocumentOperationV1 {
+impl PySessionOperation {
     /// Build one complete frozen-molecule insertion operation.
     #[staticmethod]
-    fn insert_molecule_v1(molecule: PyRef<'_, PyMoleculeInsertionV1>) -> Self {
+    fn insert_molecule(molecule: PyRef<'_, PyMoleculeInsertionV1>) -> Self {
         Self {
-            operation: SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(
-                molecule.request().clone(),
-            )),
+            operation: SessionOperation::InsertMolecule(molecule.request().clone()),
         }
     }
 
     /// Build one atomic source-ordered interchange batch insertion operation.
     #[staticmethod]
-    fn insert_interchange_record_batch_v1(
+    fn insert_interchange_record_batch(
         batch: PyRef<'_, PyInterchangeRecordBatchInsertionV1>,
     ) -> Self {
         Self {
-            operation: SessionOperation::V1(SessionOperationV1::InsertInterchangeRecordBatchV1(
-                batch.batch().clone(),
-            )),
+            operation: SessionOperation::InsertInterchangeRecordBatch(batch.batch().clone()),
         }
     }
 
     /// Build one ordinary saturated regular-ring insertion operation.
     #[staticmethod]
-    fn insert_regular_ring_v1(
+    fn insert_regular_ring(
         py: Python<'_>,
         size: u8,
         center_x: f64,
@@ -257,15 +246,13 @@ impl PyDocumentOperationV1 {
         .and_then(DetachedRegularRingInsertionV1::molecule)
         .map_err(|error| operation_validation_error(py, error.to_string()))?;
         Ok(Self {
-            operation: SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(
-                MoleculeInsertionRequestV1::new(molecule),
-            )),
+            operation: SessionOperation::InsertMolecule(MoleculeInsertionRequestV1::new(molecule)),
         })
     }
 
     /// Build one primitive atom-authoring operation at one finite scene point.
     #[staticmethod]
-    fn create_atom_v1(
+    fn create_atom(
         py: Python<'_>,
         molecule_object_id: String,
         element: String,
@@ -277,15 +264,13 @@ impl PyDocumentOperationV1 {
         let position = Point3V1::new(x, y, z)
             .map_err(|error| projection_error(py, error).expect("projection error construction"))?;
         Ok(Self {
-            operation: SessionOperation::V1(SessionOperationV1::CreateAtomV1(CreateAtomV1::new(
-                molecule, element, position,
-            ))),
+            operation: SessionOperation::CreateAtom(CreateAtom::new(molecule, element, position)),
         })
     }
 
     /// Build one primitive bond-authoring operation between durable atom objects.
     #[staticmethod]
-    fn create_bond_v1(
+    fn create_bond(
         py: Python<'_>,
         start_atom_object_id: String,
         end_atom_object_id: String,
@@ -294,26 +279,21 @@ impl PyDocumentOperationV1 {
         let start = document_object_id(py, start_atom_object_id)?;
         let end = document_object_id(py, end_atom_object_id)?;
         Ok(Self {
-            operation: SessionOperation::V1(SessionOperationV1::CreateBondV1(CreateBondV1::new(
+            operation: SessionOperation::CreateBond(CreateBond::new(
                 start,
                 end,
                 (*presentation).into(),
-            ))),
+            )),
         })
     }
 
     /// Move this immutable operation into one opaque generic transition request.
-    fn transition_request_v1(
-        &self,
-        expected_revision: u64,
-    ) -> PySessionOperationTransitionRequestV1 {
-        PySessionOperationTransitionRequestV1::from_request(
-            SessionOperationTransitionRequestV1::new(
-                expected_revision,
-                self.operation.clone(),
-                TransitionAuthorizationV1::none(),
-            ),
-        )
+    fn transition_request(&self, expected_revision: u64) -> PySessionOperationTransitionRequest {
+        PySessionOperationTransitionRequest::from_request(SessionOperationTransitionRequest::new(
+            expected_revision,
+            self.operation.clone(),
+            TransitionAuthorization::none(),
+        ))
     }
 
     /// Build the V1 operation that replaces one existing atom's element spelling.
@@ -362,7 +342,7 @@ impl PyDocumentOperationV1 {
             .collect::<PyResult<Vec<_>>>()?;
         let patch = validate_patch(py, changes)?;
         Ok(Self {
-            operation: SessionOperation::V1(SessionOperationV1::SetPaperProperties { patch }),
+            operation: SessionOperation::SetPaperProperties { patch },
         })
     }
 
@@ -371,7 +351,7 @@ impl PyDocumentOperationV1 {
     fn set_drawing_standard(py: Python<'_>, changes: &Bound<'_, PyTuple>) -> PyResult<Self> {
         let patch = drawing_standard_binding::validate_patch(py, changes)?;
         Ok(Self {
-            operation: SessionOperation::V1(SessionOperationV1::SetDrawingStandard { patch }),
+            operation: SessionOperation::SetDrawingStandard { patch },
         })
     }
 
@@ -436,9 +416,7 @@ impl PyDocumentOperationV1 {
         let reverse = ReverseDirectedBondEndpointsV1::new(source_bond_id)
             .map_err(|error| operation_validation_error(py, error.to_string()))?;
         Ok(Self {
-            operation: SessionOperation::V1(SessionOperationV1::ReverseDirectedBondEndpointsV1(
-                reverse,
-            )),
+            operation: SessionOperation::ReverseDirectedBondEndpoints(reverse),
         })
     }
 
@@ -544,7 +522,7 @@ impl PyDocumentOperationV1 {
     #[staticmethod]
     fn delete_bond(bond_id: String) -> Self {
         Self {
-            operation: SessionOperation::V1(SessionOperationV1::DeleteBond { bond_id }),
+            operation: SessionOperation::DeleteBond { bond_id },
         }
     }
 
@@ -657,10 +635,10 @@ impl PyDocumentOperationV1 {
     #[staticmethod]
     fn set_bond_order(bond_id: String, order: PyRef<'_, PyDocumentBondOrderV1>) -> Self {
         Self {
-            operation: SessionOperation::V1(SessionOperationV1::SetBondOrder {
+            operation: SessionOperation::SetBondOrder {
                 bond_id,
                 order: (*order).into(),
-            }),
+            },
         }
     }
 }

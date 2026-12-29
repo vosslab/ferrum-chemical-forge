@@ -1,9 +1,6 @@
 //! Atomic durable Wavy appearance behavior.
 
-use super::{
-    DocumentSession, DocumentSessionError, SessionOperation, SessionOperationError,
-    SessionOperationV1,
-};
+use super::{DocumentSession, DocumentSessionError, SessionOperation, SessionOperationError};
 use crate::{
     DocumentObjectIdV1, GeometricLineWidthV1, PresentationRecordKindV1,
     PresentationRootProjectionV1, Rgb24V1, WavyPropertiesPatchV1, WavyPropertiesPatchV1Error,
@@ -20,9 +17,9 @@ const SOURCE: &str = concat!(
 );
 
 fn patch(wavy_id: DocumentObjectIdV1, changes: Vec<WavyPropertyChangeV1>) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::SetWavyProperties {
+    SessionOperation::SetWavyProperties {
         patch: WavyPropertiesPatchV1::new(wavy_id, changes).expect("valid Wavy patch"),
-    })
+    }
 }
 
 #[test]
@@ -53,7 +50,7 @@ fn authored_wavy_path_and_appearance_commit_preserve_and_follow_history() {
     );
 
     let changed = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             patch(
                 wavy_id.clone(),
@@ -124,7 +121,7 @@ fn duplicate_unknown_ordinary_and_stale_wavy_intent_are_atomic() {
     let before = session.snapshot().expect("snapshot");
     let unknown = DocumentObjectIdV1::from_entropy_bytes([0x20; 16]);
     assert!(matches!(
-        session.apply_document_operation_v1(
+        session.apply_document_operation(
             0,
             patch(
                 unknown,
@@ -139,7 +136,7 @@ fn duplicate_unknown_ordinary_and_stale_wavy_intent_are_atomic() {
     ));
     assert_eq!(session.snapshot().expect("snapshot"), before);
     session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             patch(
                 wavy_id.clone(),
@@ -151,7 +148,7 @@ fn duplicate_unknown_ordinary_and_stale_wavy_intent_are_atomic() {
         .expect("valid patch");
     let accepted = session.snapshot().expect("snapshot");
     assert!(matches!(
-        session.apply_document_operation_v1(0, patch(wavy_id, Vec::new())),
+        session.apply_document_operation(0, patch(wavy_id, Vec::new())),
         Err(DocumentSessionError::RevisionConflict {
             expected: 0,
             actual: 1

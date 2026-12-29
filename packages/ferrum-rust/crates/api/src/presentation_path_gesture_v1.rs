@@ -2,7 +2,7 @@
 
 use ferrum_document::{
     DocumentFenceV1, DocumentSession, PresentationGesturePoint2V1, PresentationPathKindV1,
-    SessionOperationTransitionRequestV1,
+    SessionOperationTransitionRequest,
 };
 use ferrum_document_render::{PresentationPathOverlayV1, PresentationPathRenderGestureV1};
 pub use ferrum_document_render::{
@@ -79,7 +79,7 @@ pub fn resolve_incremental_api_presentation_path_gesture_v1(
     session: &DocumentSession,
     gesture: ApiPresentationPathGestureV1,
     overlay: ApiPresentationPathOverlayV1,
-) -> Result<SessionOperationTransitionRequestV1, PresentationPathRenderErrorV1> {
+) -> Result<SessionOperationTransitionRequest, PresentationPathRenderErrorV1> {
     ferrum_document_render::resolve_incremental_presentation_path_gesture_v1(
         session, gesture.0, overlay.0,
     )

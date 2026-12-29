@@ -2,7 +2,7 @@
 
 use crate::{InterchangeRecordBatchInsertionV1, SessionOperationError};
 
-use super::{DocumentSession, DocumentSessionError, PreparedSessionTransitionV1, RevisionState};
+use super::{DocumentSession, DocumentSessionError, PreparedSessionTransition, RevisionState};
 
 impl DocumentSession {
     /// Lower every source-ordered interchange record into one generic transition.
@@ -10,11 +10,11 @@ impl DocumentSession {
         &mut self,
         expected_revision: u64,
         batch: &InterchangeRecordBatchInsertionV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
         self.require_current(expected_revision)?;
         let page_growth = if let Some((source, growth)) = batch.page_placement() {
             if source.revision() != expected_revision
-                || &source.digest() != self.current_state_v1().digest()
+                || &source.digest() != self.current_state().digest()
             {
                 return Err(SessionOperationError::InterchangeRecordBatchPaperMismatch.into());
             }
@@ -37,7 +37,7 @@ impl DocumentSession {
                 Ok((identities, ids))
             })?;
         let (source_revision, source_digest, revision) = {
-            let current = self.current_state_v1();
+            let current = self.current_state();
             (
                 current.revision(),
                 *current.digest(),
@@ -49,7 +49,7 @@ impl DocumentSession {
         for (record, (molecule, atoms, bonds)) in batch.records().iter().zip(&identities) {
             let source = candidate
                 .as_ref()
-                .unwrap_or_else(|| self.current_state_v1().document());
+                .unwrap_or_else(|| self.current_state().document());
             candidate = Some(
                 source
                     .with_insert_interchange_record(molecule, atoms, bonds, record)
@@ -66,7 +66,7 @@ impl DocumentSession {
         };
         let state = RevisionState::from_document(revision, candidate)
             .map_err(DocumentSessionError::Load)?;
-        self.prepare_changed_session_transition_with_interchange_batch_outcome_v1(
+        self.prepare_changed_session_transition_with_interchange_batch_outcome(
             source_revision,
             source_digest,
             state,

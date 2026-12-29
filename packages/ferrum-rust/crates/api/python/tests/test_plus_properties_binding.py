@@ -31,8 +31,8 @@ def test_plus_properties_are_atomic_frozen_and_revision_bound() -> None:
 		change_type.color("#AbC"),
 		change_type.background_color(None),
 	)
-	operation = ferrum_chem.DocumentOperationV1.set_plus_properties(_plus_id(session), changes)
-	changed = session.apply_document_operation_v1(0, operation).observation
+	operation = ferrum_chem.SessionOperation.set_plus_properties(_plus_id(session), changes)
+	changed = session.apply_document_operation(0, operation).observation
 	plus = _plus(changed)
 	assert changed.snapshot.revision == 1
 	assert (plus.font.font_face_id, plus.font.size, plus.font.color) == (
@@ -59,7 +59,7 @@ def test_plus_properties_reject_hostile_shapes_without_mutation() -> None:
 	with pytest.raises(ferrum_chem.OperationValidationError):
 		change_type.font_size(3)
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_plus_properties(
+		ferrum_chem.SessionOperation.set_plus_properties(
 			plus_id, tuple(change_type.font_size(18) for _ in range(5)),
 		)
 
@@ -67,14 +67,14 @@ def test_plus_properties_reject_hostile_shapes_without_mutation() -> None:
 		"""Hostile tuple subclass rejected before item extraction."""
 
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_plus_properties(
+		ferrum_chem.SessionOperation.set_plus_properties(
 			plus_id, TupleSubclass((change_type.font_size(18),)),
 		)
 	assert session.observe(0).snapshot.digest == before.digest
-	operation = ferrum_chem.DocumentOperationV1.set_plus_properties(
+	operation = ferrum_chem.SessionOperation.set_plus_properties(
 		plus_id, (change_type.font_size(18),),
 	)
-	session.apply_document_operation_v1(0, operation)
+	session.apply_document_operation(0, operation)
 	with pytest.raises(ferrum_chem.RevisionConflictError):
-		session.apply_document_operation_v1(0, operation)
+		session.apply_document_operation(0, operation)
 	assert session.observe(1).projection.presentation_stack.entries[0].plus.font.size == 18.0

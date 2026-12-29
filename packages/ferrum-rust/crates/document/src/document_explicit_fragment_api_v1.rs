@@ -3,7 +3,7 @@
 use crate::{
     DocumentExplicitFragmentObservationV1, DocumentExplicitFragmentRecordV1, DocumentObjectIdV1,
     DocumentSession, DocumentSessionError, PersistentId, SessionDocumentObservationV1,
-    SessionOperationResultV1, TypedDocument, observe_explicit_fragments_v1,
+    SessionOperationResult, TypedDocument, observe_explicit_fragments_v1,
 };
 use thiserror::Error;
 
@@ -67,7 +67,7 @@ impl DocumentExplicitFragmentRequestV1 {
 #[derive(Clone, Debug, PartialEq)]
 pub struct DocumentExplicitFragmentCreateResultV1 {
     record: DocumentExplicitFragmentRecordV1,
-    operation: SessionOperationResultV1,
+    operation: SessionOperationResult,
 }
 impl DocumentExplicitFragmentCreateResultV1 {
     /// Persisted fragment identity and canonical membership after creation.
@@ -77,12 +77,12 @@ impl DocumentExplicitFragmentCreateResultV1 {
     }
     /// Accepted operation outcome and resulting document observation.
     #[must_use]
-    pub fn operation(&self) -> &SessionOperationResultV1 {
+    pub fn operation(&self) -> &SessionOperationResult {
         &self.operation
     }
     /// Consume the receipt and take the full accepted session operation result.
     #[must_use]
-    pub fn into_operation(self) -> SessionOperationResultV1 {
+    pub fn into_operation(self) -> SessionOperationResult {
         self.operation
     }
 }

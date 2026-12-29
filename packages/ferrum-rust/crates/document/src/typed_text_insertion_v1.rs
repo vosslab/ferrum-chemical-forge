@@ -1,18 +1,18 @@
 //! Canonical standalone Text insertion owned by the typed CDML layer.
 
 use super::{
-    PersistentId, PresentationGesturePoint2V1, Rgb24V1, TextEditRunV1, TextEditStyleV1,
-    TypedDocument, TypedDocumentError, element_name,
+    AuthoredTextRun, PersistentId, PresentationGesturePoint2V1, Rgb24V1, TypedDocument,
+    TypedDocumentError, authored_text_v1::encode_runs, element_name,
     typed_coordinate::canonical_authored_coordinate,
 };
 use xot::Xot;
 
 impl TypedDocument {
-    pub(crate) fn with_insert_authored_text_v1(
+    pub(crate) fn with_insert_authored_text(
         &self,
         identifier: &PersistentId,
         anchor: PresentationGesturePoint2V1,
-        runs: &[TextEditRunV1],
+        runs: &[AuthoredTextRun],
         font_size: Option<u16>,
         color: Option<&Rgb24V1>,
     ) -> Result<Self, TypedDocumentError> {
@@ -103,37 +103,5 @@ fn name(tree: &mut Xot, local: &str, namespace: &str) -> xot::NameId {
     } else {
         let ns = tree.add_namespace(namespace);
         tree.add_name_ns(local, ns)
-    }
-}
-fn encode_runs(runs: &[TextEditRunV1]) -> String {
-    let mut output = String::new();
-    for run in runs {
-        for style in run.styles() {
-            output.push('<');
-            output.push_str(tag(*style));
-            output.push('>');
-        }
-        for value in run.text().chars() {
-            match value {
-                '&' => output.push_str("&amp;"),
-                '<' => output.push_str("&lt;"),
-                '>' => output.push_str("&gt;"),
-                _ => output.push(value),
-            }
-        }
-        for style in run.styles().iter().rev() {
-            output.push_str("</");
-            output.push_str(tag(*style));
-            output.push('>');
-        }
-    }
-    output
-}
-const fn tag(style: TextEditStyleV1) -> &'static str {
-    match style {
-        TextEditStyleV1::Bold => "b",
-        TextEditStyleV1::Italic => "i",
-        TextEditStyleV1::Subscript => "sub",
-        TextEditStyleV1::Superscript => "sup",
     }
 }

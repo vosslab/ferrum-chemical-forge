@@ -1,8 +1,8 @@
 //! Explicit fragment creation over the generic admitted transition boundary.
 
 use super::{
-    AdmittedSessionTransitionRefusalV1, DocumentObjectIdV1, DocumentSession, DocumentSessionError,
-    PersistentId, PreparedSessionTransitionV1, RevisionState, SessionOperationError,
+    AdmittedSessionTransitionRefusal, DocumentObjectIdV1, DocumentSession, DocumentSessionError,
+    PersistentId, PreparedSessionTransition, RevisionState, SessionOperationError,
 };
 use crate::{DocumentExplicitFragmentRecordV1, explicit_fragment_v1::ExplicitFragmentCandidateV1};
 
@@ -10,7 +10,7 @@ use crate::{DocumentExplicitFragmentRecordV1, explicit_fragment_v1::ExplicitFrag
 pub struct PendingCreateExplicitFragmentV1 {
     revision: u64,
     record: DocumentExplicitFragmentRecordV1,
-    transition: PreparedSessionTransitionV1,
+    transition: PreparedSessionTransition,
 }
 
 impl PendingCreateExplicitFragmentV1 {
@@ -25,7 +25,7 @@ impl std::fmt::Debug for PendingCreateExplicitFragmentV1 {
         f.debug_struct("PendingCreateExplicitFragmentV1")
             .field("revision", &self.revision)
             .field("fragment_id", self.record.fragment_id())
-            .field("is_resolved", &self.transition.is_consumed_v1())
+            .field("is_resolved", &self.transition.is_consumed())
             .finish()
     }
 }
@@ -42,7 +42,7 @@ impl DocumentSession {
     ) -> Result<PendingCreateExplicitFragmentV1, DocumentSessionError> {
         self.require_current(expected_revision)?;
         let plan: ExplicitFragmentCandidateV1 = self
-            .current_state_v1()
+            .current_state()
             .document()
             .prepare_explicit_fragment_v1(molecule_id, name, selected_atom_ids, selected_bond_ids)
             .map_err(SessionOperationError::from)?;
@@ -53,12 +53,12 @@ impl DocumentSession {
             })?;
         let record = plan.record(fragment_id);
         let candidate = self
-            .current_state_v1()
+            .current_state()
             .document()
             .apply_explicit_fragment_v1(&plan, record.fragment_id())
             .map_err(SessionOperationError::from)?;
         let (source_revision, source_digest, revision) = {
-            let current = self.current_state_v1();
+            let current = self.current_state();
             (
                 current.revision(),
                 *current.digest(),
@@ -68,7 +68,7 @@ impl DocumentSession {
         let revision = revision.ok_or(DocumentSessionError::RevisionExhausted)?;
         let state = RevisionState::from_document(revision, candidate)
             .map_err(DocumentSessionError::Load)?;
-        let transition = self.prepare_changed_session_transition_v1(
+        let transition = self.prepare_changed_session_transition(
             source_revision,
             source_digest,
             state,
@@ -86,8 +86,8 @@ impl DocumentSession {
         &mut self,
         expected_revision: u64,
         pending: &mut PendingCreateExplicitFragmentV1,
-    ) -> Result<super::SessionOperationResultV1, DocumentSessionError> {
-        if pending.transition.is_consumed_v1() {
+    ) -> Result<super::SessionOperationResult, DocumentSessionError> {
+        if pending.transition.is_consumed() {
             return Err(DocumentSessionError::PreparedOperationConsumed);
         }
         if pending.revision != expected_revision {
@@ -96,7 +96,7 @@ impl DocumentSession {
                 actual: expected_revision,
             });
         }
-        self.commit_session_operation_transition_v1(&mut pending.transition)
+        self.commit_session_operation_transition(&mut pending.transition)
             .map_err(|refusal| map_transition_refusal(self, pending.revision, refusal))
     }
 }
@@ -104,23 +104,21 @@ impl DocumentSession {
 fn map_transition_refusal(
     session: &DocumentSession,
     expected_revision: u64,
-    refusal: AdmittedSessionTransitionRefusalV1,
+    refusal: AdmittedSessionTransitionRefusal,
 ) -> DocumentSessionError {
     match refusal {
-        AdmittedSessionTransitionRefusalV1::ForeignSession => {
+        AdmittedSessionTransitionRefusal::ForeignSession => {
             DocumentSessionError::PreparedOperationForeignSession
         }
-        AdmittedSessionTransitionRefusalV1::Consumed
-        | AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        AdmittedSessionTransitionRefusal::Consumed
+        | AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             DocumentSessionError::PreparedOperationConsumed
         }
-        AdmittedSessionTransitionRefusalV1::StaleSnapshot => {
-            DocumentSessionError::RevisionConflict {
-                expected: expected_revision,
-                actual: session.current_revision_v1(),
-            }
-        }
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        AdmittedSessionTransitionRefusal::StaleSnapshot => DocumentSessionError::RevisionConflict {
+            expected: expected_revision,
+            actual: session.current_revision(),
+        },
+        AdmittedSessionTransitionRefusal::RendererAdmission => {
             DocumentSessionError::RendererAdmission
         }
     }

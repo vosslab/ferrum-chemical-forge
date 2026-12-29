@@ -1,8 +1,9 @@
 //! Opaque, revision-fenced standalone Text authoring transaction.
 
 use crate::{
-    AuthoredTextRunV1, AuthoredTextStyleV1, AuthoringCapabilityIssuerV1, AuthoringCapabilityV1,
-    DocumentFenceV1, PresentationGesturePoint2V1, Rgb24V1, normalize_authored_text_runs_v1,
+    AuthoredTextRun, AuthoredTextStyle, AuthoringCapabilityIssuerV1, AuthoringCapabilityV1,
+    DocumentFenceV1, PresentationGesturePoint2V1, Rgb24V1,
+    authored_text_v1::{MAX_TEXT_FONT_SIZE, MIN_TEXT_FONT_SIZE, normalize_authored_text_runs},
 };
 use thiserror::Error;
 
@@ -11,12 +12,12 @@ use thiserror::Error;
 /// Cloning a gesture preserves its capability. A successful commit consumes the
 /// capability for every clone.
 #[derive(Clone, Debug)]
-pub struct TextPlacementGestureV1 {
+pub struct TextPlacementGesture {
     pub(crate) capability: AuthoringCapabilityV1,
     pub(crate) fence: DocumentFenceV1,
     pub(crate) anchor: PresentationGesturePoint2V1,
 }
-impl TextPlacementGestureV1 {
+impl TextPlacementGesture {
     /// Return the placement anchor in document coordinates.
     #[must_use]
     pub const fn anchor(&self) -> PresentationGesturePoint2V1 {
@@ -31,12 +32,12 @@ impl TextPlacementGestureV1 {
 }
 /// Validated formatted runs and optional drawing-standard overrides for one Text root.
 #[derive(Clone, Debug, PartialEq)]
-pub struct TextPlacementContentV1 {
-    runs: Vec<AuthoredTextRunV1>,
+pub struct TextPlacementContent {
+    runs: Vec<AuthoredTextRun>,
     font_size: Option<u16>,
     color: Option<Rgb24V1>,
 }
-impl TextPlacementContentV1 {
+impl TextPlacementContent {
     /// Normalize adjacent runs that share the same styles and validate Text overrides.
     ///
     /// # Errors
@@ -44,24 +45,22 @@ impl TextPlacementContentV1 {
     /// Returns `BlankContent` for empty or whitespace-only text, `UnsupportedStyle`
     /// for bold or italic runs, or `InvalidFontOverride` for a size outside 4 through 144.
     pub fn new(
-        mut runs: Vec<AuthoredTextRunV1>,
+        mut runs: Vec<AuthoredTextRun>,
         font_size: Option<u16>,
         color: Option<Rgb24V1>,
-    ) -> Result<Self, TextPlacementErrorV1> {
-        normalize_authored_text_runs_v1(&mut runs)
-            .map_err(|_| TextPlacementErrorV1::BlankContent)?;
+    ) -> Result<Self, TextPlacementError> {
+        normalize_authored_text_runs(&mut runs).map_err(|_| TextPlacementError::BlankContent)?;
         if runs.iter().any(|run| {
-            run.styles().iter().any(|style| {
-                matches!(
-                    style,
-                    AuthoredTextStyleV1::Bold | AuthoredTextStyleV1::Italic
-                )
-            })
+            run.styles()
+                .iter()
+                .any(|style| matches!(style, AuthoredTextStyle::Bold | AuthoredTextStyle::Italic))
         }) {
-            return Err(TextPlacementErrorV1::UnsupportedStyle);
+            return Err(TextPlacementError::UnsupportedStyle);
         }
-        if font_size.is_some_and(|value| !(4..=144).contains(&value)) {
-            return Err(TextPlacementErrorV1::InvalidFontOverride);
+        if font_size
+            .is_some_and(|value| !(MIN_TEXT_FONT_SIZE..=MAX_TEXT_FONT_SIZE).contains(&value))
+        {
+            return Err(TextPlacementError::InvalidFontOverride);
         }
         Ok(Self {
             runs,
@@ -70,7 +69,7 @@ impl TextPlacementContentV1 {
         })
     }
     /// Borrow the normalized runs in display order.
-    pub fn runs(&self) -> &[AuthoredTextRunV1] {
+    pub fn runs(&self) -> &[AuthoredTextRun] {
         &self.runs
     }
     /// Return the explicit font size, or `None` to use the drawing standard.
@@ -84,14 +83,14 @@ impl TextPlacementContentV1 {
 }
 /// Identity and authoritative observation returned after committing one Text root.
 #[derive(Clone, Debug)]
-pub struct CommittedTextPlacementV1 {
+pub struct CommittedTextPlacement {
     document_object_id: crate::DocumentObjectIdV1,
-    result: crate::SessionOperationResultV1,
+    result: crate::SessionOperationResult,
 }
-impl CommittedTextPlacementV1 {
+impl CommittedTextPlacement {
     pub(crate) fn new(
         document_object_id: crate::DocumentObjectIdV1,
-        result: crate::SessionOperationResultV1,
+        result: crate::SessionOperationResult,
     ) -> Self {
         Self {
             document_object_id,
@@ -103,13 +102,13 @@ impl CommittedTextPlacementV1 {
         &self.document_object_id
     }
     /// Borrow the authoritative operation result after placement.
-    pub fn result(&self) -> &crate::SessionOperationResultV1 {
+    pub fn result(&self) -> &crate::SessionOperationResult {
         &self.result
     }
 }
 /// Machine-readable categories for Text authoring refusals.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum TextPlacementErrorCategoryV1 {
+pub enum TextPlacementErrorCategory {
     /// The gesture no longer identifies the live snapshot.
     StaleSnapshot,
     /// The gesture or pending placement belongs to another session.
@@ -135,7 +134,7 @@ pub enum TextPlacementErrorCategoryV1 {
 }
 /// Recovery action associated with a Text placement refusal.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum TextPlacementRecoveryV1 {
+pub enum TextPlacementRecovery {
     /// Discard the old tool gesture and begin a fresh placement.
     RestartTool,
     /// Choose an anchor with valid coordinates.
@@ -151,7 +150,7 @@ pub enum TextPlacementRecoveryV1 {
 }
 /// Failure during the standalone Text placement lifecycle.
 #[derive(Clone, Debug, Error, PartialEq)]
-pub enum TextPlacementErrorV1 {
+pub enum TextPlacementError {
     /// The live revision or digest changed from the gesture fence.
     #[error("Text placement snapshot is stale")]
     StaleSnapshot,
@@ -186,34 +185,34 @@ pub enum TextPlacementErrorV1 {
     #[error("Text placement could not be prepared by the document session")]
     SessionConflict,
 }
-impl TextPlacementErrorV1 {
+impl TextPlacementError {
     /// Return the stable refusal category for programmatic handling.
-    pub const fn category(&self) -> TextPlacementErrorCategoryV1 {
+    pub const fn category(&self) -> TextPlacementErrorCategory {
         match self {
-            Self::StaleSnapshot => TextPlacementErrorCategoryV1::StaleSnapshot,
-            Self::ForeignSession => TextPlacementErrorCategoryV1::ForeignSession,
-            Self::MismatchedPreview => TextPlacementErrorCategoryV1::MismatchedPreview,
-            Self::Consumed => TextPlacementErrorCategoryV1::Consumed,
-            Self::InvalidAnchor => TextPlacementErrorCategoryV1::InvalidAnchor,
-            Self::BlankContent => TextPlacementErrorCategoryV1::BlankContent,
-            Self::UnsupportedStyle => TextPlacementErrorCategoryV1::UnsupportedStyle,
-            Self::InvalidFontOverride => TextPlacementErrorCategoryV1::InvalidFontOverride,
-            Self::UnrenderableStandard => TextPlacementErrorCategoryV1::UnrenderableStandard,
-            Self::RenderPreparation => TextPlacementErrorCategoryV1::RenderPreparation,
-            Self::SessionConflict => TextPlacementErrorCategoryV1::SessionConflict,
+            Self::StaleSnapshot => TextPlacementErrorCategory::StaleSnapshot,
+            Self::ForeignSession => TextPlacementErrorCategory::ForeignSession,
+            Self::MismatchedPreview => TextPlacementErrorCategory::MismatchedPreview,
+            Self::Consumed => TextPlacementErrorCategory::Consumed,
+            Self::InvalidAnchor => TextPlacementErrorCategory::InvalidAnchor,
+            Self::BlankContent => TextPlacementErrorCategory::BlankContent,
+            Self::UnsupportedStyle => TextPlacementErrorCategory::UnsupportedStyle,
+            Self::InvalidFontOverride => TextPlacementErrorCategory::InvalidFontOverride,
+            Self::UnrenderableStandard => TextPlacementErrorCategory::UnrenderableStandard,
+            Self::RenderPreparation => TextPlacementErrorCategory::RenderPreparation,
+            Self::SessionConflict => TextPlacementErrorCategory::SessionConflict,
         }
     }
     /// Return the recovery action associated with this refusal.
-    pub const fn recovery(&self) -> TextPlacementRecoveryV1 {
+    pub const fn recovery(&self) -> TextPlacementRecovery {
         match self {
-            Self::InvalidAnchor => TextPlacementRecoveryV1::ChooseAnotherLocation,
+            Self::InvalidAnchor => TextPlacementRecovery::ChooseAnotherLocation,
             Self::BlankContent | Self::UnsupportedStyle | Self::InvalidFontOverride => {
-                TextPlacementRecoveryV1::CorrectText
+                TextPlacementRecovery::CorrectText
             }
-            Self::UnrenderableStandard => TextPlacementRecoveryV1::RepairDrawingStandard,
-            Self::RenderPreparation => TextPlacementRecoveryV1::RecoverCanvas,
-            Self::SessionConflict => TextPlacementRecoveryV1::RefreshThenRetry,
-            _ => TextPlacementRecoveryV1::RestartTool,
+            Self::UnrenderableStandard => TextPlacementRecovery::RepairDrawingStandard,
+            Self::RenderPreparation => TextPlacementRecovery::RecoverCanvas,
+            Self::SessionConflict => TextPlacementRecovery::RefreshThenRetry,
+            _ => TextPlacementRecovery::RestartTool,
         }
     }
 }
@@ -221,11 +220,11 @@ pub(crate) fn begin(
     issuer: &AuthoringCapabilityIssuerV1,
     fence: DocumentFenceV1,
     anchor: PresentationGesturePoint2V1,
-) -> Result<TextPlacementGestureV1, TextPlacementErrorV1> {
+) -> Result<TextPlacementGesture, TextPlacementError> {
     if !(anchor.x().is_finite() && anchor.y().is_finite()) {
-        return Err(TextPlacementErrorV1::InvalidAnchor);
+        return Err(TextPlacementError::InvalidAnchor);
     }
-    Ok(TextPlacementGestureV1 {
+    Ok(TextPlacementGesture {
         capability: issuer.issue(),
         fence,
         anchor,
@@ -236,9 +235,9 @@ mod tests {
     use super::*;
     use crate::DocumentSession;
 
-    fn content(styles: Vec<AuthoredTextStyleV1>) -> TextPlacementContentV1 {
-        TextPlacementContentV1::new(
-            vec![AuthoredTextRunV1::new("H2O", styles).expect("run")],
+    fn content(styles: Vec<AuthoredTextStyle>) -> TextPlacementContent {
+        TextPlacementContent::new(
+            vec![AuthoredTextRun::new("H2O", styles).expect("run")],
             None,
             None,
         )
@@ -253,19 +252,16 @@ mod tests {
         .expect("canonical bundled face remains renderable");
         let snapshot = session.snapshot().expect("snapshot");
         let gesture = session
-            .begin_text_placement_gesture_v1(
+            .begin_text_placement_gesture(
                 DocumentFenceV1::new(snapshot.revision(), *snapshot.digest()),
                 PresentationGesturePoint2V1::new(72.0, 36.0).expect("point"),
             )
             .expect("gesture");
         let mut preview = session
-            .prepare_text_placement_gesture_v1(
-                &gesture,
-                content(vec![AuthoredTextStyleV1::Subscript]),
-            )
+            .prepare_text_placement_gesture(&gesture, content(vec![AuthoredTextStyle::Subscript]))
             .expect("preview");
         let commit = session
-            .commit_text_placement_gesture_v1(&mut preview)
+            .commit_text_placement_gesture(&mut preview)
             .expect("commit");
         assert_eq!(commit.result().observation().snapshot().revision(), 1);
         let cdml = commit.result().observation().snapshot().cdml();
@@ -274,8 +270,8 @@ mod tests {
             "{cdml}"
         );
         assert!(matches!(
-            session.commit_text_placement_gesture_v1(&mut preview),
-            Err(TextPlacementErrorV1::Consumed)
+            session.commit_text_placement_gesture(&mut preview),
+            Err(TextPlacementError::Consumed)
         ));
         assert_eq!(session.snapshot().expect("snapshot").revision(), 1);
     }
@@ -283,12 +279,12 @@ mod tests {
     #[test]
     fn unsupported_face_style_is_rejected_without_a_candidate() {
         assert!(matches!(
-            TextPlacementContentV1::new(
-                vec![AuthoredTextRunV1::new("x", vec![AuthoredTextStyleV1::Bold]).expect("run")],
+            TextPlacementContent::new(
+                vec![AuthoredTextRun::new("x", vec![AuthoredTextStyle::Bold]).expect("run")],
                 None,
                 None
             ),
-            Err(TextPlacementErrorV1::UnsupportedStyle)
+            Err(TextPlacementError::UnsupportedStyle)
         ));
     }
 
@@ -300,15 +296,15 @@ mod tests {
         .expect("unknown persisted standard is retained for repair");
         let before = session.snapshot().expect("snapshot");
         let gesture = session
-            .begin_text_placement_gesture_v1(
+            .begin_text_placement_gesture(
                 DocumentFenceV1::new(before.revision(), *before.digest()),
                 PresentationGesturePoint2V1::new(1.0, 2.0).expect("point"),
             )
             .expect("gesture");
 
         assert!(matches!(
-            session.prepare_text_placement_gesture_v1(&gesture, content(Vec::new())),
-            Err(TextPlacementErrorV1::UnrenderableStandard)
+            session.prepare_text_placement_gesture(&gesture, content(Vec::new())),
+            Err(TextPlacementError::UnrenderableStandard)
         ));
         assert_eq!(session.snapshot().expect("snapshot"), before);
     }
@@ -319,17 +315,17 @@ mod tests {
             DocumentSession::load("<cdml xmlns=\"urn:ferrum:cdml\"/>").expect("session");
         let snapshot = session.snapshot().expect("snapshot");
         let gesture = session
-            .begin_text_placement_gesture_v1(
+            .begin_text_placement_gesture(
                 DocumentFenceV1::new(snapshot.revision(), *snapshot.digest()),
                 PresentationGesturePoint2V1::new(1.0, 2.0).expect("point"),
             )
             .expect("gesture");
-        let content = TextPlacementContentV1::new(
+        let content = TextPlacementContent::new(
             vec![
-                AuthoredTextRunV1::new("H", vec![]).expect("run"),
-                AuthoredTextRunV1::new("2", vec![AuthoredTextStyleV1::Subscript]).expect("run"),
-                AuthoredTextRunV1::new("O", vec![AuthoredTextStyleV1::Subscript]).expect("run"),
-                AuthoredTextRunV1::new("!", vec![]).expect("run"),
+                AuthoredTextRun::new("H", vec![]).expect("run"),
+                AuthoredTextRun::new("2", vec![AuthoredTextStyle::Subscript]).expect("run"),
+                AuthoredTextRun::new("O", vec![AuthoredTextStyle::Subscript]).expect("run"),
+                AuthoredTextRun::new("!", vec![]).expect("run"),
             ],
             None,
             None,
@@ -338,10 +334,10 @@ mod tests {
         assert_eq!(content.runs().len(), 3);
         assert_eq!(content.runs()[1].text(), "2O");
         let mut preview = session
-            .prepare_text_placement_gesture_v1(&gesture, content)
+            .prepare_text_placement_gesture(&gesture, content)
             .expect("preview");
         let commit = session
-            .commit_text_placement_gesture_v1(&mut preview)
+            .commit_text_placement_gesture(&mut preview)
             .expect("commit");
         assert!(
             commit
@@ -356,20 +352,20 @@ mod tests {
     #[test]
     fn render_refusals_have_non_retryable_recovery() {
         assert_eq!(
-            TextPlacementErrorV1::UnrenderableStandard.category(),
-            TextPlacementErrorCategoryV1::UnrenderableStandard
+            TextPlacementError::UnrenderableStandard.category(),
+            TextPlacementErrorCategory::UnrenderableStandard
         );
         assert_eq!(
-            TextPlacementErrorV1::UnrenderableStandard.recovery(),
-            TextPlacementRecoveryV1::RepairDrawingStandard
+            TextPlacementError::UnrenderableStandard.recovery(),
+            TextPlacementRecovery::RepairDrawingStandard
         );
         assert_eq!(
-            TextPlacementErrorV1::RenderPreparation.category(),
-            TextPlacementErrorCategoryV1::RenderPreparation
+            TextPlacementError::RenderPreparation.category(),
+            TextPlacementErrorCategory::RenderPreparation
         );
         assert_eq!(
-            TextPlacementErrorV1::RenderPreparation.recovery(),
-            TextPlacementRecoveryV1::RecoverCanvas
+            TextPlacementError::RenderPreparation.recovery(),
+            TextPlacementRecovery::RecoverCanvas
         );
     }
 }

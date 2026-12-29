@@ -1,5 +1,5 @@
 use ferrum_document::{
-    CatalogMoleculePlacementContentV1, CatalogMoleculePlacementV1, CatalogPlacementKeyV1,
+    CatalogMoleculePlacement, CatalogMoleculePlacementContent, CatalogPlacementKey,
     DocumentBondOrderV1, MoleculeInsertionAtomV1, MoleculeInsertionBondV1, MoleculeInsertionV1,
     Point3V1, PresentationGesturePoint2V1,
 };
@@ -127,20 +127,20 @@ fn recipe(kind: CatalogRecipeKindV1) -> Recipe {
 pub fn resolve_catalog_molecule_placement_v1(
     key: &str,
     anchor: PresentationGesturePoint2V1,
-) -> Result<CatalogMoleculePlacementV1, CatalogPlacementErrorV1> {
+) -> Result<CatalogMoleculePlacement, CatalogPlacementErrorV1> {
     let entry = catalog_entry_v1(key).ok_or(CatalogPlacementErrorV1::UnknownKey)?;
     let content = match entry.recipe() {
         CatalogRecipeKindV1::HaworthBiomolecule(value) => {
-            CatalogMoleculePlacementContentV1::StandaloneHaworth(value)
+            CatalogMoleculePlacementContent::StandaloneHaworth(value)
         }
         kind => {
             let recipe = recipe(kind);
             let molecule = lower_recipe(entry, recipe, anchor)?;
-            CatalogMoleculePlacementContentV1::Molecule(molecule)
+            CatalogMoleculePlacementContent::Molecule(molecule)
         }
     };
-    Ok(CatalogMoleculePlacementV1::new(
-        CatalogPlacementKeyV1::new(key.to_owned())
+    Ok(CatalogMoleculePlacement::new(
+        CatalogPlacementKey::new(key.to_owned())
             .map_err(|_| CatalogPlacementErrorV1::UnknownKey)?,
         anchor,
         content,

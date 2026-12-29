@@ -1,8 +1,8 @@
 //! Revision-bound complete-molecule creation owned by the document session.
 
 use super::{
-    DocumentSession, DocumentSessionError, PersistentId, PreparedSessionTransitionV1,
-    RevisionState, SessionOperationError, TypedDocument,
+    DocumentSession, DocumentSessionError, PersistentId, PreparedSessionTransition, RevisionState,
+    SessionOperationError, TypedDocument,
 };
 use crate::MoleculeInsertionRequestV1;
 
@@ -11,7 +11,7 @@ impl DocumentSession {
         &mut self,
         expected_revision: u64,
         request: &MoleculeInsertionRequestV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
         self.prepare_complete_molecule_candidate(
             expected_revision,
             request.molecule().atoms().len(),
@@ -30,7 +30,7 @@ impl DocumentSession {
         atom_count: usize,
         bond_count: usize,
         writer: F,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError>
+    ) -> Result<PreparedSessionTransition, DocumentSessionError>
     where
         F: FnOnce(
             &TypedDocument,
@@ -45,22 +45,22 @@ impl DocumentSession {
                 ids.reserve_molecule(indexed, atom_count, bond_count)
             })?;
         let candidate = writer(
-            self.current_document_v1(),
+            self.current_document(),
             &identities.molecule,
             &identities.atoms,
             &identities.bonds,
         )
         .map_err(DocumentSessionError::Operation)?;
         let revision = self
-            .current_state_v1()
+            .current_state()
             .next_revision()
             .ok_or(DocumentSessionError::RevisionExhausted)?;
         let candidate = RevisionState::from_document(revision, candidate)
             .map_err(DocumentSessionError::Load)?;
-        self.prepare_changed_session_transition_with_molecule_insertion_outcome_v1(
-            super::admitted_transition_v1::ChangedSessionTransitionRequestV1::new(
+        self.prepare_changed_session_transition_with_molecule_insertion_outcome(
+            super::admitted_transition_v1::ChangedSessionTransitionRequest::new(
                 expected_revision,
-                self.current_digest_v1(),
+                self.current_digest(),
                 candidate,
                 effects,
             ),

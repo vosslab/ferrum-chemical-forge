@@ -1,13 +1,13 @@
 use super::*;
 use crate::{
     AttachedCompactGroupReleaseV1, DocumentCompactGroupMaterializationRequestV1, SessionOperation,
-    SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+    SessionOperationTransitionRequest, TransitionAuthorization,
 };
 
 pub(super) const SOURCE: &str = "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\"><atom id=\"a\" name=\"C\"><point x=\"0\" y=\"0\"/></atom></molecule></cdml>";
 
 fn fence(session: &DocumentSession) -> DocumentFenceV1 {
-    DocumentFenceV1::new(session.current_revision_v1(), session.current_digest_v1())
+    DocumentFenceV1::new(session.current_revision(), session.current_digest())
 }
 
 fn anchor(session: &DocumentSession) -> DocumentObjectIdV1 {
@@ -223,16 +223,14 @@ fn prepare_commit_cancel_and_replay_preserve_the_closed_transaction_contract() {
         result.compact_group_object_id().clone(),
     );
     let mut materialized = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             after.revision(),
-            SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(
-                materialization,
-            )),
-            TransitionAuthorizationV1::None,
+            SessionOperation::MaterializeCompactGroup(materialization),
+            TransitionAuthorization::None,
         ))
         .expect("existing materialization prepares");
     session
-        .commit_session_operation_transition_v1(&mut materialized)
+        .commit_session_operation_transition(&mut materialized)
         .expect("existing materialization commits");
     assert_ne!(session.snapshot().expect("materialized snapshot"), *after);
 }
@@ -489,14 +487,14 @@ fn attached_ethyl_materialization_survives_history_and_reopen() {
         attached.compact_group_object_id().clone(),
     );
     let mut pending = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             attached_snapshot.revision(),
-            SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)),
-            TransitionAuthorizationV1::None,
+            SessionOperation::MaterializeCompactGroup(request),
+            TransitionAuthorization::None,
         ))
         .expect("Ethyl materialization prepares");
     let materialized = session
-        .commit_session_operation_transition_v1(&mut pending)
+        .commit_session_operation_transition(&mut pending)
         .expect("Ethyl materialization commits");
     assert_materialized_attached_ethyl(&session);
 
@@ -574,14 +572,14 @@ fn attached_methoxy_materialization_survives_history_and_reopen() {
         attached.compact_group_object_id().clone(),
     );
     let mut pending = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             attached_snapshot.revision(),
-            SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)),
-            TransitionAuthorizationV1::None,
+            SessionOperation::MaterializeCompactGroup(request),
+            TransitionAuthorization::None,
         ))
         .expect("Methoxy materialization prepares");
     let materialized = session
-        .commit_session_operation_transition_v1(&mut pending)
+        .commit_session_operation_transition(&mut pending)
         .expect("Methoxy materialization commits");
     assert_materialized_attached_methoxy(&session);
 

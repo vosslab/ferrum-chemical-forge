@@ -12,9 +12,9 @@ use crate::Point3V1;
 /// the resolved page anchor. Identity allocation, renderer admission, and
 /// mutation remain owned by the generic session transition lifecycle.
 #[derive(Clone, Debug, PartialEq)]
-pub enum CreateHaworthMoleculeV1 {
+pub enum CreateHaworthMolecule {
     /// A validated two-ring direct-glycosidic Haworth source.
-    DirectGlycosidic(Box<DirectGlycosidicHaworthPayloadV1>),
+    DirectGlycosidic(Box<DirectGlycosidicHaworthPayload>),
     /// One supported standalone D-glucose Haworth recipe.
     StandaloneDGlucose {
         /// Validated stereochemical recipe for the standalone ring.
@@ -29,12 +29,12 @@ pub enum CreateHaworthMoleculeV1 {
 /// This payload is boxed at the enum boundary because a validated receipt is
 /// substantially larger than the other Haworth authoring variants.
 #[derive(Clone, Debug, PartialEq)]
-pub struct DirectGlycosidicHaworthPayloadV1 {
+pub struct DirectGlycosidicHaworthPayload {
     receipt: DirectGlycosidicHaworthAuthoringReceiptV1,
     anchor: Point3V1,
 }
 
-impl DirectGlycosidicHaworthPayloadV1 {
+impl DirectGlycosidicHaworthPayload {
     fn new(receipt: DirectGlycosidicHaworthAuthoringReceiptV1, anchor: Point3V1) -> Self {
         Self { receipt, anchor }
     }
@@ -44,14 +44,14 @@ impl DirectGlycosidicHaworthPayloadV1 {
     }
 }
 
-impl CreateHaworthMoleculeV1 {
+impl CreateHaworthMolecule {
     /// Create an intent using the validated direct-glycosidic receipt and document anchor.
     #[must_use]
     pub fn direct_glycosidic(
         receipt: DirectGlycosidicHaworthAuthoringReceiptV1,
         anchor: Point3V1,
     ) -> Self {
-        Self::DirectGlycosidic(Box::new(DirectGlycosidicHaworthPayloadV1::new(
+        Self::DirectGlycosidic(Box::new(DirectGlycosidicHaworthPayload::new(
             receipt, anchor,
         )))
     }

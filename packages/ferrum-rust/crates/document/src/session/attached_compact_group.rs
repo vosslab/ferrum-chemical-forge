@@ -3,9 +3,9 @@
 use thiserror::Error;
 
 use super::{
-    AdmittedSessionTransitionRefusalV1, DocumentFenceV1, DocumentObjectIdV1, DocumentSession,
-    PersistentId, PreparedSessionTransitionV1, RevisionState, SessionDocumentObservationV1,
-    SessionOperationResultV1,
+    AdmittedSessionTransitionRefusal, DocumentFenceV1, DocumentObjectIdV1, DocumentSession,
+    PersistentId, PreparedSessionTransition, RevisionState, SessionDocumentObservationV1,
+    SessionOperationResult,
 };
 use crate::{
     AttachCompactGroupV1, AttachedCompactGroupErrorV1, AuthoringCapabilityIssuerV1,
@@ -59,21 +59,21 @@ pub struct PendingAttachedCompactGroupV1 {
     fence: DocumentFenceV1,
     focus_object_id: DocumentObjectIdV1,
     compact_group_object_id: DocumentObjectIdV1,
-    transition: PreparedSessionTransitionV1,
+    transition: PreparedSessionTransition,
     precommit_overlay: DocumentPrecommitOverlayV1,
 }
 
 /// Authoritative durable facts from one accepted compact-group attachment.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AttachedCompactGroupCommitResultV1 {
-    result: SessionOperationResultV1,
+    result: SessionOperationResult,
     focus_object_id: DocumentObjectIdV1,
     compact_group_object_id: DocumentObjectIdV1,
 }
 
 impl AttachedCompactGroupCommitResultV1 {
     fn new(
-        result: SessionOperationResultV1,
+        result: SessionOperationResult,
         focus_object_id: DocumentObjectIdV1,
         compact_group_object_id: DocumentObjectIdV1,
     ) -> Self {
@@ -108,7 +108,7 @@ impl std::fmt::Debug for PendingAttachedCompactGroupV1 {
         formatter
             .debug_struct("PendingAttachedCompactGroupV1")
             .field("revision", &self.fence.revision())
-            .field("is_consumed", &self.transition.is_consumed_v1())
+            .field("is_consumed", &self.transition.is_consumed())
             .finish()
     }
 }
@@ -116,7 +116,7 @@ impl std::fmt::Debug for PendingAttachedCompactGroupV1 {
 impl PendingAttachedCompactGroupV1 {
     #[must_use]
     pub fn precommit_overlay_v1(&self) -> Option<&DocumentPrecommitOverlayV1> {
-        (!self.transition.is_consumed_v1()).then_some(&self.precommit_overlay)
+        (!self.transition.is_consumed()).then_some(&self.precommit_overlay)
     }
 }
 
@@ -248,8 +248,8 @@ impl DocumentSession {
         target: AttachedCompactGroupTargetV1,
         catalog_key: CompactGroupCatalogKeyV1,
     ) -> AttachedCompactGroupAvailabilityV1 {
-        let revision = self.current_revision_v1();
-        let digest = self.current_digest_v1();
+        let revision = self.current_revision();
+        let digest = self.current_digest();
         let category = if revision != fence.revision() {
             AttachedCompactGroupAvailabilityCategoryV1::StaleRevision
         } else if digest != fence.digest() {
@@ -302,10 +302,10 @@ impl DocumentSession {
         )
         .map_err(map_core_error)?;
         let catalog_key = pose.catalog_key();
-        let validation_group_id = validation_identifier(self.current_document_v1(), "group")?;
-        let validation_bond_id = validation_identifier(self.current_document_v1(), "bond")?;
+        let validation_group_id = validation_identifier(self.current_document(), "group")?;
+        let validation_bond_id = validation_identifier(self.current_document(), "bond")?;
         let capacity_document = self
-            .current_document_v1()
+            .current_document()
             .with_attach_compact_group_v1(
                 &resolved.molecule_id,
                 &resolved.anchor_id,
@@ -329,7 +329,7 @@ impl DocumentSession {
             })
             .map_err(|_| AttachedCompactGroupSessionErrorV1::SessionConflict)?;
         let document = self
-            .current_document_v1()
+            .current_document()
             .with_attach_compact_group_v1(
                 &resolved.molecule_id,
                 &resolved.anchor_id,
@@ -347,12 +347,12 @@ impl DocumentSession {
             .map_err(|_| AttachedCompactGroupSessionErrorV1::RendererAdmission)?
             .ok_or(AttachedCompactGroupSessionErrorV1::RendererAdmission)?;
         let revision = self
-            .next_revision_v1()
+            .next_revision()
             .ok_or(AttachedCompactGroupSessionErrorV1::SessionConflict)?;
         let state = RevisionState::from_document(revision, document)
             .map_err(|_| AttachedCompactGroupSessionErrorV1::CandidateAdmission)?;
         let mut transition = self
-            .prepare_changed_session_transition_v1(fence.revision(), fence.digest(), state, effects)
+            .prepare_changed_session_transition(fence.revision(), fence.digest(), state, effects)
             .map_err(map_prepare_error)?;
         let overlay_request =
             AcceptedRenderOverlayRequestV1::new(vec![AcceptedRenderOverlayTargetV1::bond(
@@ -360,10 +360,10 @@ impl DocumentSession {
             )])
             .map_err(|_| AttachedCompactGroupSessionErrorV1::RendererAdmission)?;
         let overlay = transition
-            .renderer_precommit_overlay_v1(&overlay_request)
+            .renderer_precommit_overlay(&overlay_request)
             .map_err(|_| AttachedCompactGroupSessionErrorV1::RendererAdmission)?;
         transition
-            .install_precommit_overlay_v1(overlay.clone())
+            .install_precommit_overlay(overlay.clone())
             .map_err(|_| AttachedCompactGroupSessionErrorV1::RendererAdmission)?;
         Ok(PendingAttachedCompactGroupV1 {
             session_issuer: self.authoring_capability_issuer.clone(),
@@ -380,7 +380,7 @@ impl DocumentSession {
         &mut self,
         pending: &mut PendingAttachedCompactGroupV1,
     ) -> Result<AttachedCompactGroupCommitResultV1, AttachedCompactGroupSessionErrorV1> {
-        if pending.transition.is_consumed_v1() {
+        if pending.transition.is_consumed() {
             return Err(AttachedCompactGroupSessionErrorV1::Consumed);
         }
         if !pending
@@ -390,7 +390,7 @@ impl DocumentSession {
             return Err(AttachedCompactGroupSessionErrorV1::ForeignSession);
         }
         let result = self
-            .commit_session_operation_transition_v1(&mut pending.transition)
+            .commit_session_operation_transition(&mut pending.transition)
             .map_err(map_commit_error)?;
         Ok(AttachedCompactGroupCommitResultV1::new(
             result,
@@ -410,10 +410,10 @@ impl DocumentSession {
         {
             return Err(AttachedCompactGroupSessionErrorV1::ForeignSession);
         }
-        if pending.transition.is_consumed_v1() {
+        if pending.transition.is_consumed() {
             return Err(AttachedCompactGroupSessionErrorV1::Consumed);
         }
-        self.cancel_session_operation_transition_v1(&mut pending.transition)
+        self.cancel_session_operation_transition(&mut pending.transition)
             .map_err(map_commit_error)
     }
 }
@@ -447,10 +447,10 @@ fn require_fence(
     session: &DocumentSession,
     fence: DocumentFenceV1,
 ) -> Result<(), AttachedCompactGroupSessionErrorV1> {
-    if session.current_revision_v1() != fence.revision() {
+    if session.current_revision() != fence.revision() {
         return Err(AttachedCompactGroupSessionErrorV1::StaleRevision);
     }
-    if session.current_digest_v1() != fence.digest() {
+    if session.current_digest() != fence.digest() {
         return Err(AttachedCompactGroupSessionErrorV1::StaleDigest);
     }
     Ok(())
@@ -474,23 +474,19 @@ fn map_prepare_error(error: super::DocumentSessionError) -> AttachedCompactGroup
     }
 }
 
-fn map_commit_error(
-    error: AdmittedSessionTransitionRefusalV1,
-) -> AttachedCompactGroupSessionErrorV1 {
+fn map_commit_error(error: AdmittedSessionTransitionRefusal) -> AttachedCompactGroupSessionErrorV1 {
     match error {
-        AdmittedSessionTransitionRefusalV1::ForeignSession => {
+        AdmittedSessionTransitionRefusal::ForeignSession => {
             AttachedCompactGroupSessionErrorV1::ForeignSession
         }
-        AdmittedSessionTransitionRefusalV1::Consumed => {
-            AttachedCompactGroupSessionErrorV1::Consumed
-        }
-        AdmittedSessionTransitionRefusalV1::StaleSnapshot => {
+        AdmittedSessionTransitionRefusal::Consumed => AttachedCompactGroupSessionErrorV1::Consumed,
+        AdmittedSessionTransitionRefusal::StaleSnapshot => {
             AttachedCompactGroupSessionErrorV1::StaleRevision
         }
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        AdmittedSessionTransitionRefusal::RendererAdmission => {
             AttachedCompactGroupSessionErrorV1::RendererAdmission
         }
-        AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             AttachedCompactGroupSessionErrorV1::SessionConflict
         }
     }

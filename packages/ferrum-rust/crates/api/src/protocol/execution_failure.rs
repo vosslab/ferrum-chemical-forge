@@ -542,31 +542,31 @@ impl ExecutionFailureV1 {
 
     /// Translate a reaction target-contract refusal without exposing member IDs.
     pub(super) fn reaction_operation_refusal(
-        error: ferrum_document::ReactionOperationRefusalV1,
+        error: ferrum_document::ReactionOperationRefusal,
     ) -> Self {
         let (category, recovery) = match error {
-            ferrum_document::ReactionOperationRefusalV1::MissingRequiredMembers
-            | ferrum_document::ReactionOperationRefusalV1::EmptyMemberIdentifier => (
+            ferrum_document::ReactionOperationRefusal::MissingRequiredMembers
+            | ferrum_document::ReactionOperationRefusal::EmptyMemberIdentifier => (
                 ProtocolReactionRefusalCategoryV1::InvalidRequest,
                 ProtocolReactionRefusalRecoveryV1::CorrectSelectors,
             ),
-            ferrum_document::ReactionOperationRefusalV1::DuplicateMember => (
+            ferrum_document::ReactionOperationRefusal::DuplicateMember => (
                 ProtocolReactionRefusalCategoryV1::DuplicateTarget,
                 ProtocolReactionRefusalRecoveryV1::CorrectSelectors,
             ),
-            ferrum_document::ReactionOperationRefusalV1::MissingMember => (
+            ferrum_document::ReactionOperationRefusal::MissingMember => (
                 ProtocolReactionRefusalCategoryV1::MissingTarget,
                 ProtocolReactionRefusalRecoveryV1::CorrectSelectors,
             ),
-            ferrum_document::ReactionOperationRefusalV1::WrongMemberKind => (
+            ferrum_document::ReactionOperationRefusal::WrongMemberKind => (
                 ProtocolReactionRefusalCategoryV1::WrongTargetKind,
                 ProtocolReactionRefusalRecoveryV1::CorrectSelectors,
             ),
-            ferrum_document::ReactionOperationRefusalV1::CrossReactionReuse => (
+            ferrum_document::ReactionOperationRefusal::CrossReactionReuse => (
                 ProtocolReactionRefusalCategoryV1::CrossReactionReuse,
                 ProtocolReactionRefusalRecoveryV1::CorrectSelectors,
             ),
-            ferrum_document::ReactionOperationRefusalV1::InvalidDefinition => (
+            ferrum_document::ReactionOperationRefusal::InvalidDefinition => (
                 ProtocolReactionRefusalCategoryV1::MissingReaction,
                 ProtocolReactionRefusalRecoveryV1::RefreshAndRestart,
             ),
@@ -576,26 +576,26 @@ impl ExecutionFailureV1 {
 
     /// Translate generic renderer-admitted transition refusals for a reaction operation.
     pub(super) fn reaction_transition_refusal(
-        error: ferrum_document::AdmittedSessionTransitionRefusalV1,
+        error: ferrum_document::AdmittedSessionTransitionRefusal,
     ) -> Self {
         let (category, recovery) = match error {
-            ferrum_document::AdmittedSessionTransitionRefusalV1::ForeignSession => (
+            ferrum_document::AdmittedSessionTransitionRefusal::ForeignSession => (
                 ProtocolReactionRefusalCategoryV1::ForeignSession,
                 ProtocolReactionRefusalRecoveryV1::RefreshAndRestart,
             ),
-            ferrum_document::AdmittedSessionTransitionRefusalV1::Consumed => (
+            ferrum_document::AdmittedSessionTransitionRefusal::Consumed => (
                 ProtocolReactionRefusalCategoryV1::Consumed,
                 ProtocolReactionRefusalRecoveryV1::RefreshAndRestart,
             ),
-            ferrum_document::AdmittedSessionTransitionRefusalV1::StaleSnapshot => (
+            ferrum_document::AdmittedSessionTransitionRefusal::StaleSnapshot => (
                 ProtocolReactionRefusalCategoryV1::StaleSnapshot,
                 ProtocolReactionRefusalRecoveryV1::RefreshAndRestart,
             ),
-            ferrum_document::AdmittedSessionTransitionRefusalV1::RendererAdmission => (
+            ferrum_document::AdmittedSessionTransitionRefusal::RendererAdmission => (
                 ProtocolReactionRefusalCategoryV1::RenderPreparation,
                 ProtocolReactionRefusalRecoveryV1::ChooseRenderableMembers,
             ),
-            ferrum_document::AdmittedSessionTransitionRefusalV1::ProvisionalCapability => (
+            ferrum_document::AdmittedSessionTransitionRefusal::ProvisionalCapability => (
                 ProtocolReactionRefusalCategoryV1::SessionConflict,
                 ProtocolReactionRefusalRecoveryV1::RefreshAndRestart,
             ),
@@ -724,7 +724,7 @@ mod tests {
     fn durable_reaction_command_refusals_keep_the_closed_protocol_category() {
         let failure = ExecutionFailureV1::reaction_authoring_command_refusal(
             ferrum_document::ReactionAuthoringCommandRefusalV1::InvalidMembers(
-                ferrum_document::ReactionOperationRefusalV1::DuplicateMember,
+                ferrum_document::ReactionOperationRefusal::DuplicateMember,
             ),
         );
         assert_eq!(
@@ -765,7 +765,7 @@ mod tests {
     #[test]
     fn renderer_admission_uses_render_preparation_recovery() {
         let failure = ExecutionFailureV1::reaction_transition_refusal(
-            ferrum_document::AdmittedSessionTransitionRefusalV1::RendererAdmission,
+            ferrum_document::AdmittedSessionTransitionRefusal::RendererAdmission,
         );
         assert_eq!(
             failure.reaction_refusal,

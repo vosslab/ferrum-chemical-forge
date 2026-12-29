@@ -74,8 +74,9 @@ class FerrumNativeExplicitHydrogenWindowMixin:
 			return False
 		if self._native_tabs_by_page.get(tab) is not tab or tab.is_disposed:
 			return False
-		materialization = result.outcome.molecule_hydrogens_materialized
-		if materialization is None:
+		import ferrum_qt.ferrum.engine as engine
+		materialization = result.outcome
+		if type(materialization) is not engine.MoleculeHydrogensMaterializedOutcome:
 			self._show_edit_refusal(self._unavailable_edit_refusal(
 				"Ferrum returned a live hydrogen result without its materialization outcome.",
 			))

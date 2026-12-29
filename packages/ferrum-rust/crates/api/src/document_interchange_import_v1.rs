@@ -11,8 +11,8 @@ use ferrum_chemistry::{
 use ferrum_document::artifact_publication_v1::RetainedSourceFileGuardV1;
 use ferrum_document::{
     DocumentIngressErrorV1, DocumentSession, InterchangeRecordBuildErrorV1,
-    PreparedSessionTransitionV1, SessionOperation, SessionOperationTransitionRequestV1,
-    SessionOperationV1, TransitionAuthorizationV1, build_cdxml_record_batch_insertion,
+    PreparedSessionTransition, SessionOperation, SessionOperationTransitionRequest,
+    TransitionAuthorization, build_cdxml_record_batch_insertion,
     build_interchange_record_batch_insertion_v1, read_regular_file_with_origin_with_budget,
 };
 use ferrum_geometry::{MoleculePlacementV1, Point2, drawing_standard::BOND_LENGTH_PT};
@@ -157,7 +157,7 @@ const fn generic_source_refusal() -> InterchangeImportRefusalV1 {
 
 pub(crate) struct PreparedInterchangeNewDocumentV1 {
     session: DocumentSession,
-    transition: PreparedSessionTransitionV1,
+    transition: PreparedSessionTransition,
     facts: InterchangeImportSummaryFacts,
 }
 
@@ -167,7 +167,7 @@ impl PreparedInterchangeNewDocumentV1 {
     ) -> Result<(DocumentSession, DocumentInterchangeImportSummaryV1), InterchangeImportRefusalV1>
     {
         self.session
-            .commit_session_operation_transition_v1(&mut self.transition)
+            .commit_session_operation_transition(&mut self.transition)
             .map_err(|_| {
                 InterchangeImportRefusalV1::for_reason(
                     InterchangeImportRefusalReasonV1::InternalFailure,
@@ -494,10 +494,10 @@ where
         .centered_on_page(observation.projection().paper_layout())
         .map_err(map_record_build_error)?;
     let transition = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             baseline.revision(),
-            SessionOperation::V1(SessionOperationV1::InsertInterchangeRecordBatchV1(batch)),
-            TransitionAuthorizationV1::none(),
+            SessionOperation::InsertInterchangeRecordBatch(batch),
+            TransitionAuthorization::none(),
         ))
         .map_err(|_| generic_source_refusal())?;
     Ok(PreparedInterchangeNewDocumentV1 {

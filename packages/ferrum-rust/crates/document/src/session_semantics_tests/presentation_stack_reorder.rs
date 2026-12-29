@@ -1,6 +1,4 @@
-use super::{
-    DocumentObjectIdV1, DocumentSession, DocumentSessionError, SessionOperation, SessionOperationV1,
-};
+use super::{DocumentObjectIdV1, DocumentSession, DocumentSessionError, SessionOperation};
 use crate::{
     PresentationRecordKindV1, PresentationRootSelectorV1, PresentationStackOrderV1,
     PresentationStackReorderV1,
@@ -19,9 +17,9 @@ fn reorder(
     order: PresentationStackOrderV1,
     targets: Vec<PresentationRootSelectorV1>,
 ) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::ReorderPresentationRoots {
+    SessionOperation::ReorderPresentationRoots {
         reorder: PresentationStackReorderV1::new(order, targets).expect("valid reorder intent"),
-    })
+    }
 }
 
 fn presentation_order(session: &DocumentSession, revision: u64) -> Vec<PresentationRootSelectorV1> {
@@ -60,7 +58,7 @@ fn presentation_stack_modes_preserve_slots_content_and_history() {
         .try_into()
         .expect("fixture has three ordered presentation roots");
     let brought = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             reorder(
                 PresentationStackOrderV1::BringToFront,
@@ -98,7 +96,7 @@ fn presentation_stack_modes_preserve_slots_content_and_history() {
             .contains("retained=\"yes\"")
     );
     let reversed = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             1,
             reorder(
                 PresentationStackOrderV1::ReverseSelectedSlots,
@@ -153,13 +151,13 @@ fn invalid_stale_partial_bracket_and_noop_reorders_are_atomic() {
         )],
     );
     assert!(matches!(
-        session.apply_document_operation_v1(0, wrong_kind),
+        session.apply_document_operation(0, wrong_kind),
         Err(DocumentSessionError::Operation(_))
     ));
     assert_eq!(session.snapshot().expect("unchanged"), before);
 
     let no_change = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             reorder(PresentationStackOrderV1::BringToFront, vec![plus.clone()]),
         )
@@ -182,7 +180,7 @@ fn invalid_stale_partial_bracket_and_noop_reorders_are_atomic() {
         .expect("bracket fixture has three ordered presentation roots");
     let partial = reorder(PresentationStackOrderV1::BringToFront, vec![left.clone()]);
     assert!(matches!(
-        bracket.apply_document_operation_v1(0, partial),
+        bracket.apply_document_operation(0, partial),
         Err(DocumentSessionError::Operation(_))
     ));
     assert_eq!(
@@ -190,7 +188,7 @@ fn invalid_stale_partial_bracket_and_noop_reorders_are_atomic() {
         bracket_before
     );
     bracket
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             reorder(
                 PresentationStackOrderV1::BringToFront,
@@ -201,14 +199,14 @@ fn invalid_stale_partial_bracket_and_noop_reorders_are_atomic() {
     assert_eq!(presentation_order(&bracket, 1), [bracket_plus, left, right]);
 
     let changed = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             reorder(PresentationStackOrderV1::SendToBack, vec![arrow.clone()]),
         )
         .expect("change succeeds");
     let after = session.snapshot().expect("changed snapshot");
     assert!(matches!(
-        session.apply_document_operation_v1(
+        session.apply_document_operation(
             0,
             reorder(PresentationStackOrderV1::SendToBack, vec![text],),
         ),

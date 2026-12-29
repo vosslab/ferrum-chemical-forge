@@ -35,10 +35,10 @@ def committed_molecule(smiles: str) -> tuple[object, object, str]:
 	placement = ferrum_chem.validate_insertion_placement_v1(40.0, 200.0, 150.0)
 	molecule = ferrum_chem.prepare_smiles_molecule_v1(smiles, placement)
 	session = ferrum_chem.DocumentSession.load("<cdml xmlns='urn:ferrum:cdml'/>")
-	operation = ferrum_chem.DocumentOperationV1.insert_molecule_v1(molecule)
-	pending = session.prepare_session_operation_transition_v1(
-		operation.transition_request_v1(0))
-	committed = session.commit_session_operation_transition_v1(pending)
+	operation = ferrum_chem.SessionOperation.insert_molecule(molecule)
+	pending = session.prepare_session_operation_transition(
+		operation.transition_request(0))
+	committed = session.commit_session_operation_transition(pending)
 	molecule_id = committed.observation.projection.molecules[0].document_object_id
 	return session, committed.observation, molecule_id
 

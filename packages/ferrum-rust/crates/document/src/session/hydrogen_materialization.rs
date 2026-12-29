@@ -5,13 +5,13 @@ use crate::{
     DocumentAtomOxidationResultV1, DocumentMoleculeHydrogenMaterializationRefusalV1,
     DocumentMoleculeHydrogenMaterializationRequestV1,
     DocumentMoleculeHydrogenMaterializationResultV1, PersistentId, SessionDocumentObservationV1,
-    SessionOperationError, SessionOperationOutcomeV1, SessionOperationResultV1, TypedDocument,
+    SessionOperationError, SessionOperationOutcome, SessionOperationResult, TypedDocument,
     hydrogen_materialization_v1::plan_hydrogen_materialization_v1,
 };
 
 use super::{
-    DocumentSession, DocumentSessionError, PreparedSessionTransitionV1, RevisionState,
-    admitted_transition_v1::SessionOperationOutcomeStagingV1,
+    DocumentSession, DocumentSessionError, PreparedSessionTransition, RevisionState,
+    admitted_transition_v1::SessionOperationOutcomeStaging,
 };
 
 impl DocumentSession {
@@ -20,10 +20,10 @@ impl DocumentSession {
         &mut self,
         expected_revision: u64,
         request: DocumentMoleculeHydrogenMaterializationRequestV1,
-    ) -> Result<SessionOperationResultV1, DocumentSessionError> {
+    ) -> Result<SessionOperationResult, DocumentSessionError> {
         let mut transition =
             self.prepare_materialize_molecule_hydrogens_transition_v1(expected_revision, request)?;
-        self.commit_session_operation_transition_v1(&mut transition)
+        self.commit_session_operation_transition(&mut transition)
             .map_err(|refusal| map_transition_refusal(self, expected_revision, refusal))
     }
 
@@ -36,7 +36,7 @@ impl DocumentSession {
         &mut self,
         expected_revision: u64,
         request: DocumentMoleculeHydrogenMaterializationRequestV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
         self.require_current(expected_revision)?;
         let snapshot = self.snapshot()?;
         if request.expected_revision() != expected_revision {
@@ -45,15 +45,15 @@ impl DocumentSession {
                 actual: snapshot.revision(),
             });
         }
-        let source = self.current_document_v1();
+        let source = self.current_document();
         let plan = plan_hydrogen_materialization_v1(source, &snapshot, &request)
             .map_err(SessionOperationError::from)?;
         if plan.is_already_materialized() {
             self.validate_materialized_candidate(source, &request)
                 .map_err(SessionOperationError::from)?;
-            return self.prepare_no_change_session_transition_with_outcome_v1(
+            return self.prepare_no_change_session_transition_with_outcome(
                 expected_revision,
-                SessionOperationOutcomeV1::MoleculeHydrogensMaterializedV1(
+                SessionOperationOutcome::MoleculeHydrogensMaterialized(
                     DocumentMoleculeHydrogenMaterializationResultV1::new(
                         0,
                         false,
@@ -96,22 +96,22 @@ impl DocumentSession {
         self.validate_materialized_candidate(&candidate, &request)
             .map_err(SessionOperationError::from)?;
         let revision = self
-            .next_revision_v1()
+            .next_revision()
             .ok_or(DocumentMoleculeHydrogenMaterializationRefusalV1::UnsupportedDocument)
             .map_err(SessionOperationError::from)?;
         let state = RevisionState::from_document(revision, candidate)
             .map_err(|_| DocumentMoleculeHydrogenMaterializationRefusalV1::UnsupportedDocument)
             .map_err(SessionOperationError::from)?;
-        self.prepare_changed_session_transition_with_commit_v1(
-            super::admitted_transition_v1::ChangedSessionTransitionRequestV1::new(
+        self.prepare_changed_session_transition_with_commit(
+            super::admitted_transition_v1::ChangedSessionTransitionRequest::new(
                 snapshot.revision(),
                 *snapshot.digest(),
                 state,
                 effects,
             ),
-            super::admitted_transition_v1::ChangedSessionTransitionCommitRequestV1::new(
-                super::admitted_transition_v1::ChangedTransitionCommitV1::Append,
-                SessionOperationOutcomeStagingV1::MoleculeHydrogensMaterializedV1(
+            super::admitted_transition_v1::ChangedSessionTransitionCommitRequest::new(
+                super::admitted_transition_v1::ChangedTransitionCommit::Append,
+                SessionOperationOutcomeStaging::MoleculeHydrogensMaterialized(
                     DocumentMoleculeHydrogenMaterializationResultV1::new(
                         added,
                         true,
@@ -129,7 +129,7 @@ impl DocumentSession {
         request: &DocumentMoleculeHydrogenMaterializationRequestV1,
     ) -> Result<(), DocumentMoleculeHydrogenMaterializationRefusalV1> {
         let revision = self
-            .next_revision_v1()
+            .next_revision()
             .ok_or(DocumentMoleculeHydrogenMaterializationRefusalV1::UnsupportedDocument)?;
         let state = RevisionState::from_document(
             revision,
@@ -176,23 +176,23 @@ impl DocumentSession {
 fn map_transition_refusal(
     session: &DocumentSession,
     expected_revision: u64,
-    refusal: super::AdmittedSessionTransitionRefusalV1,
+    refusal: super::AdmittedSessionTransitionRefusal,
 ) -> DocumentSessionError {
     match refusal {
-        super::AdmittedSessionTransitionRefusalV1::ForeignSession => {
+        super::AdmittedSessionTransitionRefusal::ForeignSession => {
             DocumentSessionError::PreparedOperationForeignSession
         }
-        super::AdmittedSessionTransitionRefusalV1::Consumed
-        | super::AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        super::AdmittedSessionTransitionRefusal::Consumed
+        | super::AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             DocumentSessionError::PreparedOperationConsumed
         }
-        super::AdmittedSessionTransitionRefusalV1::StaleSnapshot => {
+        super::AdmittedSessionTransitionRefusal::StaleSnapshot => {
             DocumentSessionError::RevisionConflict {
                 expected: expected_revision,
-                actual: session.current_revision_v1(),
+                actual: session.current_revision(),
             }
         }
-        super::AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        super::AdmittedSessionTransitionRefusal::RendererAdmission => {
             DocumentSessionError::RendererAdmission
         }
     }
@@ -226,8 +226,8 @@ mod tests {
     use crate::{
         DocumentAtomOxidationObservationRequestV1, DocumentAtomOxidationObservationV1,
         DocumentAtomOxidationResultV1, DocumentSession, MoleculeInsertionAtomV1,
-        MoleculeInsertionV1, Point3V1, SessionOperation, SessionOperationOutcomeV1,
-        SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+        MoleculeInsertionV1, Point3V1, SessionOperation, SessionOperationOutcome,
+        SessionOperationTransitionRequest, TransitionAuthorization,
     };
 
     fn atom(element: &str, formal_charge: Option<i32>) -> MoleculeInsertionAtomV1 {
@@ -247,14 +247,14 @@ mod tests {
             .expect("valid complete molecule");
         let revision = session.snapshot().expect("initial snapshot").revision();
         let mut pending = session
-            .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+            .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 revision,
-                SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(insertion.into())),
-                TransitionAuthorizationV1::None,
+                SessionOperation::InsertMolecule(insertion.into()),
+                TransitionAuthorization::None,
             ))
             .expect("molecule candidate");
         session
-            .commit_session_operation_transition_v1(&mut pending)
+            .commit_session_operation_transition(&mut pending)
             .expect("molecule commit");
         session
     }
@@ -291,16 +291,16 @@ mod tests {
         let before = session.snapshot().expect("before materialization");
         let request = materialization_request(&session);
         let mut prepared = session
-            .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+            .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 request.expected_revision(),
-                SessionOperation::V1(SessionOperationV1::MaterializeMoleculeHydrogensV1(request)),
-                TransitionAuthorizationV1::None,
+                SessionOperation::MaterializeMoleculeHydrogens(request),
+                TransitionAuthorization::None,
             ))
             .expect("materialization prepares");
         let result = session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("materialization commits");
-        let SessionOperationOutcomeV1::MoleculeHydrogensMaterializedV1(outcome) = result.outcome()
+        let SessionOperationOutcome::MoleculeHydrogensMaterialized(outcome) = result.outcome()
         else {
             panic!("materialization produces its generic outcome");
         };
@@ -344,7 +344,7 @@ mod tests {
         let result = session
             .materialize_molecule_hydrogens_v1(request.expected_revision(), request)
             .expect("scaled hydrogens clear the authored labels");
-        let SessionOperationOutcomeV1::MoleculeHydrogensMaterializedV1(outcome) = result.outcome()
+        let SessionOperationOutcome::MoleculeHydrogensMaterialized(outcome) = result.outcome()
         else {
             panic!("expected hydrogen materialization");
         };
@@ -382,28 +382,28 @@ mod tests {
         let mut session = session_with_one_atom("O", None);
         let request = materialization_request(&session);
         let mut prepared = session
-            .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+            .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 request.expected_revision(),
-                SessionOperation::V1(SessionOperationV1::MaterializeMoleculeHydrogensV1(request)),
-                TransitionAuthorizationV1::None,
+                SessionOperation::MaterializeMoleculeHydrogens(request),
+                TransitionAuthorization::None,
             ))
             .expect("first materialization prepares");
         session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("first materialization commits");
         let before = session.snapshot().expect("materialized snapshot");
         let request = materialization_request(&session);
         let mut prepared = session
-            .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+            .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 request.expected_revision(),
-                SessionOperation::V1(SessionOperationV1::MaterializeMoleculeHydrogensV1(request)),
-                TransitionAuthorizationV1::None,
+                SessionOperation::MaterializeMoleculeHydrogens(request),
+                TransitionAuthorization::None,
             ))
             .expect("no-change materialization prepares");
         let result = session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("no-change materialization commits");
-        let SessionOperationOutcomeV1::MoleculeHydrogensMaterializedV1(outcome) = result.outcome()
+        let SessionOperationOutcome::MoleculeHydrogensMaterialized(outcome) = result.outcome()
         else {
             panic!("materialization produces its generic outcome");
         };
@@ -419,15 +419,12 @@ mod tests {
         let before = session.snapshot().expect("before refusal");
         let can_undo_before = session.can_undo();
         let can_redo_before = session.can_redo();
-        let refusal = session.prepare_session_operation_transition_v1(
-            SessionOperationTransitionRequestV1::new(
+        let refusal =
+            session.prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 materialization_request(&session).expected_revision(),
-                SessionOperation::V1(SessionOperationV1::MaterializeMoleculeHydrogensV1(
-                    materialization_request(&session),
-                )),
-                TransitionAuthorizationV1::None,
-            ),
-        );
+                SessionOperation::MaterializeMoleculeHydrogens(materialization_request(&session)),
+                TransitionAuthorization::None,
+            ));
         assert!(matches!(
             refusal,
             Err(crate::DocumentSessionError::Operation(
@@ -446,18 +443,18 @@ mod tests {
         let mut session = session_with_one_atom("O", None);
         let request = materialization_request(&session);
         let mut prepared = session
-            .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+            .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 request.expected_revision(),
-                SessionOperation::V1(SessionOperationV1::MaterializeMoleculeHydrogensV1(request)),
-                TransitionAuthorizationV1::None,
+                SessionOperation::MaterializeMoleculeHydrogens(request),
+                TransitionAuthorization::None,
             ))
             .expect("materialization prepares");
         session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("first materialization commit");
         assert_eq!(
-            session.commit_session_operation_transition_v1(&mut prepared),
-            Err(crate::AdmittedSessionTransitionRefusalV1::Consumed)
+            session.commit_session_operation_transition(&mut prepared),
+            Err(crate::AdmittedSessionTransitionRefusal::Consumed)
         );
     }
 }

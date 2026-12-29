@@ -1,10 +1,10 @@
 use ferrum_document::{
-    AtomCreatedOutcomeV1, BondCreatedOutcomeV1, CreatedPresentationRootKindV1,
-    CreatedPresentationRootOutcomeV1, DirectBondOperationOutcomeV1,
+    AtomCreatedOutcome, BondCreatedOutcome, CreatedPresentationRootKind,
+    CreatedPresentationRootOutcome, DirectBondOperationOutcome,
     DocumentCompactGroupMaterializationResultV1, DocumentMoleculeHydrogenMaterializationResultV1,
-    InterchangeRecordBatchInsertedOutcomeV1, MoleculeInsertedOutcomeV1, ReactionCreatedOutcomeV1,
-    ReactionDefinitionDeletedOutcomeV1, ReactionMembershipReplacedOutcomeV1,
-    SessionOperationOutcomeV1, SessionOperationResultV1,
+    InterchangeRecordBatchInsertedOutcome, MoleculeInsertedOutcome, ReactionCreatedOutcome,
+    ReactionDefinitionDeletedOutcome, ReactionMembershipReplacedOutcome, SessionOperationOutcome,
+    SessionOperationResult,
 };
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
@@ -14,253 +14,99 @@ use super::projection_binding::PySessionDocumentObservationV1;
 /// Immutable result of one accepted document mutation or history transition.
 ///
 /// `observation` owns the one authoritative post-operation snapshot and projection.
-#[pyclass(frozen, name = "SessionOperationResultV1")]
+#[pyclass(frozen, name = "SessionOperationResult")]
 #[derive(Clone)]
-pub(crate) struct PySessionOperationResultV1 {
+pub(crate) struct PySessionOperationResult {
     #[pyo3(get)]
     observation: PySessionDocumentObservationV1,
-    #[pyo3(get)]
-    outcome: PySessionOperationOutcomeV1,
+    outcome: SessionOperationOutcome,
 }
 
-impl From<SessionOperationResultV1> for PySessionOperationResultV1 {
-    fn from(result: SessionOperationResultV1) -> Self {
+impl From<SessionOperationResult> for PySessionOperationResult {
+    fn from(result: SessionOperationResult) -> Self {
         Self {
             observation: result.observation().clone().into(),
-            outcome: result.outcome().into(),
+            outcome: result.outcome().clone(),
         }
     }
 }
 
-/// Closed generic operation outcome with optional operation-specific facts.
-#[pyclass(frozen, name = "SessionOperationOutcomeV1")]
-#[derive(Clone)]
-pub(crate) struct PySessionOperationOutcomeV1 {
-    #[pyo3(get)]
-    kind: String,
-    #[pyo3(get)]
-    direct_bond: Option<PyDirectBondOperationOutcomeV1>,
-    #[pyo3(get)]
-    atom_created: Option<PyAtomCreatedOutcomeV1>,
-    #[pyo3(get)]
-    bond_created: Option<PyBondCreatedOutcomeV1>,
-    #[pyo3(get)]
-    molecule_hydrogens_materialized: Option<PyMoleculeHydrogensMaterializedOutcomeV1>,
-    #[pyo3(get)]
-    compact_group_materialized: Option<PyCompactGroupMaterializedOutcomeV1>,
-    #[pyo3(get)]
-    molecule_inserted: Option<PyMoleculeInsertedOutcomeV1>,
-    #[pyo3(get)]
-    interchange_record_batch_inserted: Option<PyInterchangeRecordBatchInsertedOutcomeV1>,
-    #[pyo3(get)]
-    reaction_created: Option<PyReactionCreatedOutcomeV1>,
-    #[pyo3(get)]
-    reaction_membership_replaced: Option<PyReactionMembershipReplacedOutcomeV1>,
-    #[pyo3(get)]
-    reaction_definition_deleted: Option<PyReactionDefinitionDeletedOutcomeV1>,
-    #[pyo3(get)]
-    created_presentation_root: Option<PyCreatedPresentationRootOutcomeV1>,
+#[pymethods]
+impl PySessionOperationResult {
+    /// The operation-specific result, or None for an ordinary edit or history transition.
+    #[getter]
+    fn outcome(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        Ok(match &self.outcome {
+            SessionOperationOutcome::Standard => py.None(),
+            SessionOperationOutcome::DirectBond(value) => {
+                Py::new(py, PyDirectBondOperationOutcome::from(value))?.into_any()
+            }
+            SessionOperationOutcome::AtomCreated(value) => {
+                Py::new(py, PyAtomCreatedOutcome::from(value))?.into_any()
+            }
+            SessionOperationOutcome::BondCreated(value) => {
+                Py::new(py, PyBondCreatedOutcome::from(value))?.into_any()
+            }
+            SessionOperationOutcome::MoleculeHydrogensMaterialized(value) => {
+                Py::new(py, PyMoleculeHydrogensMaterializedOutcome::from(value))?.into_any()
+            }
+            SessionOperationOutcome::CompactGroupMaterialized(value) => {
+                Py::new(py, PyCompactGroupMaterializedOutcome::from(value))?.into_any()
+            }
+            SessionOperationOutcome::CatalogMoleculePlacement(value) => {
+                Py::new(py, PyCatalogMoleculePlacementOutcome::from(value))?.into_any()
+            }
+            SessionOperationOutcome::CreatedPresentationRoot(value) => {
+                Py::new(py, PyCreatedPresentationRootOutcome::from(value))?.into_any()
+            }
+            SessionOperationOutcome::ReactionCreated(value) => {
+                Py::new(py, PyReactionCreatedOutcome::from(value))?.into_any()
+            }
+            SessionOperationOutcome::ReactionMembershipReplaced(value) => {
+                Py::new(py, PyReactionMembershipReplacedOutcome::from(value))?.into_any()
+            }
+            SessionOperationOutcome::ReactionDefinitionDeleted(value) => {
+                Py::new(py, PyReactionDefinitionDeletedOutcome::from(value))?.into_any()
+            }
+            SessionOperationOutcome::MoleculeInserted(value) => {
+                Py::new(py, PyMoleculeInsertedOutcome::from(value))?.into_any()
+            }
+            SessionOperationOutcome::InterchangeRecordBatchInserted(value) => {
+                Py::new(py, PyInterchangeRecordBatchInsertedOutcome::from(value))?.into_any()
+            }
+        })
+    }
 }
 
-impl From<&SessionOperationOutcomeV1> for PySessionOperationOutcomeV1 {
-    fn from(outcome: &SessionOperationOutcomeV1) -> Self {
-        match outcome {
-            SessionOperationOutcomeV1::Standard => Self {
-                kind: "standard".to_owned(),
-                direct_bond: None,
-                atom_created: None,
-                bond_created: None,
-                molecule_hydrogens_materialized: None,
-                compact_group_materialized: None,
-                molecule_inserted: None,
-                interchange_record_batch_inserted: None,
-                reaction_created: None,
-                reaction_membership_replaced: None,
-                reaction_definition_deleted: None,
-                created_presentation_root: None,
-            },
-            SessionOperationOutcomeV1::DirectBondV1(outcome) => Self {
-                kind: "direct_bond_v1".to_owned(),
-                direct_bond: Some(outcome.into()),
-                atom_created: None,
-                bond_created: None,
-                molecule_hydrogens_materialized: None,
-                compact_group_materialized: None,
-                molecule_inserted: None,
-                interchange_record_batch_inserted: None,
-                reaction_created: None,
-                reaction_membership_replaced: None,
-                reaction_definition_deleted: None,
-                created_presentation_root: None,
-            },
-            SessionOperationOutcomeV1::AtomCreatedV1(outcome) => Self {
-                kind: "atom_created_v1".to_owned(),
-                direct_bond: None,
-                atom_created: Some(outcome.into()),
-                bond_created: None,
-                molecule_hydrogens_materialized: None,
-                compact_group_materialized: None,
-                molecule_inserted: None,
-                interchange_record_batch_inserted: None,
-                reaction_created: None,
-                reaction_membership_replaced: None,
-                reaction_definition_deleted: None,
-                created_presentation_root: None,
-            },
-            SessionOperationOutcomeV1::BondCreatedV1(outcome) => Self {
-                kind: "bond_created_v1".to_owned(),
-                direct_bond: None,
-                atom_created: None,
-                bond_created: Some(outcome.into()),
-                molecule_hydrogens_materialized: None,
-                compact_group_materialized: None,
-                molecule_inserted: None,
-                interchange_record_batch_inserted: None,
-                reaction_created: None,
-                reaction_membership_replaced: None,
-                reaction_definition_deleted: None,
-                created_presentation_root: None,
-            },
-            SessionOperationOutcomeV1::MoleculeHydrogensMaterializedV1(outcome) => Self {
-                kind: "molecule_hydrogens_materialized_v1".to_owned(),
-                direct_bond: None,
-                atom_created: None,
-                bond_created: None,
-                molecule_hydrogens_materialized: Some(outcome.into()),
-                compact_group_materialized: None,
-                molecule_inserted: None,
-                interchange_record_batch_inserted: None,
-                reaction_created: None,
-                reaction_membership_replaced: None,
-                reaction_definition_deleted: None,
-                created_presentation_root: None,
-            },
-            SessionOperationOutcomeV1::CompactGroupMaterializedV1(outcome) => Self {
-                kind: "compact_group_materialized_v1".to_owned(),
-                direct_bond: None,
-                atom_created: None,
-                bond_created: None,
-                molecule_hydrogens_materialized: None,
-                compact_group_materialized: Some(outcome.into()),
-                molecule_inserted: None,
-                interchange_record_batch_inserted: None,
-                reaction_created: None,
-                reaction_membership_replaced: None,
-                reaction_definition_deleted: None,
-                created_presentation_root: None,
-            },
-            SessionOperationOutcomeV1::CatalogMoleculePlacementV1(_) => Self {
-                kind: "catalog_molecule_placement_v1".to_owned(),
-                direct_bond: None,
-                atom_created: None,
-                bond_created: None,
-                molecule_hydrogens_materialized: None,
-                compact_group_materialized: None,
-                molecule_inserted: None,
-                interchange_record_batch_inserted: None,
-                reaction_created: None,
-                reaction_membership_replaced: None,
-                reaction_definition_deleted: None,
-                created_presentation_root: None,
-            },
-            SessionOperationOutcomeV1::CreatedPresentationRootV1(outcome) => Self {
-                kind: "created_presentation_root_v1".to_owned(),
-                direct_bond: None,
-                atom_created: None,
-                bond_created: None,
-                molecule_hydrogens_materialized: None,
-                compact_group_materialized: None,
-                molecule_inserted: None,
-                interchange_record_batch_inserted: None,
-                reaction_created: None,
-                reaction_membership_replaced: None,
-                reaction_definition_deleted: None,
-                created_presentation_root: Some(outcome.into()),
-            },
-            SessionOperationOutcomeV1::ReactionCreatedV1(outcome) => Self {
-                kind: "reaction_created_v1".to_owned(),
-                direct_bond: None,
-                atom_created: None,
-                bond_created: None,
-                molecule_hydrogens_materialized: None,
-                compact_group_materialized: None,
-                molecule_inserted: None,
-                interchange_record_batch_inserted: None,
-                reaction_created: Some(outcome.into()),
-                reaction_membership_replaced: None,
-                reaction_definition_deleted: None,
-                created_presentation_root: None,
-            },
-            SessionOperationOutcomeV1::ReactionMembershipReplacedV1(outcome) => Self {
-                kind: "reaction_membership_replaced_v1".to_owned(),
-                direct_bond: None,
-                atom_created: None,
-                bond_created: None,
-                molecule_hydrogens_materialized: None,
-                compact_group_materialized: None,
-                molecule_inserted: None,
-                interchange_record_batch_inserted: None,
-                reaction_created: None,
-                reaction_membership_replaced: Some(outcome.into()),
-                reaction_definition_deleted: None,
-                created_presentation_root: None,
-            },
-            SessionOperationOutcomeV1::ReactionDefinitionDeletedV1(outcome) => Self {
-                kind: "reaction_definition_deleted_v1".to_owned(),
-                direct_bond: None,
-                atom_created: None,
-                bond_created: None,
-                molecule_hydrogens_materialized: None,
-                compact_group_materialized: None,
-                molecule_inserted: None,
-                interchange_record_batch_inserted: None,
-                reaction_created: None,
-                reaction_membership_replaced: None,
-                reaction_definition_deleted: Some(outcome.into()),
-                created_presentation_root: None,
-            },
-            SessionOperationOutcomeV1::MoleculeInsertedV1(outcome) => Self {
-                kind: "molecule_inserted_v1".to_owned(),
-                direct_bond: None,
-                atom_created: None,
-                bond_created: None,
-                molecule_hydrogens_materialized: None,
-                compact_group_materialized: None,
-                molecule_inserted: Some(outcome.into()),
-                interchange_record_batch_inserted: None,
-                reaction_created: None,
-                reaction_membership_replaced: None,
-                reaction_definition_deleted: None,
-                created_presentation_root: None,
-            },
-            SessionOperationOutcomeV1::InterchangeRecordBatchInsertedV1(outcome) => Self {
-                kind: "interchange_record_batch_inserted_v1".to_owned(),
-                direct_bond: None,
-                atom_created: None,
-                bond_created: None,
-                molecule_hydrogens_materialized: None,
-                compact_group_materialized: None,
-                molecule_inserted: None,
-                interchange_record_batch_inserted: Some(outcome.into()),
-                reaction_created: None,
-                reaction_membership_replaced: None,
-                reaction_definition_deleted: None,
-                created_presentation_root: None,
-            },
+/// Durable molecule identity after a catalog placement.
+#[pyclass(
+    frozen,
+    module = "ferrum_chem",
+    name = "CatalogMoleculePlacementOutcome"
+)]
+pub(crate) struct PyCatalogMoleculePlacementOutcome {
+    #[pyo3(get)]
+    root_identifier: String,
+}
+
+impl From<&ferrum_document::CatalogMoleculePlacementOutcome> for PyCatalogMoleculePlacementOutcome {
+    fn from(outcome: &ferrum_document::CatalogMoleculePlacementOutcome) -> Self {
+        Self {
+            root_identifier: outcome.root_identifier().as_str().to_owned(),
         }
     }
 }
 
 /// Durable atom identity issued only after generic transition redemption.
-#[pyclass(frozen, name = "AtomCreatedOutcomeV1")]
+#[pyclass(frozen, name = "AtomCreatedOutcome")]
 #[derive(Clone)]
-pub(crate) struct PyAtomCreatedOutcomeV1 {
+pub(crate) struct PyAtomCreatedOutcome {
     #[pyo3(get)]
     atom_identifier: String,
 }
 
-impl From<&AtomCreatedOutcomeV1> for PyAtomCreatedOutcomeV1 {
-    fn from(outcome: &AtomCreatedOutcomeV1) -> Self {
+impl From<&AtomCreatedOutcome> for PyAtomCreatedOutcome {
+    fn from(outcome: &AtomCreatedOutcome) -> Self {
         Self {
             atom_identifier: outcome.atom_identifier().as_str().to_owned(),
         }
@@ -268,15 +114,15 @@ impl From<&AtomCreatedOutcomeV1> for PyAtomCreatedOutcomeV1 {
 }
 
 /// Durable bond identity issued only after generic transition redemption.
-#[pyclass(frozen, name = "BondCreatedOutcomeV1")]
+#[pyclass(frozen, name = "BondCreatedOutcome")]
 #[derive(Clone)]
-pub(crate) struct PyBondCreatedOutcomeV1 {
+pub(crate) struct PyBondCreatedOutcome {
     #[pyo3(get)]
     bond_identifier: String,
 }
 
-impl From<&BondCreatedOutcomeV1> for PyBondCreatedOutcomeV1 {
-    fn from(outcome: &BondCreatedOutcomeV1) -> Self {
+impl From<&BondCreatedOutcome> for PyBondCreatedOutcome {
+    fn from(outcome: &BondCreatedOutcome) -> Self {
         Self {
             bond_identifier: outcome.bond_identifier().as_str().to_owned(),
         }
@@ -287,10 +133,10 @@ impl From<&BondCreatedOutcomeV1> for PyBondCreatedOutcomeV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "MoleculeHydrogensMaterializedOutcomeV1"
+    name = "MoleculeHydrogensMaterializedOutcome"
 )]
 #[derive(Clone)]
-pub(crate) struct PyMoleculeHydrogensMaterializedOutcomeV1 {
+pub(crate) struct PyMoleculeHydrogensMaterializedOutcome {
     #[pyo3(get)]
     anchor_atom_identifier: String,
     #[pyo3(get)]
@@ -300,7 +146,7 @@ pub(crate) struct PyMoleculeHydrogensMaterializedOutcomeV1 {
 }
 
 impl From<&DocumentMoleculeHydrogenMaterializationResultV1>
-    for PyMoleculeHydrogensMaterializedOutcomeV1
+    for PyMoleculeHydrogensMaterializedOutcome
 {
     fn from(outcome: &DocumentMoleculeHydrogenMaterializationResultV1) -> Self {
         Self {
@@ -315,10 +161,10 @@ impl From<&DocumentMoleculeHydrogenMaterializationResultV1>
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "CompactGroupMaterializedOutcomeV1"
+    name = "CompactGroupMaterializedOutcome"
 )]
 #[derive(Clone)]
-pub(crate) struct PyCompactGroupMaterializedOutcomeV1 {
+pub(crate) struct PyCompactGroupMaterializedOutcome {
     #[pyo3(get)]
     molecule_identifier: String,
     #[pyo3(get)]
@@ -327,7 +173,7 @@ pub(crate) struct PyCompactGroupMaterializedOutcomeV1 {
     replacement_focus_atom_identifier: String,
 }
 
-impl From<&DocumentCompactGroupMaterializationResultV1> for PyCompactGroupMaterializedOutcomeV1 {
+impl From<&DocumentCompactGroupMaterializationResultV1> for PyCompactGroupMaterializedOutcome {
     fn from(outcome: &DocumentCompactGroupMaterializationResultV1) -> Self {
         Self {
             molecule_identifier: outcome.molecule_id().as_str().to_owned(),
@@ -343,11 +189,11 @@ impl From<&DocumentCompactGroupMaterializationResultV1> for PyCompactGroupMateri
     eq,
     hash,
     module = "ferrum_chem",
-    name = "CreatedPresentationRootKindV1",
+    name = "CreatedPresentationRootKind",
     rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
-pub(crate) enum PyCreatedPresentationRootKindV1 {
+pub(crate) enum PyCreatedPresentationRootKind {
     StraightNormalArrow,
     StraightEquilibriumArrow,
     Plus,
@@ -357,18 +203,16 @@ pub(crate) enum PyCreatedPresentationRootKindV1 {
     Vector,
 }
 
-impl From<CreatedPresentationRootKindV1> for PyCreatedPresentationRootKindV1 {
-    fn from(kind: CreatedPresentationRootKindV1) -> Self {
+impl From<CreatedPresentationRootKind> for PyCreatedPresentationRootKind {
+    fn from(kind: CreatedPresentationRootKind) -> Self {
         match kind {
-            CreatedPresentationRootKindV1::StraightNormalArrow => Self::StraightNormalArrow,
-            CreatedPresentationRootKindV1::StraightEquilibriumArrow => {
-                Self::StraightEquilibriumArrow
-            }
-            CreatedPresentationRootKindV1::Plus => Self::Plus,
-            CreatedPresentationRootKindV1::CurvedTerminalArrow => Self::CurvedTerminalArrow,
-            CreatedPresentationRootKindV1::CurvedEquilibriumArrow => Self::CurvedEquilibriumArrow,
-            CreatedPresentationRootKindV1::Path => Self::Path,
-            CreatedPresentationRootKindV1::Vector => Self::Vector,
+            CreatedPresentationRootKind::StraightNormalArrow => Self::StraightNormalArrow,
+            CreatedPresentationRootKind::StraightEquilibriumArrow => Self::StraightEquilibriumArrow,
+            CreatedPresentationRootKind::Plus => Self::Plus,
+            CreatedPresentationRootKind::CurvedTerminalArrow => Self::CurvedTerminalArrow,
+            CreatedPresentationRootKind::CurvedEquilibriumArrow => Self::CurvedEquilibriumArrow,
+            CreatedPresentationRootKind::Path => Self::Path,
+            CreatedPresentationRootKind::Vector => Self::Vector,
         }
     }
 }
@@ -377,18 +221,18 @@ impl From<CreatedPresentationRootKindV1> for PyCreatedPresentationRootKindV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "CreatedPresentationRootOutcomeV1"
+    name = "CreatedPresentationRootOutcome"
 )]
 #[derive(Clone)]
-pub(crate) struct PyCreatedPresentationRootOutcomeV1 {
+pub(crate) struct PyCreatedPresentationRootOutcome {
     #[pyo3(get)]
     document_object_id: String,
     #[pyo3(get)]
-    kind: PyCreatedPresentationRootKindV1,
+    kind: PyCreatedPresentationRootKind,
 }
 
-impl From<&CreatedPresentationRootOutcomeV1> for PyCreatedPresentationRootOutcomeV1 {
-    fn from(outcome: &CreatedPresentationRootOutcomeV1) -> Self {
+impl From<&CreatedPresentationRootOutcome> for PyCreatedPresentationRootOutcome {
+    fn from(outcome: &CreatedPresentationRootOutcome) -> Self {
         Self {
             document_object_id: outcome.root().document_object_id().as_str().to_owned(),
             kind: outcome.kind().into(),
@@ -397,16 +241,16 @@ impl From<&CreatedPresentationRootOutcomeV1> for PyCreatedPresentationRootOutcom
 }
 
 /// Durable IDs created only by one committed complete molecule insertion.
-#[pyclass(frozen, name = "MoleculeInsertedOutcomeV1")]
+#[pyclass(frozen, name = "MoleculeInsertedOutcome")]
 #[derive(Clone)]
-pub(crate) struct PyMoleculeInsertedOutcomeV1 {
+pub(crate) struct PyMoleculeInsertedOutcome {
     molecule_identifier: String,
     atom_identifiers: Vec<String>,
     bond_identifiers: Vec<String>,
 }
 
-impl From<&MoleculeInsertedOutcomeV1> for PyMoleculeInsertedOutcomeV1 {
-    fn from(outcome: &MoleculeInsertedOutcomeV1) -> Self {
+impl From<&MoleculeInsertedOutcome> for PyMoleculeInsertedOutcome {
+    fn from(outcome: &MoleculeInsertedOutcome) -> Self {
         Self {
             molecule_identifier: outcome.molecule_identifier().as_str().to_owned(),
             atom_identifiers: outcome
@@ -424,7 +268,7 @@ impl From<&MoleculeInsertedOutcomeV1> for PyMoleculeInsertedOutcomeV1 {
 }
 
 #[pymethods]
-impl PyMoleculeInsertedOutcomeV1 {
+impl PyMoleculeInsertedOutcome {
     #[getter]
     fn molecule_identifier(&self) -> String {
         self.molecule_identifier.clone()
@@ -442,14 +286,14 @@ impl PyMoleculeInsertedOutcomeV1 {
 }
 
 /// Source-ordered committed identity facts for one interchange batch.
-#[pyclass(frozen, name = "InterchangeRecordBatchInsertedOutcomeV1")]
+#[pyclass(frozen, name = "InterchangeRecordBatchInsertedOutcome")]
 #[derive(Clone)]
-pub(crate) struct PyInterchangeRecordBatchInsertedOutcomeV1 {
-    records: Vec<PyMoleculeInsertedOutcomeV1>,
+pub(crate) struct PyInterchangeRecordBatchInsertedOutcome {
+    records: Vec<PyMoleculeInsertedOutcome>,
 }
 
-impl From<&InterchangeRecordBatchInsertedOutcomeV1> for PyInterchangeRecordBatchInsertedOutcomeV1 {
-    fn from(outcome: &InterchangeRecordBatchInsertedOutcomeV1) -> Self {
+impl From<&InterchangeRecordBatchInsertedOutcome> for PyInterchangeRecordBatchInsertedOutcome {
+    fn from(outcome: &InterchangeRecordBatchInsertedOutcome) -> Self {
         Self {
             records: outcome.records().iter().map(Into::into).collect(),
         }
@@ -457,7 +301,7 @@ impl From<&InterchangeRecordBatchInsertedOutcomeV1> for PyInterchangeRecordBatch
 }
 
 #[pymethods]
-impl PyInterchangeRecordBatchInsertedOutcomeV1 {
+impl PyInterchangeRecordBatchInsertedOutcome {
     #[getter]
     fn records(&self, py: Python<'_>) -> PyResult<Py<PyTuple>> {
         Ok(PyTuple::new(py, self.records.iter().cloned())?.unbind())
@@ -465,15 +309,15 @@ impl PyInterchangeRecordBatchInsertedOutcomeV1 {
 }
 
 /// Durable reaction identifier issued only after generic transition redemption.
-#[pyclass(frozen, name = "ReactionCreatedOutcomeV1")]
+#[pyclass(frozen, name = "ReactionCreatedOutcome")]
 #[derive(Clone)]
-pub(crate) struct PyReactionCreatedOutcomeV1 {
+pub(crate) struct PyReactionCreatedOutcome {
     #[pyo3(get)]
     reaction_document_object_id: String,
 }
 
-impl From<&ReactionCreatedOutcomeV1> for PyReactionCreatedOutcomeV1 {
-    fn from(outcome: &ReactionCreatedOutcomeV1) -> Self {
+impl From<&ReactionCreatedOutcome> for PyReactionCreatedOutcome {
+    fn from(outcome: &ReactionCreatedOutcome) -> Self {
         Self {
             reaction_document_object_id: outcome.reaction_document_object_id().as_str().to_owned(),
         }
@@ -481,15 +325,15 @@ impl From<&ReactionCreatedOutcomeV1> for PyReactionCreatedOutcomeV1 {
 }
 
 /// Durable reaction identifier after generic membership replacement.
-#[pyclass(frozen, name = "ReactionMembershipReplacedOutcomeV1")]
+#[pyclass(frozen, name = "ReactionMembershipReplacedOutcome")]
 #[derive(Clone)]
-pub(crate) struct PyReactionMembershipReplacedOutcomeV1 {
+pub(crate) struct PyReactionMembershipReplacedOutcome {
     #[pyo3(get)]
     reaction_document_object_id: String,
 }
 
-impl From<&ReactionMembershipReplacedOutcomeV1> for PyReactionMembershipReplacedOutcomeV1 {
-    fn from(outcome: &ReactionMembershipReplacedOutcomeV1) -> Self {
+impl From<&ReactionMembershipReplacedOutcome> for PyReactionMembershipReplacedOutcome {
+    fn from(outcome: &ReactionMembershipReplacedOutcome) -> Self {
         Self {
             reaction_document_object_id: outcome.reaction_document_object_id().as_str().to_owned(),
         }
@@ -497,15 +341,15 @@ impl From<&ReactionMembershipReplacedOutcomeV1> for PyReactionMembershipReplaced
 }
 
 /// Durable reaction identifier after generic definition deletion.
-#[pyclass(frozen, name = "ReactionDefinitionDeletedOutcomeV1")]
+#[pyclass(frozen, name = "ReactionDefinitionDeletedOutcome")]
 #[derive(Clone)]
-pub(crate) struct PyReactionDefinitionDeletedOutcomeV1 {
+pub(crate) struct PyReactionDefinitionDeletedOutcome {
     #[pyo3(get)]
     reaction_document_object_id: String,
 }
 
-impl From<&ReactionDefinitionDeletedOutcomeV1> for PyReactionDefinitionDeletedOutcomeV1 {
-    fn from(outcome: &ReactionDefinitionDeletedOutcomeV1) -> Self {
+impl From<&ReactionDefinitionDeletedOutcome> for PyReactionDefinitionDeletedOutcome {
+    fn from(outcome: &ReactionDefinitionDeletedOutcome) -> Self {
         Self {
             reaction_document_object_id: outcome.reaction_document_object_id().as_str().to_owned(),
         }
@@ -513,9 +357,9 @@ impl From<&ReactionDefinitionDeletedOutcomeV1> for PyReactionDefinitionDeletedOu
 }
 
 /// Authoritative post-commit facts for a generic direct-bond outcome.
-#[pyclass(frozen, name = "DirectBondOperationOutcomeV1")]
+#[pyclass(frozen, name = "DirectBondOperationOutcome")]
 #[derive(Clone)]
-pub(crate) struct PyDirectBondOperationOutcomeV1 {
+pub(crate) struct PyDirectBondOperationOutcome {
     #[pyo3(get)]
     bond_document_object_id: String,
     #[pyo3(get)]
@@ -528,8 +372,8 @@ pub(crate) struct PyDirectBondOperationOutcomeV1 {
     created_new_molecule: bool,
 }
 
-impl From<&DirectBondOperationOutcomeV1> for PyDirectBondOperationOutcomeV1 {
-    fn from(outcome: &DirectBondOperationOutcomeV1) -> Self {
+impl From<&DirectBondOperationOutcome> for PyDirectBondOperationOutcome {
+    fn from(outcome: &DirectBondOperationOutcome) -> Self {
         Self {
             bond_document_object_id: outcome.bond_document_object_id().as_str().to_owned(),
             end_atom_document_object_id: outcome.end_atom_document_object_id().as_str().to_owned(),

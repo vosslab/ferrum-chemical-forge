@@ -82,13 +82,13 @@ class FerrumNativeDirectBondGestureTabMixin:
 		return gesture.resolve_end(self._live_document_session_v1, end_probe)
 
 	#============================================
-	def prepare_session_operation_transition_v1(self, request: object) -> object:
+	def prepare_session_operation_transition(self, request: object) -> object:
 		"""Prepare one opaque generic transition request without mutating this tab."""
 		self._require_mutable()
-		return self._session.prepare_session_operation_transition_v1(request)
+		return self._session.prepare_session_operation_transition(request)
 
 	#============================================
-	def commit_session_operation_transition_v1(self, prepared: object) -> object:
+	def commit_session_operation_transition(self, prepared: object) -> object:
 		"""Redeem one opaque session transition through the generic Rust authority."""
 		self._require_mutable()
-		return self._session.commit_session_operation_transition_v1(prepared)
+		return self._session.commit_session_operation_transition(prepared)

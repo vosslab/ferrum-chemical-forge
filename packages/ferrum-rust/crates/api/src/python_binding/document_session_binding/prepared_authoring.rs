@@ -1,6 +1,6 @@
 use ferrum_document::{
-    CreateAtomV1, CreateBondV1, Point3V1, SessionOperation, SessionOperationTransitionRequestV1,
-    SessionOperationV1, TransitionAuthorizationV1,
+    CreateAtom, CreateBond, Point3V1, SessionOperation, SessionOperationTransitionRequest,
+    TransitionAuthorization,
 };
 use pyo3::prelude::*;
 
@@ -8,8 +8,8 @@ use super::super::bracket_binding::{
     PyDocumentBracketBoundsV1, PyDocumentBracketStyleV1, PyPreparedBracketInsertion,
 };
 use super::super::document_error_binding::{document_object_id, document_result, projection_error};
-use super::super::prepared_transition_binding::PySessionOperationTransitionRequestV1;
-use super::super::session_operation_result_binding::PySessionOperationResultV1;
+use super::super::prepared_transition_binding::PySessionOperationTransitionRequest;
+use super::super::session_operation_result_binding::PySessionOperationResult;
 use super::{PyDocumentBondPresentationV1, PyDocumentSession, PyPreparedWavyInsertion};
 
 pub(super) fn prepare_create_wavy(
@@ -42,7 +42,7 @@ pub(super) fn commit_create_wavy(
     py: Python<'_>,
     expected_revision: u64,
     mut prepared: PyRefMut<'_, PyPreparedWavyInsertion>,
-) -> PyResult<PySessionOperationResultV1> {
+) -> PyResult<PySessionOperationResult> {
     document_result(
         py,
         session
@@ -83,7 +83,7 @@ pub(super) fn commit_create_bracket(
     py: Python<'_>,
     expected_revision: u64,
     mut prepared: PyRefMut<'_, PyPreparedBracketInsertion>,
-) -> PyResult<PySessionOperationResultV1> {
+) -> PyResult<PySessionOperationResult> {
     document_result(
         py,
         session
@@ -103,22 +103,20 @@ pub(super) fn resolve_create_atom(
     x: f64,
     y: f64,
     z: f64,
-) -> PyResult<PySessionOperationTransitionRequestV1> {
+) -> PyResult<PySessionOperationTransitionRequest> {
     let molecule = document_object_id(py, molecule_object_id)?;
     let position = match Point3V1::new(x, y, z) {
         Ok(position) => position,
         Err(error) => return Err(projection_error(py, error)?),
     };
-    let request = SessionOperationTransitionRequestV1::new(
+    let request = SessionOperationTransitionRequest::new(
         expected_revision,
-        SessionOperation::V1(SessionOperationV1::CreateAtomV1(CreateAtomV1::new(
-            molecule, element, position,
-        ))),
-        TransitionAuthorizationV1::authoring_capability(
+        SessionOperation::CreateAtom(CreateAtom::new(molecule, element, position)),
+        TransitionAuthorization::authoring_capability(
             session.session.issue_authoring_capability_v1(),
         ),
     );
-    Ok(PySessionOperationTransitionRequestV1::from_request(request))
+    Ok(PySessionOperationTransitionRequest::from_request(request))
 }
 
 pub(super) fn resolve_create_bond(
@@ -128,19 +126,15 @@ pub(super) fn resolve_create_bond(
     start_atom_object_id: String,
     end_atom_object_id: String,
     presentation: PyRef<'_, PyDocumentBondPresentationV1>,
-) -> PyResult<PySessionOperationTransitionRequestV1> {
+) -> PyResult<PySessionOperationTransitionRequest> {
     let start = document_object_id(py, start_atom_object_id)?;
     let end = document_object_id(py, end_atom_object_id)?;
-    let request = SessionOperationTransitionRequestV1::new(
+    let request = SessionOperationTransitionRequest::new(
         expected_revision,
-        SessionOperation::V1(SessionOperationV1::CreateBondV1(CreateBondV1::new(
-            start,
-            end,
-            (*presentation).into(),
-        ))),
-        TransitionAuthorizationV1::authoring_capability(
+        SessionOperation::CreateBond(CreateBond::new(start, end, (*presentation).into())),
+        TransitionAuthorization::authoring_capability(
             session.session.issue_authoring_capability_v1(),
         ),
     );
-    Ok(PySessionOperationTransitionRequestV1::from_request(request))
+    Ok(PySessionOperationTransitionRequest::from_request(request))
 }

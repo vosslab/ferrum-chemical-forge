@@ -39,7 +39,7 @@ class FerrumNativeLineToolCompletionMixin(
 		try:
 			end_probe = intent.tab.direct_bond_pointer_probe_at_viewport_point(viewport_point)
 			request = intent.tab.resolve_direct_bond_end(gesture, end_probe)
-			prepared = intent.tab.prepare_session_operation_transition_v1(request)
+			prepared = intent.tab.prepare_session_operation_transition(request)
 		except engine.DirectBondPointerProbeError as exc:
 			self._cancel_line_gesture()
 			self._show_direct_bond_refusal(exc)
@@ -52,7 +52,7 @@ class FerrumNativeLineToolCompletionMixin(
 			self._cancel_line_gesture()
 			self._show_edit_refusal(self._unavailable_edit_refusal(str(exc)))
 			return
-		if type(prepared) is not engine.PreparedSessionTransitionV1:
+		if type(prepared) is not engine.PreparedSessionTransition:
 			self._cancel_line_gesture()
 			raise RuntimeError("Ferrum direct-bond preparation returned an unknown transition")
 		try:
@@ -68,7 +68,7 @@ class FerrumNativeLineToolCompletionMixin(
 				return
 			raise
 		try:
-			presentation = prepared.presentation_v1()
+			presentation = prepared.presentation()
 			overlay_contract = presentation.precommit_overlay
 			if overlay_contract is None:
 				raise RuntimeError("Ferrum direct-bond transition has no precommit overlay")
@@ -87,11 +87,12 @@ class FerrumNativeLineToolCompletionMixin(
 	#============================================
 	def _commit_direct_bond_transition(self, tab: object, prepared: object) -> object:
 		"""Redeem a generic transition and apply Draw Bond's caller-owned selection."""
-		result = tab.commit_session_operation_transition_v1(prepared)
+		import ferrum_qt.ferrum.engine as engine
+		result = tab.commit_session_operation_transition(prepared)
 		outcome = result.outcome
-		if outcome.kind != "direct_bond_v1" or outcome.direct_bond is None:
+		if type(outcome) is not engine.DirectBondOperationOutcome:
 			raise RuntimeError("Ferrum direct-bond transition returned an unknown outcome")
-		bond_document_object_id = outcome.direct_bond.bond_document_object_id
+		bond_document_object_id = outcome.bond_document_object_id
 		if type(bond_document_object_id) is not str or not bond_document_object_id:
 			raise RuntimeError("Ferrum direct-bond transition returned an invalid bond document ID")
 		tab._install_mutation_result(result, (bond_document_object_id,))
@@ -100,24 +101,23 @@ class FerrumNativeLineToolCompletionMixin(
 	#============================================
 	def _commit_created_presentation_root_transition(self, tab: object,
 			request: object,
-			expected_root_kind: "ferrum_qt.ferrum.engine.CreatedPresentationRootKindV1",
+			expected_root_kind: "ferrum_qt.ferrum.engine.CreatedPresentationRootKind",
 			recovery_message: str,
 			) -> tuple[object, str] | None:
 		"""Redeem one visual request through the generic authority and install Rust truth."""
 		import ferrum_qt.ferrum.engine as engine
-		if type(expected_root_kind) is not engine.CreatedPresentationRootKindV1:
+		if type(expected_root_kind) is not engine.CreatedPresentationRootKind:
 			raise TypeError("Ferrum visual transitions require a typed expected root kind")
 		try:
-			prepared = tab.prepare_session_operation_transition_v1(request)
-			result = tab.commit_session_operation_transition_v1(prepared)
+			prepared = tab.prepare_session_operation_transition(request)
+			result = tab.commit_session_operation_transition(prepared)
 		except (engine.OperationValidationError, engine.PreparedOperationError):
 			self._cancel_line_gesture()
 			self._refresh_actions()
 			self._show_edit_refusal(self._unavailable_edit_refusal(recovery_message))
 			return None
-		outcome = result.outcome
-		created = outcome.created_presentation_root
-		if outcome.kind != "created_presentation_root_v1" or created is None:
+		created = result.outcome
+		if type(created) is not engine.CreatedPresentationRootOutcome:
 			raise RuntimeError("Ferrum visual transition returned an unknown operation outcome")
 		if created.kind != expected_root_kind:
 			raise RuntimeError("Ferrum visual transition returned an unexpected root kind")

@@ -2,12 +2,12 @@
 
 use super::{
     DocumentSession, DocumentSessionError, SessionOperation, SessionOperationError,
-    SessionOperationV1, TypedDocumentError,
+    TypedDocumentError,
 };
 use crate::{
-    DocumentObjectIdV1, PresentationFactProvenanceV1, PresentationFontFaceV1,
-    PresentationRootProjectionV1, Rgb24V1, TextEditRunV1, TextEditStyleV1, TextPropertiesPatchV1,
-    TextPropertiesPatchV1Error, TextPropertyChangeV1,
+    AuthoredTextRun, AuthoredTextStyle, DocumentObjectIdV1, PresentationFactProvenanceV1,
+    PresentationFontFaceV1, PresentationRootProjectionV1, Rgb24V1, TextAuthoringError,
+    TextPropertiesPatch, TextPropertyChange,
 };
 
 const SOURCE: &str = concat!(
@@ -18,15 +18,15 @@ const SOURCE: &str = concat!(
     "<v:font-child/></c:font><c:ftext>old</c:ftext></c:text><v:root/></c:cdml>",
 );
 
-fn run(text: &str, styles: Vec<TextEditStyleV1>) -> TextEditRunV1 {
-    TextEditRunV1::new(text, styles).expect("valid Text edit run")
+fn run(text: &str, styles: Vec<AuthoredTextStyle>) -> AuthoredTextRun {
+    AuthoredTextRun::new(text, styles).expect("valid Text edit run")
 }
 
-fn patch(session: &DocumentSession, changes: Vec<TextPropertyChangeV1>) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::SetTextProperties {
-        patch: TextPropertiesPatchV1::new(text_object_id(session), changes)
+fn patch(session: &DocumentSession, changes: Vec<TextPropertyChange>) -> SessionOperation {
+    SessionOperation::SetTextProperties {
+        patch: TextPropertiesPatch::new(text_object_id(session), changes)
             .expect("valid Text patch"),
-    })
+    }
 }
 
 fn test_object_id() -> DocumentObjectIdV1 {
@@ -67,19 +67,19 @@ fn text(observation: &crate::SessionDocumentObservationV1) -> &crate::TextProjec
 fn text_properties_commit_semantic_runs_preserve_extensions_and_follow_history() {
     let runs = vec![
         run("H", vec![]),
-        run("2", vec![TextEditStyleV1::Subscript]),
+        run("2", vec![AuthoredTextStyle::Subscript]),
         run("O <&>", vec![]),
     ];
     let changes = vec![
-        TextPropertyChangeV1::Runs(runs),
-        TextPropertyChangeV1::FontFace(PresentationFontFaceV1::MoleculeLabel),
-        TextPropertyChangeV1::FontSize(18),
-        TextPropertyChangeV1::Color(Rgb24V1::new("#AbC").unwrap()),
-        TextPropertyChangeV1::BackgroundColor(None),
+        TextPropertyChange::Runs(runs),
+        TextPropertyChange::FontFace(PresentationFontFaceV1::MoleculeLabel),
+        TextPropertyChange::FontSize(18),
+        TextPropertyChange::Color(Rgb24V1::new("#AbC").unwrap()),
+        TextPropertyChange::BackgroundColor(None),
     ];
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let changed = session
-        .apply_document_operation_v1(0, patch(&session, changes))
+        .apply_document_operation(0, patch(&session, changes))
         .expect("patch must commit");
     let projected = text(changed.observation());
     assert_eq!(changed.observation().snapshot().revision(), 1);
@@ -123,36 +123,33 @@ fn text_properties_reject_invalid_intent_and_targets_without_mutation() {
         ))
     ));
     assert_eq!(
-        TextEditRunV1::new(
+        AuthoredTextRun::new(
             "x",
-            vec![TextEditStyleV1::Subscript, TextEditStyleV1::Superscript]
+            vec![AuthoredTextStyle::Subscript, AuthoredTextStyle::Superscript]
         ),
-        Err(TextPropertiesPatchV1Error::ConflictingScriptStyles)
+        Err(TextAuthoringError::ConflictingScriptStyles)
     );
     assert_eq!(
-        TextPropertiesPatchV1::new(
+        TextPropertiesPatch::new(
             test_object_id(),
-            vec![TextPropertyChangeV1::Runs(vec![run(" \n", vec![])])]
+            vec![TextPropertyChange::Runs(vec![run(" \n", vec![])])]
         ),
-        Err(TextPropertiesPatchV1Error::BlankText)
+        Err(TextAuthoringError::BlankText)
     );
     assert_eq!(
-        TextPropertiesPatchV1::new(test_object_id(), vec![TextPropertyChangeV1::FontSize(3)]),
-        Err(TextPropertiesPatchV1Error::FontSizeOutOfRange)
+        TextPropertiesPatch::new(test_object_id(), vec![TextPropertyChange::FontSize(3)]),
+        Err(TextAuthoringError::FontSizeOutOfRange)
     );
 
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let before = session.snapshot().expect("snapshot");
-    let unknown = TextPropertiesPatchV1::new(
+    let unknown = TextPropertiesPatch::new(
         test_object_id(),
-        vec![TextPropertyChangeV1::Runs(vec![run("new", vec![])])],
+        vec![TextPropertyChange::Runs(vec![run("new", vec![])])],
     )
     .unwrap();
     assert!(matches!(
-        session.apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetTextProperties { patch: unknown })
-        ),
+        session.apply_document_operation(0, SessionOperation::SetTextProperties { patch: unknown }),
         Err(DocumentSessionError::Operation(
             SessionOperationError::UnknownText(_)
         ))
@@ -181,14 +178,12 @@ fn text_properties_reject_invalid_intent_and_targets_without_mutation() {
         })
         .expect("Plus root has a durable ID");
     assert_ne!(foreign_id, text_id);
-    let foreign = TextPropertiesPatchV1::new(foreign_id, vec![TextPropertyChangeV1::FontSize(18)])
+    let foreign = TextPropertiesPatch::new(foreign_id, vec![TextPropertyChange::FontSize(18)])
         .expect("valid cross-kind patch");
     let before = cross_kind.snapshot().expect("snapshot");
     assert!(matches!(
-        cross_kind.apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetTextProperties { patch: foreign })
-        ),
+        cross_kind
+            .apply_document_operation(0, SessionOperation::SetTextProperties { patch: foreign }),
         Err(DocumentSessionError::Operation(
             SessionOperationError::UnknownText(_)
         ))
@@ -200,10 +195,8 @@ fn text_properties_reject_invalid_intent_and_targets_without_mutation() {
     let mut ambiguous = DocumentSession::load(&ambiguous_source).expect("source loads");
     let before = ambiguous.snapshot().expect("snapshot");
     assert!(matches!(
-        ambiguous.apply_document_operation_v1(
-            0,
-            patch(&ambiguous, vec![TextPropertyChangeV1::FontSize(18)])
-        ),
+        ambiguous
+            .apply_document_operation(0, patch(&ambiguous, vec![TextPropertyChange::FontSize(18)])),
         Err(DocumentSessionError::Operation(
             SessionOperationError::Candidate(TypedDocumentError::AmbiguousTextFonts(_))
         ))
@@ -228,18 +221,16 @@ fn noncanonical_text_face_is_rejected_before_session_state_exists() {
 fn stale_text_properties_patch_is_atomic_and_equal_intent_is_history_free() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let equal = session
-        .apply_document_operation_v1(0, patch(&session, vec![TextPropertyChangeV1::FontSize(12)]))
+        .apply_document_operation(0, patch(&session, vec![TextPropertyChange::FontSize(12)]))
         .expect("equal patch must be accepted");
     assert_eq!(equal.observation().snapshot().revision(), 0);
     session
-        .apply_document_operation_v1(0, patch(&session, vec![TextPropertyChangeV1::FontSize(18)]))
+        .apply_document_operation(0, patch(&session, vec![TextPropertyChange::FontSize(18)]))
         .expect("first change must commit");
     let before = session.snapshot().expect("snapshot");
     assert!(matches!(
-        session.apply_document_operation_v1(
-            0,
-            patch(&session, vec![TextPropertyChangeV1::FontSize(20)])
-        ),
+        session
+            .apply_document_operation(0, patch(&session, vec![TextPropertyChange::FontSize(20)])),
         Err(DocumentSessionError::RevisionConflict {
             expected: 0,
             actual: 1

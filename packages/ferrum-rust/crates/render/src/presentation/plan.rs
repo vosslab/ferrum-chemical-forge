@@ -568,7 +568,7 @@ fn checked(value: f64) -> Result<f64, RenderError> {
 mod tests {
     use super::*;
     use ferrum_document_projection::{
-        ArrowHeadShapeV1, ArrowProjectionKindV1, CurvedTerminalArrowKindV1, Point3V1,
+        ArrowHeadShapeV1, ArrowProjectionKindV1, CurvedTerminalArrowKind, Point3V1,
         PositiveFiniteV1, PresentationFactProvenanceV1, PresentationStrokeV1, Rgb24V1,
     };
 
@@ -604,19 +604,19 @@ mod tests {
             (
                 vec![point(0.0, 0.0), point(20.0, 12.0), point(60.0, 0.0)],
                 ArrowProjectionKindV1::CurvedTerminal {
-                    terminal_kind: CurvedTerminalArrowKindV1::Electron,
+                    terminal_kind: CurvedTerminalArrowKind::Electron,
                 },
             ),
             (
                 vec![point(0.0, 0.0), point(20.0, 12.0), point(60.0, 0.0)],
                 ArrowProjectionKindV1::CurvedTerminal {
-                    terminal_kind: CurvedTerminalArrowKindV1::Retro,
+                    terminal_kind: CurvedTerminalArrowKind::Retro,
                 },
             ),
             (
                 vec![point(0.0, 0.0), point(20.0, 12.0), point(60.0, 0.0)],
                 ArrowProjectionKindV1::CurvedTerminal {
-                    terminal_kind: CurvedTerminalArrowKindV1::Normal,
+                    terminal_kind: CurvedTerminalArrowKind::Normal,
                 },
             ),
             (
@@ -648,9 +648,9 @@ mod tests {
     #[test]
     fn terminal_arrow_families_share_renderer_visual_operations_and_bounds() {
         let families = [
-            CurvedTerminalArrowKindV1::Electron,
-            CurvedTerminalArrowKindV1::Retro,
-            CurvedTerminalArrowKindV1::Normal,
+            CurvedTerminalArrowKind::Electron,
+            CurvedTerminalArrowKind::Retro,
+            CurvedTerminalArrowKind::Normal,
         ];
         let mut visuals = families.into_iter().map(|terminal_kind| {
             let request = PresentationArrowPreviewRequestV1::new(

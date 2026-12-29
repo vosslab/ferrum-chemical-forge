@@ -2,7 +2,7 @@
 
 use ferrum_document::{
     GeometricLineWidthV1, GeometricPropertiesPatchV1, GeometricPropertyChangeV1, Rgb24V1,
-    SessionOperation, SessionOperationV1,
+    SessionOperation,
 };
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBool, PyFloat, PyInt, PyString, PyTuple};
@@ -93,9 +93,7 @@ pub(crate) fn set_geometric_properties(
         .collect::<PyResult<Vec<_>>>()?;
     let patch = GeometricPropertiesPatchV1::new(presentation_id, changes)
         .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(
-        SessionOperationV1::SetGeometricProperties { patch },
-    ))
+    Ok(SessionOperation::SetGeometricProperties { patch })
 }
 
 fn exact_six_digit_color(

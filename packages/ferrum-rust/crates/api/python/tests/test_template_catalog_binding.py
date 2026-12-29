@@ -13,7 +13,7 @@ CATALOG_KEY = "system/rings/benzene"
 def _place(session: object, key: str, x: float, y: float) -> object:
 	"""Submit one closed catalog intent against the current document observation."""
 	snapshot = session.snapshot()
-	return session.place_catalog_molecule_v1(
+	return session.place_catalog_molecule(
 		snapshot.revision, snapshot.digest, key, x, y,
 	)
 
@@ -37,11 +37,11 @@ def test_catalog_placement_is_one_generic_semantic_commit() -> None:
 	session = ferrum_chem.DocumentSession.load("<cdml xmlns='urn:ferrum:cdml'/>")
 	placed = _place(session, CATALOG_KEY, 120.0, 80.0)
 
-	assert type(placed) is ferrum_chem.CatalogPlacementResultV1
-	assert placed.root_identifier.startswith("ferrum-molecule-v1-")
-	assert placed.result.observation.snapshot.revision == 1
-	assert 'name="Benzene"' in placed.result.observation.snapshot.cdml
-	assert len(placed.result.observation.projection.molecules) == 1
+	assert type(placed.outcome) is ferrum_chem.CatalogMoleculePlacementOutcome
+	assert placed.outcome.root_identifier.startswith("ferrum-molecule-v1-")
+	assert placed.observation.snapshot.revision == 1
+	assert 'name="Benzene"' in placed.observation.snapshot.cdml
+	assert len(placed.observation.projection.molecules) == 1
 
 
 def test_catalog_placement_refuses_a_stale_observation_without_mutation() -> None:
@@ -51,7 +51,7 @@ def test_catalog_placement_refuses_a_stale_observation_without_mutation() -> Non
 	_place(session, CATALOG_KEY, 0.0, 0.0)
 
 	with pytest.raises(ferrum_chem.CatalogPlacementError) as captured:
-		session.place_catalog_molecule_v1(
+		session.place_catalog_molecule(
 			snapshot.revision, snapshot.digest, CATALOG_KEY, 20.0, 20.0,
 		)
 	assert captured.value.category == "stale_snapshot"

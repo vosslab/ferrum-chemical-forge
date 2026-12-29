@@ -1,8 +1,7 @@
 //! Closed Python Wavy-property changes and bounded operation construction.
 
 use ferrum_document::{
-    GeometricLineWidthV1, Rgb24V1, SessionOperation, SessionOperationV1, WavyPropertiesPatchV1,
-    WavyPropertyChangeV1,
+    GeometricLineWidthV1, Rgb24V1, SessionOperation, WavyPropertiesPatchV1, WavyPropertyChangeV1,
 };
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBool, PyFloat, PyInt, PyString, PyTuple};
@@ -98,9 +97,7 @@ pub(crate) fn set_wavy_properties(
         .collect::<PyResult<Vec<_>>>()?;
     let patch = WavyPropertiesPatchV1::new(wavy_id, changes)
         .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(
-        SessionOperationV1::SetWavyProperties { patch },
-    ))
+    Ok(SessionOperation::SetWavyProperties { patch })
 }
 
 fn wavy_property_change(

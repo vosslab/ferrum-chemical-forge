@@ -1,11 +1,11 @@
 //! Renderer-preflighted multi-point Polyline and Polygon authoring.
 
 use ferrum_document::{
-    AuthoringCapabilityV1, CreatePresentationPathV1, DocumentFenceV1, DocumentSession,
+    AuthoringCapabilityV1, CreatePresentationPath, DocumentFenceV1, DocumentSession,
     GeometricLineWidthV1, PRESENTATION_PATH_MAXIMUM_POINTS_V1, PresentationAppearanceV1,
     PresentationGesturePoint2V1, PresentationPathGestureErrorV1, PresentationPathGestureV1,
-    PresentationPathKindV1, Rgb24V1, SessionOperation, SessionOperationTransitionRequestV1,
-    SessionOperationV1, TransitionAuthorizationV1, TransparentOrRgb24V1,
+    PresentationPathKindV1, Rgb24V1, SessionOperation, SessionOperationTransitionRequest,
+    TransitionAuthorization, TransparentOrRgb24V1,
 };
 use ferrum_render::{RenderPaintV3, Rgb24};
 use thiserror::Error;
@@ -326,7 +326,7 @@ pub fn resolve_incremental_presentation_path_gesture_v1(
     session: &DocumentSession,
     gesture: PresentationPathRenderGestureV1,
     overlay: PresentationPathOverlayV1,
-) -> Result<SessionOperationTransitionRequestV1, PresentationPathRenderErrorV1> {
+) -> Result<SessionOperationTransitionRequest, PresentationPathRenderErrorV1> {
     if gesture.fence != overlay.fence
         || gesture.kind != overlay.kind
         || gesture.appearance != overlay.appearance
@@ -348,20 +348,18 @@ pub fn resolve_incremental_presentation_path_gesture_v1(
 fn resolve_path(
     gesture: PresentationPathRenderGestureV1,
     path: &PresentationPathGestureV1,
-) -> Result<SessionOperationTransitionRequestV1, PresentationPathRenderErrorV1> {
-    Ok(SessionOperationTransitionRequestV1::new(
+) -> Result<SessionOperationTransitionRequest, PresentationPathRenderErrorV1> {
+    Ok(SessionOperationTransitionRequest::new(
         gesture.fence.revision(),
-        SessionOperation::V1(SessionOperationV1::CreatePresentationPathV1(
-            CreatePresentationPathV1::new(
-                path.clone(),
-                PresentationAppearanceV1::new(
-                    document_rgb(&gesture.appearance.stroke_paint),
-                    gesture.appearance.stroke_width,
-                    gesture.appearance.fill_paint.as_ref().map(document_rgb),
-                ),
+        SessionOperation::CreatePresentationPath(CreatePresentationPath::new(
+            path.clone(),
+            PresentationAppearanceV1::new(
+                document_rgb(&gesture.appearance.stroke_paint),
+                gesture.appearance.stroke_width,
+                gesture.appearance.fill_paint.as_ref().map(document_rgb),
             ),
         )),
-        TransitionAuthorizationV1::authoring_capability(gesture.capability),
+        TransitionAuthorization::authoring_capability(gesture.capability),
     ))
 }
 

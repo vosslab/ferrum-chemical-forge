@@ -3,8 +3,7 @@
 use super::{DocumentSession, DocumentSessionError, SessionOperation, SessionOperationError};
 use crate::{
     DocumentObjectIdV1, PresentationRecordKindV1, PresentationRootDeletionSetV1,
-    PresentationRootDeletionV1, PresentationRootProjectionV1, SessionOperationV1,
-    TypedDocumentError,
+    PresentationRootDeletionV1, PresentationRootProjectionV1, TypedDocumentError,
 };
 
 const SOURCE: &str = concat!(
@@ -37,16 +36,16 @@ fn deletion(
     document_object_id: DocumentObjectIdV1,
     kind: PresentationRecordKindV1,
 ) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::DeletePresentationRoot {
+    SessionOperation::DeletePresentationRoot {
         deletion: PresentationRootDeletionV1::new(document_object_id, kind),
-    })
+    }
 }
 
 fn deletion_set(targets: Vec<PresentationRootDeletionV1>) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::DeletePresentationRoots {
+    SessionOperation::DeletePresentationRoots {
         deletions: PresentationRootDeletionSetV1::new(targets)
             .expect("test deletion targets must be nonempty and unique"),
-    })
+    }
 }
 
 fn presentation_root_id(
@@ -91,7 +90,7 @@ fn presentation_deletion_removes_exact_typed_root_preserves_opaque_content_and_f
     let text_id = presentation_root_id(&session, PresentationRecordKindV1::Text, 0);
     let plus_id = presentation_root_id(&session, PresentationRecordKindV1::Plus, 0);
     let changed = session
-        .apply_document_operation_v1(0, deletion(text_id, PresentationRecordKindV1::Text))
+        .apply_document_operation(0, deletion(text_id, PresentationRecordKindV1::Text))
         .expect("typed Text deletion must commit");
     assert_eq!(changed.observation().snapshot().revision(), 1);
     let [entry] = changed
@@ -139,8 +138,7 @@ fn presentation_deletion_rejects_wrong_kind_bracket_member_and_stale_intent_atom
     let text_id = presentation_root_id(&wrong_kind, PresentationRecordKindV1::Text, 0);
     let before = wrong_kind.snapshot().unwrap();
     assert!(matches!(
-        wrong_kind
-            .apply_document_operation_v1(0, deletion(text_id, PresentationRecordKindV1::Plus)),
+        wrong_kind.apply_document_operation(0, deletion(text_id, PresentationRecordKindV1::Plus)),
         Err(DocumentSessionError::Operation(
             SessionOperationError::UnknownPresentationRoot(_)
         ))
@@ -151,7 +149,7 @@ fn presentation_deletion_rejects_wrong_kind_bracket_member_and_stale_intent_atom
     let [left_id, _] = bracket_member_ids(&bracket);
     let before = bracket.snapshot().unwrap();
     assert!(matches!(
-        bracket.apply_document_operation_v1(
+        bracket.apply_document_operation(
             0,
             deletion(left_id.clone(), PresentationRecordKindV1::Polyline)
         ),
@@ -163,7 +161,7 @@ fn presentation_deletion_rejects_wrong_kind_bracket_member_and_stale_intent_atom
     ));
     assert_eq!(bracket.snapshot().unwrap(), before);
     assert!(matches!(
-        bracket.apply_document_operation_v1(
+        bracket.apply_document_operation(
             0,
             deletion_set(vec![PresentationRootDeletionV1::new(
                 left_id,
@@ -180,11 +178,11 @@ fn presentation_deletion_rejects_wrong_kind_bracket_member_and_stale_intent_atom
     let plus_id = presentation_root_id(&stale, PresentationRecordKindV1::Plus, 0);
     let text_id = presentation_root_id(&stale, PresentationRecordKindV1::Text, 0);
     stale
-        .apply_document_operation_v1(0, deletion(plus_id, PresentationRecordKindV1::Plus))
+        .apply_document_operation(0, deletion(plus_id, PresentationRecordKindV1::Plus))
         .expect("first deletion must commit");
     let before = stale.snapshot().unwrap();
     assert!(matches!(
-        stale.apply_document_operation_v1(0, deletion(text_id, PresentationRecordKindV1::Text)),
+        stale.apply_document_operation(0, deletion(text_id, PresentationRecordKindV1::Text)),
         Err(DocumentSessionError::RevisionConflict {
             expected: 0,
             actual: 1
@@ -206,7 +204,7 @@ fn compatibility_reaction_references_refuse_single_and_batch_deletion_without_mu
         let document_object_id = presentation_root_id(&session, kind, 0);
         let before = session.snapshot().expect("snapshot works");
         assert!(matches!(
-            session.apply_document_operation_v1(0, deletion(document_object_id, kind)),
+            session.apply_document_operation(0, deletion(document_object_id, kind)),
             Err(DocumentSessionError::Operation(
                 SessionOperationError::Candidate(
                     TypedDocumentError::ReactionReferencedPresentationDeletion(_)
@@ -223,7 +221,7 @@ fn compatibility_reaction_references_refuse_single_and_batch_deletion_without_mu
     let free_plus_id = presentation_root_id(&mixed, PresentationRecordKindV1::Plus, 1);
     let before = mixed.snapshot().expect("snapshot works");
     assert!(matches!(
-        mixed.apply_document_operation_v1(
+        mixed.apply_document_operation(
             0,
             deletion_set(vec![
                 PresentationRootDeletionV1::new(
@@ -246,7 +244,7 @@ fn compatibility_reaction_references_refuse_single_and_batch_deletion_without_mu
     assert_eq!(mixed.snapshot().expect("snapshot works"), before);
 
     let changed = mixed
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             deletion_set(vec![
                 PresentationRootDeletionV1::new(free_arrow_id, PresentationRecordKindV1::Arrow),
@@ -280,7 +278,7 @@ fn complete_bracket_pair_deletion_is_one_atomic_history_entry() {
     let mut session = DocumentSession::load(BRACKET_SOURCE).expect("bracket source must load");
     let [left_id, right_id] = bracket_member_ids(&session);
     let changed = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             deletion_set(vec![
                 PresentationRootDeletionV1::new(

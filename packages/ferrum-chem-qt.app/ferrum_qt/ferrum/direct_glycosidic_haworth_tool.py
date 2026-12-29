@@ -230,7 +230,7 @@ class FerrumNativeDirectGlycosidicHaworthWindowMixin:
 			return
 		try:
 			prepared = intent.tab.prepare_direct_glycosidic_haworth_transition(request)
-			overlay_contract = prepared.presentation_v1().precommit_overlay
+			overlay_contract = prepared.presentation().precommit_overlay
 			if overlay_contract is None:
 				raise ValueError("Ferrum Haworth transition has no precommit overlay")
 			preview = ferrum_qt.ferrum.direct_glycosidic_haworth.create_preview(

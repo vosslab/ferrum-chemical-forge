@@ -12,10 +12,10 @@ SOURCE = '<cdml xmlns="urn:ferrum:cdml"><standard/></cdml>'
 
 def commit_transition(
 	session: ferrum_chem.DocumentSession,
-	request: ferrum_chem.SessionOperationTransitionRequestV1,
-) -> ferrum_chem.SessionOperationResultV1:
-	prepared = session.prepare_session_operation_transition_v1(request)
-	return session.commit_session_operation_transition_v1(prepared)
+	request: ferrum_chem.SessionOperationTransitionRequest,
+) -> ferrum_chem.SessionOperationResult:
+	prepared = session.prepare_session_operation_transition(request)
+	return session.commit_session_operation_transition(prepared)
 
 
 def test_path_authoring_commits_a_created_root_through_generic_transition() -> None:
@@ -34,9 +34,9 @@ def test_path_authoring_commits_a_created_root_through_generic_transition() -> N
 	request = session.resolve_presentation_path_gesture_v1(gesture, overlay)
 	result = commit_transition(session, request)
 
-	assert result.outcome.kind == "created_presentation_root_v1"
-	assert result.outcome.created_presentation_root.document_object_id
-	assert result.outcome.created_presentation_root.kind == ferrum_chem.CreatedPresentationRootKindV1.path
+	assert type(result.outcome) is ferrum_chem.CreatedPresentationRootOutcome
+	assert result.outcome.document_object_id
+	assert result.outcome.kind == ferrum_chem.CreatedPresentationRootKind.path
 	assert result.observation.snapshot.revision == 1
 	assert "<polyline id=\"" in result.observation.snapshot.cdml
 
@@ -57,45 +57,39 @@ def test_vector_preview_publishes_a_tagged_semantic_paint() -> None:
 
 
 @pytest.mark.parametrize(
-	("begin", "preview", "resolve", "expected_type"),
+	("kind", "expected_type"),
 	(
-		(
-			"begin_curved_electron_arrow_gesture_v1",
-			"preview_curved_electron_arrow_gesture_v1",
-			"resolve_curved_electron_arrow_gesture_v1",
-			"electron",
-		),
-		(
-			"begin_curved_retro_arrow_gesture_v1",
-			"preview_curved_retro_arrow_gesture_v1",
-			"resolve_curved_retro_arrow_gesture_v1",
-			"retro",
-		),
-		(
-			"begin_curved_normal_reaction_arrow_gesture_v1",
-			"preview_curved_normal_reaction_arrow_gesture_v1",
-			"resolve_curved_normal_reaction_arrow_gesture_v1",
-			"curved-normal",
-		),
+		(ferrum_chem.CurvedTerminalArrowKind.electron, "electron"),
+		(ferrum_chem.CurvedTerminalArrowKind.retro, "retro"),
+		(ferrum_chem.CurvedTerminalArrowKind.normal, "curved-normal"),
 	),
 )
-def test_terminal_arrow_authoring_uses_generic_transition(
-	begin: str,
-	preview: str,
-	resolve: str,
-	expected_type: str,
-) -> None:
+def test_terminal_arrow_authoring_uses_generic_transition(kind: object, expected_type: str) -> None:
 	session = ferrum_chem.DocumentSession.load(SOURCE)
 	snapshot = session.snapshot()
-	gesture = getattr(session, begin)(
-		snapshot.revision, snapshot.digest, 0.0, 0.0, 20.0, 20.0,
+	gesture = session.begin_curved_terminal_arrow_gesture(
+		snapshot.revision, snapshot.digest, 0.0, 0.0, 20.0, 20.0, kind,
 	)
-	paint = getattr(session, preview)(gesture, 40.0, 0.0)
-	request = getattr(session, resolve)(gesture, paint)
+	paint = session.preview_curved_terminal_arrow_gesture(gesture, 40.0, 0.0)
+	request = session.resolve_curved_terminal_arrow_gesture(gesture, paint)
 	result = commit_transition(session, request)
 
-	assert result.outcome.kind == "created_presentation_root_v1"
+	assert type(result.outcome) is ferrum_chem.CreatedPresentationRootOutcome
 	assert f'type="{expected_type}"' in result.observation.snapshot.cdml
+
+
+def test_terminal_arrow_rejects_preview_for_another_kind() -> None:
+	session = ferrum_chem.DocumentSession.load(SOURCE)
+	snapshot = session.snapshot()
+	points = (snapshot.revision, snapshot.digest, 0.0, 0.0, 20.0, 20.0)
+	kind = ferrum_chem.CurvedTerminalArrowKind
+	electron = session.begin_curved_terminal_arrow_gesture(*points, kind.electron)
+	retro = session.begin_curved_terminal_arrow_gesture(*points, kind.retro)
+	preview = session.preview_curved_terminal_arrow_gesture(retro, 40.0, 0.0)
+	with pytest.raises(ferrum_chem.CurvedTerminalArrowGestureError) as captured:
+		session.resolve_curved_terminal_arrow_gesture(electron, preview)
+	assert captured.value.category == ferrum_chem.CurvedTerminalArrowGestureCategory.mismatched_preview
+	assert session.snapshot().revision == snapshot.revision
 
 
 def test_equilibrium_arrow_refuses_invalid_geometry_without_mutation() -> None:

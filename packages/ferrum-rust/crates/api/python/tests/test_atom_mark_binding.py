@@ -31,9 +31,9 @@ LIVE_DELETE_SOURCE = (
 def test_atom_mark_changes_the_public_atom_semantics_and_undo_restores_it() -> None:
 	"""One accepted mark changes formal charge and undo restores the original atom."""
 	session = ferrum_chem.DocumentSession.load(SOURCE)
-	added = session.apply_document_operation_v1(
+	added = session.apply_document_operation(
 		0,
-		ferrum_chem.DocumentOperationV1.apply_atom_mark(
+		ferrum_chem.SessionOperation.apply_atom_mark(
 			"m", "a", ferrum_chem.AtomMarkActionV1.add,
 			ferrum_chem.AtomMarkKindV1.plus, None,
 		),
@@ -45,9 +45,9 @@ def test_atom_mark_changes_the_public_atom_semantics_and_undo_restores_it() -> N
 	assert mark.kind == ferrum_chem.AtomMarkKindV1.plus
 	assert mark.radial_offset > 0.0
 
-	removed = session.apply_document_operation_v1(
+	removed = session.apply_document_operation(
 		1,
-		ferrum_chem.DocumentOperationV1.apply_atom_mark(
+		ferrum_chem.SessionOperation.apply_atom_mark(
 			"m", "a", ferrum_chem.AtomMarkActionV1.remove,
 			ferrum_chem.AtomMarkKindV1.plus, 0,
 		),
@@ -63,17 +63,17 @@ def test_atom_mark_intent_rejects_hostile_selectors_before_mutation() -> None:
 
 	for invalid in (True, -1, 2**64):
 		with pytest.raises(ferrum_chem.OperationValidationError):
-			ferrum_chem.DocumentOperationV1.apply_atom_mark(
+			ferrum_chem.SessionOperation.apply_atom_mark(
 				"m", "a", ferrum_chem.AtomMarkActionV1.remove,
 				ferrum_chem.AtomMarkKindV1.radical, invalid,
 			)
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.apply_atom_mark(
+		ferrum_chem.SessionOperation.apply_atom_mark(
 			"m", "a", ferrum_chem.AtomMarkActionV1.add,
 			ferrum_chem.AtomMarkKindV1.radical, 0,
 		)
 	with pytest.raises(TypeError):
-		ferrum_chem.DocumentOperationV1.apply_atom_mark(
+		ferrum_chem.SessionOperation.apply_atom_mark(
 			"m", "a", "add", ferrum_chem.AtomMarkKindV1.radical, None,
 		)
 	after = session.snapshot()

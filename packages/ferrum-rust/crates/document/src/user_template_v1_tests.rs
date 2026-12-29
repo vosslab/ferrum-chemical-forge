@@ -116,7 +116,7 @@ fn insertion_places_only_the_molecule_with_fresh_ids_as_one_history_step() {
     let inserted_object_id = result.inserted_molecule().object_id().clone();
     assert!(
         session
-            .current_document_v1()
+            .current_document()
             .resolve_document_object_id(&inserted_object_id)
             .expect("inserted object ID resolves without an identity failure")
             .is_some(),
@@ -127,7 +127,7 @@ fn insertion_places_only_the_molecule_with_fresh_ids_as_one_history_step() {
     assert_eq!(undone.observation().snapshot().cdml(), baseline.cdml());
     assert!(
         session
-            .current_document_v1()
+            .current_document()
             .resolve_document_object_id(&inserted_object_id)
             .expect("inserted object ID resolves without an identity failure")
             .is_none(),
@@ -137,7 +137,7 @@ fn insertion_places_only_the_molecule_with_fresh_ids_as_one_history_step() {
     assert_eq!(redone.observation().snapshot().cdml(), inserted_cdml);
     assert!(
         session
-            .current_document_v1()
+            .current_document()
             .resolve_document_object_id(&inserted_object_id)
             .expect("inserted object ID resolves without an identity failure")
             .is_some(),
@@ -146,7 +146,7 @@ fn insertion_places_only_the_molecule_with_fresh_ids_as_one_history_step() {
     let reopened = DocumentSession::load(&inserted_cdml).expect("serialized insertion must reopen");
     assert!(
         reopened
-            .current_document_v1()
+            .current_document()
             .resolve_document_object_id(&inserted_object_id)
             .expect("inserted object ID resolves without an identity failure")
             .is_some(),

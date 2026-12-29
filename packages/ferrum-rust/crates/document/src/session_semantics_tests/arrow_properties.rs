@@ -2,7 +2,7 @@
 
 use super::{
     DocumentSession, DocumentSessionError, SessionOperation, SessionOperationError,
-    SessionOperationV1, TypedDocumentError,
+    TypedDocumentError,
 };
 use crate::{
     ArrowLineWidthV1, ArrowPropertiesPatchV1, ArrowPropertiesPatchV1Error, ArrowPropertyChangeV1,
@@ -17,10 +17,10 @@ const SOURCE: &str = concat!(
 );
 
 fn patch(session: &DocumentSession, changes: Vec<ArrowPropertyChangeV1>) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::SetArrowProperties {
+    SessionOperation::SetArrowProperties {
         patch: ArrowPropertiesPatchV1::new(arrow_object_id(session), changes)
             .expect("valid Arrow patch"),
-    })
+    }
 }
 
 fn test_object_id() -> DocumentObjectIdV1 {
@@ -80,7 +80,7 @@ fn arrow_properties_commit_once_preserve_extensions_and_follow_history() {
     ];
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let changed = session
-        .apply_document_operation_v1(0, patch(&session, changes))
+        .apply_document_operation(0, patch(&session, changes))
         .expect("patch must commit");
     let projected = arrow(changed.observation());
     assert_eq!(changed.observation().snapshot().revision(), 1);
@@ -102,7 +102,7 @@ fn arrow_properties_commit_once_preserve_extensions_and_follow_history() {
 fn arrow_properties_compare_historical_spellings_without_normalizing_them() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let result = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             patch(
                 &session,
@@ -154,7 +154,7 @@ fn arrow_properties_reject_invalid_intent_structure_target_and_stale_revision() 
     let mut malformed = DocumentSession::load(&malformed).expect("retained source loads");
     let before = malformed.snapshot().expect("snapshot");
     assert!(matches!(
-        malformed.apply_document_operation_v1(
+        malformed.apply_document_operation(
             0,
             patch(&malformed, vec![ArrowPropertyChangeV1::StartHead(true)])
         ),
@@ -172,10 +172,8 @@ fn arrow_properties_reject_invalid_intent_structure_target_and_stale_revision() 
     )
     .unwrap();
     assert!(matches!(
-        session.apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetArrowProperties { patch: unknown })
-        ),
+        session
+            .apply_document_operation(0, SessionOperation::SetArrowProperties { patch: unknown }),
         Err(DocumentSessionError::Operation(
             SessionOperationError::UnknownArrow(_)
         ))
@@ -209,24 +207,22 @@ fn arrow_properties_reject_invalid_intent_structure_target_and_stale_revision() 
             .expect("valid cross-kind patch");
     let before = cross_kind.snapshot().expect("snapshot");
     assert!(matches!(
-        cross_kind.apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetArrowProperties { patch: foreign })
-        ),
+        cross_kind
+            .apply_document_operation(0, SessionOperation::SetArrowProperties { patch: foreign }),
         Err(DocumentSessionError::Operation(
             SessionOperationError::UnknownArrow(_)
         ))
     ));
     assert_eq!(cross_kind.snapshot().expect("snapshot"), before);
     session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             patch(&session, vec![ArrowPropertyChangeV1::StartHead(true)]),
         )
         .expect("initial patch");
     let before = session.snapshot().expect("snapshot");
     assert!(matches!(
-        session.apply_document_operation_v1(
+        session.apply_document_operation(
             0,
             patch(&session, vec![ArrowPropertyChangeV1::EndHead(false)])
         ),

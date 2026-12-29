@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 pub use arrow::{
     ArrowHeadShapeV1, ArrowPathV1, ArrowProjectionKindV1, ArrowProjectionV1,
-    ArrowProjectionV1Error, CurvedTerminalArrowKindV1, PresentationArrowPreviewRequestV1,
+    ArrowProjectionV1Error, CurvedTerminalArrowKind, PresentationArrowPreviewRequestV1,
 };
 pub use bracket::BracketPairProjectionV1;
 pub use font_face::PresentationFontFaceV1;

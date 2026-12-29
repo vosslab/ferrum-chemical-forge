@@ -1,10 +1,10 @@
 //! Public adapter for one fenced generic compact-group materialization.
 
 use ferrum_document::{
-    AdmittedSessionTransitionRefusalV1, DocumentCompactGroupMaterializationRefusalV1,
+    AdmittedSessionTransitionRefusal, DocumentCompactGroupMaterializationRefusalV1,
     DocumentCompactGroupMaterializationRequestV1 as DocumentRequest, DocumentSessionError,
-    SessionOperation, SessionOperationError, SessionOperationOutcomeV1,
-    SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+    SessionOperation, SessionOperationError, SessionOperationOutcome,
+    SessionOperationTransitionRequest, TransitionAuthorization,
 };
 
 use super::document_request_parse_v1::{parse_document_object_id, parse_sha256_hex};
@@ -27,7 +27,7 @@ pub(crate) fn execute_document_compact_group_materialize_on_session(
 ) -> Result<
     (
         OperationProtocolOutcomeV1,
-        Option<ferrum_document::SessionOperationResultV1>,
+        Option<ferrum_document::SessionOperationResult>,
     ),
     ExecutionFailureV1,
 > {
@@ -47,7 +47,7 @@ pub(crate) fn execute_document_compact_group_materialize_on_session(
             compact_group_id,
         ),
     )?;
-    let SessionOperationOutcomeV1::CompactGroupMaterializedV1(materialization) = result.outcome()
+    let SessionOperationOutcome::CompactGroupMaterialized(materialization) = result.outcome()
     else {
         return Err(ExecutionFailureV1::internal(
             "generic compact-group transition returned an unexpected outcome".to_owned(),
@@ -74,15 +74,15 @@ pub(crate) fn execute_document_compact_group_materialize_on_session(
 pub(crate) fn execute_document_compact_group_materialize_transition_on_session(
     session: &mut ferrum_document::DocumentSession,
     request: DocumentRequest,
-) -> Result<ferrum_document::SessionOperationResultV1, ExecutionFailureV1> {
-    let transition = SessionOperationTransitionRequestV1::new(
+) -> Result<ferrum_document::SessionOperationResult, ExecutionFailureV1> {
+    let transition = SessionOperationTransitionRequest::new(
         request.expected_revision(),
-        SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)),
-        TransitionAuthorizationV1::None,
+        SessionOperation::MaterializeCompactGroup(request),
+        TransitionAuthorization::None,
     );
-    match session.prepare_session_operation_transition_v1(transition) {
+    match session.prepare_session_operation_transition(transition) {
         Ok(mut prepared) => session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .map_err(map_commit_refusal),
         Err(error) => Err(map_prepare_error(error)),
     }
@@ -140,19 +140,19 @@ pub(crate) fn map_prepare_error(error: DocumentSessionError) -> ExecutionFailure
     }
 }
 
-fn map_commit_refusal(refusal: AdmittedSessionTransitionRefusalV1) -> ExecutionFailureV1 {
+fn map_commit_refusal(refusal: AdmittedSessionTransitionRefusal) -> ExecutionFailureV1 {
     let (category, recovery) = match refusal {
-        AdmittedSessionTransitionRefusalV1::StaleSnapshot => (
+        AdmittedSessionTransitionRefusal::StaleSnapshot => (
             ProtocolCompactGroupMaterializationCategoryV1::StaleDocumentFence,
             ProtocolCompactGroupMaterializationRecoveryV1::RefreshAndRetry,
         ),
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => (
+        AdmittedSessionTransitionRefusal::RendererAdmission => (
             ProtocolCompactGroupMaterializationCategoryV1::RendererPreparationRefusal,
             ProtocolCompactGroupMaterializationRecoveryV1::DocumentUnchanged,
         ),
-        AdmittedSessionTransitionRefusalV1::ForeignSession
-        | AdmittedSessionTransitionRefusalV1::Consumed
-        | AdmittedSessionTransitionRefusalV1::ProvisionalCapability => (
+        AdmittedSessionTransitionRefusal::ForeignSession
+        | AdmittedSessionTransitionRefusal::Consumed
+        | AdmittedSessionTransitionRefusal::ProvisionalCapability => (
             ProtocolCompactGroupMaterializationCategoryV1::SessionConflictOrConsumedPreparation,
             ProtocolCompactGroupMaterializationRecoveryV1::RefreshAndRetry,
         ),

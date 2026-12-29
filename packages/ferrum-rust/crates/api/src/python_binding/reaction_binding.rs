@@ -12,7 +12,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyModule, PyTuple};
 
 use super::binding::PyDocumentSession;
-use super::prepared_transition_binding::PySessionOperationTransitionRequestV1;
+use super::prepared_transition_binding::PySessionOperationTransitionRequest;
 
 #[path = "reaction_binding_methods.rs"]
 mod reaction_binding_methods;

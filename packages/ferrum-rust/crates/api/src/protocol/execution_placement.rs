@@ -64,23 +64,23 @@ pub(super) fn execute_catalog_insert(
     }
     let anchor = PresentationGesturePoint2V1::new(request.anchor_x, request.anchor_y)
         .map_err(|_| ExecutionFailureV1::catalog_refusal(CatalogPlacementErrorV1::InvalidPoint))?;
-    let operation = SessionOperation::V1(SessionOperationV1::PlaceCatalogMoleculeV1(
+    let operation = SessionOperation::PlaceCatalogMolecule(
         resolve_catalog_molecule_placement_v1(&request.catalog_id, anchor)
             .map_err(ExecutionFailureV1::catalog_refusal)?,
-    ));
+    );
     let mut prepared = session
-        .prepare_session_operation_transition_v1(
-            ferrum_document::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(
+            ferrum_document::SessionOperationTransitionRequest::new(
                 request.expected_revision,
                 operation,
-                TransitionAuthorizationV1::None,
+                TransitionAuthorization::None,
             ),
         )
         .map_err(|error| ExecutionFailureV1::catalog_refusal(catalog_prepare_error(error)))?;
     let result = session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .map_err(|error| ExecutionFailureV1::catalog_refusal(catalog_commit_error(error)))?;
-    let SessionOperationOutcomeV1::CatalogMoleculePlacementV1(outcome) = result.outcome() else {
+    let SessionOperationOutcome::CatalogMoleculePlacement(outcome) = result.outcome() else {
         return Err(ExecutionFailureV1::catalog_refusal(
             CatalogPlacementErrorV1::SessionConflict,
         ));
@@ -105,17 +105,15 @@ fn catalog_prepare_error(error: DocumentSessionError) -> CatalogPlacementErrorV1
     }
 }
 
-fn catalog_commit_error(error: AdmittedSessionTransitionRefusalV1) -> CatalogPlacementErrorV1 {
+fn catalog_commit_error(error: AdmittedSessionTransitionRefusal) -> CatalogPlacementErrorV1 {
     match error {
-        AdmittedSessionTransitionRefusalV1::StaleSnapshot => CatalogPlacementErrorV1::StaleSnapshot,
-        AdmittedSessionTransitionRefusalV1::ForeignSession => {
-            CatalogPlacementErrorV1::ForeignSession
-        }
-        AdmittedSessionTransitionRefusalV1::Consumed => CatalogPlacementErrorV1::Consumed,
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        AdmittedSessionTransitionRefusal::StaleSnapshot => CatalogPlacementErrorV1::StaleSnapshot,
+        AdmittedSessionTransitionRefusal::ForeignSession => CatalogPlacementErrorV1::ForeignSession,
+        AdmittedSessionTransitionRefusal::Consumed => CatalogPlacementErrorV1::Consumed,
+        AdmittedSessionTransitionRefusal::RendererAdmission => {
             CatalogPlacementErrorV1::RenderPreparation
         }
-        AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             CatalogPlacementErrorV1::SessionConflict
         }
     }

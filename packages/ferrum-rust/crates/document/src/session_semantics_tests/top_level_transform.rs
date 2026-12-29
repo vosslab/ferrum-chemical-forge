@@ -1,9 +1,9 @@
 use crate::{
     DocumentObjectIdV1, DocumentSession, DocumentSessionError, PresentationRootProjectionV1,
-    SessionOperation, SessionOperationError, SessionOperationV1, TopLevelRootKindV1,
-    TopLevelRootLayoutTransformModeV1, TopLevelRootLayoutTransformV1, TopLevelRootSelectorV1,
-    TopLevelRootTranslationV1, TopLevelTransformModeV1, TopLevelTransformV1,
-    TopLevelTransformV1Error, TransitionAuthorizationV1, TypedDocumentError,
+    SessionOperation, SessionOperationError, TopLevelRootKindV1, TopLevelRootLayoutTransformModeV1,
+    TopLevelRootLayoutTransformV1, TopLevelRootSelectorV1, TopLevelRootTranslationV1,
+    TopLevelTransformModeV1, TopLevelTransformV1, TopLevelTransformV1Error,
+    TransitionAuthorization, TypedDocumentError,
 };
 use ferrum_geometry::{CDML_POINTS_PER_CENTIMETRE_V1, HexGrid, Point2};
 
@@ -77,11 +77,9 @@ fn operation(
     transform: TopLevelTransformModeV1,
 ) -> SessionOperation {
     match transform {
-        TopLevelTransformModeV1::Translate { dx, dy } => {
-            SessionOperation::V1(SessionOperationV1::TranslateTopLevelRootsV1(
-                TopLevelRootTranslationV1::new(targets, dx, dy).expect("fixture translation"),
-            ))
-        }
+        TopLevelTransformModeV1::Translate { dx, dy } => SessionOperation::TranslateTopLevelRoots(
+            TopLevelRootTranslationV1::new(targets, dx, dy).expect("fixture translation"),
+        ),
         TopLevelTransformModeV1::AlignTop => {
             layout_operation(targets, TopLevelRootLayoutTransformModeV1::AlignTop)
         }
@@ -117,9 +115,9 @@ fn layout_operation(
     targets: Vec<TopLevelRootSelectorV1>,
     mode: TopLevelRootLayoutTransformModeV1,
 ) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::ApplyTopLevelRootLayoutTransformV1(
+    SessionOperation::ApplyTopLevelRootLayoutTransform(
         TopLevelRootLayoutTransformV1::new(targets, mode).expect("fixture layout transform"),
-    ))
+    )
 }
 
 fn submit_translation(
@@ -128,19 +126,19 @@ fn submit_translation(
     targets: Vec<TopLevelRootSelectorV1>,
     dx: f64,
     dy: f64,
-) -> crate::SessionOperationResultV1 {
+) -> crate::SessionOperationResult {
     let capability = session.issue_authoring_capability_v1();
     let mut prepared = session
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             expected_revision,
-            SessionOperation::V1(SessionOperationV1::TranslateTopLevelRootsV1(
+            SessionOperation::TranslateTopLevelRoots(
                 TopLevelRootTranslationV1::new(targets, dx, dy).expect("fixture translation"),
-            )),
-            TransitionAuthorizationV1::authoring_capability(capability),
+            ),
+            TransitionAuthorization::authoring_capability(capability),
         ))
         .expect("interaction translation prepares");
     session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("interaction translation commits")
 }
 
@@ -151,8 +149,8 @@ fn direct_layouts_use_explicit_none_and_refuse_authoring_capabilities_before_mut
     let before = session.snapshot().expect("snapshot");
     let capability = session.issue_authoring_capability_v1();
     assert!(matches!(
-        session.prepare_session_operation_transition_v1(
-            crate::SessionOperationTransitionRequestV1::new(
+        session.prepare_session_operation_transition(
+            crate::SessionOperationTransitionRequest::new(
                 before.revision(),
                 layout_operation(
                     targets.clone(),
@@ -161,11 +159,11 @@ fn direct_layouts_use_explicit_none_and_refuse_authoring_capabilities_before_mut
                         scale_y: 1.0,
                     },
                 ),
-                TransitionAuthorizationV1::authoring_capability(capability),
+                TransitionAuthorization::authoring_capability(capability),
             )
         ),
         Err(DocumentSessionError::TransitionAuthorization(
-            crate::TransitionAuthorizationRefusalV1::UnexpectedAuthoringCapability
+            crate::TransitionAuthorizationRefusal::UnexpectedAuthoringCapability
         ))
     ));
     assert_eq!(session.snapshot().expect("unchanged snapshot"), before);
@@ -186,32 +184,30 @@ fn direct_layouts_use_explicit_none_and_refuse_authoring_capabilities_before_mut
     ] {
         let revision = session.snapshot().expect("current snapshot").revision();
         let mut prepared = session
-            .prepare_session_operation_transition_v1(
-                crate::SessionOperationTransitionRequestV1::new(
-                    revision,
-                    operation,
-                    TransitionAuthorizationV1::None,
-                ),
-            )
+            .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
+                revision,
+                operation,
+                TransitionAuthorization::None,
+            ))
             .expect("capability-free layout transition prepares");
         session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("capability-free layout transition commits");
     }
     assert_eq!(session.snapshot().expect("changed snapshot").revision(), 3);
 
     assert!(matches!(
-        session.prepare_session_operation_transition_v1(
-            crate::SessionOperationTransitionRequestV1::new(
+        session.prepare_session_operation_transition(
+            crate::SessionOperationTransitionRequest::new(
                 3,
-                SessionOperation::V1(SessionOperationV1::TranslateTopLevelRootsV1(
+                SessionOperation::TranslateTopLevelRoots(
                     TopLevelRootTranslationV1::new(targets, 1.0, 0.0).expect("translation request"),
-                )),
-                TransitionAuthorizationV1::None,
+                ),
+                TransitionAuthorization::None,
             )
         ),
         Err(DocumentSessionError::TransitionAuthorization(
-            crate::TransitionAuthorizationRefusalV1::AuthoringCapabilityRequired
+            crate::TransitionAuthorizationRefusal::AuthoringCapabilityRequired
         ))
     ));
     assert_eq!(
@@ -323,7 +319,7 @@ fn alignment_is_semantic_and_a_zero_translation_is_history_free() {
     );
     let mut session = DocumentSession::load(source).expect("fixture loads");
     let aligned = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             operation(
                 vec![
@@ -369,7 +365,7 @@ fn scale_uses_aggregate_center_and_removes_invalid_generated_linear_forms_while_
     );
     let mut session = DocumentSession::load(source).expect("fixture loads");
     let scaled = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             operation(
                 mixed_targets(&session),
@@ -395,7 +391,7 @@ fn scale_uses_aggregate_center_and_removes_invalid_generated_linear_forms_while_
     assert!(cdml.contains("retained=\"yes\""));
 
     let unchanged = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             1,
             operation(
                 vec![molecule_selector(&session, 0)],
@@ -422,7 +418,7 @@ fn mirrors_share_one_pivot_and_preserve_valid_generated_linear_form_metadata() {
     );
     let mut horizontal = DocumentSession::load(source).expect("fixture loads");
     let mirrored = horizontal
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             operation(
                 mixed_targets(&horizontal),
@@ -446,7 +442,7 @@ fn mirrors_share_one_pivot_and_preserve_valid_generated_linear_form_metadata() {
 
     let mut vertical = DocumentSession::load(source).expect("fixture loads");
     let mirrored = vertical
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             operation(
                 mixed_targets(&vertical),
@@ -479,7 +475,7 @@ fn malformed_later_root_rejects_the_whole_transform() {
     let mut session = DocumentSession::load(source).expect("fixture loads");
     let before = session.snapshot().expect("snapshot");
     let error = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             operation(
                 vec![

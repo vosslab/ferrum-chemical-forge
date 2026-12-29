@@ -48,18 +48,10 @@ mod presentation_vector_gesture_v1;
 mod render_interaction_v1;
 
 pub use curved_electron_arrow_gesture_v1::{
-    CurvedElectronArrowGestureCategoryV1, CurvedElectronArrowGestureErrorV1,
-    CurvedElectronArrowGestureRecoveryV1, CurvedElectronArrowGestureV1,
-    CurvedElectronArrowPreviewV1, CurvedNormalReactionArrowGestureCategoryV1,
-    CurvedNormalReactionArrowGestureErrorV1, CurvedNormalReactionArrowGestureRecoveryV1,
-    CurvedNormalReactionArrowGestureV1, CurvedNormalReactionArrowPreviewV1,
-    CurvedRetroArrowGestureCategoryV1, CurvedRetroArrowGestureErrorV1,
-    CurvedRetroArrowGestureRecoveryV1, CurvedRetroArrowGestureV1, CurvedRetroArrowPreviewV1,
-    begin_curved_electron_arrow_gesture_v1, begin_curved_normal_reaction_arrow_gesture_v1,
-    begin_curved_retro_arrow_gesture_v1, preview_curved_electron_arrow_gesture_v1,
-    preview_curved_normal_reaction_arrow_gesture_v1, preview_curved_retro_arrow_gesture_v1,
-    resolve_curved_electron_arrow_gesture_v1, resolve_curved_normal_reaction_arrow_gesture_v1,
-    resolve_curved_retro_arrow_gesture_v1,
+    CurvedTerminalArrowGesture, CurvedTerminalArrowGestureCategory,
+    CurvedTerminalArrowGestureError, CurvedTerminalArrowGestureRecovery,
+    CurvedTerminalArrowPreview, begin_curved_terminal_arrow_gesture,
+    preview_curved_terminal_arrow_gesture, resolve_curved_terminal_arrow_gesture,
 };
 pub use curved_equilibrium_arrow_gesture_v1::{
     CurvedEquilibriumArrowGestureCategoryV1, CurvedEquilibriumArrowGestureErrorV1,

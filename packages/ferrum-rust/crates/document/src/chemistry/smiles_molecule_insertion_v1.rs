@@ -2,8 +2,8 @@
 
 use crate::{
     DocumentMoleculePreparationErrorV2, DocumentSession, DocumentSessionError,
-    PreparedSessionTransitionV1, SessionOperation, SessionOperationTransitionRequestV1,
-    SessionOperationV1, TransitionAuthorizationV1,
+    PreparedSessionTransition, SessionOperation, SessionOperationTransitionRequest,
+    TransitionAuthorization,
 };
 use ferrum_chemistry::{ChemEngine, ChemistryError};
 use ferrum_geometry::MoleculePlacementV1;
@@ -24,15 +24,15 @@ pub fn prepare_smiles_molecule_v1<E: ChemEngine>(
     expected_revision: u64,
     smiles: &str,
     placement: MoleculePlacementV1,
-) -> Result<PreparedSessionTransitionV1, SmilesMoleculeInsertionError> {
+) -> Result<PreparedSessionTransition, SmilesMoleculeInsertionError> {
     let request = prepare_smiles_molecule_for_document_v2(engine, smiles, placement)?
         .into_molecule_insertion_request_v1()
         .map_err(|_| SmilesMoleculeBuildError::InvalidPreparedSemantics)?;
     session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             expected_revision,
-            SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(request)),
-            TransitionAuthorizationV1::None,
+            SessionOperation::InsertMolecule(request),
+            TransitionAuthorization::None,
         ))
         .map_err(SmilesMoleculeInsertionError::from)
 }

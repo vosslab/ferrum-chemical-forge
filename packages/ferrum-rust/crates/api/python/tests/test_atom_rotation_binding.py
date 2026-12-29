@@ -35,11 +35,11 @@ def _target(molecule_id: str, atom_id: str) -> object:
 def test_atom_rotation_is_one_revisioned_semantic_operation() -> None:
 	"""A positive radian angle rotates every selected durable point together."""
 	targets = (_target("m", "a"), _target("m", "b"))
-	operation = ferrum_chem.DocumentOperationV1.rotate_atoms(
+	operation = ferrum_chem.SessionOperation.rotate_atoms(
 		targets, 0.0, 0.0, math.pi / 2.0,
 	)
 	session = ferrum_chem.DocumentSession.load(SOURCE)
-	rotated = session.apply_document_operation_v1(0, operation).observation
+	rotated = session.apply_document_operation(0, operation).observation
 	atoms = rotated.projection.molecules[0].atoms
 	assert atoms[1].position.x == pytest.approx(0.0, abs=HALF_AUTHORED_UNIT_POINTS)
 	assert atoms[1].position.y == pytest.approx(40.0, abs=HALF_AUTHORED_UNIT_POINTS)
@@ -51,11 +51,11 @@ def test_atom_rotation_factory_and_resolution_fail_without_mutation() -> None:
 	"""Exact input and foreign durable live targets reject atomically."""
 	target = _target("m", "a")
 	with pytest.raises(TypeError):
-		ferrum_chem.DocumentOperationV1.rotate_atoms([target], 0, 0, 1)
+		ferrum_chem.SessionOperation.rotate_atoms([target], 0, 0, 1)
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.rotate_atoms((target,), 0, 0, True)
+		ferrum_chem.SessionOperation.rotate_atoms((target,), 0, 0, True)
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.rotate_atoms((target, target), 0, 0, 1)
+		ferrum_chem.SessionOperation.rotate_atoms((target, target), 0, 0, 1)
 
 	session = ferrum_chem.DocumentSession.load(SOURCE)
 	before = session.snapshot()

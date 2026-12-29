@@ -9,7 +9,7 @@ use crate::{
 };
 use ferrum_document_projection::{
     ArrowHeadShapeV1, ArrowPathV1, ArrowProjectionKindV1, ArrowProjectionV1, BoxShapeProjectionV1,
-    CurvedTerminalArrowKindV1, Point3V1, PolygonProjectionV1, PolylineProjectionV1,
+    CurvedTerminalArrowKind, Point3V1, PolygonProjectionV1, PolylineProjectionV1,
     PresentationFactProvenanceV1, PresentationFillV1, PresentationRootProjectionV1,
     PresentationStrokeV1,
 };
@@ -62,9 +62,9 @@ pub(crate) fn lower_arrow_semantics_v1(
         // intentionally share one terminal shaft-and-head visual policy.
         ArrowProjectionKindV1::CurvedTerminal {
             terminal_kind:
-                CurvedTerminalArrowKindV1::Electron
-                | CurvedTerminalArrowKindV1::Retro
-                | CurvedTerminalArrowKindV1::Normal,
+                CurvedTerminalArrowKind::Electron
+                | CurvedTerminalArrowKind::Retro
+                | CurvedTerminalArrowKind::Normal,
         } => curved_terminal_arrow_root(&stroke, source_path),
     }
 }

@@ -50,10 +50,10 @@ def test_stack_reorder_is_frozen_revisioned_and_history_owned() -> None:
 	with pytest.raises(AttributeError):
 		a.document_object_id = "changed"
 
-	operation = ferrum_chem.DocumentOperationV1.reorder_presentation_roots(
+	operation = ferrum_chem.SessionOperation.reorder_presentation_roots(
 		orders.bring_to_front, (a, t),
 	)
-	result = session.apply_document_operation_v1(0, operation)
+	result = session.apply_document_operation(0, operation)
 	assert result.observation.snapshot.revision == 1
 	assert _root_ids(session, 1) == (initial_ids[2], initial_ids[0], initial_ids[1])
 	assert 'retained="yes"' in result.observation.snapshot.cdml
@@ -70,29 +70,29 @@ def test_stack_reorder_rejects_forged_shape_wrong_kind_and_stale_revision() -> N
 	entry = session.observe(0).projection.presentation_stack.entries[0]
 	selector = _selector_for_entry(entry, kinds)
 	with pytest.raises(TypeError):
-		ferrum_chem.DocumentOperationV1.reorder_presentation_roots(
+		ferrum_chem.SessionOperation.reorder_presentation_roots(
 			orders.bring_to_front, [selector],
 		)
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.reorder_presentation_roots(
+		ferrum_chem.SessionOperation.reorder_presentation_roots(
 			orders.reverse_selected_slots, (selector,),
 		)
 
-	wrong = ferrum_chem.DocumentOperationV1.reorder_presentation_roots(
+	wrong = ferrum_chem.SessionOperation.reorder_presentation_roots(
 		orders.send_to_back, (_selector(selector.document_object_id, kinds.text),),
 	)
 	before = session.snapshot
 	with pytest.raises(ferrum_chem.UnknownDocumentObjectError):
-		session.apply_document_operation_v1(0, wrong)
+		session.apply_document_operation(0, wrong)
 	assert session.snapshot == before
 
-	changed = ferrum_chem.DocumentOperationV1.reorder_presentation_roots(
+	changed = ferrum_chem.SessionOperation.reorder_presentation_roots(
 		orders.bring_to_front, (selector,),
 	)
-	session.apply_document_operation_v1(0, changed)
+	session.apply_document_operation(0, changed)
 	after = session.snapshot
 	with pytest.raises(ferrum_chem.RevisionConflictError):
-		session.apply_document_operation_v1(0, changed)
+		session.apply_document_operation(0, changed)
 	assert session.snapshot == after
 
 

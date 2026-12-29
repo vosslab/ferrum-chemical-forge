@@ -62,9 +62,9 @@ fn snapshot_report_retains_generic_inserted_tetrahedral_and_ez_semantics() {
     );
     let mut session = DocumentSession::create_empty_document_v1().expect("empty session");
     session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
-            SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(
+            SessionOperation::InsertMolecule(
                 MoleculeInsertionRequestV1::with_stereo_reports(
                     molecule,
                     Some(semantics),
@@ -83,7 +83,7 @@ fn snapshot_report_retains_generic_inserted_tetrahedral_and_ez_semantics() {
                     )),
                 )
                 .expect("valid stereo semantics"),
-            )),
+            ),
         )
         .expect("one generic insertion commits");
     let saved = session.snapshot().expect("document saves");

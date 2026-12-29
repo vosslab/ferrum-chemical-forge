@@ -2,12 +2,12 @@
 
 use ferrum_document::{
     PresentationRootDeletionSetV1, PresentationRootDeletionV1, PresentationStackReorderV1,
-    SessionOperation, SessionOperationV1,
+    SessionOperation,
 };
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 
-use super::binding::{PyDocumentSession, PySessionOperationResultV1, operation_validation_error};
+use super::binding::{PyDocumentSession, PySessionOperationResult, operation_validation_error};
 use super::document_error_binding::document_result;
 use super::document_session_binding::require_live_fence;
 
@@ -20,7 +20,7 @@ impl PyDocumentSession {
         expected_revision: u64,
         expected_digest_hex: String,
         targets: &Bound<'_, PyTuple>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         require_live_fence(py, &self.session, expected_revision, &expected_digest_hex)?;
         let targets = super::presentation_stack_binding::live_targets(
             py,
@@ -41,12 +41,11 @@ impl PyDocumentSession {
             .collect();
         let deletions = PresentationRootDeletionSetV1::new(deletions)
             .map_err(|error| operation_validation_error(py, error.to_string()))?;
-        let operation =
-            SessionOperation::V1(SessionOperationV1::DeletePresentationRoots { deletions });
+        let operation = SessionOperation::DeletePresentationRoots { deletions };
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }
@@ -59,7 +58,7 @@ impl PyDocumentSession {
         expected_digest_hex: String,
         order: PyRef<'_, super::presentation_stack_binding::PyDocumentPresentationStackOrderV1>,
         targets: &Bound<'_, PyTuple>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         require_live_fence(py, &self.session, expected_revision, &expected_digest_hex)?;
         let targets = super::presentation_stack_binding::live_targets(
             py,
@@ -74,12 +73,11 @@ impl PyDocumentSession {
         )?;
         let reorder = PresentationStackReorderV1::new((*order).into(), targets)
             .map_err(|error| operation_validation_error(py, error.to_string()))?;
-        let operation =
-            SessionOperation::V1(SessionOperationV1::ReorderPresentationRoots { reorder });
+        let operation = SessionOperation::ReorderPresentationRoots { reorder };
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }

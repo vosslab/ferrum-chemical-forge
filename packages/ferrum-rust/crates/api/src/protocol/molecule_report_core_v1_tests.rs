@@ -10,7 +10,6 @@ use ferrum_document::{
     DocumentStereoLigandV1, DocumentStereoSemanticReportV1, DocumentTetrahedralParityV1,
     DocumentTetrahedralStereoV1, MoleculeInsertionAtomV1, MoleculeInsertionBondV1,
     MoleculeInsertionRequestV1, MoleculeInsertionV1, Point3V1, SessionOperation,
-    SessionOperationV1,
 };
 use ferrum_domain::{
     MoleculeDiagnosticCodeV1, MoleculeDiagnosticFindingV1, MoleculeDiagnosticLocationV1,

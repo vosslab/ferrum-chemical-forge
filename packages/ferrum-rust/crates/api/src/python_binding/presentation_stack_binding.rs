@@ -2,7 +2,7 @@
 
 use ferrum_document::{
     DocumentObjectIdV1, PresentationRecordKindV1, PresentationRootSelectorV1,
-    PresentationStackOrderV1, PresentationStackReorderV1, SessionOperation, SessionOperationV1,
+    PresentationStackOrderV1, PresentationStackReorderV1, SessionOperation,
 };
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
@@ -79,9 +79,7 @@ pub(crate) fn reorder_presentation_roots(
     let targets = presentation_selectors(py, targets, "presentation stack")?;
     let reorder = PresentationStackReorderV1::new((*order).into(), targets)
         .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(
-        SessionOperationV1::ReorderPresentationRoots { reorder },
-    ))
+    Ok(SessionOperation::ReorderPresentationRoots { reorder })
 }
 
 pub(crate) fn presentation_selectors(

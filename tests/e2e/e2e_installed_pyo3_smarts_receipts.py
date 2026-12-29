@@ -67,9 +67,9 @@ def _expect_live_failure(action: object, message: str) -> object:
 def _move_atom(session: object) -> None:
 	"""Advance the authoritative document fence without replacing its owner."""
 	snapshot = session.snapshot()
-	session.apply_document_operation_v1(
+	session.apply_document_operation(
 		snapshot.revision,
-		ferrum_chem.DocumentOperationV1.set_atom_position("a", 12.0, 20.0, 0.0),
+		ferrum_chem.SessionOperation.set_atom_position("a", 12.0, 20.0, 0.0),
 	)
 
 

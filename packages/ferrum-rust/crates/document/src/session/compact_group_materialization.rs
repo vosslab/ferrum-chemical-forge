@@ -11,8 +11,8 @@ use crate::{
 };
 
 use super::{
-    DocumentSession, DocumentSessionError, PreparedSessionTransitionV1, RevisionState,
-    admitted_transition_v1::SessionOperationOutcomeStagingV1,
+    DocumentSession, DocumentSessionError, PreparedSessionTransition, RevisionState,
+    admitted_transition_v1::SessionOperationOutcomeStaging,
 };
 
 impl DocumentSession {
@@ -23,7 +23,7 @@ impl DocumentSession {
         compact_group_object_id: &DocumentObjectIdV1,
     ) -> Result<(PersistentId, PersistentId), DocumentCompactGroupMaterializationTargetErrorV1>
     {
-        let document = self.current_document_v1();
+        let document = self.current_document();
         let molecule = document
             .resolve_document_object_id(molecule_object_id)
             .map_err(|_| DocumentCompactGroupMaterializationTargetErrorV1::InvalidMolecule)?
@@ -64,7 +64,7 @@ impl DocumentSession {
         &mut self,
         expected_revision: u64,
         request: DocumentCompactGroupMaterializationRequestV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
         self.require_current(expected_revision)?;
         let snapshot = self.snapshot()?;
         if request.expected_revision() != expected_revision {
@@ -87,7 +87,7 @@ impl DocumentSession {
             )
             .map_err(|_| DocumentCompactGroupMaterializationRefusalV1::InvalidTarget)
             .map_err(SessionOperationError::from)?;
-        let source = self.current_document_v1();
+        let source = self.current_document();
         let initial_request = compact_request(
             &molecule_source_id,
             &compact_group_source_id,
@@ -169,22 +169,22 @@ impl DocumentSession {
             .map_err(|_| DocumentCompactGroupMaterializationRefusalV1::InvalidCandidate)
             .map_err(SessionOperationError::from)?;
         let revision = self
-            .next_revision_v1()
+            .next_revision()
             .ok_or(DocumentCompactGroupMaterializationRefusalV1::InvalidCandidate)
             .map_err(SessionOperationError::from)?;
         let state = RevisionState::from_document(revision, candidate)
             .map_err(|_| DocumentCompactGroupMaterializationRefusalV1::InvalidCandidate)
             .map_err(SessionOperationError::from)?;
-        self.prepare_changed_session_transition_with_commit_v1(
-            super::admitted_transition_v1::ChangedSessionTransitionRequestV1::new(
+        self.prepare_changed_session_transition_with_commit(
+            super::admitted_transition_v1::ChangedSessionTransitionRequest::new(
                 snapshot.revision(),
                 *snapshot.digest(),
                 state,
                 effects,
             ),
-            super::admitted_transition_v1::ChangedSessionTransitionCommitRequestV1::new(
-                super::admitted_transition_v1::ChangedTransitionCommitV1::Append,
-                SessionOperationOutcomeStagingV1::CompactGroupMaterializedV1(
+            super::admitted_transition_v1::ChangedSessionTransitionCommitRequest::new(
+                super::admitted_transition_v1::ChangedTransitionCommit::Append,
+                SessionOperationOutcomeStaging::CompactGroupMaterialized(
                     DocumentCompactGroupMaterializationResultV1::new(
                         molecule_id,
                         request.compact_group_id().clone(),
@@ -267,13 +267,13 @@ mod tests {
     use crate::{
         DocumentCompactGroupMaterializationRequestV1,
         DocumentCompactGroupMaterializationTargetErrorV1, DocumentObjectIdV1, DocumentSession,
-        PersistentId, SessionOperation, SessionOperationOutcomeV1,
-        SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+        PersistentId, SessionOperation, SessionOperationOutcome, SessionOperationTransitionRequest,
+        TransitionAuthorization,
     };
 
     fn object(session: &DocumentSession, source_id: &str) -> DocumentObjectIdV1 {
         session
-            .current_document_v1()
+            .current_document()
             .document_object_id_for_source_id_v1(
                 &PersistentId::new(source_id).expect("test source identifier"),
             )
@@ -386,17 +386,16 @@ mod tests {
         let before = session.snapshot().expect("compact source");
         let request = request(&session);
         let mut prepared = session
-            .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+            .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 request.expected_revision(),
-                SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)),
-                TransitionAuthorizationV1::None,
+                SessionOperation::MaterializeCompactGroup(request),
+                TransitionAuthorization::None,
             ))
             .expect("materialization prepares");
         let result = session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("materialization commits");
-        let SessionOperationOutcomeV1::CompactGroupMaterializedV1(outcome) = result.outcome()
-        else {
+        let SessionOperationOutcome::CompactGroupMaterialized(outcome) = result.outcome() else {
             panic!("compact group returns focused outcome");
         };
         let after = session.snapshot().expect("materialized snapshot");
@@ -416,8 +415,8 @@ mod tests {
         );
         assert!(!after.cdml().contains("<compact-group"));
         assert_eq!(
-            session.commit_session_operation_transition_v1(&mut prepared),
-            Err(crate::AdmittedSessionTransitionRefusalV1::Consumed)
+            session.commit_session_operation_transition(&mut prepared),
+            Err(crate::AdmittedSessionTransitionRefusal::Consumed)
         );
         let undone = session
             .undo(after.revision())
@@ -449,14 +448,14 @@ mod tests {
         let mut session = nitro_session();
         let request = request(&session);
         let mut prepared = session
-            .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+            .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 request.expected_revision(),
-                SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)),
-                TransitionAuthorizationV1::None,
+                SessionOperation::MaterializeCompactGroup(request),
+                TransitionAuthorization::None,
             ))
             .expect("nitro materialization prepares");
         let result = session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("nitro materialization commits");
         let after = result.observation().snapshot().clone();
         let molecule = &result.observation().projection().molecules()[0];
@@ -553,17 +552,16 @@ mod tests {
         let before = session.snapshot().expect("ethyl compact source");
         let request = request(&session);
         let mut prepared = session
-            .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+            .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 request.expected_revision(),
-                SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)),
-                TransitionAuthorizationV1::None,
+                SessionOperation::MaterializeCompactGroup(request),
+                TransitionAuthorization::None,
             ))
             .expect("ethyl materialization prepares");
         let result = session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("ethyl materialization commits");
-        let SessionOperationOutcomeV1::CompactGroupMaterializedV1(outcome) = result.outcome()
-        else {
+        let SessionOperationOutcome::CompactGroupMaterialized(outcome) = result.outcome() else {
             panic!("ethyl materialization returns a focused outcome");
         };
         let after = result.observation().snapshot().clone();
@@ -613,8 +611,7 @@ mod tests {
         use crate::{CompactGroupCatalogKeyV1, DocumentFenceV1, PlaceFreeCompactGroupV1, Point3V1};
 
         let mut session = DocumentSession::create_empty_document_v1().expect("empty document");
-        let fence =
-            DocumentFenceV1::new(session.current_revision_v1(), session.current_digest_v1());
+        let fence = DocumentFenceV1::new(session.current_revision(), session.current_digest());
         let mut placement = session
             .prepare_place_free_compact_group_v1(
                 fence,
@@ -635,17 +632,16 @@ mod tests {
             placed.compact_group_object_id().clone(),
         );
         let mut transition = session
-            .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+            .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 request.expected_revision(),
-                SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)),
-                TransitionAuthorizationV1::None,
+                SessionOperation::MaterializeCompactGroup(request),
+                TransitionAuthorization::None,
             ))
             .expect("direct-root materialization prepares");
         let result = session
-            .commit_session_operation_transition_v1(&mut transition)
+            .commit_session_operation_transition(&mut transition)
             .expect("direct-root materialization commits");
-        let SessionOperationOutcomeV1::CompactGroupMaterializedV1(outcome) = result.outcome()
-        else {
+        let SessionOperationOutcome::CompactGroupMaterialized(outcome) = result.outcome() else {
             panic!("materialization returns a focus outcome");
         };
         let after = result.observation().snapshot().clone();
@@ -668,7 +664,7 @@ mod tests {
             1
         );
         let redone = session
-            .redo(session.current_revision_v1())
+            .redo(session.current_revision())
             .expect("materialization redoes");
         assert_eq!(
             redone.observation().projection().molecules()[0]

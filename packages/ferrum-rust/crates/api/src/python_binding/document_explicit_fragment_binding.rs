@@ -9,7 +9,7 @@ use pyo3::create_exception;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyString, PyTuple};
 
-use super::binding::{FerrumError, PySessionOperationResultV1};
+use super::binding::{FerrumError, PySessionOperationResult};
 use super::projection_binding::PySessionDocumentObservationV1;
 
 create_exception!(ferrum_chem, DocumentExplicitFragmentError, FerrumError);
@@ -42,7 +42,7 @@ pub(crate) struct PyDocumentExplicitFragmentRecordV1 {
 )]
 pub(crate) struct PyDocumentExplicitFragmentCreateResultV1 {
     #[pyo3(get)]
-    operation: PySessionOperationResultV1,
+    operation: PySessionOperationResult,
     #[pyo3(get)]
     fragment: Py<PyDocumentExplicitFragmentRecordV1>,
 }

@@ -1,9 +1,7 @@
 use ferrum_geometry::CDML_POINTS_PER_CENTIMETRE_V1;
 
 use super::{DocumentSession, DocumentSessionError, SessionOperationError};
-use crate::{
-    AtomMarkActionV1, AtomMarkKindV1, SessionOperation, SessionOperationV1, TypedDocumentError,
-};
+use crate::{AtomMarkActionV1, AtomMarkKindV1, SessionOperation, TypedDocumentError};
 
 const SOURCE: &str = concat!(
     "<cdml xmlns=\"urn:ferrum:cdml\" version=\"26.07\"><molecule id=\"m\">",
@@ -16,20 +14,20 @@ fn operation(
     kind: AtomMarkKindV1,
     matching_mark_index: Option<u32>,
 ) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::ApplyAtomMark {
+    SessionOperation::ApplyAtomMark {
         molecule_id: "m".to_owned(),
         atom_id: "a".to_owned(),
         action,
         kind,
         matching_mark_index,
-    })
+    }
 }
 
 #[test]
 fn add_and_remove_charge_mark_are_one_atomic_semantic_edit() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let added = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             operation(AtomMarkActionV1::Add, AtomMarkKindV1::Plus, None),
         )
@@ -56,7 +54,7 @@ fn add_and_remove_charge_mark_are_one_atomic_semantic_edit() {
     );
 
     let removed = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             1,
             operation(AtomMarkActionV1::Remove, AtomMarkKindV1::Plus, None),
         )
@@ -86,7 +84,7 @@ fn same_type_ordinal_removes_only_the_selected_duplicate() {
         .replace("name=\"C\"", "name=\"C\" multiplicity=\"3\"");
     let mut session = DocumentSession::load(&source).expect("source must load");
     let removed = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             operation(AtomMarkActionV1::Remove, AtomMarkKindV1::Radical, Some(1)),
         )
@@ -116,14 +114,14 @@ fn missing_remove_is_history_free_but_bad_selector_is_atomic() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let before = session.snapshot().expect("snapshot must work");
     let unchanged = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             operation(AtomMarkActionV1::Remove, AtomMarkKindV1::Electronpair, None),
         )
         .expect("missing unselected removal is a successful no-op");
     assert_eq!(unchanged.observation().snapshot(), &before);
     assert!(matches!(
-        session.apply_document_operation_v1(
+        session.apply_document_operation(
             0,
             operation(
                 AtomMarkActionV1::Remove,
@@ -153,7 +151,7 @@ fn invalid_geometry_and_scalar_bounds_never_change_authoritative_state() {
         let mut session = DocumentSession::load(&source).expect("source must load");
         let before = session.snapshot().expect("snapshot must work");
         assert!(matches!(
-            session.apply_document_operation_v1(0, operation(AtomMarkActionV1::Add, kind, None)),
+            session.apply_document_operation(0, operation(AtomMarkActionV1::Add, kind, None)),
             Err(DocumentSessionError::Operation(
                 SessionOperationError::Candidate(
                     TypedDocumentError::InvalidAtomMarkPoint(_)

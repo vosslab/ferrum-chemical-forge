@@ -4,7 +4,7 @@ use ferrum_core::{BondOrder, BondStyle};
 
 use super::{
     DocumentSession, DocumentSessionError, SessionOperation, SessionOperationError,
-    SessionOperationV1, TypedDocumentError,
+    TypedDocumentError,
 };
 use crate::{
     BondPropertiesPatchV1, BondPropertiesPatchV1Error, BondPropertyChangeV1,
@@ -21,16 +21,16 @@ const PROPERTY_SOURCE: &str = concat!(
 );
 
 fn patch(changes: Vec<BondPropertyChangeV1>) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::SetBondProperties {
+    SessionOperation::SetBondProperties {
         patch: BondPropertiesPatchV1::new("ab", changes).expect("valid bond patch"),
-    })
+    }
 }
 
 #[test]
 fn closed_presentation_patch_commits_preserves_extensions_and_follows_history() {
     let mut session = DocumentSession::load(PROPERTY_SOURCE).expect("source must load");
     let changed = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             patch(vec![
                 BondPropertyChangeV1::Presentation(DocumentBondPresentationV1::Dashed),
@@ -116,7 +116,7 @@ fn incompatible_scalar_properties_are_refused_atomically_after_presentation_reso
         let before = session.snapshot().expect("snapshot");
         assert!(matches!(
             session
-                .apply_document_operation_v1(
+                .apply_document_operation(
                     0,
                     patch(vec![
                         BondPropertyChangeV1::Presentation(DocumentBondPresentationV1::Dashed),
@@ -139,7 +139,7 @@ fn presentation_change_must_clear_retained_incompatible_scalar_properties() {
     let before = session.snapshot().expect("snapshot");
     assert!(
         session
-            .apply_document_operation_v1(
+            .apply_document_operation(
                 0,
                 patch(vec![BondPropertyChangeV1::Presentation(
                     DocumentBondPresentationV1::SolidWedge,
@@ -150,7 +150,7 @@ fn presentation_change_must_clear_retained_incompatible_scalar_properties() {
     assert_eq!(session.snapshot().expect("snapshot"), before);
 
     let changed = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             patch(vec![
                 BondPropertyChangeV1::Presentation(DocumentBondPresentationV1::SolidWedge),

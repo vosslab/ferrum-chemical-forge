@@ -48,14 +48,14 @@ def add_atom_at(
 		raise TypeError("Ferrum atom insertion coordinates must be floats")
 	tab._require_canvas_authorable_molecule(molecule_object_id)
 	import ferrum_qt.ferrum.engine as engine
-	operation = engine.DocumentOperationV1.create_atom_v1(molecule_object_id, element, x, y, 0.0)
+	operation = engine.SessionOperation.create_atom(molecule_object_id, element, x, y, 0.0)
 	result = tab._apply_current_document_operation_v1(operation)
 	outcome = result.outcome
-	if outcome.kind != "atom_created_v1" or outcome.atom_created is None:
+	if type(outcome) is not engine.AtomCreatedOutcome:
 		raise native_document_tab_errors.FerrumNativeDocumentTabError(
 			"Ferrum atom creation returned an unknown operation outcome",
 		)
-	tab._install_mutation_result(result, (outcome.atom_created.atom_identifier,))
+	tab._install_mutation_result(result, (outcome.atom_identifier,))
 	return result
 
 
@@ -67,16 +67,16 @@ def insert_prepared_molecule(tab: object, molecule: object) -> object:
 	if type(molecule) is not engine.MoleculeInsertionV1:
 		raise TypeError("Ferrum molecule insertion requires exact frozen Ferrum data")
 	revision = tab.current_snapshot.revision
-	operation = engine.DocumentOperationV1.insert_molecule_v1(molecule)
-	request = operation.transition_request_v1(revision)
-	prepared = tab.prepare_session_operation_transition_v1(request)
-	result = tab.commit_session_operation_transition_v1(prepared)
+	operation = engine.SessionOperation.insert_molecule(molecule)
+	request = operation.transition_request(revision)
+	prepared = tab.prepare_session_operation_transition(request)
+	result = tab.commit_session_operation_transition(prepared)
 	outcome = result.outcome
-	if outcome.kind != "molecule_inserted_v1" or outcome.molecule_inserted is None:
+	if type(outcome) is not engine.MoleculeInsertedOutcome:
 		raise native_document_tab_errors.FerrumNativeDocumentTabError(
 			"Ferrum molecule insertion returned an unknown operation outcome",
 		)
-	selection = tuple(outcome.molecule_inserted.atom_identifiers)
+	selection = tuple(outcome.atom_identifiers)
 	tab._install_mutation_result(result, selection)
 	return result
 
@@ -97,9 +97,9 @@ def change_selected_atom_element(tab: object, element: str) -> object:
 def apply_current_document_operation_v1(tab: object, operation: object) -> object:
 	"""Apply one exact document operation against the installed snapshot revision."""
 	import ferrum_qt.ferrum.engine as engine
-	if type(operation) is not engine.DocumentOperationV1:
+	if type(operation) is not engine.SessionOperation:
 		raise TypeError("Ferrum document submission requires an exact document operation")
-	return tab._session.apply_document_operation_v1(tab.current_snapshot.revision, operation)
+	return tab._session.apply_document_operation(tab.current_snapshot.revision, operation)
 
 
 #============================================

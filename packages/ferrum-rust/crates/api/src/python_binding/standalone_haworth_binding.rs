@@ -6,7 +6,7 @@ use pyo3::prelude::*;
 
 use super::{
     binding::{PyDocumentSession, document_result, operation_validation_error, projection_error},
-    prepared_transition_binding::PySessionOperationTransitionRequestV1,
+    prepared_transition_binding::PySessionOperationTransitionRequest,
 };
 
 #[pymethods]
@@ -19,7 +19,7 @@ impl PyDocumentSession {
         recipe: &str,
         center_x: f64,
         center_y: f64,
-    ) -> PyResult<PySessionOperationTransitionRequestV1> {
+    ) -> PyResult<PySessionOperationTransitionRequest> {
         let recipe = recipe_from_text(recipe).ok_or_else(|| {
             operation_validation_error(
                 py,
@@ -36,7 +36,7 @@ impl PyDocumentSession {
                 anchor,
             ),
         )
-        .map(PySessionOperationTransitionRequestV1::from_request)
+        .map(PySessionOperationTransitionRequest::from_request)
     }
 }
 

@@ -55,8 +55,8 @@ HAWORTH_POSITION_SOURCE = (
 )
 
 
-def set_atom(element: str) -> ferrum_chem.DocumentOperationV1:
-	return ferrum_chem.DocumentOperationV1.set_atom_element("a", element)
+def set_atom(element: str) -> ferrum_chem.SessionOperation:
+	return ferrum_chem.SessionOperation.set_atom_element("a", element)
 
 
 def test_reaction_creation_resolves_to_the_generic_transition_route() -> None:
@@ -77,10 +77,10 @@ def test_reaction_creation_resolves_to_the_generic_transition_route() -> None:
 		snapshot.revision, snapshot.digest, [left], [product], arrow, [], [],
 	)
 	request = session.resolve_create_reaction_command_v1(command)
-	prepared = session.prepare_session_operation_transition_v1(request)
-	commit = session.commit_session_operation_transition_v1(prepared)
-	assert commit.outcome.kind == "reaction_created_v1"
-	created = commit.outcome.reaction_created.reaction_document_object_id
+	prepared = session.prepare_session_operation_transition(request)
+	commit = session.commit_session_operation_transition(prepared)
+	assert type(commit.outcome) is ferrum_chem.ReactionCreatedOutcome
+	created = commit.outcome.reaction_document_object_id
 	assert created
 	assert commit.observation.snapshot.revision == 1
 	observed = session.observe_reaction_list_v1(
@@ -93,31 +93,31 @@ def test_text_placement_binding_uses_renderer_overlay_and_one_commit() -> None:
 		"line_color='#123456'/></cdml>"
 	)
 	snapshot = session.snapshot()
-	gesture = session.begin_text_placement_gesture_v1(
+	gesture = session.begin_text_placement_gesture(
 		snapshot.revision, snapshot.digest, 10.0, 20.0,
 	)
-	defaults = session.text_placement_defaults_v1(gesture)
+	defaults = session.text_placement_defaults(gesture)
 	assert defaults.font_size == 18.0
 	assert (defaults.paint.kind, defaults.paint.role, defaults.paint.element, defaults.paint.export_rgb) == (
 		"authored_rgb24", None, None, "123456",
 	)
 	assert defaults.bold_supported is False
-	run = ferrum_chem.DocumentTextEditRunV1.create
-	style = ferrum_chem.DocumentTextEditStyleV1
-	preview = session.preview_text_placement_gesture_v1(
+	run = ferrum_chem.AuthoredTextRun.create
+	style = ferrum_chem.AuthoredTextStyle
+	preview = session.preview_text_placement_gesture(
 		gesture, (run("H", ()), run("2", (style.subscript,)), run("O", ())), None, None,
 	)
 	assert preview.overlay.operation.size == 18.0
-	commit = session.commit_text_placement_gesture_v1(gesture, preview)
+	commit = session.commit_text_placement_gesture(gesture, preview)
 	assert commit.result.observation.snapshot.revision == 1
 	assert "<ftext>H&lt;sub&gt;2&lt;/sub&gt;O</ftext>" in commit.result.observation.snapshot.cdml
 	with pytest.raises(ferrum_chem.TextPlacementError) as caught:
-		session.commit_text_placement_gesture_v1(gesture, preview)
-	assert caught.value.category == ferrum_chem.TextPlacementErrorCategoryV1.consumed
-	assert ferrum_chem.TextPlacementErrorCategoryV1.unrenderable_standard
-	assert ferrum_chem.TextPlacementRecoveryV1.repair_drawing_standard
-	assert ferrum_chem.TextPlacementErrorCategoryV1.render_preparation
-	assert ferrum_chem.TextPlacementRecoveryV1.recover_canvas
+		session.commit_text_placement_gesture(gesture, preview)
+	assert caught.value.category == ferrum_chem.TextPlacementErrorCategory.consumed
+	assert ferrum_chem.TextPlacementErrorCategory.unrenderable_standard
+	assert ferrum_chem.TextPlacementRecovery.repair_drawing_standard
+	assert ferrum_chem.TextPlacementErrorCategory.render_preparation
+	assert ferrum_chem.TextPlacementRecovery.recover_canvas
 
 
 def test_text_placement_custom_standard_refuses_before_mutation() -> None:
@@ -125,14 +125,14 @@ def test_text_placement_custom_standard_refuses_before_mutation() -> None:
 		'<cdml xmlns="urn:ferrum:cdml"><standard font_family="No Such Face"/></cdml>',
 	)
 	snapshot = session.snapshot()
-	gesture = session.begin_text_placement_gesture_v1(
+	gesture = session.begin_text_placement_gesture(
 		snapshot.revision, snapshot.digest, 1.0, 2.0,
 	)
-	run = ferrum_chem.DocumentTextEditRunV1.create("x", ())
+	run = ferrum_chem.AuthoredTextRun.create("x", ())
 	with pytest.raises(ferrum_chem.TextPlacementError) as caught:
-		session.preview_text_placement_gesture_v1(gesture, (run,), None, None)
-	assert caught.value.category == ferrum_chem.TextPlacementErrorCategoryV1.unrenderable_standard
-	assert caught.value.recovery == ferrum_chem.TextPlacementRecoveryV1.repair_drawing_standard
+		session.preview_text_placement_gesture(gesture, (run,), None, None)
+	assert caught.value.category == ferrum_chem.TextPlacementErrorCategory.unrenderable_standard
+	assert caught.value.recovery == ferrum_chem.TextPlacementRecovery.repair_drawing_standard
 	assert session.snapshot().revision == snapshot.revision
 
 
@@ -352,14 +352,14 @@ def test_smiles_molecule_preparation_is_frozen_and_one_atomic_document_edit() ->
 	placement = ferrum_chem.validate_insertion_placement_v1(40.0, 200.0, 150.0)
 	molecule = ferrum_chem.prepare_smiles_molecule_v1("CCO", placement)
 	session = ferrum_chem.DocumentSession.load("<cdml xmlns='urn:ferrum:cdml'/>")
-	operation = ferrum_chem.DocumentOperationV1.insert_molecule_v1(molecule)
-	prepared = session.prepare_session_operation_transition_v1(
-		operation.transition_request_v1(0))
-	committed = session.commit_session_operation_transition_v1(prepared)
+	operation = ferrum_chem.SessionOperation.insert_molecule(molecule)
+	prepared = session.prepare_session_operation_transition(
+		operation.transition_request(0))
+	committed = session.commit_session_operation_transition(prepared)
 	projection = committed.observation.projection
 
 	assert (molecule.atom_count, molecule.bond_count) == (3, 2)
-	assert committed.outcome.molecule_inserted.molecule_identifier.startswith(
+	assert committed.outcome.molecule_identifier.startswith(
 		"ferrum-molecule-v1-")
 	assert committed.observation.snapshot.revision == 1
 	assert tuple(atom.element for atom in projection.molecules[0].atoms) == ("C", "C", "O")
@@ -367,7 +367,7 @@ def test_smiles_molecule_preparation_is_frozen_and_one_atomic_document_edit() ->
 	with pytest.raises(AttributeError):
 		molecule.atom_count = 9
 	with pytest.raises(ferrum_chem.PreparedOperationConsumedError):
-		session.commit_session_operation_transition_v1(prepared)
+		session.commit_session_operation_transition(prepared)
 	assert session.undo(1).observation.projection.molecules == []
 	assert len(session.redo(2).observation.projection.molecules) == 1
 
@@ -384,8 +384,8 @@ def test_smiles_insertion_preserves_methylene_hydrogens_and_unpaired_electrons()
 	placement = ferrum_chem.validate_insertion_placement_v1(40.0, 200.0, 150.0)
 	molecule = ferrum_chem.prepare_smiles_molecule_v1("[CH2]", placement)
 	session = ferrum_chem.DocumentSession.load("<cdml xmlns='urn:ferrum:cdml'/>")
-	operation = ferrum_chem.DocumentOperationV1.insert_molecule_v1(molecule)
-	observation = session.apply_document_operation_v1(0, operation).observation
+	operation = ferrum_chem.SessionOperation.insert_molecule(molecule)
+	observation = session.apply_document_operation(0, operation).observation
 	atom, = observation.projection.molecules[0].atoms
 	assert atom.explicit_hydrogens == 2
 	assert atom.multiplicity == 3
@@ -398,10 +398,10 @@ def test_chiral_smiles_insertion_persists_wedging_and_tetrahedral_semantics() ->
 	placement = ferrum_chem.validate_insertion_placement_v1(40.0, 200.0, 150.0)
 	molecule = ferrum_chem.prepare_smiles_molecule_v1("[C@H](F)(Cl)Br", placement)
 	session = ferrum_chem.DocumentSession.load("<cdml xmlns='urn:ferrum:cdml'/>")
-	operation = ferrum_chem.DocumentOperationV1.insert_molecule_v1(molecule)
-	prepared = session.prepare_session_operation_transition_v1(
-		operation.transition_request_v1(0))
-	committed = session.commit_session_operation_transition_v1(prepared)
+	operation = ferrum_chem.SessionOperation.insert_molecule(molecule)
+	prepared = session.prepare_session_operation_transition(
+		operation.transition_request(0))
+	committed = session.commit_session_operation_transition(prepared)
 	snapshot = committed.observation.snapshot
 	molecule_id = committed.observation.projection.molecules[0].document_object_id
 	response = json.loads(ferrum_chem.execute_operation_v1(json.dumps({
@@ -428,10 +428,10 @@ def test_achiral_smiles_insertion_does_not_gain_wedging() -> None:
 	placement = ferrum_chem.validate_insertion_placement_v1(40.0, 200.0, 150.0)
 	molecule = ferrum_chem.prepare_smiles_molecule_v1("CCO", placement)
 	session = ferrum_chem.DocumentSession.load("<cdml xmlns='urn:ferrum:cdml'/>")
-	operation = ferrum_chem.DocumentOperationV1.insert_molecule_v1(molecule)
-	pending = session.prepare_session_operation_transition_v1(
-		operation.transition_request_v1(0))
-	snapshot = session.commit_session_operation_transition_v1(pending).observation.snapshot
+	operation = ferrum_chem.SessionOperation.insert_molecule(molecule)
+	pending = session.prepare_session_operation_transition(
+		operation.transition_request(0))
+	snapshot = session.commit_session_operation_transition(pending).observation.snapshot
 
 	assert 'type="w1"' not in snapshot.cdml and 'type="h1"' not in snapshot.cdml
 
@@ -446,10 +446,10 @@ def test_aromatic_n_h_smiles_preserves_explicit_hydrogen_through_preparation(
 	placement = ferrum_chem.validate_insertion_placement_v1(40.0, 200.0, 150.0)
 	molecule = ferrum_chem.prepare_smiles_molecule_v1(smiles, placement)
 	session = ferrum_chem.DocumentSession.load("<cdml xmlns='urn:ferrum:cdml'/>")
-	operation = ferrum_chem.DocumentOperationV1.insert_molecule_v1(molecule)
-	pending = session.prepare_session_operation_transition_v1(
-		operation.transition_request_v1(0))
-	snapshot = session.commit_session_operation_transition_v1(pending).observation.snapshot
+	operation = ferrum_chem.SessionOperation.insert_molecule(molecule)
+	pending = session.prepare_session_operation_transition(
+		operation.transition_request(0))
+	snapshot = session.commit_session_operation_transition(pending).observation.snapshot
 
 	assert 'explicit_hydrogens="1"' in snapshot.cdml
 
@@ -460,10 +460,10 @@ def test_native_inchi_stereo_reaches_the_durable_molecule_report() -> None:
 	molecule = ferrum_chem.prepare_inchi_molecule_v1(
 		"InChI=1S/C4H8/c1-3-4-2/h3-4H,1-2H3/b4-3+", placement)
 	session = ferrum_chem.DocumentSession.load("<cdml xmlns='urn:ferrum:cdml'/>")
-	operation = ferrum_chem.DocumentOperationV1.insert_molecule_v1(molecule)
-	prepared = session.prepare_session_operation_transition_v1(
-		operation.transition_request_v1(0))
-	committed = session.commit_session_operation_transition_v1(prepared)
+	operation = ferrum_chem.SessionOperation.insert_molecule(molecule)
+	prepared = session.prepare_session_operation_transition(
+		operation.transition_request(0))
+	committed = session.commit_session_operation_transition(prepared)
 	snapshot = committed.observation.snapshot
 	molecule_id = committed.observation.projection.molecules[0].document_object_id
 	response = json.loads(ferrum_chem.execute_operation_v1(json.dumps({
@@ -545,7 +545,7 @@ def test_observation_and_stale_revision_conflict_are_typed() -> None:
 	assert observed.projection.molecules[0].atoms[0].position.x == 1.0
 	with pytest.raises(AttributeError):
 		observed.projection.molecules = []
-	changed = session.apply_document_operation_v1(0, set_atom("N")).observation.snapshot
+	changed = session.apply_document_operation(0, set_atom("N")).observation.snapshot
 	assert changed.revision == 1
 
 	with pytest.raises(ferrum_chem.RevisionConflictError) as caught:
@@ -608,13 +608,13 @@ def test_presentation_polyline_durable_targets_and_invalid_geometry_remain_expli
 def test_noop_and_mutation_follow_the_revision_and_dirty_contract() -> None:
 	session = ferrum_chem.DocumentSession.load(SOURCE)
 	baseline = session.snapshot()
-	no_change = session.apply_document_operation_v1(0, set_atom("C")).observation.snapshot
+	no_change = session.apply_document_operation(0, set_atom("C")).observation.snapshot
 
 	assert no_change.revision == baseline.revision
 	assert no_change.digest == baseline.digest
 	assert no_change.is_dirty is False
 
-	changed = session.apply_document_operation_v1(no_change.revision, set_atom("N")).observation.snapshot
+	changed = session.apply_document_operation(no_change.revision, set_atom("N")).observation.snapshot
 	assert changed.revision == 1
 	assert changed.is_dirty is True
 	assert 'name="N"' in changed.cdml
@@ -622,7 +622,7 @@ def test_noop_and_mutation_follow_the_revision_and_dirty_contract() -> None:
 
 def test_undo_and_redo_create_monotonic_revisions() -> None:
 	session = ferrum_chem.DocumentSession.load(SOURCE)
-	changed = session.apply_document_operation_v1(0, set_atom("N")).observation.snapshot
+	changed = session.apply_document_operation(0, set_atom("N")).observation.snapshot
 	undone = session.undo(changed.revision).observation.snapshot
 	redone = session.redo(undone.revision).observation.snapshot
 
@@ -637,20 +637,20 @@ def test_history_availability_getters_follow_cursor_and_discarded_branch() -> No
 	session = ferrum_chem.DocumentSession.load(SOURCE)
 	assert session.can_undo is False and session.can_redo is False
 
-	changed = session.apply_document_operation_v1(0, set_atom("N")).observation.snapshot
+	changed = session.apply_document_operation(0, set_atom("N")).observation.snapshot
 	assert session.can_undo is True and session.can_redo is False
 	undone = session.undo(changed.revision).observation.snapshot
 	assert session.can_undo is False and session.can_redo is True
-	session.apply_document_operation_v1(undone.revision, set_atom("O"))
+	session.apply_document_operation(undone.revision, set_atom("O"))
 	assert session.can_undo is True and session.can_redo is False
 
 
 def test_atom_position_operation_is_finite_revisioned_and_undoable() -> None:
 	session = ferrum_chem.DocumentSession.load(SOURCE)
-	operation = ferrum_chem.DocumentOperationV1.set_atom_position("a", 7.5, 8.25, 0.0)
-	moved = session.apply_document_operation_v1(0, operation).observation
+	operation = ferrum_chem.SessionOperation.set_atom_position("a", 7.5, 8.25, 0.0)
+	moved = session.apply_document_operation(0, operation).observation
 
-	assert ferrum_chem.DocumentOperationV1.__module__ == "ferrum_chem"
+	assert ferrum_chem.SessionOperation.__module__ == "ferrum_chem"
 	assert moved.snapshot.revision == 1
 	assert (
 		moved.projection.molecules[0].atoms[0].position.x,
@@ -659,7 +659,7 @@ def test_atom_position_operation_is_finite_revisioned_and_undoable() -> None:
 	undone = session.undo(1).observation.projection.molecules[0].atoms[0].position
 	assert (undone.x, undone.y) == (1.0, 2.0)
 	with pytest.raises(ferrum_chem.ProjectionError):
-		ferrum_chem.DocumentOperationV1.set_atom_position("a", float("nan"), 0.0, 0.0)
+		ferrum_chem.SessionOperation.set_atom_position("a", float("nan"), 0.0, 0.0)
 
 
 def test_atom_properties_are_one_frozen_atomic_edit_with_history(
@@ -680,8 +680,8 @@ def test_atom_properties_are_one_frozen_atomic_edit_with_history(
 	session = ferrum_chem.DocumentSession.load(ATOM_PROPERTIES_SOURCE)
 	loaded_atom = session.observe(0).projection.molecules[0].atoms[0]
 	assert (loaded_atom.label_font.family, loaded_atom.label_font.size) == ("Courier", 11.0)
-	operation = ferrum_chem.DocumentOperationV1.set_atom_properties("a", changes)
-	changed = session.apply_document_operation_v1(0, operation).observation
+	operation = ferrum_chem.SessionOperation.set_atom_properties("a", changes)
+	changed = session.apply_document_operation(0, operation).observation
 	atom = changed.projection.molecules[0].atoms[0]
 
 	assert change_type.__module__ == "ferrum_chem"
@@ -715,18 +715,18 @@ def test_atom_properties_reject_ambiguous_or_invalid_python_intent() -> None:
 	session = ferrum_chem.DocumentSession.load(ATOM_PROPERTIES_SOURCE)
 
 	with pytest.raises(TypeError):
-		ferrum_chem.DocumentOperationV1.set_atom_properties("a", [charge])
+		ferrum_chem.SessionOperation.set_atom_properties("a", [charge])
 	with pytest.raises(TypeError):
-		ferrum_chem.DocumentOperationV1.set_atom_properties("a", (object(),))
+		ferrum_chem.SessionOperation.set_atom_properties("a", (object(),))
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_atom_properties("a", (charge, charge))
+		ferrum_chem.SessionOperation.set_atom_properties("a", (charge, charge))
 	before = session.snapshot()
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_atom_properties("a", TupleSubclass((charge,)))
+		ferrum_chem.SessionOperation.set_atom_properties("a", TupleSubclass((charge,)))
 	after_subclass = session.snapshot()
 	assert (after_subclass.revision, after_subclass.digest) == (before.revision, before.digest)
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_atom_properties("a", (charge,) * 10)
+		ferrum_chem.SessionOperation.set_atom_properties("a", (charge,) * 10)
 	after = session.snapshot()
 	assert (after.revision, after.digest) == (before.revision, before.digest)
 	with pytest.raises(ferrum_chem.OperationValidationError):
@@ -736,24 +736,24 @@ def test_atom_properties_reject_ambiguous_or_invalid_python_intent() -> None:
 	with pytest.raises(AttributeError):
 		charge.value = 2
 
-	no_change = session.apply_document_operation_v1(
-		0, ferrum_chem.DocumentOperationV1.set_atom_properties("a", ()),
+	no_change = session.apply_document_operation(
+		0, ferrum_chem.SessionOperation.set_atom_properties("a", ()),
 	).observation.snapshot
 	assert no_change.revision == 0 and no_change.is_dirty is False
 
 
 def test_atom_number_is_frozen_revisioned_and_exactly_typed() -> None:
 	session = ferrum_chem.DocumentSession.load(SOURCE)
-	assigned = session.apply_document_operation_v1(
-		0, ferrum_chem.DocumentOperationV1.set_atom_number("m", "a", 17, False),
+	assigned = session.apply_document_operation(
+		0, ferrum_chem.SessionOperation.set_atom_number("m", "a", 17, False),
 	).observation
 	atom = assigned.projection.molecules[0].atoms[0]
 	assert (assigned.snapshot.revision, atom.number, atom.show_number) == (1, 17, False)
 	assert 'number="17" show_number="no"' in assigned.snapshot.cdml
 	assert session.undo(1).observation.projection.molecules[0].atoms[0].number is None
 	assert session.redo(2).observation.projection.molecules[0].atoms[0].number == 17
-	cleared = session.apply_document_operation_v1(
-		3, ferrum_chem.DocumentOperationV1.clear_atom_number("m", "a"),
+	cleared = session.apply_document_operation(
+		3, ferrum_chem.SessionOperation.clear_atom_number("m", "a"),
 	).observation
 	assert (
 		cleared.snapshot.revision,
@@ -763,7 +763,7 @@ def test_atom_number_is_frozen_revisioned_and_exactly_typed() -> None:
 
 	for number, show_number in [(True, True), (0, True), (-1, True), (1, 1)]:
 		with pytest.raises(ferrum_chem.OperationValidationError):
-			ferrum_chem.DocumentOperationV1.set_atom_number(
+			ferrum_chem.SessionOperation.set_atom_number(
 				"m", "a", number, show_number,
 			)
 
@@ -775,9 +775,9 @@ def test_bond_properties_are_one_frozen_atomic_edit_with_history(
 	session = ferrum_chem.DocumentSession.load(BOND_PROPERTIES_SOURCE)
 	before = session.snapshot()
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		session.apply_document_operation_v1(
+		session.apply_document_operation(
 			0,
-			ferrum_chem.DocumentOperationV1.set_bond_properties(
+			ferrum_chem.SessionOperation.set_bond_properties(
 				"ab",
 				(
 					change_type.presentation(
@@ -798,8 +798,8 @@ def test_bond_properties_are_one_frozen_atomic_edit_with_history(
 		change_type.wedge_width(None),
 		change_type.color("#aBc"),
 	)
-	changed = session.apply_document_operation_v1(
-		0, ferrum_chem.DocumentOperationV1.set_bond_properties("ab", changes),
+	changed = session.apply_document_operation(
+		0, ferrum_chem.SessionOperation.set_bond_properties("ab", changes),
 	).observation
 	bond = changed.projection.molecules[0].bonds[0]
 

@@ -33,7 +33,7 @@
         {"kind": "atom", "atom": "sugar/h6", "color": "#f08479"}
       ],
       "motions": [
-        {"kind": "translate_group", "atoms": {"fragment": "atp/p_gamma"}, "by": {"x": -469.12356, "y": -230.58103}, "control": {"x": -231.59846, "y": -121.57783}},
+        {"kind": "translate_group", "atoms": {"fragment": "atp/p_gamma"}, "by": {"x": -421.3, "y": -175.5}, "control": {"x": -231.59846, "y": -121.57783}},
         {"kind": "move_atom", "atom": "sugar/h6", "to": {"x": 950.0, "y": 80.0}, "control": {"x": 1080.0, "y": 61.0}}
       ],
       "edits": [

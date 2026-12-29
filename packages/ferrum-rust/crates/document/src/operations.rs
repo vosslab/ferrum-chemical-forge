@@ -9,10 +9,9 @@ use crate::{
     DocumentMoleculeInspectionErrorV1, DocumentObjectIdV1, DocumentSession, DocumentSessionError,
     DocumentUserTemplateErrorV1, DocumentUserTemplatePlanV1, DocumentUserTemplateResultV1,
     PersistentId, PreparedLinearFormConvertResultV1, SessionDocumentObservationV1,
-    SessionOperation, SessionOperationResultV1, SessionOperationV1, XmlInputBudgetV1,
-    direct_projection_molecule_v1, prepare_document_clipboard_cut_v1,
-    prepare_document_clipboard_paste_v1, prepare_document_user_template_v1,
-    verify_molecule_observation_v1,
+    SessionOperation, SessionOperationResult, XmlInputBudgetV1, direct_projection_molecule_v1,
+    prepare_document_clipboard_cut_v1, prepare_document_clipboard_paste_v1,
+    prepare_document_user_template_v1, verify_molecule_observation_v1,
 };
 
 /// Versioned profile name for the product-level clipboard paste defaults.
@@ -70,7 +69,7 @@ pub fn apply_clipboard_cut_v1(
     expected_revision: u64,
     expected_digest: &[u8; 32],
     plan: &DocumentClipboardCutPlanV1,
-) -> Result<SessionOperationResultV1, DocumentClipboardCutApplyErrorV1> {
+) -> Result<SessionOperationResult, DocumentClipboardCutApplyErrorV1> {
     session
         .cut_document_clipboard_v1(expected_revision, expected_digest, plan)
         .map_err(Into::into)
@@ -221,7 +220,7 @@ pub enum DocumentMoleculeNameErrorV1 {
 pub fn set_document_molecule_name_v1(
     session: &mut DocumentSession,
     request: DocumentMoleculeNameRequestV1,
-) -> Result<SessionOperationResultV1, DocumentMoleculeNameErrorV1> {
+) -> Result<SessionOperationResult, DocumentMoleculeNameErrorV1> {
     let observation = session.observe(request.expected_revision)?;
     verify_molecule_observation_v1(
         &observation,
@@ -231,12 +230,12 @@ pub fn set_document_molecule_name_v1(
     direct_projection_molecule_v1(observation.projection(), &request.molecule_id)?;
     let name = (!request.name.is_empty()).then_some(request.name);
     session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             request.expected_revision,
-            SessionOperation::V1(SessionOperationV1::SetMoleculeName {
+            SessionOperation::SetMoleculeName {
                 molecule_id: request.molecule_id,
                 name,
-            }),
+            },
         )
         .map_err(Into::into)
 }
@@ -292,21 +291,21 @@ impl DocumentLinearFormRequestV1 {
 #[derive(Debug)]
 pub enum DocumentLinearFormResultV1 {
     /// The converted geometry was committed as a document change.
-    Changed(SessionOperationResultV1),
+    Changed(SessionOperationResult),
     /// The accepted request required no document edit.
-    NoChange(SessionOperationResultV1),
+    NoChange(SessionOperationResult),
 }
 impl DocumentLinearFormResultV1 {
     /// Borrow the authoritative session result for either outcome.
     #[must_use]
-    pub fn operation_result(&self) -> &SessionOperationResultV1 {
+    pub fn operation_result(&self) -> &SessionOperationResult {
         match self {
             Self::Changed(result) | Self::NoChange(result) => result,
         }
     }
     /// Consume the outcome and return its authoritative session result.
     #[must_use]
-    pub fn into_operation_result(self) -> SessionOperationResultV1 {
+    pub fn into_operation_result(self) -> SessionOperationResult {
         match self {
             Self::Changed(result) | Self::NoChange(result) => result,
         }

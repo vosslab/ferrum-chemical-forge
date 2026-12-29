@@ -228,7 +228,7 @@ class FerrumNativeHaworthToolMixin:
 				intent.recipe, float(anchor.x()), float(anchor.y()),
 			)
 			prepared = intent.tab.prepare_standalone_haworth_transition(request)
-			overlay_contract = prepared.presentation_v1().precommit_overlay
+			overlay_contract = prepared.presentation().precommit_overlay
 			if overlay_contract is None:
 				raise RuntimeError("Ferrum Haworth transition has no precommit overlay")
 			preview = ferrum_qt.ferrum.haworth.create_preview(intent.tab, overlay_contract)

@@ -3,8 +3,7 @@
 use ferrum_document::{
     AuthoringCapabilityV1, DirectBondAdmissionRefusalV1, DirectBondEndpointIntent,
     DirectBondGestureErrorV1, DirectBondSnapPolicyV1, DocumentBondPresentationV1, DocumentFenceV1,
-    DocumentSession, SessionOperation, SessionOperationTransitionRequestV1, SessionOperationV1,
-    TransitionAuthorizationV1,
+    DocumentSession, SessionOperation, SessionOperationTransitionRequest, TransitionAuthorization,
 };
 
 #[derive(Debug)]
@@ -38,7 +37,7 @@ pub(crate) fn begin_direct_bond_lifecycle(
 pub(crate) fn resolve_direct_bond_lifecycle_end(
     gesture: DirectBondLifecycleGesture,
     end: DirectBondEndpointIntent,
-) -> Result<SessionOperationTransitionRequestV1, DirectBondAdmissionRefusalV1> {
+) -> Result<SessionOperationTransitionRequest, DirectBondAdmissionRefusalV1> {
     let DirectBondLifecycleGesture {
         capability,
         fence,
@@ -47,19 +46,17 @@ pub(crate) fn resolve_direct_bond_lifecycle_end(
         new_atom_element,
         snap,
     } = gesture;
-    let operation = SessionOperation::V1(SessionOperationV1::CreateDirectBondV1(
-        ferrum_document::CreateDirectBondV1::new(
-            fence,
-            start,
-            end,
-            presentation,
-            new_atom_element,
-            snap,
-        )?,
-    ));
-    Ok(SessionOperationTransitionRequestV1::new(
+    let operation = SessionOperation::CreateDirectBond(ferrum_document::CreateDirectBond::new(
+        fence,
+        start,
+        end,
+        presentation,
+        new_atom_element,
+        snap,
+    )?);
+    Ok(SessionOperationTransitionRequest::new(
         fence.revision(),
         operation,
-        TransitionAuthorizationV1::authoring_capability(capability),
+        TransitionAuthorization::authoring_capability(capability),
     ))
 }

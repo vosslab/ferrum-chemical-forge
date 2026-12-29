@@ -35,10 +35,10 @@ def test_bounded_molfile_prepares_and_commits_one_owned_molecule(
 	path.write_text(_ethanol_molblock(), encoding="utf-8")
 	prepared = ferrum_chem.prepare_molblock_file_v1(str(path), _placement())
 	session = ferrum_chem.DocumentSession.load('<cdml xmlns="urn:ferrum:cdml" version="1.0"/>')
-	operation = ferrum_chem.DocumentOperationV1.insert_molecule_v1(prepared)
-	pending = session.prepare_session_operation_transition_v1(
-		operation.transition_request_v1(0))
-	accepted = session.commit_session_operation_transition_v1(pending)
+	operation = ferrum_chem.SessionOperation.insert_molecule(prepared)
+	pending = session.prepare_session_operation_transition(
+		operation.transition_request(0))
+	accepted = session.commit_session_operation_transition(pending)
 	molecule = accepted.observation.projection.molecules[0]
 
 	assert tuple(atom.element for atom in molecule.atoms) == ("C", "C", "O")
@@ -54,10 +54,10 @@ def test_native_molblock_stereo_reaches_the_durable_molecule_report() -> None:
 	)
 	molecule = ferrum_chem.prepare_molblock_molecule_v1(molblock, _placement())
 	session = ferrum_chem.DocumentSession.load('<cdml xmlns="urn:ferrum:cdml"/>')
-	operation = ferrum_chem.DocumentOperationV1.insert_molecule_v1(molecule)
-	prepared = session.prepare_session_operation_transition_v1(
-		operation.transition_request_v1(0))
-	committed = session.commit_session_operation_transition_v1(prepared)
+	operation = ferrum_chem.SessionOperation.insert_molecule(molecule)
+	prepared = session.prepare_session_operation_transition(
+		operation.transition_request(0))
+	committed = session.commit_session_operation_transition(prepared)
 	snapshot = committed.observation.snapshot
 	molecule_id = committed.observation.projection.molecules[0].document_object_id
 	response = json.loads(ferrum_chem.execute_operation_v1(json.dumps({
@@ -120,14 +120,14 @@ def test_prepared_molfile_cannot_commit_to_a_newer_revision(tmp_path: pathlib.Pa
 	path.write_text(_ethanol_molblock(), encoding="utf-8")
 	prepared = ferrum_chem.prepare_molblock_file_v1(str(path), _placement())
 	session = ferrum_chem.DocumentSession.load('<cdml xmlns="urn:ferrum:cdml" version="1.0"/>')
-	pending = session.prepare_session_operation_transition_v1(
-		ferrum_chem.DocumentOperationV1.insert_molecule_v1(prepared)
-		.transition_request_v1(0))
+	pending = session.prepare_session_operation_transition(
+		ferrum_chem.SessionOperation.insert_molecule(prepared)
+		.transition_request(0))
 	other = ferrum_chem.prepare_smiles_molecule_v1("C", _placement())
-	other_pending = session.prepare_session_operation_transition_v1(
-		ferrum_chem.DocumentOperationV1.insert_molecule_v1(other)
-		.transition_request_v1(0))
-	session.commit_session_operation_transition_v1(other_pending)
+	other_pending = session.prepare_session_operation_transition(
+		ferrum_chem.SessionOperation.insert_molecule(other)
+		.transition_request(0))
+	session.commit_session_operation_transition(other_pending)
 
 	with pytest.raises(ferrum_chem.PreparedOperationStaleSnapshotError):
-		session.commit_session_operation_transition_v1(pending)
+		session.commit_session_operation_transition(pending)

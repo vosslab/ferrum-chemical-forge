@@ -2,7 +2,7 @@
 
 use ferrum_document::{
     DocumentObjectIdV1, PlusPropertiesPatchV1, PlusPropertyChangeV1, PresentationFontFaceV1,
-    Rgb24V1, SessionOperation, SessionOperationV1,
+    Rgb24V1, SessionOperation,
 };
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBool, PyInt, PyTuple};
@@ -97,9 +97,7 @@ pub(crate) fn set_plus_properties(
         .collect::<PyResult<Vec<_>>>()?;
     let patch = PlusPropertiesPatchV1::new(plus_object_id, changes)
         .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(
-        SessionOperationV1::SetPlusProperties { patch },
-    ))
+    Ok(SessionOperation::SetPlusProperties { patch })
 }
 
 fn plus_property_change(

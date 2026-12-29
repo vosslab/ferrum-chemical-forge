@@ -33,8 +33,8 @@ def test_private_standard_binding_commits_history_and_reopens_exact_facts() -> N
 	"""Renderer-consumed defaults remain Rust-owned across mutation and history."""
 	session = ferrum_chem.DocumentSession.load(SOURCE)
 	before = session.observe(0)
-	operation = ferrum_chem.DocumentOperationV1.set_drawing_standard(_rendered_changes())
-	changed = session.apply_document_operation_v1(0, operation)
+	operation = ferrum_chem.SessionOperation.set_drawing_standard(_rendered_changes())
+	changed = session.apply_document_operation(0, operation)
 	standard = changed.observation.projection.drawing_standard
 
 	assert before.projection.drawing_standard.line_width == 1.0
@@ -70,6 +70,6 @@ def test_private_standard_binding_contains_invalid_python_values() -> None:
 
 	one = change.line_width(1.0)
 	with pytest.raises(ferrum_chem.OperationValidationError, match="repeated"):
-		ferrum_chem.DocumentOperationV1.set_drawing_standard((one, one))
+		ferrum_chem.SessionOperation.set_drawing_standard((one, one))
 	with pytest.raises(TypeError, match="tuple"):
-		ferrum_chem.DocumentOperationV1.set_drawing_standard([one])
+		ferrum_chem.SessionOperation.set_drawing_standard([one])

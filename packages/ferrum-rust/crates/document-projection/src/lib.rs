@@ -52,15 +52,15 @@ pub use paper::{
 };
 pub use presentation::{
     ArrowHeadShapeV1, ArrowPathV1, ArrowProjectionKindV1, ArrowProjectionV1,
-    ArrowProjectionV1Error, BoxShapeProjectionV1, BracketPairProjectionV1,
-    CurvedTerminalArrowKindV1, PRESENTATION_STACK_PROJECTION_SCHEMA_V1, PlusProjectionV1,
-    PolygonPathV1, PolygonProjectionV1, PolylinePathV1, PolylineProjectionV1,
-    PresentationArrowPreviewRequestV1, PresentationBoundsV1, PresentationBracketStyleV1,
-    PresentationFactProvenanceV1, PresentationFillV1, PresentationFontFaceV1, PresentationFontV1,
-    PresentationProjectionIssueCodeV1, PresentationProjectionIssueV1, PresentationRecordKindV1,
-    PresentationRootProjectionV1, PresentationStackEntryV1, PresentationStackProjectionV1,
-    PresentationStackProjectionV1Error, PresentationStrokeV1, PresentationTargetV1,
-    PresentationTextFontV1, PresentationTextRunV1, PresentationTextStyleV1, TextProjectionV1,
+    ArrowProjectionV1Error, BoxShapeProjectionV1, BracketPairProjectionV1, CurvedTerminalArrowKind,
+    PRESENTATION_STACK_PROJECTION_SCHEMA_V1, PlusProjectionV1, PolygonPathV1, PolygonProjectionV1,
+    PolylinePathV1, PolylineProjectionV1, PresentationArrowPreviewRequestV1, PresentationBoundsV1,
+    PresentationBracketStyleV1, PresentationFactProvenanceV1, PresentationFillV1,
+    PresentationFontFaceV1, PresentationFontV1, PresentationProjectionIssueCodeV1,
+    PresentationProjectionIssueV1, PresentationRecordKindV1, PresentationRootProjectionV1,
+    PresentationStackEntryV1, PresentationStackProjectionV1, PresentationStackProjectionV1Error,
+    PresentationStrokeV1, PresentationTargetV1, PresentationTextFontV1, PresentationTextRunV1,
+    PresentationTextStyleV1, TextProjectionV1,
 };
 pub use style::{
     DrawingStandardV1, FontFactsV1, PositiveFiniteV1, PresentationLengthV1, Rgb24V1, RichTextV1,

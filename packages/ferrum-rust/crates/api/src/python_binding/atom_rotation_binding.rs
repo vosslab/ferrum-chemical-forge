@@ -1,8 +1,6 @@
 //! Exact Python factories for Rust-owned selected-atom rotation.
 
-use ferrum_document::{
-    AtomRotationTargetV1, AtomRotationV1, DocumentObjectIdV1, SessionOperation, SessionOperationV1,
-};
+use ferrum_document::{AtomRotationTargetV1, AtomRotationV1, DocumentObjectIdV1, SessionOperation};
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBool, PyFloat, PyInt, PyTuple};
 
@@ -62,9 +60,7 @@ pub(crate) fn rotate_atoms(
         exact_finite(py, angle_radians, "angle radians")?,
     )
     .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(SessionOperationV1::RotateAtoms {
-        rotation,
-    }))
+    Ok(SessionOperation::RotateAtoms { rotation })
 }
 
 pub(crate) fn live_targets(
@@ -110,9 +106,7 @@ pub(crate) fn rotation(
         exact_finite(py, angle_radians, "angle radians")?,
     )
     .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(SessionOperationV1::RotateAtoms {
-        rotation,
-    }))
+    Ok(SessionOperation::RotateAtoms { rotation })
 }
 
 fn exact_finite(py: Python<'_>, value: &Bound<'_, PyAny>, field: &str) -> PyResult<f64> {

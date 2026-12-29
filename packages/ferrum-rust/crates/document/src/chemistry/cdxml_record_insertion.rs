@@ -288,11 +288,9 @@ mod tests {
         let mut session =
             crate::DocumentSession::create_empty_document_v1().expect("empty document");
         let inserted = session
-            .apply_document_operation_v1(
+            .apply_document_operation(
                 0,
-                crate::SessionOperation::V1(
-                    crate::SessionOperationV1::InsertInterchangeRecordBatchV1(batch),
-                ),
+                crate::SessionOperation::InsertInterchangeRecordBatch(batch),
             )
             .expect("one batch commits");
         assert_eq!(inserted.observation().snapshot().revision(), 1);

@@ -159,9 +159,9 @@ fn curved_terminal_arrows_preserve_their_closed_semantic_identity() {
     assert_eq!(
         kinds,
         vec![
-            crate::CurvedTerminalArrowKindV1::Electron,
-            crate::CurvedTerminalArrowKindV1::Retro,
-            crate::CurvedTerminalArrowKindV1::Normal,
+            crate::CurvedTerminalArrowKind::Electron,
+            crate::CurvedTerminalArrowKind::Retro,
+            crate::CurvedTerminalArrowKind::Normal,
         ]
     );
 }
@@ -677,12 +677,12 @@ fn stale_observations_cannot_be_requested_after_a_session_change() {
     .unwrap();
     let before = session.observe(0).unwrap();
     session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
-            super::SessionOperation::V1(super::SessionOperationV1::SetAtomElement {
+            super::SessionOperation::SetAtomElement {
                 atom_id: "a".to_owned(),
                 element: "N".to_owned(),
-            }),
+            },
         )
         .unwrap();
     assert!(matches!(

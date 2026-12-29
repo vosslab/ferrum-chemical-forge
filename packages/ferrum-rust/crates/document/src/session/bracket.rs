@@ -2,14 +2,14 @@
 
 use super::{
     BracketInsertionV1, BracketStyleV1, DocumentSession, DocumentSessionError, PersistentId,
-    PreparedSessionTransitionV1, RevisionState, SessionOperationError, SessionOperationResultV1,
+    PreparedSessionTransition, RevisionState, SessionOperationError, SessionOperationResult,
 };
 
 /// A one-use, revision-bound prepared bracket-pair insertion.
 pub struct PendingCreateBracket {
     left_identifier: PersistentId,
     right_identifier: PersistentId,
-    transition: PreparedSessionTransitionV1,
+    transition: PreparedSessionTransition,
 }
 
 impl std::fmt::Debug for PendingCreateBracket {
@@ -18,7 +18,7 @@ impl std::fmt::Debug for PendingCreateBracket {
             .debug_struct("PendingCreateBracket")
             .field("left_identifier", &self.left_identifier)
             .field("right_identifier", &self.right_identifier)
-            .field("is_resolved", &self.transition.is_consumed_v1())
+            .field("is_resolved", &self.transition.is_consumed())
             .finish()
     }
 }
@@ -62,19 +62,19 @@ impl DocumentSession {
                 sequences.reserve_presentations(indexed)
             })?;
         let candidate = self
-            .current_state_v1()
+            .current_state()
             .document()
             .with_insert_bracket(&left_identifier, &right_identifier, &insertion)
             .map_err(SessionOperationError::Candidate)?;
         let revision = self
-            .current_state_v1()
+            .current_state()
             .next_revision()
             .ok_or(DocumentSessionError::RevisionExhausted)?;
         let candidate = RevisionState::from_document(revision, candidate)
             .map_err(DocumentSessionError::Load)?;
-        let transition = self.prepare_changed_session_transition_v1(
+        let transition = self.prepare_changed_session_transition(
             expected_revision,
-            self.current_digest_v1(),
+            self.current_digest(),
             candidate,
             effects,
         )?;
@@ -90,9 +90,9 @@ impl DocumentSession {
         &mut self,
         expected_revision: u64,
         pending: &mut PendingCreateBracket,
-    ) -> Result<SessionOperationResultV1, DocumentSessionError> {
+    ) -> Result<SessionOperationResult, DocumentSessionError> {
         self.require_current(expected_revision)?;
-        self.commit_session_operation_transition_v1(&mut pending.transition)
+        self.commit_session_operation_transition(&mut pending.transition)
             .map_err(|refusal| map_transition_refusal(self, expected_revision, refusal))
     }
 }
@@ -100,23 +100,23 @@ impl DocumentSession {
 fn map_transition_refusal(
     session: &DocumentSession,
     expected_revision: u64,
-    refusal: super::AdmittedSessionTransitionRefusalV1,
+    refusal: super::AdmittedSessionTransitionRefusal,
 ) -> DocumentSessionError {
     match refusal {
-        super::AdmittedSessionTransitionRefusalV1::ForeignSession => {
+        super::AdmittedSessionTransitionRefusal::ForeignSession => {
             DocumentSessionError::PreparedOperationForeignSession
         }
-        super::AdmittedSessionTransitionRefusalV1::Consumed
-        | super::AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        super::AdmittedSessionTransitionRefusal::Consumed
+        | super::AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             DocumentSessionError::PreparedOperationConsumed
         }
-        super::AdmittedSessionTransitionRefusalV1::StaleSnapshot => {
+        super::AdmittedSessionTransitionRefusal::StaleSnapshot => {
             DocumentSessionError::RevisionConflict {
                 expected: expected_revision,
-                actual: session.current_revision_v1(),
+                actual: session.current_revision(),
             }
         }
-        super::AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        super::AdmittedSessionTransitionRefusal::RendererAdmission => {
             DocumentSessionError::RendererAdmission
         }
     }

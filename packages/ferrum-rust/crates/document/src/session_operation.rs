@@ -16,7 +16,7 @@ use super::{
     MoleculeCoordinateBatchUpdateV1, MoleculeCoordinateUpdateV1, MoleculeInsertionV1,
     PaperPropertiesPatchV1, PaperPropertyChangeV1, PersistentId, PlusPropertiesPatchV1, Point3V1,
     PreparedStraightenDepictionsV1, PresentationRootDeletionSetV1, PresentationRootDeletionV1,
-    PresentationStackReorderV1, SessionDocumentObservationV1, TextPropertiesPatchV1,
+    PresentationStackReorderV1, SessionDocumentObservationV1, TextPropertiesPatch,
     TopLevelRootLayoutTransformV1, TopLevelRootTranslationV1, TypedClass, TypedDocument,
     TypedDocumentError, WavyPropertiesPatchV1, XmlSerializationError,
     atom_properties_patch_v1::valid_atom_element,

@@ -13,19 +13,16 @@ class FerrumNativeSdfInsertionTabMixin:
 		if type(batch) is not engine.InterchangeRecordBatchInsertionV1:
 			raise TypeError("Ferrum SDF insertion requires exact frozen Ferrum data")
 		revision = self.current_snapshot.revision
-		operation = engine.DocumentOperationV1.insert_interchange_record_batch_v1(batch)
-		request = operation.transition_request_v1(revision)
-		prepared = self.prepare_session_operation_transition_v1(request)
-		result = self.commit_session_operation_transition_v1(prepared)
+		operation = engine.SessionOperation.insert_interchange_record_batch(batch)
+		request = operation.transition_request(revision)
+		prepared = self.prepare_session_operation_transition(request)
+		result = self.commit_session_operation_transition(prepared)
 		outcome = result.outcome
-		if (
-			outcome.kind != "interchange_record_batch_inserted_v1"
-			or outcome.interchange_record_batch_inserted is None
-		):
+		if type(outcome) is not engine.InterchangeRecordBatchInsertedOutcome:
 			raise RuntimeError("Ferrum SDF insertion returned an unknown operation outcome")
 		selection = tuple(
 			atom_identifier
-			for record in outcome.interchange_record_batch_inserted.records
+			for record in outcome.records
 			for atom_identifier in record.atom_identifiers
 		)
 		self._install_mutation_result(result, selection)

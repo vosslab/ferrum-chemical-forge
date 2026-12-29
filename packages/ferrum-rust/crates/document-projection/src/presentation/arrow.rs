@@ -134,7 +134,7 @@ impl<'de> Deserialize<'de> for ArrowHeadShapeV1 {
 /// Closed authored family for curved terminal arrows.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum CurvedTerminalArrowKindV1 {
+pub enum CurvedTerminalArrowKind {
     /// A curved electron-flow arrow.
     Electron,
     /// A curved retrosynthetic arrow.
@@ -143,7 +143,7 @@ pub enum CurvedTerminalArrowKindV1 {
     Normal,
 }
 
-impl CurvedTerminalArrowKindV1 {
+impl CurvedTerminalArrowKind {
     /// Return the exact persisted CDML type token for this curved family.
     #[must_use]
     pub const fn cdml_type(self) -> &'static str {
@@ -175,7 +175,7 @@ pub enum ArrowProjectionKindV1 {
     /// A curved arrow with the terminal style selected by its family.
     CurvedTerminal {
         /// The authored family that determines terminal appearance.
-        terminal_kind: CurvedTerminalArrowKindV1,
+        terminal_kind: CurvedTerminalArrowKind,
     },
 }
 

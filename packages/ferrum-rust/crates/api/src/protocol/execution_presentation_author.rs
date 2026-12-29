@@ -8,22 +8,19 @@ use crate::{
     resolve_incremental_api_presentation_path_gesture_v1,
 };
 use ferrum_document::{
-    AdmittedSessionTransitionRefusalV1, CreateDirectBondV1, DirectBondAdmissionRefusalV1,
-    DirectBondEndpointIntent, DirectBondPoint2V1, DirectBondSnapPolicyV1, DocumentBondOrderV1,
-    DocumentBondPresentationV1, DocumentFenceV1, DocumentSession, DocumentSessionError,
-    PresentationGesturePoint2V1, PresentationPathKindV1, SessionOperation,
-    SessionOperationOutcomeV1, SessionOperationResultV1, SessionOperationTransitionRequestV1,
-    SessionOperationV1, TransitionAuthorizationRefusalV1, TransitionAuthorizationV1,
+    AdmittedSessionTransitionRefusal, CreateDirectBond, CurvedTerminalArrowKind,
+    DirectBondAdmissionRefusalV1, DirectBondEndpointIntent, DirectBondPoint2V1,
+    DirectBondSnapPolicyV1, DocumentBondOrderV1, DocumentBondPresentationV1, DocumentFenceV1,
+    DocumentSession, DocumentSessionError, PresentationGesturePoint2V1, PresentationPathKindV1,
+    SessionOperation, SessionOperationOutcome, SessionOperationResult,
+    SessionOperationTransitionRequest, TransitionAuthorization, TransitionAuthorizationRefusal,
 };
 use ferrum_document_render::{
-    CurvedElectronArrowGestureErrorV1, CurvedEquilibriumArrowGestureErrorV1,
+    CurvedEquilibriumArrowGestureErrorV1, CurvedTerminalArrowGestureError,
     PresentationPathRenderErrorV1, PresentationVectorGestureErrorV1,
-    begin_curved_electron_arrow_gesture_v1, begin_curved_equilibrium_arrow_gesture_v1,
-    begin_curved_normal_reaction_arrow_gesture_v1, begin_curved_retro_arrow_gesture_v1,
-    preview_curved_electron_arrow_gesture_v1, preview_curved_equilibrium_arrow_gesture_v1,
-    preview_curved_normal_reaction_arrow_gesture_v1, preview_curved_retro_arrow_gesture_v1,
-    resolve_curved_electron_arrow_gesture_v1, resolve_curved_equilibrium_arrow_gesture_v1,
-    resolve_curved_normal_reaction_arrow_gesture_v1, resolve_curved_retro_arrow_gesture_v1,
+    begin_curved_equilibrium_arrow_gesture_v1, begin_curved_terminal_arrow_gesture,
+    preview_curved_equilibrium_arrow_gesture_v1, preview_curved_terminal_arrow_gesture,
+    resolve_curved_equilibrium_arrow_gesture_v1, resolve_curved_terminal_arrow_gesture,
 };
 
 use super::*;
@@ -130,37 +127,18 @@ fn execute_terminal_arrow(
     let start = point(start, kind)?;
     let control = point(control, kind)?;
     let end = point(end, kind)?;
-    match terminal_kind {
-        ProtocolCurvedTerminalArrowKindV1::Electron => {
-            let gesture = begin_curved_electron_arrow_gesture_v1(session, fence, start, control)
-                .map_err(terminal_error)?;
-            let preview = preview_curved_electron_arrow_gesture_v1(session, &gesture, end)
-                .map_err(terminal_error)?;
-            let request = resolve_curved_electron_arrow_gesture_v1(session, gesture, preview)
-                .map_err(terminal_error)?;
-            finish_created_presentation_root(kind, session, request)
-        }
-        ProtocolCurvedTerminalArrowKindV1::Retro => {
-            let gesture = begin_curved_retro_arrow_gesture_v1(session, fence, start, control)
-                .map_err(terminal_error)?;
-            let preview = preview_curved_retro_arrow_gesture_v1(session, &gesture, end)
-                .map_err(terminal_error)?;
-            let request = resolve_curved_retro_arrow_gesture_v1(session, gesture, preview)
-                .map_err(terminal_error)?;
-            finish_created_presentation_root(kind, session, request)
-        }
-        ProtocolCurvedTerminalArrowKindV1::Normal => {
-            let gesture =
-                begin_curved_normal_reaction_arrow_gesture_v1(session, fence, start, control)
-                    .map_err(terminal_error)?;
-            let preview = preview_curved_normal_reaction_arrow_gesture_v1(session, &gesture, end)
-                .map_err(terminal_error)?;
-            let request =
-                resolve_curved_normal_reaction_arrow_gesture_v1(session, gesture, preview)
-                    .map_err(terminal_error)?;
-            finish_created_presentation_root(kind, session, request)
-        }
-    }
+    let arrow = match terminal_kind {
+        ProtocolCurvedTerminalArrowKindV1::Electron => CurvedTerminalArrowKind::Electron,
+        ProtocolCurvedTerminalArrowKindV1::Retro => CurvedTerminalArrowKind::Retro,
+        ProtocolCurvedTerminalArrowKindV1::Normal => CurvedTerminalArrowKind::Normal,
+    };
+    let gesture = begin_curved_terminal_arrow_gesture(session, fence, start, control, arrow)
+        .map_err(terminal_error)?;
+    let preview =
+        preview_curved_terminal_arrow_gesture(session, &gesture, end).map_err(terminal_error)?;
+    let request =
+        resolve_curved_terminal_arrow_gesture(session, gesture, preview).map_err(terminal_error)?;
+    finish_created_presentation_root(kind, session, request)
 }
 
 fn execute_equilibrium_arrow(
@@ -236,21 +214,20 @@ fn execute_direct_bond(
             "direct-bond snap policy is invalid",
         )
     })?;
-    let operation =
-        CreateDirectBondV1::new(fence, start, end, presentation, new_atom_element, snap)
-            .map_err(direct_bond_admission_error)?;
+    let operation = CreateDirectBond::new(fence, start, end, presentation, new_atom_element, snap)
+        .map_err(direct_bond_admission_error)?;
     let capability = session.issue_authoring_capability_v1();
     let mut prepared = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             fence.revision(),
-            SessionOperation::V1(SessionOperationV1::CreateDirectBondV1(operation)),
-            TransitionAuthorizationV1::authoring_capability(capability),
+            SessionOperation::CreateDirectBond(operation),
+            TransitionAuthorization::authoring_capability(capability),
         ))
         .map_err(direct_bond_prepare_error)?;
     let result = session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .map_err(direct_bond_commit_error)?;
-    let SessionOperationOutcomeV1::DirectBondV1(committed) = result.outcome() else {
+    let SessionOperationOutcome::DirectBond(committed) = result.outcome() else {
         return Err(refusal(
             kind,
             ProtocolPresentationAuthorCategoryV1::SessionConflict,
@@ -280,7 +257,7 @@ fn finish(
     authoring_kind: PresentationAuthoringKindV1,
     identifier: String,
     root_kind: String,
-    result: &SessionOperationResultV1,
+    result: &SessionOperationResult,
     direct_bond: Option<PresentationAuthorDirectBondOutcomeV1>,
 ) -> Result<OperationProtocolOutcomeV1, ExecutionFailureV1> {
     let snapshot = result.observation().snapshot();
@@ -301,15 +278,15 @@ fn finish(
 fn finish_created_presentation_root(
     kind: PresentationAuthoringKindV1,
     session: &mut DocumentSession,
-    request: SessionOperationTransitionRequestV1,
+    request: SessionOperationTransitionRequest,
 ) -> Result<OperationProtocolOutcomeV1, ExecutionFailureV1> {
     let mut prepared = session
-        .prepare_session_operation_transition_v1(request)
+        .prepare_session_operation_transition(request)
         .map_err(|error| presentation_prepare_error(kind, error))?;
     let result = session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .map_err(|error| presentation_commit_error(kind, error))?;
-    let SessionOperationOutcomeV1::CreatedPresentationRootV1(outcome) = result.outcome() else {
+    let SessionOperationOutcome::CreatedPresentationRoot(outcome) = result.outcome() else {
         return Err(refusal(
             kind,
             ProtocolPresentationAuthorCategoryV1::SessionConflict,
@@ -451,25 +428,25 @@ fn vector_error(error: PresentationVectorGestureErrorV1) -> ExecutionFailureV1 {
     )
 }
 
-fn terminal_error(error: CurvedElectronArrowGestureErrorV1) -> ExecutionFailureV1 {
+fn terminal_error(error: CurvedTerminalArrowGestureError) -> ExecutionFailureV1 {
     let category = match error.category() {
-        ferrum_document_render::CurvedElectronArrowGestureCategoryV1::StaleSnapshot => {
+        ferrum_document_render::CurvedTerminalArrowGestureCategory::StaleSnapshot => {
             ProtocolPresentationAuthorCategoryV1::StaleSnapshot
         }
-        ferrum_document_render::CurvedElectronArrowGestureCategoryV1::ForeignSession => {
+        ferrum_document_render::CurvedTerminalArrowGestureCategory::ForeignSession => {
             ProtocolPresentationAuthorCategoryV1::ForeignSession
         }
-        ferrum_document_render::CurvedElectronArrowGestureCategoryV1::Consumed
-        | ferrum_document_render::CurvedElectronArrowGestureCategoryV1::MismatchedPreview => {
+        ferrum_document_render::CurvedTerminalArrowGestureCategory::Consumed
+        | ferrum_document_render::CurvedTerminalArrowGestureCategory::MismatchedPreview => {
             ProtocolPresentationAuthorCategoryV1::Consumed
         }
-        ferrum_document_render::CurvedElectronArrowGestureCategoryV1::InvalidPoint => {
+        ferrum_document_render::CurvedTerminalArrowGestureCategory::InvalidPoint => {
             ProtocolPresentationAuthorCategoryV1::InvalidPoint
         }
-        ferrum_document_render::CurvedElectronArrowGestureCategoryV1::RenderPreparation => {
+        ferrum_document_render::CurvedTerminalArrowGestureCategory::RenderPreparation => {
             ProtocolPresentationAuthorCategoryV1::RenderPreparation
         }
-        ferrum_document_render::CurvedElectronArrowGestureCategoryV1::SessionConflict => {
+        ferrum_document_render::CurvedTerminalArrowGestureCategory::SessionConflict => {
             ProtocolPresentationAuthorCategoryV1::SessionConflict
         }
         _ => ProtocolPresentationAuthorCategoryV1::DegenerateGeometry,
@@ -590,11 +567,11 @@ fn direct_bond_prepare_error(error: DocumentSessionError) -> ExecutionFailureV1 
             ProtocolPresentationAuthorCategoryV1::StaleSnapshot
         }
         DocumentSessionError::TransitionAuthorization(
-            TransitionAuthorizationRefusalV1::ForeignSession,
+            TransitionAuthorizationRefusal::ForeignSession,
         ) => ProtocolPresentationAuthorCategoryV1::ForeignSession,
-        DocumentSessionError::TransitionAuthorization(
-            TransitionAuthorizationRefusalV1::Consumed,
-        ) => ProtocolPresentationAuthorCategoryV1::Consumed,
+        DocumentSessionError::TransitionAuthorization(TransitionAuthorizationRefusal::Consumed) => {
+            ProtocolPresentationAuthorCategoryV1::Consumed
+        }
         _ => ProtocolPresentationAuthorCategoryV1::SessionConflict,
     };
     refusal_for_category(PresentationAuthoringKindV1::DirectBond, category, message)
@@ -613,31 +590,31 @@ fn presentation_prepare_error(
             ProtocolPresentationAuthorCategoryV1::StaleSnapshot
         }
         DocumentSessionError::TransitionAuthorization(
-            TransitionAuthorizationRefusalV1::ForeignSession,
+            TransitionAuthorizationRefusal::ForeignSession,
         ) => ProtocolPresentationAuthorCategoryV1::ForeignSession,
-        DocumentSessionError::TransitionAuthorization(
-            TransitionAuthorizationRefusalV1::Consumed,
-        ) => ProtocolPresentationAuthorCategoryV1::Consumed,
+        DocumentSessionError::TransitionAuthorization(TransitionAuthorizationRefusal::Consumed) => {
+            ProtocolPresentationAuthorCategoryV1::Consumed
+        }
         _ => ProtocolPresentationAuthorCategoryV1::SessionConflict,
     };
     refusal_for_category(kind, category, message)
 }
 
-fn direct_bond_commit_error(error: AdmittedSessionTransitionRefusalV1) -> ExecutionFailureV1 {
+fn direct_bond_commit_error(error: AdmittedSessionTransitionRefusal) -> ExecutionFailureV1 {
     let category = match error {
-        AdmittedSessionTransitionRefusalV1::ForeignSession => {
+        AdmittedSessionTransitionRefusal::ForeignSession => {
             ProtocolPresentationAuthorCategoryV1::ForeignSession
         }
-        AdmittedSessionTransitionRefusalV1::Consumed => {
+        AdmittedSessionTransitionRefusal::Consumed => {
             ProtocolPresentationAuthorCategoryV1::Consumed
         }
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        AdmittedSessionTransitionRefusal::RendererAdmission => {
             ProtocolPresentationAuthorCategoryV1::RenderPreparation
         }
-        AdmittedSessionTransitionRefusalV1::StaleSnapshot => {
+        AdmittedSessionTransitionRefusal::StaleSnapshot => {
             ProtocolPresentationAuthorCategoryV1::StaleSnapshot
         }
-        AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             ProtocolPresentationAuthorCategoryV1::SessionConflict
         }
     };
@@ -650,22 +627,22 @@ fn direct_bond_commit_error(error: AdmittedSessionTransitionRefusalV1) -> Execut
 
 fn presentation_commit_error(
     kind: PresentationAuthoringKindV1,
-    error: AdmittedSessionTransitionRefusalV1,
+    error: AdmittedSessionTransitionRefusal,
 ) -> ExecutionFailureV1 {
     let category = match error {
-        AdmittedSessionTransitionRefusalV1::ForeignSession => {
+        AdmittedSessionTransitionRefusal::ForeignSession => {
             ProtocolPresentationAuthorCategoryV1::ForeignSession
         }
-        AdmittedSessionTransitionRefusalV1::Consumed => {
+        AdmittedSessionTransitionRefusal::Consumed => {
             ProtocolPresentationAuthorCategoryV1::Consumed
         }
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        AdmittedSessionTransitionRefusal::RendererAdmission => {
             ProtocolPresentationAuthorCategoryV1::RenderPreparation
         }
-        AdmittedSessionTransitionRefusalV1::StaleSnapshot => {
+        AdmittedSessionTransitionRefusal::StaleSnapshot => {
             ProtocolPresentationAuthorCategoryV1::StaleSnapshot
         }
-        AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             ProtocolPresentationAuthorCategoryV1::SessionConflict
         }
     };
@@ -778,7 +755,7 @@ mod tests {
     fn renderer_authoring_refusals_preserve_actionable_recovery() {
         let geometry = [
             recovery(terminal_error(
-                CurvedElectronArrowGestureErrorV1::CollapsedSpan,
+                CurvedTerminalArrowGestureError::CollapsedSpan,
             )),
             recovery(equilibrium_error(
                 CurvedEquilibriumArrowGestureErrorV1::CollapsedSpan,
@@ -792,13 +769,13 @@ mod tests {
 
         let restart = [
             recovery(terminal_error(
-                CurvedElectronArrowGestureErrorV1::StaleSnapshot,
+                CurvedTerminalArrowGestureError::StaleSnapshot,
             )),
             recovery(terminal_error(
-                CurvedElectronArrowGestureErrorV1::ForeignSession,
+                CurvedTerminalArrowGestureError::ForeignSession,
             )),
             recovery(terminal_error(
-                CurvedElectronArrowGestureErrorV1::SessionConflict,
+                CurvedTerminalArrowGestureError::SessionConflict,
             )),
             recovery(equilibrium_error(
                 CurvedEquilibriumArrowGestureErrorV1::StaleSnapshot,
@@ -821,7 +798,7 @@ mod tests {
 
         let document_unchanged = [
             recovery(terminal_error(
-                CurvedElectronArrowGestureErrorV1::RenderPreparation,
+                CurvedTerminalArrowGestureError::RenderPreparation,
             )),
             recovery(equilibrium_error(
                 CurvedEquilibriumArrowGestureErrorV1::RenderPreparation,

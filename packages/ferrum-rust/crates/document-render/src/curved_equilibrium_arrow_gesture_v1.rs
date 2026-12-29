@@ -1,11 +1,10 @@
 //! Renderer-preflighted, Rust-owned quadratic equilibrium-arrow authoring.
 
 use ferrum_document::{
-    ArrowProjectionKindV1, AuthoringCapabilityV1, CreateCurvedEquilibriumArrowV1, DocumentFenceV1,
+    ArrowProjectionKindV1, AuthoringCapabilityV1, CreateCurvedEquilibriumArrow, DocumentFenceV1,
     DocumentSession, Point3V1, PositiveFiniteV1, PresentationArrowPreviewRequestV1,
     PresentationFactProvenanceV1, PresentationGesturePoint2V1, PresentationStrokeV1, Rgb24V1,
-    SessionOperation, SessionOperationTransitionRequestV1, SessionOperationV1,
-    TransitionAuthorizationV1,
+    SessionOperation, SessionOperationTransitionRequest, TransitionAuthorization,
 };
 use ferrum_render::{PresentationPreviewRenderPlanV1, lower_arrow_preview_v1};
 use thiserror::Error;
@@ -207,7 +206,7 @@ pub fn resolve_curved_equilibrium_arrow_gesture_v1(
     session: &DocumentSession,
     gesture: CurvedEquilibriumArrowGestureV1,
     preview: CurvedEquilibriumArrowPreviewV1,
-) -> Result<SessionOperationTransitionRequestV1, CurvedEquilibriumArrowGestureErrorV1> {
+) -> Result<SessionOperationTransitionRequest, CurvedEquilibriumArrowGestureErrorV1> {
     if gesture.fence != preview.fence
         || gesture.start != preview.start
         || gesture.control != preview.control
@@ -215,12 +214,14 @@ pub fn resolve_curved_equilibrium_arrow_gesture_v1(
         return Err(CurvedEquilibriumArrowGestureErrorV1::MismatchedPreview);
     }
     require_fence(session, gesture.fence)?;
-    Ok(SessionOperationTransitionRequestV1::new(
+    Ok(SessionOperationTransitionRequest::new(
         gesture.fence.revision(),
-        SessionOperation::V1(SessionOperationV1::CreateCurvedEquilibriumArrowV1(
-            CreateCurvedEquilibriumArrowV1::new(gesture.start, gesture.control, preview.end),
+        SessionOperation::CreateCurvedEquilibriumArrow(CreateCurvedEquilibriumArrow::new(
+            gesture.start,
+            gesture.control,
+            preview.end,
         )),
-        TransitionAuthorizationV1::authoring_capability(gesture.capability),
+        TransitionAuthorization::authoring_capability(gesture.capability),
     ))
 }
 

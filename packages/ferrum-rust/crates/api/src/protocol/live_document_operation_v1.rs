@@ -5,7 +5,7 @@
 //! envelope together with an installable result only when that session changed.
 
 use ferrum_document::{
-    DocumentMoleculeHydrogenMaterializationRefusalV1, DocumentSession, SessionOperationResultV1,
+    DocumentMoleculeHydrogenMaterializationRefusalV1, DocumentSession, SessionOperationResult,
 };
 
 use super::document_hydrogen_materialization_v1::execute_document_molecule_hydrogen_materialize_on_session;
@@ -23,7 +23,7 @@ mod live_document_compact_group_materialization_v1;
 /// Owned result of one authenticated live-document operation.
 pub(crate) struct LiveDocumentOperationReceiptV1 {
     response_json: String,
-    mutation_result: Option<SessionOperationResultV1>,
+    mutation_result: Option<SessionOperationResult>,
     source_revision: u64,
     source_digest: [u8; 32],
 }
@@ -35,7 +35,7 @@ impl LiveDocumentOperationReceiptV1 {
     }
 
     #[must_use]
-    pub(crate) fn mutation_result(&self) -> Option<&SessionOperationResultV1> {
+    pub(crate) fn mutation_result(&self) -> Option<&SessionOperationResult> {
         self.mutation_result.as_ref()
     }
 
@@ -179,7 +179,7 @@ pub(super) fn receipt_from_parts(
     source_revision: u64,
     source_digest: [u8; 32],
     envelope: OperationProtocolEnvelopeV1,
-    mutation_result: Option<SessionOperationResultV1>,
+    mutation_result: Option<SessionOperationResult>,
 ) -> Result<LiveDocumentOperationReceiptV1, OperationProtocolInputErrorV1> {
     let response_json = String::from_utf8(
         canonical_protocol_envelope_json_v1(&envelope).map_err(internal_input_error)?,
@@ -204,7 +204,7 @@ mod tests {
     use super::super::execution::hex_digest;
     use ferrum_document::{
         MoleculeInsertionAtomV1, MoleculeInsertionV1, Point3V1, SessionOperation,
-        SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+        SessionOperationTransitionRequest, TransitionAuthorization,
     };
     use serde_json::json;
 
@@ -223,14 +223,14 @@ mod tests {
         let insertion = MoleculeInsertionV1::new(vec![atom], Vec::new()).expect("molecule");
         let revision = session.snapshot().expect("session snapshot").revision();
         let mut prepared = session
-            .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+            .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 revision,
-                SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(insertion.into())),
-                TransitionAuthorizationV1::none(),
+                SessionOperation::InsertMolecule(insertion.into()),
+                TransitionAuthorization::none(),
             ))
             .expect("ordinary skeleton preparation");
         session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("ordinary skeleton installation");
         session
     }

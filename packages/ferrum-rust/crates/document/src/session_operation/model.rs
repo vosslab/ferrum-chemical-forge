@@ -6,51 +6,44 @@ use crate::{
     ReverseDirectedBondEndpointsV1,
 };
 
-/// Versioned session operation staging the initial supported document mutation.
+/// One typed document mutation submitted to a session.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SessionOperation {
-    /// The only currently supported protocol version.
-    V1(SessionOperationV1),
-}
-
-/// First version of Rust-owned typed document operations.
-#[derive(Clone, Debug, PartialEq)]
-pub enum SessionOperationV1 {
     /// Materialize one attached typed compact group into ordinary editable chemistry.
-    MaterializeCompactGroupV1(DocumentCompactGroupMaterializationRequestV1),
+    MaterializeCompactGroup(DocumentCompactGroupMaterializationRequestV1),
     /// Materialize the ordinary implicit hydrogens of one selected direct molecule.
-    MaterializeMoleculeHydrogensV1(DocumentMoleculeHydrogenMaterializationRequestV1),
+    MaterializeMoleculeHydrogens(DocumentMoleculeHydrogenMaterializationRequestV1),
     /// Insert one complete frozen molecule through document-owned identity allocation.
-    InsertMoleculeV1(crate::MoleculeInsertionRequestV1),
+    InsertMolecule(crate::MoleculeInsertionRequestV1),
 
     /// Create one Haworth molecule through document-owned semantic lowering.
-    CreateHaworthMoleculeV1(CreateHaworthMoleculeV1),
+    CreateHaworthMolecule(CreateHaworthMolecule),
     /// Insert one nonempty source-ordered interchange batch atomically.
-    InsertInterchangeRecordBatchV1(InterchangeRecordBatchInsertionV1),
+    InsertInterchangeRecordBatch(InterchangeRecordBatchInsertionV1),
     /// Create one closed curved terminal arrow through document-owned lowering.
-    CreateCurvedTerminalArrowV1(CreateCurvedTerminalArrowV1),
+    CreateCurvedTerminalArrow(CreateCurvedTerminalArrow),
     /// Create one closed curved equilibrium arrow through document-owned lowering.
-    CreateCurvedEquilibriumArrowV1(CreateCurvedEquilibriumArrowV1),
+    CreateCurvedEquilibriumArrow(CreateCurvedEquilibriumArrow),
     /// Create one closed presentation path through document-owned lowering.
-    CreatePresentationPathV1(CreatePresentationPathV1),
+    CreatePresentationPath(CreatePresentationPath),
     /// Create one closed presentation vector through document-owned lowering.
-    CreatePresentationVectorV1(CreatePresentationVectorV1),
+    CreatePresentationVector(CreatePresentationVector),
     /// Create one straight arrow or standard Plus through document-owned lowering.
-    CreatePresentationRootV1(CreatePresentationRootV1),
+    CreatePresentationRoot(CreatePresentationRoot),
     /// Place one closed catalog molecule through document-owned semantic lowering.
-    PlaceCatalogMoleculeV1(CatalogMoleculePlacementV1),
+    PlaceCatalogMolecule(CatalogMoleculePlacement),
     /// Create one direct bond through document-owned semantic lowering.
-    CreateDirectBondV1(CreateDirectBondV1),
+    CreateDirectBond(CreateDirectBond),
     /// Create one renderer-admitted atom in an existing molecule.
-    CreateAtomV1(CreateAtomV1),
+    CreateAtom(CreateAtom),
     /// Create one renderer-admitted bond between existing atoms.
-    CreateBondV1(CreateBondV1),
+    CreateBond(CreateBond),
     /// Create one complete strict direct reaction with a document-minted ID.
-    CreateReactionV1(CreateReactionV1),
+    CreateReaction(CreateReaction),
     /// Replace every recognized member of one strict direct reaction.
-    ReplaceReactionMembersV1(ReplaceReactionMembersV1),
+    ReplaceReactionMembers(ReplaceReactionMembers),
     /// Delete one strict direct reaction definition while retaining its members.
-    DeleteReactionV1(DeleteReactionV1),
+    DeleteReaction(DeleteReaction),
     /// Replace the element spelling of an existing typed atom.
     SetAtomElement {
         /// Persistent source identifier of the atom to edit.
@@ -146,9 +139,9 @@ pub enum SessionOperationV1 {
         reorder: PresentationStackReorderV1,
     },
     /// Apply one direct capability-free layout transform to complete durable roots.
-    ApplyTopLevelRootLayoutTransformV1(TopLevelRootLayoutTransformV1),
+    ApplyTopLevelRootLayoutTransform(TopLevelRootLayoutTransformV1),
     /// Translate complete durable roots from an interaction-derived displacement.
-    TranslateTopLevelRootsV1(TopLevelRootTranslationV1),
+    TranslateTopLevelRoots(TopLevelRootTranslationV1),
     /// Replace one durable typed bond's normal covalent order.
     SetBondOrder {
         /// Durable authored bond ID.
@@ -162,7 +155,7 @@ pub enum SessionOperationV1 {
         patch: BondPropertiesPatchV1,
     },
     /// Reverse the retained endpoint direction of one directed wedge bond.
-    ReverseDirectedBondEndpointsV1(ReverseDirectedBondEndpointsV1),
+    ReverseDirectedBondEndpoints(ReverseDirectedBondEndpointsV1),
     /// Apply one validated unique-field direct-root Plus properties patch atomically.
     SetPlusProperties {
         /// Complete validated source-ID-targeted property intent.
@@ -171,7 +164,7 @@ pub enum SessionOperationV1 {
     /// Apply one validated unique-field direct-root Text properties patch atomically.
     SetTextProperties {
         /// Complete validated source-ID-targeted property intent.
-        patch: TextPropertiesPatchV1,
+        patch: TextPropertiesPatch,
     },
     /// Apply one validated unique-field paper-properties patch atomically.
     SetPaperProperties {
@@ -226,15 +219,6 @@ pub enum SessionOperationV1 {
 }
 
 /// Typed operation failure before an accepted state transition.
-impl SessionOperationV1 {
-    /// Create one ordinary topology-only molecule insertion operation.
-    #[must_use]
-    pub fn insert_molecule_v1(molecule: MoleculeInsertionV1) -> Self {
-        Self::InsertMoleculeV1(molecule.into())
-    }
-}
-
-/// Typed operation failure before an accepted state transition.
 #[derive(Debug, Error)]
 pub enum SessionOperationError {
     /// A retained durable document identity was malformed or missing during lowering.
@@ -272,7 +256,7 @@ pub enum SessionOperationError {
     DirectBond(#[from] DirectBondAdmissionRefusalV1),
     /// A semantic direct-reaction operation was refused before candidate lowering.
     #[error(transparent)]
-    Reaction(#[from] ReactionOperationRefusalV1),
+    Reaction(#[from] ReactionOperationRefusal),
     /// A closed explicit-fragment request could not prove its molecule-local facts.
     #[error(transparent)]
     ExplicitFragment(#[from] DocumentExplicitFragmentErrorV1),
@@ -432,7 +416,7 @@ pub(crate) enum Candidate {
 
 pub(crate) fn validate_reaction_members(
     members: &[(DirectReactionRoleV1, String)],
-) -> Result<(), ReactionOperationRefusalV1> {
+) -> Result<(), ReactionOperationRefusal> {
     let reactants = members
         .iter()
         .filter(|(role, _)| *role == DirectReactionRoleV1::Reactant)
@@ -446,20 +430,20 @@ pub(crate) fn validate_reaction_members(
         .filter(|(role, _)| *role == DirectReactionRoleV1::Arrow)
         .count();
     if reactants == 0 || products == 0 || arrows != 1 {
-        return Err(ReactionOperationRefusalV1::MissingRequiredMembers);
+        return Err(ReactionOperationRefusal::MissingRequiredMembers);
     }
     if members
         .iter()
         .any(|(_, identifier)| identifier.trim().is_empty())
     {
-        return Err(ReactionOperationRefusalV1::EmptyMemberIdentifier);
+        return Err(ReactionOperationRefusal::EmptyMemberIdentifier);
     }
     let identifiers = members
         .iter()
         .map(|(_, identifier)| identifier)
         .collect::<std::collections::HashSet<_>>();
     if identifiers.len() != members.len() {
-        return Err(ReactionOperationRefusalV1::DuplicateMember);
+        return Err(ReactionOperationRefusal::DuplicateMember);
     }
     Ok(())
 }
@@ -479,16 +463,16 @@ pub(crate) fn validate_reaction_members_against_document(
     document: &TypedDocument,
     members: &[(DirectReactionRoleV1, String)],
     excluded_reaction: Option<&str>,
-) -> Result<(), ReactionOperationRefusalV1> {
+) -> Result<(), ReactionOperationRefusal> {
     let index = DirectCdmlSemanticIndexV1::from_document(document);
     for (role, identifier) in members {
         let root = index
             .roots()
             .iter()
             .find(|root| root.identifier() == Some(identifier.as_str()))
-            .ok_or(ReactionOperationRefusalV1::MissingMember)?;
+            .ok_or(ReactionOperationRefusal::MissingMember)?;
         if root.kind() != expected_reaction_member_kind(*role) {
-            return Err(ReactionOperationRefusalV1::WrongMemberKind);
+            return Err(ReactionOperationRefusal::WrongMemberKind);
         }
         if index.roots().iter().any(|root| {
             root.kind() == DirectCdmlRootKindV1::Reaction
@@ -498,7 +482,7 @@ pub(crate) fn validate_reaction_members_against_document(
                     .iter()
                     .any(|member| member == identifier)
         }) {
-            return Err(ReactionOperationRefusalV1::CrossReactionReuse);
+            return Err(ReactionOperationRefusal::CrossReactionReuse);
         }
     }
     Ok(())
@@ -520,25 +504,25 @@ fn reaction_document_object_id(
     reaction_id: &str,
 ) -> Result<crate::DocumentObjectIdV1, SessionOperationError> {
     let source_id = PersistentId::new(reaction_id.to_owned())
-        .map_err(|_| ReactionOperationRefusalV1::InvalidDefinition)?;
+        .map_err(|_| ReactionOperationRefusal::InvalidDefinition)?;
     document
         .document_object_id_for_source_id_v1(&source_id)?
-        .ok_or(ReactionOperationRefusalV1::InvalidDefinition.into())
+        .ok_or(ReactionOperationRefusal::InvalidDefinition.into())
 }
 
 pub(super) fn prepare_create_reaction(
     current: &TypedDocument,
-    request: &CreateReactionV1,
+    request: &CreateReaction,
 ) -> Result<(TypedDocument, crate::DocumentObjectIdV1), SessionOperationError> {
     validate_reaction_members_against_document(current, request.members(), None)?;
     let index = DirectCdmlSemanticIndexV1::from_document(current);
     let reaction_id = (1_u64..)
         .map(|number| format!("rxn-{number}"))
         .find(|identifier| !index.reserves_identifier(identifier))
-        .ok_or(ReactionOperationRefusalV1::InvalidDefinition)?;
+        .ok_or(ReactionOperationRefusal::InvalidDefinition)?;
     let source = current.to_xml()?;
     let candidate = append_direct_cdml_reaction_v1(&source, &reaction_id, request.members())
-        .map_err(|_| ReactionOperationRefusalV1::InvalidDefinition)?;
+        .map_err(|_| ReactionOperationRefusal::InvalidDefinition)?;
     let candidate = TypedDocument::parse(&candidate).map_err(SessionOperationError::Candidate)?;
     let reaction_document_object_id = reaction_document_object_id(&candidate, &reaction_id)?;
     Ok((candidate, reaction_document_object_id))
@@ -546,10 +530,10 @@ pub(super) fn prepare_create_reaction(
 
 pub(super) fn prepare_replace_reaction_members(
     current: &TypedDocument,
-    request: &ReplaceReactionMembersV1,
+    request: &ReplaceReactionMembers,
 ) -> Result<(TypedDocument, crate::DocumentObjectIdV1), SessionOperationError> {
     if !strict_reaction_exists(current, request.reaction_id()) {
-        return Err(ReactionOperationRefusalV1::InvalidDefinition.into());
+        return Err(ReactionOperationRefusal::InvalidDefinition.into());
     }
     validate_reaction_members_against_document(
         current,
@@ -560,22 +544,22 @@ pub(super) fn prepare_replace_reaction_members(
     let source = current.to_xml()?;
     let candidate =
         replace_direct_cdml_reaction_members_v1(&source, request.reaction_id(), request.members())
-            .map_err(|_| ReactionOperationRefusalV1::InvalidDefinition)?;
+            .map_err(|_| ReactionOperationRefusal::InvalidDefinition)?;
     let candidate = TypedDocument::parse(&candidate).map_err(SessionOperationError::Candidate)?;
     Ok((candidate, reaction_document_object_id))
 }
 
 pub(super) fn prepare_delete_reaction(
     current: &TypedDocument,
-    request: &DeleteReactionV1,
+    request: &DeleteReaction,
 ) -> Result<(TypedDocument, crate::DocumentObjectIdV1), SessionOperationError> {
     if !strict_reaction_exists(current, request.reaction_id()) {
-        return Err(ReactionOperationRefusalV1::InvalidDefinition.into());
+        return Err(ReactionOperationRefusal::InvalidDefinition.into());
     }
     let reaction_document_object_id = reaction_document_object_id(current, request.reaction_id())?;
     let source = current.to_xml()?;
     let candidate = delete_direct_cdml_reaction_definition_v1(&source, request.reaction_id())
-        .map_err(|_| ReactionOperationRefusalV1::InvalidDefinition)?;
+        .map_err(|_| ReactionOperationRefusal::InvalidDefinition)?;
     let candidate = TypedDocument::parse(&candidate).map_err(SessionOperationError::Candidate)?;
     Ok((candidate, reaction_document_object_id))
 }

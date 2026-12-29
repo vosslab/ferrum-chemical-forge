@@ -3,15 +3,15 @@
 use xot::{Node, Xot};
 
 use super::{
-    CDML_NAMESPACE, PersistentId, TextEditRunV1, TextEditStyleV1, TextPropertiesPatchV1,
-    TextPropertyChangeV1, TypedClass, TypedDocument, TypedDocumentError, element_name,
+    AuthoredTextRun, CDML_NAMESPACE, PersistentId, TextPropertiesPatch, TextPropertyChange,
+    TypedClass, TypedDocument, TypedDocumentError, authored_text_v1::encode_runs, element_name,
 };
 
 impl TypedDocument {
     /// Return a detached candidate with one complete Text-properties patch applied.
     pub(crate) fn with_text_properties(
         &self,
-        patch: &TextPropertiesPatchV1,
+        patch: &TextPropertiesPatch,
     ) -> Result<Option<Self>, TypedDocumentError> {
         let Some(record) = self.resolve_document_object_id(patch.text_object_id())? else {
             return Ok(None);
@@ -35,9 +35,9 @@ impl TypedDocument {
         let create_font = patch.changes().iter().any(|change| {
             matches!(
                 change,
-                TextPropertyChangeV1::FontFace(_)
-                    | TextPropertyChangeV1::FontSize(_)
-                    | TextPropertyChangeV1::Color(_)
+                TextPropertyChange::FontFace(_)
+                    | TextPropertyChange::FontSize(_)
+                    | TextPropertyChange::Color(_)
             )
         });
         let font = editable_font(&mut indexed.xml.tree, text, point, &text_id, create_font)?;
@@ -125,34 +125,34 @@ fn apply_changes(
     text: Node,
     ftext: Node,
     font: Option<Node>,
-    changes: &[TextPropertyChangeV1],
+    changes: &[TextPropertyChange],
     text_id: &PersistentId,
 ) -> Result<(), TypedDocumentError> {
     for change in changes {
         match change {
-            TextPropertyChangeV1::Runs(runs) => replace_runs(tree, ftext, runs, text_id)?,
-            TextPropertyChangeV1::FontFace(value) => set(
+            TextPropertyChange::Runs(runs) => replace_runs(tree, ftext, runs, text_id)?,
+            TextPropertyChange::FontFace(value) => set(
                 tree,
                 font.expect("family edits resolve one direct font"),
                 "family",
                 value.cdml_family(),
             ),
-            TextPropertyChangeV1::FontSize(value) => set(
+            TextPropertyChange::FontSize(value) => set(
                 tree,
                 font.expect("size edits resolve one direct font"),
                 "size",
                 value.to_string(),
             ),
-            TextPropertyChangeV1::Color(value) => set(
+            TextPropertyChange::Color(value) => set(
                 tree,
                 font.expect("color edits resolve one direct font"),
                 "color",
                 value.as_str(),
             ),
-            TextPropertyChangeV1::BackgroundColor(Some(value)) => {
+            TextPropertyChange::BackgroundColor(Some(value)) => {
                 set(tree, text, "background-color", value.as_str())
             }
-            TextPropertyChangeV1::BackgroundColor(None) => set(tree, text, "background-color", ""),
+            TextPropertyChange::BackgroundColor(None) => set(tree, text, "background-color", ""),
         }
     }
     Ok(())
@@ -161,7 +161,7 @@ fn apply_changes(
 fn replace_runs(
     tree: &mut Xot,
     ftext: Node,
-    runs: &[TextEditRunV1],
+    runs: &[AuthoredTextRun],
     text_id: &PersistentId,
 ) -> Result<(), TypedDocumentError> {
     let children = tree.children(ftext).collect::<Vec<_>>();
@@ -173,44 +173,6 @@ fn replace_runs(
     }
     tree.append_text(ftext, &encode_runs(runs))
         .map_err(TypedDocumentError::Mutation)
-}
-
-fn encode_runs(runs: &[TextEditRunV1]) -> String {
-    let mut result = String::new();
-    for run in runs {
-        for style in run.styles() {
-            result.push('<');
-            result.push_str(style_tag(*style));
-            result.push('>');
-        }
-        push_escaped(&mut result, run.text());
-        for style in run.styles().iter().rev() {
-            result.push_str("</");
-            result.push_str(style_tag(*style));
-            result.push('>');
-        }
-    }
-    result
-}
-
-fn push_escaped(result: &mut String, text: &str) {
-    for character in text.chars() {
-        match character {
-            '&' => result.push_str("&amp;"),
-            '<' => result.push_str("&lt;"),
-            '>' => result.push_str("&gt;"),
-            _ => result.push(character),
-        }
-    }
-}
-
-const fn style_tag(style: TextEditStyleV1) -> &'static str {
-    match style {
-        TextEditStyleV1::Bold => "b",
-        TextEditStyleV1::Italic => "i",
-        TextEditStyleV1::Subscript => "sub",
-        TextEditStyleV1::Superscript => "sup",
-    }
 }
 
 fn set(tree: &mut Xot, node: Node, name: &str, value: impl AsRef<str>) {

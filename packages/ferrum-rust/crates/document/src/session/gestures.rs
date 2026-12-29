@@ -8,14 +8,14 @@ impl DocumentSession {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::TextPlacementErrorV1::InvalidAnchor`] if the anchor is non-finite.
+    /// Returns [`crate::TextPlacementError::InvalidAnchor`] if the anchor is non-finite.
     ///
     /// # Examples
     ///
     /// ```
     /// use ferrum_document::{
-    ///     AuthoredTextRunV1, DocumentFenceV1, DocumentSession,
-    ///     PresentationGesturePoint2V1, TextPlacementContentV1,
+    ///     AuthoredTextRun, DocumentFenceV1, DocumentSession,
+    ///     PresentationGesturePoint2V1, TextPlacementContent,
     /// };
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -23,11 +23,11 @@ impl DocumentSession {
     /// let before = session.snapshot()?;
     /// let fence = DocumentFenceV1::new(before.revision(), *before.digest());
     /// let anchor = PresentationGesturePoint2V1::new(72.0, 36.0)?;
-    /// let gesture = session.begin_text_placement_gesture_v1(fence, anchor)?;
-    /// let run = AuthoredTextRunV1::new("Sample", Vec::new())?;
-    /// let content = TextPlacementContentV1::new(vec![run], None, None)?;
-    /// let mut pending = session.prepare_text_placement_gesture_v1(&gesture, content)?;
-    /// let committed = session.commit_text_placement_gesture_v1(&mut pending)?;
+    /// let gesture = session.begin_text_placement_gesture(fence, anchor)?;
+    /// let run = AuthoredTextRun::new("Sample", Vec::new())?;
+    /// let content = TextPlacementContent::new(vec![run], None, None)?;
+    /// let mut pending = session.prepare_text_placement_gesture(&gesture, content)?;
+    /// let committed = session.commit_text_placement_gesture(&mut pending)?;
     /// assert_eq!(
     ///     committed.result().observation().snapshot().revision(),
     ///     before.revision() + 1,
@@ -35,11 +35,11 @@ impl DocumentSession {
     /// # Ok(())
     /// # }
     /// ```
-    pub fn begin_text_placement_gesture_v1(
+    pub fn begin_text_placement_gesture(
         &self,
         fence: DocumentFenceV1,
         anchor: PresentationGesturePoint2V1,
-    ) -> Result<crate::TextPlacementGestureV1, crate::TextPlacementErrorV1> {
+    ) -> Result<crate::TextPlacementGesture, crate::TextPlacementError> {
         crate::text_placement_gesture_v1::begin(&self.authoring_capability_issuer, fence, anchor)
     }
 
@@ -49,11 +49,11 @@ impl DocumentSession {
     ///
     /// Returns an error for a foreign or stale gesture, or when the session or
     /// renderer cannot admit the prospective Text root.
-    pub fn prepare_text_placement_gesture_v1(
+    pub fn prepare_text_placement_gesture(
         &mut self,
-        gesture: &crate::TextPlacementGestureV1,
-        content: crate::TextPlacementContentV1,
-    ) -> Result<PendingTextPlacementV1, crate::TextPlacementErrorV1> {
+        gesture: &crate::TextPlacementGesture,
+        content: crate::TextPlacementContent,
+    ) -> Result<PendingTextPlacement, crate::TextPlacementError> {
         text_placement::prepare(self, gesture, content)
     }
 
@@ -63,10 +63,10 @@ impl DocumentSession {
     ///
     /// Returns an error when the placement is foreign, stale, consumed, or no longer
     /// eligible for renderer admission.
-    pub fn commit_text_placement_gesture_v1(
+    pub fn commit_text_placement_gesture(
         &mut self,
-        pending: &mut PendingTextPlacementV1,
-    ) -> Result<crate::CommittedTextPlacementV1, crate::TextPlacementErrorV1> {
+        pending: &mut PendingTextPlacement,
+    ) -> Result<crate::CommittedTextPlacement, crate::TextPlacementError> {
         text_placement::commit(self, pending)
     }
 
@@ -111,7 +111,7 @@ impl DocumentSession {
         &self,
         gesture: &PresentationCreationGestureV1,
         preview: &PresentationCreationPreviewV1,
-    ) -> Result<SessionOperationTransitionRequestV1, PresentationGestureErrorV1> {
+    ) -> Result<SessionOperationTransitionRequest, PresentationGestureErrorV1> {
         presentation_gesture::resolve(self, gesture, preview)
     }
 }

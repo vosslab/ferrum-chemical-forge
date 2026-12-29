@@ -18,10 +18,10 @@ def _session() -> object:
 	session = ferrum_chem.DocumentSession.create_empty_document_v1()
 	placement = ferrum_chem.validate_insertion_placement_v1(40.0, 200.0, 150.0)
 	molecule = ferrum_chem.prepare_smiles_molecule_v1("C", placement)
-	operation = ferrum_chem.DocumentOperationV1.insert_molecule_v1(molecule)
-	pending = session.prepare_session_operation_transition_v1(
-		operation.transition_request_v1(session.snapshot().revision))
-	session.commit_session_operation_transition_v1(pending)
+	operation = ferrum_chem.SessionOperation.insert_molecule(molecule)
+	pending = session.prepare_session_operation_transition(
+		operation.transition_request(session.snapshot().revision))
+	session.commit_session_operation_transition(pending)
 	return session
 
 
@@ -156,9 +156,9 @@ def test_generic_phenyl_attachment_materializes_with_typed_focus_receipt() -> No
 	materialized = _materialize(session, molecule.document_object_id, group.document_object_id)
 	result = materialized.mutation_result
 
-	assert isinstance(result, ferrum_chem.SessionOperationResultV1)
-	outcome = result.outcome.compact_group_materialized
-	assert result.outcome.kind == "compact_group_materialized_v1"
+	assert isinstance(result, ferrum_chem.SessionOperationResult)
+	outcome = result.outcome
+	assert type(result.outcome) is ferrum_chem.CompactGroupMaterializedOutcome
 	assert outcome is not None
 	post_molecule = result.observation.projection.molecules[0]
 	assert outcome.replacement_focus_atom_identifier in {
@@ -206,7 +206,7 @@ def test_generic_ethyl_attachment_materializes_to_neutral_carbon_topology() -> N
 	assert result is not None
 	assert (materialized.source_revision, materialized.source_digest) == (
 		committed.revision, bytes.fromhex(committed.digest))
-	outcome = result.outcome.compact_group_materialized
+	outcome = result.outcome
 	assert outcome is not None
 	assert outcome.replacement_focus_atom_identifier
 	post = result.observation

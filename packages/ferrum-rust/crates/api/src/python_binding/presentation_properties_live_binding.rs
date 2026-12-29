@@ -6,7 +6,7 @@ use pyo3::types::PyTuple;
 
 use super::document_error_binding::{document_object_id, document_result};
 use super::document_session_binding::{PyDocumentSession, require_live_fence};
-use super::session_operation_result_binding::PySessionOperationResultV1;
+use super::session_operation_result_binding::PySessionOperationResult;
 
 #[pymethods]
 impl PyDocumentSession {
@@ -18,7 +18,7 @@ impl PyDocumentSession {
         expected_digest_hex: String,
         plus_object_id: String,
         changes: &Bound<'_, PyTuple>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let plus_id = presentation_root_document_object_id(
             py,
             &self.session,
@@ -31,7 +31,7 @@ impl PyDocumentSession {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }
@@ -44,7 +44,7 @@ impl PyDocumentSession {
         expected_digest_hex: String,
         arrow_object_id: String,
         changes: &Bound<'_, PyTuple>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let arrow_id = presentation_root_document_object_id(
             py,
             &self.session,
@@ -58,7 +58,7 @@ impl PyDocumentSession {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }
@@ -71,7 +71,7 @@ impl PyDocumentSession {
         expected_digest_hex: String,
         text_object_id: String,
         changes: &Bound<'_, PyTuple>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let text_id = presentation_root_document_object_id(
             py,
             &self.session,
@@ -84,7 +84,7 @@ impl PyDocumentSession {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }

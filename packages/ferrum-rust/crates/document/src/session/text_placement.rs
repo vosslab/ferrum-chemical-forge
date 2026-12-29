@@ -1,23 +1,23 @@
 use super::{
-    AdmittedSessionTransitionRefusalV1, DocumentSession, PreparedSessionTransitionV1, RevisionState,
+    AdmittedSessionTransitionRefusal, DocumentSession, PreparedSessionTransition, RevisionState,
 };
 use crate::{
     AuthoringCapabilityAccessErrorV1, AuthoringCapabilityIssuerV1, DocumentFenceV1,
-    TextPlacementContentV1, TextPlacementErrorV1, TextPlacementGestureV1,
+    TextPlacementContent, TextPlacementError, TextPlacementGesture,
     derive_document_render_observation_from_accepted_operation_v2,
 };
 use ferrum_render::DocumentTextRenderV1;
 
 /// Opaque renderer-admitted candidate for one authored Text root.
-pub struct PendingTextPlacementV1 {
+pub struct PendingTextPlacement {
     issuer: AuthoringCapabilityIssuerV1,
-    gesture: TextPlacementGestureV1,
-    transition: PreparedSessionTransitionV1,
+    gesture: TextPlacementGesture,
+    transition: PreparedSessionTransition,
     document_object_id: crate::DocumentObjectIdV1,
     overlay: DocumentTextRenderV1,
 }
 
-impl PendingTextPlacementV1 {
+impl PendingTextPlacement {
     /// Return the document object identity reserved for the candidate Text root.
     #[must_use]
     pub fn document_object_id(&self) -> &crate::DocumentObjectIdV1 {
@@ -30,71 +30,71 @@ impl PendingTextPlacementV1 {
     }
     /// Report whether the exact gesture capability, fence, and anchor match this preparation.
     #[must_use]
-    pub fn matches(&self, gesture: &TextPlacementGestureV1) -> bool {
+    pub fn matches(&self, gesture: &TextPlacementGesture) -> bool {
         self.gesture.same_preparation_gesture(gesture)
     }
 }
 
 pub(super) fn prepare(
     session: &mut DocumentSession,
-    gesture: &TextPlacementGestureV1,
-    content: TextPlacementContentV1,
-) -> Result<PendingTextPlacementV1, TextPlacementErrorV1> {
+    gesture: &TextPlacementGesture,
+    content: TextPlacementContent,
+) -> Result<PendingTextPlacement, TextPlacementError> {
     if !gesture
         .capability
         .belongs_to(&session.authoring_capability_issuer)
     {
-        return Err(TextPlacementErrorV1::ForeignSession);
+        return Err(TextPlacementError::ForeignSession);
     }
     require_fence(session, gesture.fence)?;
     let (identifier, effects) = session
         .reserve_generated_ids_for_transition_v1(|sequences, indexed| {
             sequences.reserve_presentation(indexed)
         })
-        .map_err(|_| TextPlacementErrorV1::SessionConflict)?;
+        .map_err(|_| TextPlacementError::SessionConflict)?;
     let document = session
-        .current_document_v1()
-        .with_insert_authored_text_v1(
+        .current_document()
+        .with_insert_authored_text(
             &identifier,
             gesture.anchor,
             content.runs(),
             content.font_size(),
             content.color(),
         )
-        .map_err(|_| TextPlacementErrorV1::SessionConflict)?;
+        .map_err(|_| TextPlacementError::SessionConflict)?;
     let document_object_id = document
         .document_object_id_for_source_id_v1(&identifier)
-        .map_err(|_| TextPlacementErrorV1::SessionConflict)?
-        .ok_or(TextPlacementErrorV1::SessionConflict)?;
+        .map_err(|_| TextPlacementError::SessionConflict)?
+        .ok_or(TextPlacementError::SessionConflict)?;
     let revision = session
-        .next_revision_v1()
-        .ok_or(TextPlacementErrorV1::SessionConflict)?;
+        .next_revision()
+        .ok_or(TextPlacementError::SessionConflict)?;
     let candidate = RevisionState::from_document(revision, document)
-        .map_err(|_| TextPlacementErrorV1::SessionConflict)?;
+        .map_err(|_| TextPlacementError::SessionConflict)?;
     let snapshot = candidate.snapshot(!session.saved_baseline.is_current(&candidate));
     let observation = super::SessionDocumentObservationV1::from_snapshot_with_profile(
         snapshot,
         session.depiction_profile,
     )
-    .map_err(|_| TextPlacementErrorV1::SessionConflict)?;
+    .map_err(|_| TextPlacementError::SessionConflict)?;
     let render = derive_document_render_observation_from_accepted_operation_v2(&observation)
-        .map_err(|_| TextPlacementErrorV1::RenderPreparation)?;
+        .map_err(|_| TextPlacementError::RenderPreparation)?;
     let overlay = render
         .resolved()
         .text_renders()
         .iter()
         .find(|value| value.target().document_object_id() == &document_object_id)
         .cloned()
-        .ok_or(TextPlacementErrorV1::UnrenderableStandard)?;
+        .ok_or(TextPlacementError::UnrenderableStandard)?;
     let transition = session
-        .prepare_changed_session_transition_v1(
+        .prepare_changed_session_transition(
             gesture.fence.revision(),
             gesture.fence.digest(),
             candidate,
             effects,
         )
         .map_err(map_prepare_error)?;
-    Ok(PendingTextPlacementV1 {
+    Ok(PendingTextPlacement {
         issuer: session.authoring_capability_issuer.clone(),
         gesture: gesture.clone(),
         transition,
@@ -105,10 +105,10 @@ pub(super) fn prepare(
 
 pub(super) fn commit(
     session: &mut DocumentSession,
-    pending: &mut PendingTextPlacementV1,
-) -> Result<crate::CommittedTextPlacementV1, TextPlacementErrorV1> {
-    if pending.transition.is_consumed_v1() {
-        return Err(TextPlacementErrorV1::Consumed);
+    pending: &mut PendingTextPlacement,
+) -> Result<crate::CommittedTextPlacement, TextPlacementError> {
+    if pending.transition.is_consumed() {
+        return Err(TextPlacementError::Consumed);
     }
     if !pending
         .issuer
@@ -118,45 +118,43 @@ pub(super) fn commit(
             .capability
             .belongs_to(&session.authoring_capability_issuer)
     {
-        return Err(TextPlacementErrorV1::ForeignSession);
+        return Err(TextPlacementError::ForeignSession);
     }
     let claim = pending
         .gesture
         .capability
         .claim_for_commit(&session.authoring_capability_issuer)
         .map_err(|error| match error {
-            AuthoringCapabilityAccessErrorV1::ForeignSession => {
-                TextPlacementErrorV1::ForeignSession
-            }
-            AuthoringCapabilityAccessErrorV1::Consumed => TextPlacementErrorV1::Consumed,
+            AuthoringCapabilityAccessErrorV1::ForeignSession => TextPlacementError::ForeignSession,
+            AuthoringCapabilityAccessErrorV1::Consumed => TextPlacementError::Consumed,
         })?;
     let result = session
-        .commit_session_operation_transition_v1(&mut pending.transition)
+        .commit_session_operation_transition(&mut pending.transition)
         .map_err(map_commit_error)?;
     claim.consume();
-    Ok(crate::CommittedTextPlacementV1::new(
+    Ok(crate::CommittedTextPlacement::new(
         pending.document_object_id.clone(),
         result,
     ))
 }
 
-fn map_prepare_error(error: super::DocumentSessionError) -> TextPlacementErrorV1 {
+fn map_prepare_error(error: super::DocumentSessionError) -> TextPlacementError {
     match error {
-        super::DocumentSessionError::RendererAdmission => TextPlacementErrorV1::RenderPreparation,
-        _ => TextPlacementErrorV1::SessionConflict,
+        super::DocumentSessionError::RendererAdmission => TextPlacementError::RenderPreparation,
+        _ => TextPlacementError::SessionConflict,
     }
 }
 
-fn map_commit_error(error: AdmittedSessionTransitionRefusalV1) -> TextPlacementErrorV1 {
+fn map_commit_error(error: AdmittedSessionTransitionRefusal) -> TextPlacementError {
     match error {
-        AdmittedSessionTransitionRefusalV1::ForeignSession => TextPlacementErrorV1::ForeignSession,
-        AdmittedSessionTransitionRefusalV1::Consumed => TextPlacementErrorV1::Consumed,
-        AdmittedSessionTransitionRefusalV1::StaleSnapshot => TextPlacementErrorV1::StaleSnapshot,
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => {
-            TextPlacementErrorV1::RenderPreparation
+        AdmittedSessionTransitionRefusal::ForeignSession => TextPlacementError::ForeignSession,
+        AdmittedSessionTransitionRefusal::Consumed => TextPlacementError::Consumed,
+        AdmittedSessionTransitionRefusal::StaleSnapshot => TextPlacementError::StaleSnapshot,
+        AdmittedSessionTransitionRefusal::RendererAdmission => {
+            TextPlacementError::RenderPreparation
         }
-        AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
-            TextPlacementErrorV1::SessionConflict
+        AdmittedSessionTransitionRefusal::ProvisionalCapability => {
+            TextPlacementError::SessionConflict
         }
     }
 }
@@ -164,11 +162,10 @@ fn map_commit_error(error: AdmittedSessionTransitionRefusalV1) -> TextPlacementE
 fn require_fence(
     session: &DocumentSession,
     fence: DocumentFenceV1,
-) -> Result<(), TextPlacementErrorV1> {
-    if session.current_revision_v1() != fence.revision()
-        || session.current_digest_v1() != fence.digest()
+) -> Result<(), TextPlacementError> {
+    if session.current_revision() != fence.revision() || session.current_digest() != fence.digest()
     {
-        Err(TextPlacementErrorV1::StaleSnapshot)
+        Err(TextPlacementError::StaleSnapshot)
     } else {
         Ok(())
     }

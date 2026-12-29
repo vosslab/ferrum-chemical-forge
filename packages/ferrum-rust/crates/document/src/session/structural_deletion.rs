@@ -1,22 +1,22 @@
 //! One-use session ownership for planned direct-molecule structural deletion.
 
 use super::{
-    AdmittedSessionTransitionRefusalV1, DocumentObjectIdV1, DocumentSession, DocumentSessionError,
-    PersistentId, PreparedSessionTransitionV1, RevisionState, SessionOperationError,
-    SessionOperationResultV1, TypedClass,
+    AdmittedSessionTransitionRefusal, DocumentObjectIdV1, DocumentSession, DocumentSessionError,
+    PersistentId, PreparedSessionTransition, RevisionState, SessionOperationError,
+    SessionOperationResult, TypedClass,
 };
 use crate::{CompactGroupDeletionReceiptV1, StructureDeletionReceiptV1};
 
 /// A revision-bound structural deletion candidate with session-owned split IDs.
 pub struct PendingDeleteStructureV1 {
     receipt: StructureDeletionReceiptV1,
-    transition: PreparedSessionTransitionV1,
+    transition: PreparedSessionTransition,
 }
 
 /// A revision-bound deletion of one compact group and its unique exterior bond.
 pub struct PendingDeleteCompactGroupV1 {
     receipt: CompactGroupDeletionReceiptV1,
-    transition: PreparedSessionTransitionV1,
+    transition: PreparedSessionTransition,
 }
 
 impl PendingDeleteCompactGroupV1 {
@@ -50,26 +50,26 @@ impl DocumentSession {
             TypedClass::CompactGroup,
         )?;
         let plan = self
-            .current_state_v1()
+            .current_state()
             .document()
             .prepare_delete_compact_group_v1(molecule, compact_group)
             .map_err(SessionOperationError::Candidate)?;
         let (document, receipt) = self
-            .current_state_v1()
+            .current_state()
             .document()
             .commit_delete_compact_group_v1(&plan)
             .map_err(SessionOperationError::Candidate)?;
         let revision = self
-            .current_state_v1()
+            .current_state()
             .next_revision()
             .ok_or(DocumentSessionError::RevisionExhausted)?;
         let candidate =
             RevisionState::from_document(revision, document).map_err(DocumentSessionError::Load)?;
-        let transition = self.prepare_changed_session_transition_v1(
+        let transition = self.prepare_changed_session_transition(
             expected_revision,
-            self.current_digest_v1(),
+            self.current_digest(),
             candidate,
-            super::SessionTransitionEffectsV1::none(),
+            super::SessionTransitionEffects::none(),
         )?;
         Ok(PendingDeleteCompactGroupV1 {
             receipt,
@@ -82,9 +82,9 @@ impl DocumentSession {
         &mut self,
         expected_revision: u64,
         pending: &mut PendingDeleteCompactGroupV1,
-    ) -> Result<SessionOperationResultV1, DocumentSessionError> {
+    ) -> Result<SessionOperationResult, DocumentSessionError> {
         self.require_current(expected_revision)?;
-        self.commit_session_operation_transition_v1(&mut pending.transition)
+        self.commit_session_operation_transition(&mut pending.transition)
             .map_err(|refusal| map_transition_refusal(self, expected_revision, refusal))
     }
 
@@ -103,7 +103,7 @@ impl DocumentSession {
             bond_object_ids,
         )?;
         let plan = self
-            .current_state_v1()
+            .current_state()
             .document()
             .prepare_delete_structure(molecule, atoms, bonds)
             .map_err(SessionOperationError::Candidate)?;
@@ -112,19 +112,19 @@ impl DocumentSession {
                 ids.reserve_molecule_roots(indexed, plan.additional_molecule_count())
             })?;
         let (document, receipt) = self
-            .current_state_v1()
+            .current_state()
             .document()
             .commit_delete_structure(&plan, &later_ids)
             .map_err(SessionOperationError::Candidate)?;
         let revision = self
-            .current_state_v1()
+            .current_state()
             .next_revision()
             .ok_or(DocumentSessionError::RevisionExhausted)?;
         let candidate =
             RevisionState::from_document(revision, document).map_err(DocumentSessionError::Load)?;
-        let transition = self.prepare_changed_session_transition_v1(
+        let transition = self.prepare_changed_session_transition(
             expected_revision,
-            self.current_digest_v1(),
+            self.current_digest(),
             candidate,
             effects,
         )?;
@@ -142,7 +142,7 @@ impl DocumentSession {
         bond_object_ids: &[DocumentObjectIdV1],
     ) -> Result<(PersistentId, Vec<PersistentId>, Vec<PersistentId>), SessionOperationError> {
         let molecule_record = self
-            .current_document_v1()
+            .current_document()
             .resolve_document_object_id(molecule_object_id)?
             .ok_or_else(|| {
                 SessionOperationError::UnknownDocumentObject(molecule_object_id.as_str().to_owned())
@@ -184,9 +184,9 @@ impl DocumentSession {
         &mut self,
         expected_revision: u64,
         pending: &mut PendingDeleteStructureV1,
-    ) -> Result<SessionOperationResultV1, DocumentSessionError> {
+    ) -> Result<SessionOperationResult, DocumentSessionError> {
         self.require_current(expected_revision)?;
-        self.commit_session_operation_transition_v1(&mut pending.transition)
+        self.commit_session_operation_transition(&mut pending.transition)
             .map_err(|refusal| map_transition_refusal(self, expected_revision, refusal))
     }
 }
@@ -194,23 +194,21 @@ impl DocumentSession {
 fn map_transition_refusal(
     session: &DocumentSession,
     expected_revision: u64,
-    refusal: AdmittedSessionTransitionRefusalV1,
+    refusal: AdmittedSessionTransitionRefusal,
 ) -> DocumentSessionError {
     match refusal {
-        AdmittedSessionTransitionRefusalV1::ForeignSession => {
+        AdmittedSessionTransitionRefusal::ForeignSession => {
             DocumentSessionError::PreparedOperationForeignSession
         }
-        AdmittedSessionTransitionRefusalV1::Consumed
-        | AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        AdmittedSessionTransitionRefusal::Consumed
+        | AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             DocumentSessionError::PreparedOperationConsumed
         }
-        AdmittedSessionTransitionRefusalV1::StaleSnapshot => {
-            DocumentSessionError::RevisionConflict {
-                expected: expected_revision,
-                actual: session.current_revision_v1(),
-            }
-        }
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        AdmittedSessionTransitionRefusal::StaleSnapshot => DocumentSessionError::RevisionConflict {
+            expected: expected_revision,
+            actual: session.current_revision(),
+        },
+        AdmittedSessionTransitionRefusal::RendererAdmission => {
             DocumentSessionError::RendererAdmission
         }
     }

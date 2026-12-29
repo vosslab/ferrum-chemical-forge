@@ -1,14 +1,14 @@
 //! Revision-bound preparation and commit for one Rust-owned Wavy root.
 
 use super::{
-    DocumentSession, DocumentSessionError, PersistentId, Point3V1, PreparedSessionTransitionV1,
-    RevisionState, SessionOperationError, SessionOperationResultV1, WavyInsertionV1,
+    DocumentSession, DocumentSessionError, PersistentId, Point3V1, PreparedSessionTransition,
+    RevisionState, SessionOperationError, SessionOperationResult, WavyInsertionV1,
 };
 
 /// A one-use, revision-bound prepared Wavy insertion.
 pub struct PendingCreateWavy {
     identifier: PersistentId,
-    transition: PreparedSessionTransitionV1,
+    transition: PreparedSessionTransition,
 }
 
 impl std::fmt::Debug for PendingCreateWavy {
@@ -16,7 +16,7 @@ impl std::fmt::Debug for PendingCreateWavy {
         formatter
             .debug_struct("PendingCreateWavy")
             .field("identifier", &self.identifier)
-            .field("is_resolved", &self.transition.is_consumed_v1())
+            .field("is_resolved", &self.transition.is_consumed())
             .finish()
     }
 }
@@ -45,19 +45,19 @@ impl DocumentSession {
                 sequences.reserve_presentation(indexed)
             })?;
         let candidate = self
-            .current_state_v1()
+            .current_state()
             .document()
             .with_insert_wavy(&identifier, &insertion)
             .map_err(SessionOperationError::Candidate)?;
         let revision = self
-            .current_state_v1()
+            .current_state()
             .next_revision()
             .ok_or(DocumentSessionError::RevisionExhausted)?;
         let candidate = RevisionState::from_document(revision, candidate)
             .map_err(DocumentSessionError::Load)?;
-        let transition = self.prepare_changed_session_transition_v1(
+        let transition = self.prepare_changed_session_transition(
             expected_revision,
-            self.current_digest_v1(),
+            self.current_digest(),
             candidate,
             effects,
         )?;
@@ -72,9 +72,9 @@ impl DocumentSession {
         &mut self,
         expected_revision: u64,
         pending: &mut PendingCreateWavy,
-    ) -> Result<SessionOperationResultV1, DocumentSessionError> {
+    ) -> Result<SessionOperationResult, DocumentSessionError> {
         self.require_current(expected_revision)?;
-        self.commit_session_operation_transition_v1(&mut pending.transition)
+        self.commit_session_operation_transition(&mut pending.transition)
             .map_err(|refusal| map_transition_refusal(self, expected_revision, refusal))
     }
 }
@@ -82,23 +82,23 @@ impl DocumentSession {
 fn map_transition_refusal(
     session: &DocumentSession,
     expected_revision: u64,
-    refusal: super::AdmittedSessionTransitionRefusalV1,
+    refusal: super::AdmittedSessionTransitionRefusal,
 ) -> DocumentSessionError {
     match refusal {
-        super::AdmittedSessionTransitionRefusalV1::ForeignSession => {
+        super::AdmittedSessionTransitionRefusal::ForeignSession => {
             DocumentSessionError::PreparedOperationForeignSession
         }
-        super::AdmittedSessionTransitionRefusalV1::Consumed
-        | super::AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        super::AdmittedSessionTransitionRefusal::Consumed
+        | super::AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             DocumentSessionError::PreparedOperationConsumed
         }
-        super::AdmittedSessionTransitionRefusalV1::StaleSnapshot => {
+        super::AdmittedSessionTransitionRefusal::StaleSnapshot => {
             DocumentSessionError::RevisionConflict {
                 expected: expected_revision,
-                actual: session.current_revision_v1(),
+                actual: session.current_revision(),
             }
         }
-        super::AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        super::AdmittedSessionTransitionRefusal::RendererAdmission => {
             DocumentSessionError::RendererAdmission
         }
     }

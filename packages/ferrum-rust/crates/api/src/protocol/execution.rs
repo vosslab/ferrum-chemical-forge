@@ -7,13 +7,12 @@ use ferrum_catalog_placement::{
 };
 use ferrum_chemistry::UnavailableChemEngine;
 use ferrum_document::{
-    AdmittedSessionTransitionRefusalV1, CdmlError, DocumentFenceV1, DocumentObjectIdV1,
+    AdmittedSessionTransitionRefusal, CdmlError, DocumentFenceV1, DocumentObjectIdV1,
     DocumentSession, DocumentSessionError, InterchangeCodecErrorV1, InterchangeFormatV1,
     MoleculeCoordinateBatchUpdateV1, PresentationGesturePoint2V1, SessionOperation,
-    SessionOperationOutcomeV1, SessionOperationV1, TransitionAuthorizationV1,
-    build_molecule_coordinate_update_v1, decode_interchange_v1, encode_interchange_v1,
-    load_document_utf8_bytes_with_budget, local_cdml_ingress_format_v1, rewrite_cdml,
-    validate_cdml, verify_cdml_rewrite,
+    SessionOperationOutcome, TransitionAuthorization, build_molecule_coordinate_update_v1,
+    decode_interchange_v1, encode_interchange_v1, load_document_utf8_bytes_with_budget,
+    local_cdml_ingress_format_v1, rewrite_cdml, validate_cdml, verify_cdml_rewrite,
 };
 use ferrum_document::{DocumentNativeArtifactErrorV1, DocumentNativeArtifactProfileV1};
 use ferrum_domain::{CatalogFamilyV1, catalog_manifest_v1, search_catalog_v1};

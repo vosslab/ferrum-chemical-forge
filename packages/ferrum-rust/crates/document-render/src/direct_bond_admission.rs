@@ -1,10 +1,10 @@
 //! Stateful renderer admission for resolved direct-bond pointer gestures.
 
 #[cfg(test)]
-use ferrum_document::PreparedSessionTransitionV1;
+use ferrum_document::PreparedSessionTransition;
 use ferrum_document::{
     DirectBondGestureErrorV1, DirectBondSnapPolicyV1, DocumentBondPresentationV1, DocumentFenceV1,
-    DocumentSession, SessionOperationTransitionRequestV1,
+    DocumentSession, SessionOperationTransitionRequest,
 };
 
 use crate::direct_bond_lifecycle::{
@@ -91,7 +91,7 @@ pub fn resolve_direct_bond_end(
     session: &DocumentSession,
     gesture: DirectBondGesture,
     end: DirectBondPointerProbe,
-) -> Result<SessionOperationTransitionRequestV1, DirectBondAdmissionError> {
+) -> Result<SessionOperationTransitionRequest, DirectBondAdmissionError> {
     let DirectBondGesture { gesture, fence } = gesture;
     let intent = resolve_probe(session, fence, &end)?;
     resolve_direct_bond_lifecycle_end(gesture, intent)
@@ -143,10 +143,10 @@ mod tests {
     }
 
     fn preview_primitives(
-        transition: &PreparedSessionTransitionV1,
+        transition: &PreparedSessionTransition,
     ) -> Vec<ferrum_render::DocumentPrecommitPaintPrimitiveV1> {
         transition
-            .presentation_v1()
+            .presentation()
             .expect("prepared transition has copied presentation")
             .precommit_overlay()
             .expect("direct-bond transition has copied overlay")
@@ -158,10 +158,10 @@ mod tests {
         session: &mut DocumentSession,
         gesture: DirectBondGesture,
         end: DirectBondPointerProbe,
-    ) -> Result<PreparedSessionTransitionV1, DirectBondAdmissionError> {
+    ) -> Result<PreparedSessionTransition, DirectBondAdmissionError> {
         let request = resolve_direct_bond_end(session, gesture, end)?;
         session
-            .prepare_session_operation_transition_v1(request)
+            .prepare_session_operation_transition(request)
             .map_err(|_| {
                 DirectBondAdmissionError::Refusal(DirectBondAdmissionRefusal::UnrenderableCandidate)
             })
@@ -202,7 +202,7 @@ mod tests {
                 "{name} retains copied generic paint primitives"
             );
             let committed = session
-                .commit_session_operation_transition_v1(&mut transition)
+                .commit_session_operation_transition(&mut transition)
                 .unwrap_or_else(|error| panic!("{name} commits: {error:?}"));
             assert!(
                 committed.observation().snapshot().revision() > 0,
@@ -233,7 +233,7 @@ mod tests {
             let request = resolve_direct_bond_end(&session, gesture, end)
                 .expect("pointer evidence resolves into a generic request");
             let refusal = session
-                .prepare_session_operation_transition_v1(request)
+                .prepare_session_operation_transition(request)
                 .expect_err("same atom must be refused by generic preparation");
             assert!(matches!(
                 refusal,
@@ -391,7 +391,7 @@ mod tests {
             let preview = preview_primitives(&transition);
 
             let committed = session
-                .commit_session_operation_transition_v1(&mut transition)
+                .commit_session_operation_transition(&mut transition)
                 .unwrap_or_else(|error| panic!("{name} commits: {error:?}"));
             let atoms = committed.observation().projection().molecules()[0].atoms();
             let start = atoms[0].position();

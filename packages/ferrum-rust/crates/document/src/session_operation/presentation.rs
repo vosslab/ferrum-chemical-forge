@@ -4,7 +4,7 @@
 /// through the generic transition lifecycle. Callers provide only the authored
 /// geometry and closed presentation semantics.
 #[derive(Clone, Debug, PartialEq)]
-pub enum CreatePresentationRootV1 {
+pub enum CreatePresentationRoot {
     /// Create a straight arrow with explicit endpoint heads.
     StraightNormalArrow {
         /// Start position in document coordinates.
@@ -28,7 +28,7 @@ pub enum CreatePresentationRootV1 {
     },
 }
 
-impl CreatePresentationRootV1 {
+impl CreatePresentationRoot {
     /// Request a straight arrow with the supplied endpoints and head choices.
     #[must_use]
     pub const fn straight_normal_arrow(
@@ -57,18 +57,18 @@ impl CreatePresentationRootV1 {
 
 /// Semantic request for one curved arrow with a terminal head.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CreateCurvedTerminalArrowV1 {
-    kind: crate::CurvedTerminalArrowKindV1,
+pub struct CreateCurvedTerminalArrow {
+    kind: crate::CurvedTerminalArrowKind,
     start: crate::PresentationGesturePoint2V1,
     control: crate::PresentationGesturePoint2V1,
     end: crate::PresentationGesturePoint2V1,
 }
 
-impl CreateCurvedTerminalArrowV1 {
+impl CreateCurvedTerminalArrow {
     /// Request a terminal arrow using an ordered start, control point, and end.
     #[must_use]
     pub const fn new(
-        kind: crate::CurvedTerminalArrowKindV1,
+        kind: crate::CurvedTerminalArrowKind,
         start: crate::PresentationGesturePoint2V1,
         control: crate::PresentationGesturePoint2V1,
         end: crate::PresentationGesturePoint2V1,
@@ -83,7 +83,7 @@ impl CreateCurvedTerminalArrowV1 {
 
     /// Return the requested terminal head kind.
     #[must_use]
-    pub const fn kind(&self) -> crate::CurvedTerminalArrowKindV1 {
+    pub const fn kind(&self) -> crate::CurvedTerminalArrowKind {
         self.kind
     }
     /// Return the curve start in document coordinates.
@@ -105,13 +105,13 @@ impl CreateCurvedTerminalArrowV1 {
 
 /// Semantic request for one curved equilibrium arrow with a three-point axis.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CreateCurvedEquilibriumArrowV1 {
+pub struct CreateCurvedEquilibriumArrow {
     start: crate::PresentationGesturePoint2V1,
     control: crate::PresentationGesturePoint2V1,
     end: crate::PresentationGesturePoint2V1,
 }
 
-impl CreateCurvedEquilibriumArrowV1 {
+impl CreateCurvedEquilibriumArrow {
     /// Request an equilibrium arrow over the curve defined by the three document points.
     #[must_use]
     pub const fn new(
@@ -144,12 +144,12 @@ impl CreateCurvedEquilibriumArrowV1 {
 
 /// Semantic request for one persistent polyline or polygon.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CreatePresentationPathV1 {
+pub struct CreatePresentationPath {
     path: crate::PresentationPathGestureV1,
     appearance: crate::PresentationAppearanceV1,
 }
 
-impl CreatePresentationPathV1 {
+impl CreatePresentationPath {
     /// Combine a validated path with its stroke and optional polygon fill.
     #[must_use]
     pub const fn new(
@@ -172,14 +172,14 @@ impl CreatePresentationPathV1 {
 
 /// Semantic request for one two-point line or geometric shape.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CreatePresentationVectorV1 {
+pub struct CreatePresentationVector {
     kind: crate::PresentationVectorCreateKindV1,
     start: crate::PresentationGesturePoint2V1,
     end: crate::PresentationGesturePoint2V1,
     appearance: crate::PresentationAppearanceV1,
 }
 
-impl CreatePresentationVectorV1 {
+impl CreatePresentationVector {
     /// Request a vector root with two document points and a specified appearance.
     #[must_use]
     pub const fn new(

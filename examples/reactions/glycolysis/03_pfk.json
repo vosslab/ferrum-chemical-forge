@@ -33,8 +33,8 @@
         {"kind": "atom", "atom": "sugar/h1", "color": "#f08479"}
       ],
       "motions": [
-        {"kind": "translate_group", "atoms": {"fragment": "atp/p_gamma"}, "by": {"x": -71.77366, "y": 154.55529}, "control": {"x": -37.41406, "y": 76.54374}},
-        {"kind": "move_atom", "atom": "sugar/h1", "to": {"x": 1055.0, "y": 610.0}, "control": {"x": 1150.0, "y": 760.0}}
+        {"kind": "translate_group", "atoms": {"fragment": "atp/p_gamma"}, "by": {"x": -91.57, "y": 84.778}, "control": {"x": -35, "y": 60}},
+        {"kind": "move_atom", "atom": "sugar/h1", "to": {"x": 1280, "y": 575}, "control": {"x": 1160, "y": 750}}
       ],
       "edits": [
         {"kind": "break_bond", "bond": {"a": "atp/o_beta_gamma", "b": "atp/p_gamma"}},

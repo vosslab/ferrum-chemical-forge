@@ -195,13 +195,9 @@ pub(super) fn execute_generate_coordinates<R: ChemistryRuntimeV1>(
         })
         .map_err(map_runtime_error)??;
     session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             snapshot.revision(),
-            SessionOperation::V1(
-                ferrum_document::SessionOperationV1::SetMoleculeAtomPositionsBatch {
-                    update: batch,
-                },
-            ),
+            ferrum_document::SessionOperation::SetMoleculeAtomPositionsBatch { update: batch },
         )
         .map_err(|error| ExecutionFailureV1::coordinate(error.to_string()))?;
     let document = session

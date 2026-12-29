@@ -19,7 +19,7 @@ pub(crate) use super::document_error_binding::{
     RevisionExhaustedError, UnknownDocumentObjectError, document_result, map_document_error,
     projection_error,
 };
-use super::document_operation_binding::PyDocumentOperationV1;
+use super::document_operation_binding::PySessionOperation;
 pub(crate) use super::document_session_binding::*;
 use super::presentation_root_binding::PyPresentationRootProjectionV1;
 use super::projection_binding::{
@@ -34,11 +34,12 @@ use super::projection_binding::{
 };
 use super::render_binding;
 pub(crate) use super::session_operation_result_binding::{
-    PyAtomCreatedOutcomeV1, PyBondCreatedOutcomeV1, PyCreatedPresentationRootKindV1,
-    PyCreatedPresentationRootOutcomeV1, PyDirectBondOperationOutcomeV1,
-    PyInterchangeRecordBatchInsertedOutcomeV1, PyMoleculeHydrogensMaterializedOutcomeV1,
-    PyMoleculeInsertedOutcomeV1, PyReactionCreatedOutcomeV1, PyReactionDefinitionDeletedOutcomeV1,
-    PyReactionMembershipReplacedOutcomeV1, PySessionOperationOutcomeV1, PySessionOperationResultV1,
+    PyAtomCreatedOutcome, PyBondCreatedOutcome, PyCatalogMoleculePlacementOutcome,
+    PyCompactGroupMaterializedOutcome, PyCreatedPresentationRootKind,
+    PyCreatedPresentationRootOutcome, PyDirectBondOperationOutcome,
+    PyInterchangeRecordBatchInsertedOutcome, PyMoleculeHydrogensMaterializedOutcome,
+    PyMoleculeInsertedOutcome, PyReactionCreatedOutcome, PyReactionDefinitionDeletedOutcome,
+    PyReactionMembershipReplacedOutcome, PySessionOperationResult,
 };
 pub(crate) use super::session_publication_binding::{
     PyDocumentSnapshot, PyPublication, PySaveOutcome,
@@ -202,20 +203,21 @@ pub(crate) fn initialize(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyPoint3V1>()?;
     module.add_class::<PyFontFactsV1>()?;
     module.add_class::<PyProjectionIssueV1>()?;
-    module.add_class::<PySessionOperationResultV1>()?;
-    module.add_class::<PySessionOperationOutcomeV1>()?;
-    module.add_class::<PyAtomCreatedOutcomeV1>()?;
-    module.add_class::<PyBondCreatedOutcomeV1>()?;
-    module.add_class::<PyCreatedPresentationRootKindV1>()?;
-    module.add_class::<PyCreatedPresentationRootOutcomeV1>()?;
-    module.add_class::<PyMoleculeHydrogensMaterializedOutcomeV1>()?;
-    module.add_class::<PyMoleculeInsertedOutcomeV1>()?;
-    module.add_class::<PyInterchangeRecordBatchInsertedOutcomeV1>()?;
-    module.add_class::<PyDirectBondOperationOutcomeV1>()?;
-    module.add_class::<PyReactionCreatedOutcomeV1>()?;
-    module.add_class::<PyReactionMembershipReplacedOutcomeV1>()?;
-    module.add_class::<PyReactionDefinitionDeletedOutcomeV1>()?;
-    module.add_class::<PyDocumentOperationV1>()?;
+    module.add_class::<PySessionOperationResult>()?;
+    module.add_class::<PyCatalogMoleculePlacementOutcome>()?;
+    module.add_class::<PyCompactGroupMaterializedOutcome>()?;
+    module.add_class::<PyAtomCreatedOutcome>()?;
+    module.add_class::<PyBondCreatedOutcome>()?;
+    module.add_class::<PyCreatedPresentationRootKind>()?;
+    module.add_class::<PyCreatedPresentationRootOutcome>()?;
+    module.add_class::<PyMoleculeHydrogensMaterializedOutcome>()?;
+    module.add_class::<PyMoleculeInsertedOutcome>()?;
+    module.add_class::<PyInterchangeRecordBatchInsertedOutcome>()?;
+    module.add_class::<PyDirectBondOperationOutcome>()?;
+    module.add_class::<PyReactionCreatedOutcome>()?;
+    module.add_class::<PyReactionMembershipReplacedOutcome>()?;
+    module.add_class::<PyReactionDefinitionDeletedOutcome>()?;
+    module.add_class::<PySessionOperation>()?;
     module.add_class::<PyAtomMarkActionV1>()?;
     module.add_class::<PyAtomMarkKindV1>()?;
     module.add_class::<PyDocumentAtomPropertyChangeV1>()?;
@@ -223,9 +225,9 @@ pub(crate) fn initialize(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<super::geometry_repair_binding::PyDocumentGeometryRepairKindV1>()?;
     module.add_class::<PyDocumentBondPropertyChangeV1>()?;
     module.add_class::<super::plus_properties_binding::PyDocumentPlusPropertyChangeV1>()?;
-    module.add_class::<super::text_properties_binding::PyDocumentTextEditStyleV1>()?;
-    module.add_class::<super::text_properties_binding::PyDocumentTextEditRunV1>()?;
-    module.add_class::<super::text_properties_binding::PyDocumentTextPropertyChangeV1>()?;
+    module.add_class::<super::text_properties_binding::PyAuthoredTextStyle>()?;
+    module.add_class::<super::text_properties_binding::PyAuthoredTextRun>()?;
+    module.add_class::<super::text_properties_binding::PyDocumentTextPropertyChange>()?;
     module.add_class::<super::presentation_deletion_binding::PyDocumentPresentationRootKindV1>()?;
     module.add_class::<super::presentation_stack_binding::PyDocumentPresentationStackOrderV1>()?;
     module

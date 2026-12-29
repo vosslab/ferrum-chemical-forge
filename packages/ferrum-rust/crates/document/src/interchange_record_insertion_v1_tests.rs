@@ -5,8 +5,8 @@ use super::{
     InterchangePropertyInsertionV1, InterchangeRecordBatchInsertionV1,
     InterchangeRecordInsertionV1, InterchangeRecordInsertionV1Error, MoleculeInsertionAtomV1,
     MoleculeInsertionV1, PaperPropertiesPatchV1, PaperPropertyChangeV1, Point3V1, SessionOperation,
-    SessionOperationError, SessionOperationOutcomeV1, SessionOperationTransitionRequestV1,
-    SessionOperationV1, TransitionAuthorizationV1, element_name,
+    SessionOperationError, SessionOperationOutcome, SessionOperationTransitionRequest,
+    TransitionAuthorization, element_name,
 };
 
 fn molecule(element: &str, x: f64) -> MoleculeInsertionV1 {
@@ -48,11 +48,11 @@ fn record(
 fn request(
     revision: u64,
     batch: InterchangeRecordBatchInsertionV1,
-) -> SessionOperationTransitionRequestV1 {
-    SessionOperationTransitionRequestV1::new(
+) -> SessionOperationTransitionRequest {
+    SessionOperationTransitionRequest::new(
         revision,
-        SessionOperation::V1(SessionOperationV1::InsertInterchangeRecordBatchV1(batch)),
-        TransitionAuthorizationV1::None,
+        SessionOperation::InsertInterchangeRecordBatch(batch),
+        TransitionAuthorization::None,
     )
 }
 
@@ -70,12 +70,12 @@ fn generic_interchange_batch_commits_source_ordered_ids_and_lossless_metadata_on
     .expect("nonempty batch");
     let mut session = DocumentSession::create_empty_document_v1().expect("session creates");
     let mut prepared = session
-        .prepare_session_operation_transition_v1(request(0, batch))
+        .prepare_session_operation_transition(request(0, batch))
         .expect("batch prepares");
     let accepted = session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("batch commits");
-    let SessionOperationOutcomeV1::InterchangeRecordBatchInsertedV1(outcome) = accepted.outcome()
+    let SessionOperationOutcome::InterchangeRecordBatchInserted(outcome) = accepted.outcome()
     else {
         panic!("commit publishes batch outcome");
     };
@@ -126,15 +126,15 @@ fn generic_interchange_batch_rejects_invalid_and_stale_requests_without_mutation
         .expect("one atom fits on the page");
     assert!(matches!(centered.page_placement(), Some((_, None))));
     let mut first = session
-        .prepare_session_operation_transition_v1(request(0, batch.clone()))
+        .prepare_session_operation_transition(request(0, batch.clone()))
         .expect("first batch prepares");
     session
-        .commit_session_operation_transition_v1(&mut first)
+        .commit_session_operation_transition(&mut first)
         .expect("first batch commits");
     let before = session.snapshot().expect("committed snapshot");
     assert!(
         session
-            .prepare_session_operation_transition_v1(request(0, batch.clone()))
+            .prepare_session_operation_transition(request(0, batch.clone()))
             .is_err()
     );
     assert_eq!(session.snapshot().expect("stale request is inert"), before);
@@ -142,18 +142,14 @@ fn generic_interchange_batch_rejects_invalid_and_stale_requests_without_mutation
     let patch = PaperPropertiesPatchV1::new(vec![PaperPropertyChangeV1::Type("A5".to_owned())])
         .expect("A5 is a supported paper type");
     let changed = session
-        .apply_document_operation_v1(
-            1,
-            SessionOperation::V1(SessionOperationV1::SetPaperProperties { patch }),
-        )
+        .apply_document_operation(1, SessionOperation::SetPaperProperties { patch })
         .expect("page changes");
     let current = changed.observation().snapshot();
     assert_ne!(
         changed.observation().projection().paper_layout().page(),
         paper.page()
     );
-    let error =
-        session.prepare_session_operation_transition_v1(request(current.revision(), centered));
+    let error = session.prepare_session_operation_transition(request(current.revision(), centered));
     assert!(matches!(
         error,
         Err(DocumentSessionError::Operation(
@@ -162,7 +158,7 @@ fn generic_interchange_batch_rejects_invalid_and_stale_requests_without_mutation
     ));
     assert_eq!(&session.snapshot().expect("stale center is inert"), current);
     session
-        .prepare_session_operation_transition_v1(request(current.revision(), batch))
+        .prepare_session_operation_transition(request(current.revision(), batch))
         .expect("an uncentered batch works on the changed page");
 }
 

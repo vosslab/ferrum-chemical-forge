@@ -125,7 +125,7 @@ impl PyDocumentSession {
         py: Python<'_>,
         mut gesture: PyRefMut<'_, PyCurvedEquilibriumArrowGestureV1>,
         preview: PyRef<'_, PyCurvedEquilibriumArrowPreviewV1>,
-    ) -> PyResult<super::prepared_transition_binding::PySessionOperationTransitionRequestV1> {
+    ) -> PyResult<super::prepared_transition_binding::PySessionOperationTransitionRequest> {
         resolve_curved_equilibrium_arrow_gesture_v1(
             &self.session,
             gesture.gesture.take().ok_or_else(|| {
@@ -133,9 +133,7 @@ impl PyDocumentSession {
             })?,
             preview.preview.clone(),
         )
-        .map(
-            super::prepared_transition_binding::PySessionOperationTransitionRequestV1::from_request,
-        )
+        .map(super::prepared_transition_binding::PySessionOperationTransitionRequest::from_request)
         .map_err(|error| equilibrium_error(py, error))
     }
 }

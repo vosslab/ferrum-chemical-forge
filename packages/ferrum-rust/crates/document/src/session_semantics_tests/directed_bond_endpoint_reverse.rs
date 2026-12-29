@@ -2,7 +2,7 @@
 
 use super::{
     DocumentSession, DocumentSessionError, SessionOperation, SessionOperationError,
-    SessionOperationV1, TypedDocumentError,
+    TypedDocumentError,
 };
 use crate::{CDML_NAMESPACE, ReverseDirectedBondEndpointsV1, element_name};
 use xot::Xot;
@@ -20,9 +20,9 @@ const SOURCE: &str = concat!(
 );
 
 fn reverse(bond_id: &str) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::ReverseDirectedBondEndpointsV1(
+    SessionOperation::ReverseDirectedBondEndpoints(
         ReverseDirectedBondEndpointsV1::new(bond_id).expect("fixture bond ID is valid"),
-    ))
+    )
 }
 
 fn bond_facts(
@@ -92,7 +92,7 @@ fn directed_wedge_reversal_preserves_identity_and_history_for_w1_and_h1() {
     let hashed_before = bond_facts(&session, 0, 1);
 
     let wedge = session
-        .apply_document_operation_v1(0, reverse("wedge"))
+        .apply_document_operation(0, reverse("wedge"))
         .expect("wedge reversal must commit");
     assert_eq!(wedge.observation().snapshot().revision(), 1);
     assert_eq!(
@@ -109,7 +109,7 @@ fn directed_wedge_reversal_preserves_identity_and_history_for_w1_and_h1() {
     assert_eq!(bond_facts(&session, 1, 1), hashed_before);
 
     let hashed = session
-        .apply_document_operation_v1(1, reverse("hashed"))
+        .apply_document_operation(1, reverse("hashed"))
         .expect("hashed wedge reversal must commit");
     assert_eq!(hashed.observation().snapshot().revision(), 2);
     assert_eq!(
@@ -165,7 +165,7 @@ fn directed_wedge_reversal_refusals_are_atomic() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let before = session.snapshot().expect("snapshot must serialize");
     for bond_id in ["missing", "normal", "opaque"] {
-        let result = session.apply_document_operation_v1(0, reverse(bond_id));
+        let result = session.apply_document_operation(0, reverse(bond_id));
         match bond_id {
             "missing" => assert!(matches!(
                 result,
@@ -210,7 +210,7 @@ fn directed_wedge_invalid_endpoints_and_stale_revisions_are_atomic() {
         let mut session = DocumentSession::load(&source).expect("retained source must load");
         let before = session.snapshot().expect("snapshot must serialize");
         assert!(matches!(
-            session.apply_document_operation_v1(0, reverse("wedge")),
+            session.apply_document_operation(0, reverse("wedge")),
             Err(DocumentSessionError::Operation(
                 SessionOperationError::Candidate(TypedDocumentError::InvalidBondEndpoint(_))
             ))
@@ -223,11 +223,11 @@ fn directed_wedge_invalid_endpoints_and_stale_revisions_are_atomic() {
 
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     session
-        .apply_document_operation_v1(0, reverse("wedge"))
+        .apply_document_operation(0, reverse("wedge"))
         .expect("first reversal must commit");
     let before = session.snapshot().expect("snapshot must serialize");
     assert!(matches!(
-        session.apply_document_operation_v1(0, reverse("hashed")),
+        session.apply_document_operation(0, reverse("hashed")),
         Err(DocumentSessionError::RevisionConflict {
             expected: 0,
             actual: 1

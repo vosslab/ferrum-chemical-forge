@@ -232,9 +232,9 @@ impl DocumentSession {
         &self,
     ) -> Result<DocumentReactionListObservationV1, ReactionMemberSelectionRefusalV1> {
         let observation = self
-            .observe(self.current_revision_v1())
+            .observe(self.current_revision())
             .map_err(|_| ReactionMemberSelectionRefusalV1::UnresolvedReaction)?;
-        let document = self.current_document_v1();
+        let document = self.current_document();
         build_reaction_list_observation_v1(document, observation.projection())
     }
     /// Observe one direct reaction using durable document-owned IDs only.
@@ -242,7 +242,7 @@ impl DocumentSession {
         &self,
         reaction_object_id: &DocumentObjectIdV1,
     ) -> Result<DocumentReactionSelectionObservationV1, ReactionMemberSelectionRefusalV1> {
-        observe_reaction(self.current_document_v1(), reaction_object_id)
+        observe_reaction(self.current_document(), reaction_object_id)
     }
 
     /// Fence one observed direct reaction as an opaque session-affine capability.
@@ -256,8 +256,8 @@ impl DocumentSession {
         }
         Ok(DocumentReactionMemberSelectionV1 {
             issuer: self.authoring_capability_issuer.clone(),
-            revision: self.current_revision_v1(),
-            digest: self.current_digest_v1(),
+            revision: self.current_revision(),
+            digest: self.current_digest(),
             reaction_object_id: current.reaction_object_id,
             members: current.members,
         })
@@ -274,10 +274,10 @@ impl DocumentSession {
         {
             return Err(ReactionMemberSelectionRefusalV1::ForeignSession);
         }
-        if self.current_revision_v1() != selection.revision {
+        if self.current_revision() != selection.revision {
             return Err(ReactionMemberSelectionRefusalV1::StaleRevision);
         }
-        if self.current_digest_v1() != selection.digest {
+        if self.current_digest() != selection.digest {
             return Err(ReactionMemberSelectionRefusalV1::StaleDigest);
         }
         let current = self.observe_reaction_members_v1(&selection.reaction_object_id)?;
@@ -501,7 +501,7 @@ mod tests {
 
     fn object(session: &DocumentSession, source: &str) -> DocumentObjectIdV1 {
         session
-            .current_document_v1()
+            .current_document()
             .document_object_id_for_source_id_v1(&PersistentId::new(source).expect("source ID"))
             .expect("durable identity projection must succeed")
             .expect("durable object ID")
@@ -750,10 +750,10 @@ mod tests {
             .resolve_replace_reaction_members_command_v1(command)
             .expect("replace request");
         let mut prepared = session
-            .prepare_session_operation_transition_v1(request)
+            .prepare_session_operation_transition(request)
             .expect("prepared replacement");
         session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("committed replacement");
         assert!(matches!(
             session.validate_reaction_selection_v1(&prior_selection),
@@ -792,7 +792,7 @@ mod tests {
         let reaction_object_id = object(&session, "reaction");
         let projection = session.observe(0).expect("projection");
         let mut document = session
-            .current_document_v1()
+            .current_document()
             .detached_candidate()
             .expect("detached document");
         document.corrupt_direct_document_object_id_for_test("reaction");
@@ -813,7 +813,7 @@ mod tests {
         let reaction_object_id = object(&session, "reaction");
         let projection = session.observe(0).expect("projection");
         let mut document = session
-            .current_document_v1()
+            .current_document()
             .detached_candidate()
             .expect("detached document");
         document.corrupt_direct_document_object_id_for_test("left");

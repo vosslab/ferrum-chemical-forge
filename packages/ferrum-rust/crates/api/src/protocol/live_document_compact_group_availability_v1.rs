@@ -3,7 +3,7 @@
 use ferrum_document::{
     DocumentCompactGroupMaterializationRefusalV1, DocumentObjectIdV1, DocumentSession,
     DocumentSessionError, SessionOperation, SessionOperationError,
-    SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+    SessionOperationTransitionRequest, TransitionAuthorization,
 };
 use serde::{Deserialize, Serialize};
 
@@ -102,19 +102,19 @@ fn availability(session: &mut DocumentSession, request: &AvailabilityRequest) ->
     if !target_is_owned_by_molecule {
         return Availability::UnknownOrForeignTarget;
     }
-    let transition = SessionOperationTransitionRequestV1::new(
+    let transition = SessionOperationTransitionRequest::new(
         request.expected_revision,
-        SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(
+        SessionOperation::MaterializeCompactGroup(
             ferrum_document::DocumentCompactGroupMaterializationRequestV1::new(
                 request.expected_revision,
                 *snapshot.digest(),
                 molecule_object_id,
                 compact_group_object_id,
             ),
-        )),
-        TransitionAuthorizationV1::none(),
+        ),
+        TransitionAuthorization::none(),
     );
-    match session.prepare_session_operation_transition_v1(transition) {
+    match session.prepare_session_operation_transition(transition) {
         Ok(_) => Availability::Eligible,
         Err(error) => availability_from_prepare_error(error),
     }

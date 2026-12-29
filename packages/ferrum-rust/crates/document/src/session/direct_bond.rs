@@ -5,7 +5,7 @@ use ferrum_geometry::{HexGrid, Point2, drawing_standard::BOND_LENGTH_PT};
 use super::*;
 use crate::AuthoringCapabilityClaimV1;
 use crate::direct_bond_mutation::DirectBondEndpointIntent;
-use crate::session_operation::CreateDirectBondV1;
+use crate::session_operation::CreateDirectBond;
 
 #[derive(Clone, Debug, PartialEq)]
 struct DirectBondGesture {
@@ -53,7 +53,7 @@ struct DirectBondSemanticCandidateV1 {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct DirectBondOutcomeStagingV1 {
+pub(crate) struct DirectBondOutcomeStaging {
     pub(crate) bond_document_object_id: DocumentObjectIdV1,
     pub(crate) end_atom_document_object_id: DocumentObjectIdV1,
     pub(crate) second_created_atom_document_object_id: Option<DocumentObjectIdV1>,
@@ -64,9 +64,9 @@ pub(crate) struct DirectBondOutcomeStagingV1 {
 impl DocumentSession {
     pub(crate) fn prepare_create_direct_bond_v1(
         &mut self,
-        request: CreateDirectBondV1,
+        request: CreateDirectBond,
         authorization_claim: AuthoringCapabilityClaimV1,
-    ) -> Result<PreparedSessionTransitionV1, DirectBondAdmissionRefusalV1> {
+    ) -> Result<PreparedSessionTransition, DirectBondAdmissionRefusalV1> {
         let fence = request.fence();
         let gesture = self
             .begin_direct_bond_mutation(
@@ -78,15 +78,15 @@ impl DocumentSession {
             )
             .map_err(map_gesture_refusal)?;
         let admitted = self.admit_direct_bond_candidate(&gesture, request.end().clone())?;
-        let source_digest = self.current_digest_v1();
+        let source_digest = self.current_digest();
         let built = self.build_direct_bond_candidate(&admitted.candidate)?;
         let mut transition = self
-            .prepare_changed_session_transition_with_direct_bond_outcome_v1(
+            .prepare_changed_session_transition_with_direct_bond_outcome(
                 fence.revision(),
                 source_digest,
                 built.candidate,
                 built.effects,
-                DirectBondOutcomeStagingV1 {
+                DirectBondOutcomeStaging {
                     bond_document_object_id: built.bond_document_object_id,
                     end_atom_document_object_id: built.end_atom_document_object_id,
                     second_created_atom_document_object_id: built
@@ -101,10 +101,10 @@ impl DocumentSession {
         let overlay_request = ferrum_render::AcceptedRenderOverlayRequestV1::new(overlay_targets)
             .map_err(|_| DirectBondAdmissionRefusalV1::UnrenderableCandidate)?;
         let overlay = transition
-            .renderer_precommit_overlay_v1(&overlay_request)
+            .renderer_precommit_overlay(&overlay_request)
             .map_err(|_| DirectBondAdmissionRefusalV1::UnrenderableCandidate)?;
         transition
-            .install_precommit_overlay_v1(overlay)
+            .install_precommit_overlay(overlay)
             .map_err(|_| DirectBondAdmissionRefusalV1::UnrenderableCandidate)?;
         Ok(transition)
     }
@@ -114,10 +114,10 @@ impl DocumentSession {
         candidate: &DirectBondCandidate,
     ) -> Result<BuiltDirectBondCandidateV1, DirectBondAdmissionRefusalV1> {
         let revision = self
-            .current_state_v1()
+            .current_state()
             .next_revision()
             .ok_or(DirectBondAdmissionRefusalV1::UnsupportedChemistryAdmission)?;
-        let document = self.current_document_v1();
+        let document = self.current_document();
         match candidate {
             DirectBondCandidate::ExistingExisting {
                 start,
@@ -419,10 +419,10 @@ impl DocumentSession {
         &self,
         fence: DocumentFenceV1,
     ) -> Result<(), DirectBondAdmissionRefusalV1> {
-        if self.current_revision_v1() != fence.revision() {
+        if self.current_revision() != fence.revision() {
             return Err(DirectBondAdmissionRefusalV1::StaleRevision);
         }
-        if self.current_digest_v1() != fence.digest() {
+        if self.current_digest() != fence.digest() {
             return Err(DirectBondAdmissionRefusalV1::StaleDigest);
         }
         Ok(())
@@ -437,7 +437,7 @@ impl DocumentSession {
         let bond =
             PersistentId::new("ferrum-direct-bond-admission-bond").expect("static identifier");
         let candidate = self
-            .current_state_v1()
+            .current_state()
             .document()
             .with_insert_bond(molecule, &bond, start, end, presentation)
             .map_err(|_| DirectBondAdmissionRefusalV1::UnsupportedChemistryAdmission)?;
@@ -459,7 +459,7 @@ impl DocumentSession {
         let position = Point3V1::new(point.x(), point.y(), 0.0)
             .map_err(|_| DirectBondAdmissionRefusalV1::InvalidEndpointInput)?;
         let candidate = self
-            .current_state_v1()
+            .current_state()
             .document()
             .with_insert_bonded_atom(
                 molecule,
@@ -513,7 +513,7 @@ impl DocumentSession {
         )
         .map_err(|_| DirectBondAdmissionRefusalV1::UnsupportedChemistryAdmission)?;
         let candidate = self
-            .current_state_v1()
+            .current_state()
             .document()
             .with_insert_molecule(&molecule_id, &atoms, &bonds, &molecule)
             .map_err(|_| DirectBondAdmissionRefusalV1::UnsupportedChemistryAdmission)?;
@@ -547,7 +547,7 @@ impl DocumentSession {
 struct DirectBondCandidateContextV1 {
     revision: u64,
     document: TypedDocument,
-    effects: SessionTransitionEffectsV1,
+    effects: SessionTransitionEffects,
 }
 
 struct DirectBondAdmittedFactsV1 {
@@ -561,7 +561,7 @@ struct DirectBondAdmittedFactsV1 {
 
 struct BuiltDirectBondCandidateV1 {
     candidate: RevisionState,
-    effects: SessionTransitionEffectsV1,
+    effects: SessionTransitionEffects,
     bond_document_object_id: DocumentObjectIdV1,
     end_atom_document_object_id: DocumentObjectIdV1,
     second_created_atom_document_object_id: Option<DocumentObjectIdV1>,

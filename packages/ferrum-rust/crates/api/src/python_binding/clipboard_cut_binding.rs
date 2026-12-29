@@ -12,7 +12,7 @@ use pyo3::create_exception;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyString, PyTuple};
 
-use super::binding::{FerrumError, PySessionOperationResultV1};
+use super::binding::{FerrumError, PySessionOperationResult};
 use super::projection_binding::PySessionDocumentObservationV1;
 
 create_exception!(ferrum_chem, DocumentClipboardCutError, FerrumError);
@@ -76,7 +76,7 @@ pub(crate) fn apply_clipboard_cut_v1_binding(
     expected_revision: u64,
     expected_digest: &Bound<'_, PyString>,
     prepared: PyRef<'_, PyDocumentClipboardCutPlanV1>,
-) -> PyResult<PySessionOperationResultV1> {
+) -> PyResult<PySessionOperationResult> {
     let expected_digest = match expected_digest.to_str() {
         Ok(digest) => digest,
         Err(_) => return Err(cut_error(py, DIGEST_TEXT_REASON)),

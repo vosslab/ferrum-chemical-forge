@@ -1,79 +1,60 @@
 //! Request routing and authorization claims for admitted session transitions.
 
 use super::super::types::{
-    ChangedSessionTransitionCommitRequestV1, ChangedSessionTransitionRequestV1,
-    ChangedTransitionCommitV1, PreparedNoChangeSessionTransitionV1,
-    PreparedSessionTransitionKindV1, PreparedSessionTransitionV1,
-    SessionOperationTransitionRequestV1, SessionTransitionEffectsV1,
-    TransitionAuthorizationRefusalV1, TransitionAuthorizationV1,
+    ChangedSessionTransitionCommitRequest, ChangedSessionTransitionRequest,
+    ChangedTransitionCommit, PreparedNoChangeSessionTransition, PreparedSessionTransition,
+    PreparedSessionTransitionKind, SessionOperationTransitionRequest, SessionTransitionEffects,
+    TransitionAuthorization, TransitionAuthorizationRefusal,
 };
-use super::map_authorization_access_error_v1;
+use super::map_authorization_access_error;
 use crate::session::{DocumentSession, DocumentSessionError, RevisionState, SessionOperation};
-use crate::session_operation::{Candidate, CreatedPresentationRootKindV1, SessionOperationV1};
+use crate::session_operation::{Candidate, CreatedPresentationRootKind};
 
 impl DocumentSession {
     /// Consume one opaque generic request through the document-owned transition lifecycle.
-    pub(super) fn prepare_session_operation_transition_request_v1(
+    pub(super) fn prepare_session_operation_transition_request(
         &mut self,
-        SessionOperationTransitionRequestV1 {
+        SessionOperationTransitionRequest {
             expected_revision,
             operation,
             authorization,
-        }: SessionOperationTransitionRequestV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
-        let authorization_claim = match (&operation, authorization) {
-            (
-                SessionOperation::V1(
-                    SessionOperationV1::CreateDirectBondV1(_)
-                    | SessionOperationV1::CreateAtomV1(_)
-                    | SessionOperationV1::CreateBondV1(_)
-                    | SessionOperationV1::CreateHaworthMoleculeV1(_)
-                    | SessionOperationV1::CreateCurvedTerminalArrowV1(_)
-                    | SessionOperationV1::CreateCurvedEquilibriumArrowV1(_)
-                    | SessionOperationV1::CreatePresentationPathV1(_)
-                    | SessionOperationV1::CreatePresentationVectorV1(_)
-                    | SessionOperationV1::CreatePresentationRootV1(_)
-                    | SessionOperationV1::CreateReactionV1(_)
-                    | SessionOperationV1::ReplaceReactionMembersV1(_)
-                    | SessionOperationV1::DeleteReactionV1(_)
-                    | SessionOperationV1::TranslateTopLevelRootsV1(_),
-                ),
-                TransitionAuthorizationV1::AuthoringCapability(capability),
-            ) => Some(
+        }: SessionOperationTransitionRequest,
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
+        let requires_authoring = matches!(
+            &operation,
+            SessionOperation::CreateDirectBond(_)
+                | SessionOperation::CreateAtom(_)
+                | SessionOperation::CreateBond(_)
+                | SessionOperation::CreateHaworthMolecule(_)
+                | SessionOperation::CreateCurvedTerminalArrow(_)
+                | SessionOperation::CreateCurvedEquilibriumArrow(_)
+                | SessionOperation::CreatePresentationPath(_)
+                | SessionOperation::CreatePresentationVector(_)
+                | SessionOperation::CreatePresentationRoot(_)
+                | SessionOperation::CreateReaction(_)
+                | SessionOperation::ReplaceReactionMembers(_)
+                | SessionOperation::DeleteReaction(_)
+                | SessionOperation::TranslateTopLevelRoots(_)
+        );
+        let authorization_claim = match (requires_authoring, authorization) {
+            (true, TransitionAuthorization::AuthoringCapability(capability)) => Some(
                 capability
                     .claim_for_commit(&self.authoring_capability_issuer_v1())
-                    .map_err(map_authorization_access_error_v1)?,
+                    .map_err(map_authorization_access_error)?,
             ),
-            (
-                SessionOperation::V1(
-                    SessionOperationV1::CreateDirectBondV1(_)
-                    | SessionOperationV1::CreateAtomV1(_)
-                    | SessionOperationV1::CreateBondV1(_)
-                    | SessionOperationV1::CreateHaworthMoleculeV1(_)
-                    | SessionOperationV1::CreateCurvedTerminalArrowV1(_)
-                    | SessionOperationV1::CreateCurvedEquilibriumArrowV1(_)
-                    | SessionOperationV1::CreatePresentationPathV1(_)
-                    | SessionOperationV1::CreatePresentationVectorV1(_)
-                    | SessionOperationV1::CreatePresentationRootV1(_)
-                    | SessionOperationV1::CreateReactionV1(_)
-                    | SessionOperationV1::ReplaceReactionMembersV1(_)
-                    | SessionOperationV1::DeleteReactionV1(_)
-                    | SessionOperationV1::TranslateTopLevelRootsV1(_),
-                ),
-                _,
-            ) => {
+            (true, TransitionAuthorization::None) => {
                 return Err(DocumentSessionError::TransitionAuthorization(
-                    TransitionAuthorizationRefusalV1::AuthoringCapabilityRequired,
+                    TransitionAuthorizationRefusal::AuthoringCapabilityRequired,
                 ));
             }
-            (_, TransitionAuthorizationV1::None) => None,
-            (_, TransitionAuthorizationV1::AuthoringCapability(_)) => {
+            (false, TransitionAuthorization::None) => None,
+            (false, TransitionAuthorization::AuthoringCapability(_)) => {
                 return Err(DocumentSessionError::TransitionAuthorization(
-                    TransitionAuthorizationRefusalV1::UnexpectedAuthoringCapability,
+                    TransitionAuthorizationRefusal::UnexpectedAuthoringCapability,
                 ));
             }
         };
-        if let SessionOperation::V1(SessionOperationV1::CreateDirectBondV1(request)) = operation {
+        if let SessionOperation::CreateDirectBond(request) = operation {
             self.require_current(request.fence().revision())?;
             return self
                 .prepare_create_direct_bond_v1(
@@ -82,119 +63,97 @@ impl DocumentSession {
                 )
                 .map_err(Into::into);
         }
-        if let SessionOperation::V1(SessionOperationV1::CreateAtomV1(request)) = operation {
+        if let SessionOperation::CreateAtom(request) = operation {
             return self.prepare_create_atom_transition_v1(
                 expected_revision,
                 request,
                 authorization_claim.expect("atom authorization requirement was checked"),
             );
         }
-        if let SessionOperation::V1(SessionOperationV1::CreateBondV1(request)) = operation {
+        if let SessionOperation::CreateBond(request) = operation {
             return self.prepare_create_bond_transition_v1(
                 expected_revision,
                 request,
                 authorization_claim.expect("bond authorization requirement was checked"),
             );
         }
-        if let SessionOperation::V1(SessionOperationV1::CreateHaworthMoleculeV1(request)) =
-            operation
-        {
+        if let SessionOperation::CreateHaworthMolecule(request) = operation {
             return self.prepare_create_haworth_molecule_transition_v1(
                 expected_revision,
                 request,
                 authorization_claim.expect("Haworth authorization requirement was checked"),
             );
         }
-        if let SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(molecule)) = &operation {
+        if let SessionOperation::InsertMolecule(molecule) = &operation {
             return self.prepare_insert_molecule_transition_v1(expected_revision, molecule);
         }
-        if let SessionOperation::V1(SessionOperationV1::InsertInterchangeRecordBatchV1(batch)) =
-            &operation
-        {
+        if let SessionOperation::InsertInterchangeRecordBatch(batch) = &operation {
             return self
                 .prepare_insert_interchange_record_batch_transition_v1(expected_revision, batch);
         }
-        if let SessionOperation::V1(SessionOperationV1::MaterializeMoleculeHydrogensV1(request)) =
-            operation
-        {
+        if let SessionOperation::MaterializeMoleculeHydrogens(request) = operation {
             return self
                 .prepare_materialize_molecule_hydrogens_transition_v1(expected_revision, request);
         }
-        if let SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)) =
-            operation
-        {
+        if let SessionOperation::MaterializeCompactGroup(request) = operation {
             return self
                 .prepare_materialize_compact_group_transition_v1(expected_revision, request);
         }
         let presentation = match operation {
-            SessionOperation::V1(SessionOperationV1::CreateCurvedTerminalArrowV1(ref request)) => {
-                Some((
-                    crate::PresentationCreateRequestV1::CurvedTerminalArrow {
-                        kind: request.kind(),
-                        start: request.start(),
-                        control: request.control(),
-                        end: request.end(),
-                    },
-                    CreatedPresentationRootKindV1::CurvedTerminalArrow,
-                ))
-            }
-            SessionOperation::V1(SessionOperationV1::CreateCurvedEquilibriumArrowV1(
-                ref request,
-            )) => Some((
+            SessionOperation::CreateCurvedTerminalArrow(ref request) => Some((
+                crate::PresentationCreateRequestV1::CurvedTerminalArrow {
+                    kind: request.kind(),
+                    start: request.start(),
+                    control: request.control(),
+                    end: request.end(),
+                },
+                CreatedPresentationRootKind::CurvedTerminalArrow,
+            )),
+            SessionOperation::CreateCurvedEquilibriumArrow(ref request) => Some((
                 crate::PresentationCreateRequestV1::CurvedEquilibriumArrow {
                     start: request.start(),
                     control: request.control(),
                     end: request.end(),
                 },
-                CreatedPresentationRootKindV1::CurvedEquilibriumArrow,
+                CreatedPresentationRootKind::CurvedEquilibriumArrow,
             )),
-            SessionOperation::V1(SessionOperationV1::CreatePresentationPathV1(ref request)) => {
-                Some((
-                    crate::PresentationCreateRequestV1::Path {
-                        path: request.path().clone(),
-                        appearance: request.appearance().clone(),
+            SessionOperation::CreatePresentationPath(ref request) => Some((
+                crate::PresentationCreateRequestV1::Path {
+                    path: request.path().clone(),
+                    appearance: request.appearance().clone(),
+                },
+                CreatedPresentationRootKind::Path,
+            )),
+            SessionOperation::CreatePresentationVector(ref request) => Some((
+                crate::PresentationCreateRequestV1::Vector {
+                    kind: request.kind(),
+                    start: request.start(),
+                    end: request.end(),
+                    appearance: request.appearance().clone(),
+                },
+                CreatedPresentationRootKind::Vector,
+            )),
+            SessionOperation::CreatePresentationRoot(ref request) => match request {
+                crate::CreatePresentationRoot::StraightNormalArrow { start, end, style } => Some((
+                    crate::PresentationCreateRequestV1::StraightNormalArrow {
+                        start: *start,
+                        end: *end,
+                        style: *style,
                     },
-                    CreatedPresentationRootKindV1::Path,
-                ))
-            }
-            SessionOperation::V1(SessionOperationV1::CreatePresentationVectorV1(ref request)) => {
-                Some((
-                    crate::PresentationCreateRequestV1::Vector {
-                        kind: request.kind(),
-                        start: request.start(),
-                        end: request.end(),
-                        appearance: request.appearance().clone(),
+                    CreatedPresentationRootKind::StraightNormalArrow,
+                )),
+                crate::CreatePresentationRoot::StraightEquilibriumArrow { start, end } => Some((
+                    crate::PresentationCreateRequestV1::StraightEquilibriumArrow {
+                        start: *start,
+                        end: *end,
                     },
-                    CreatedPresentationRootKindV1::Vector,
-                ))
-            }
-            SessionOperation::V1(SessionOperationV1::CreatePresentationRootV1(ref request)) => {
-                match request {
-                    crate::CreatePresentationRootV1::StraightNormalArrow { start, end, style } => {
-                        Some((
-                            crate::PresentationCreateRequestV1::StraightNormalArrow {
-                                start: *start,
-                                end: *end,
-                                style: *style,
-                            },
-                            CreatedPresentationRootKindV1::StraightNormalArrow,
-                        ))
-                    }
-                    crate::CreatePresentationRootV1::StraightEquilibriumArrow { start, end } => {
-                        Some((
-                            crate::PresentationCreateRequestV1::StraightEquilibriumArrow {
-                                start: *start,
-                                end: *end,
-                            },
-                            CreatedPresentationRootKindV1::StraightEquilibriumArrow,
-                        ))
-                    }
-                    crate::CreatePresentationRootV1::StandardPlus { anchor } => Some((
-                        crate::PresentationCreateRequestV1::StandardPlus { anchor: *anchor },
-                        CreatedPresentationRootKindV1::Plus,
-                    )),
-                }
-            }
+                    CreatedPresentationRootKind::StraightEquilibriumArrow,
+                )),
+                crate::CreatePresentationRoot::StandardPlus { anchor } => Some((
+                    crate::PresentationCreateRequestV1::StandardPlus { anchor: *anchor },
+                    CreatedPresentationRootKind::Plus,
+                )),
+            },
             _ => None,
         };
         if let Some((request, kind)) = presentation {
@@ -205,8 +164,7 @@ impl DocumentSession {
                 authorization_claim.expect("presentation authorization requirement was checked"),
             );
         }
-        if let SessionOperation::V1(SessionOperationV1::PlaceCatalogMoleculeV1(request)) = operation
-        {
+        if let SessionOperation::PlaceCatalogMolecule(request) = operation {
             return self.prepare_place_catalog_molecule_v1(expected_revision, request);
         }
         self.require_current(expected_revision)?;
@@ -221,12 +179,12 @@ impl DocumentSession {
         )?;
         let outcome = super::outcome::stage_reaction_operation_outcome(reaction_outcome);
         match candidate {
-            Candidate::NoChange => Ok(PreparedSessionTransitionV1 {
+            Candidate::NoChange => Ok(PreparedSessionTransition {
                 issuer,
                 source_revision,
                 source_digest,
-                kind: PreparedSessionTransitionKindV1::NoChange(Box::new(
-                    PreparedNoChangeSessionTransitionV1 {
+                kind: PreparedSessionTransitionKind::NoChange(Box::new(
+                    PreparedNoChangeSessionTransition {
                         result: Some(self.operation_result()?),
                     },
                 )),
@@ -237,15 +195,15 @@ impl DocumentSession {
                     .ok_or(DocumentSessionError::RevisionExhausted)?;
                 let state = RevisionState::from_document(revision, *document)
                     .map_err(DocumentSessionError::Load)?;
-                self.prepare_changed_session_transition_with_commit_v1(
-                    ChangedSessionTransitionRequestV1::new(
+                self.prepare_changed_session_transition_with_commit(
+                    ChangedSessionTransitionRequest::new(
                         source_revision,
                         source_digest,
                         state,
-                        SessionTransitionEffectsV1::none(),
+                        SessionTransitionEffects::none(),
                     ),
-                    ChangedSessionTransitionCommitRequestV1::new(
-                        ChangedTransitionCommitV1::Append,
+                    ChangedSessionTransitionCommitRequest::new(
+                        ChangedTransitionCommit::Append,
                         outcome,
                         authorization_claim,
                     ),

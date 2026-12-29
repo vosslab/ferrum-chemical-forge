@@ -13,7 +13,7 @@ use pyo3::create_exception;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyString};
 
-use super::binding::{FerrumError, PySessionOperationResultV1};
+use super::binding::{FerrumError, PySessionOperationResult};
 
 create_exception!(ferrum_chem, DocumentUserTemplateError, FerrumError);
 
@@ -43,7 +43,7 @@ pub(crate) struct PyDocumentUserTemplatePlanV1 {
 #[pyclass(frozen, module = "ferrum_chem", name = "DocumentUserTemplateResultV1")]
 pub(crate) struct PyDocumentUserTemplateResultV1 {
     #[pyo3(get)]
-    operation: PySessionOperationResultV1,
+    operation: PySessionOperationResult,
     #[pyo3(get)]
     inserted_molecule_object_id: String,
     #[pyo3(get)]

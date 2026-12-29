@@ -1,7 +1,7 @@
 use super::{
     DocumentBondOrderV1, DocumentBondPresentationV1, DocumentObjectIdV1, DocumentSession,
     DocumentSessionError, Point3V1, PublicationDurability, SaveOutcome, SessionOperation,
-    SessionOperationError, SessionOperationV1, TypedDocumentError,
+    SessionOperationError, TypedDocumentError,
 };
 
 mod arrow_properties;
@@ -57,23 +57,23 @@ const DELETE_SOURCE: &str = concat!(
 );
 
 fn set_atom(element: &str) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::SetAtomElement {
+    SessionOperation::SetAtomElement {
         atom_id: "a".to_owned(),
         element: element.to_owned(),
-    })
+    }
 }
 
 fn move_atom(x: f64, y: f64, z: f64) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::SetAtomPosition {
+    SessionOperation::SetAtomPosition {
         atom_id: "a".to_owned(),
         position: Point3V1::new(x, y, z).expect("finite test position"),
-    })
+    }
 }
 
 fn delete_atom(atom_id: &str) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::DeleteAtom {
+    SessionOperation::DeleteAtom {
         atom_id: atom_id.to_owned(),
-    })
+    }
 }
 
 fn position() -> Point3V1 {
@@ -111,7 +111,7 @@ fn typed_operation_is_revisioned_and_noop_is_history_free() {
     assert!(!baseline.is_dirty());
 
     let no_change = session
-        .apply_document_operation_v1(0, set_atom("C"))
+        .apply_document_operation(0, set_atom("C"))
         .expect("no-op must succeed");
     assert_eq!(no_change.observation().snapshot(), &baseline);
     assert_eq!(
@@ -124,7 +124,7 @@ fn typed_operation_is_revisioned_and_noop_is_history_free() {
     );
 
     let changed = session
-        .apply_document_operation_v1(0, set_atom("N"))
+        .apply_document_operation(0, set_atom("N"))
         .expect("edit must succeed");
     assert_eq!(changed.observation().snapshot().revision(), 1);
     assert!(changed.observation().snapshot().is_dirty());
@@ -145,7 +145,7 @@ fn typed_operation_is_revisioned_and_noop_is_history_free() {
     );
 
     assert!(matches!(
-        session.apply_document_operation_v1(0, set_atom("O")),
+        session.apply_document_operation(0, set_atom("O")),
         Err(DocumentSessionError::RevisionConflict {
             expected: 0,
             actual: 1
@@ -162,12 +162,12 @@ fn atom_position_operation_is_finite_history_aware_and_preserves_point_structure
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let baseline = session.snapshot().expect("snapshot must work");
     let no_change = session
-        .apply_document_operation_v1(0, move_atom(1.0, 2.0, 0.0))
+        .apply_document_operation(0, move_atom(1.0, 2.0, 0.0))
         .expect("same point must be a no-op");
     assert_eq!(no_change.observation().snapshot(), &baseline);
 
     let moved = session
-        .apply_document_operation_v1(0, move_atom(7.5, 8.25, 0.0))
+        .apply_document_operation(0, move_atom(7.5, 8.25, 0.0))
         .expect("finite point must move");
     let atom = &moved.observation().projection().molecules()[0].atoms()[0];
     assert_eq!(moved.observation().snapshot().revision(), 1);
@@ -196,12 +196,12 @@ fn atom_position_operation_is_finite_history_aware_and_preserves_point_structure
 fn atom_position_rejects_unknown_or_unpositioned_atoms_without_state_change() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let before = session.snapshot().expect("snapshot must work");
-    let unknown = SessionOperation::V1(SessionOperationV1::SetAtomPosition {
+    let unknown = SessionOperation::SetAtomPosition {
         atom_id: "missing".to_owned(),
         position: position(),
-    });
+    };
     assert!(matches!(
-        session.apply_document_operation_v1(0, unknown),
+        session.apply_document_operation(0, unknown),
         Err(DocumentSessionError::Operation(
             SessionOperationError::UnknownAtom(_)
         ))
@@ -212,7 +212,7 @@ fn atom_position_rejects_unknown_or_unpositioned_atoms_without_state_change() {
         DocumentSession::load(MISSING_POINT_SOURCE).expect("structural source must load");
     let before = missing_point.snapshot().expect("snapshot must work");
     assert!(matches!(
-        missing_point.apply_document_operation_v1(0, move_atom(3.0, 4.0, 0.0)),
+        missing_point.apply_document_operation(0, move_atom(3.0, 4.0, 0.0)),
         Err(DocumentSessionError::Operation(
             SessionOperationError::Candidate(TypedDocumentError::MissingAtomPosition(_))
         ))
@@ -227,7 +227,7 @@ fn atom_position_rejects_unknown_or_unpositioned_atoms_without_state_change() {
 fn atom_deletion_removes_only_incident_bonds_and_is_one_history_entry() {
     let mut session = DocumentSession::load(DELETE_SOURCE).expect("source must load");
     let deleted = session
-        .apply_document_operation_v1(0, delete_atom("b"))
+        .apply_document_operation(0, delete_atom("b"))
         .expect("durable atom must delete");
     let molecule = &deleted.observation().projection().molecules()[0];
     assert_eq!(deleted.observation().snapshot().revision(), 1);
@@ -257,7 +257,7 @@ fn atom_deletion_rejects_unknown_identity_without_state_change() {
     let mut session = DocumentSession::load(DELETE_SOURCE).expect("source must load");
     let before = session.snapshot().expect("snapshot must work");
     assert!(matches!(
-        session.apply_document_operation_v1(0, delete_atom("missing")),
+        session.apply_document_operation(0, delete_atom("missing")),
         Err(DocumentSessionError::Operation(
             SessionOperationError::UnknownAtom(_)
         ))
@@ -271,7 +271,7 @@ fn backend_history_navigation_publishes_monotonic_revisions() {
     assert!(!session.can_undo());
     assert!(!session.can_redo());
     let changed = session
-        .apply_document_operation_v1(0, set_atom("N"))
+        .apply_document_operation(0, set_atom("N"))
         .expect("edit must succeed");
     assert!(session.can_undo());
     assert!(!session.can_redo());
@@ -318,7 +318,7 @@ fn rejected_operation_cannot_change_the_authoritative_snapshot() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let before = session.snapshot().expect("snapshot must work");
     assert!(matches!(
-        session.apply_document_operation_v1(0, set_atom("2")),
+        session.apply_document_operation(0, set_atom("2")),
         Err(DocumentSessionError::Operation(_))
     ));
     assert_eq!(session.snapshot().expect("snapshot must work"), before);
@@ -328,7 +328,7 @@ fn rejected_operation_cannot_change_the_authoritative_snapshot() {
 fn confirmed_save_advances_the_baseline_without_losing_published_identity() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let changed = session
-        .apply_document_operation_v1(0, set_atom("N"))
+        .apply_document_operation(0, set_atom("N"))
         .expect("edit must succeed");
     let saved = session
         .record_save_outcome_for_test(PublicationDurability::Confirmed)
@@ -355,7 +355,7 @@ fn confirmed_save_advances_the_baseline_without_losing_published_identity() {
 fn unconfirmed_replacement_keeps_the_session_dirty_for_verification_or_recovery() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let changed = session
-        .apply_document_operation_v1(0, set_atom("N"))
+        .apply_document_operation(0, set_atom("N"))
         .expect("edit must succeed");
     let outcome = session
         .record_save_outcome_for_test(PublicationDurability::DirectoryEntryUnconfirmed)
@@ -378,24 +378,26 @@ fn unconfirmed_replacement_keeps_the_session_dirty_for_verification_or_recovery(
 fn generic_atom_creation_returns_the_committed_identifier() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let molecule = molecule_object_id(&session, 0);
-    let request = crate::SessionOperationTransitionRequestV1::new(
+    let request = crate::SessionOperationTransitionRequest::new(
         0,
-        crate::SessionOperation::V1(crate::SessionOperationV1::CreateAtomV1(
-            crate::CreateAtomV1::new(molecule, "O".to_owned(), position()),
+        crate::SessionOperation::CreateAtom(crate::CreateAtom::new(
+            molecule,
+            "O".to_owned(),
+            position(),
         )),
-        crate::TransitionAuthorizationV1::authoring_capability(
+        crate::TransitionAuthorization::authoring_capability(
             session.issue_authoring_capability_v1(),
         ),
     );
     let mut prepared = session
-        .prepare_session_operation_transition_v1(request)
+        .prepare_session_operation_transition(request)
         .expect("atom prepares");
     let accepted = session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("atom commits");
     assert!(matches!(
         accepted.outcome(),
-        crate::SessionOperationOutcomeV1::AtomCreatedV1(outcome) if !outcome.atom_identifier().as_str().is_empty()
+        crate::SessionOperationOutcome::AtomCreated(outcome) if !outcome.atom_identifier().as_str().is_empty()
     ));
     assert_eq!(accepted.observation().snapshot().revision(), 1);
 }
@@ -405,40 +407,44 @@ fn generic_bond_creation_rejects_invalid_topology_and_returns_the_committed_iden
     let mut session = DocumentSession::load(BOND_SOURCE).expect("source must load");
     let (start, end, other) = atom_object_ids(&session, 0);
     for (first, second) in [(start.clone(), start.clone()), (start.clone(), other)] {
-        let request = crate::SessionOperationTransitionRequestV1::new(
+        let request = crate::SessionOperationTransitionRequest::new(
             0,
-            crate::SessionOperation::V1(crate::SessionOperationV1::CreateBondV1(
-                crate::CreateBondV1::new(first, second, DocumentBondPresentationV1::SolidWedge),
+            crate::SessionOperation::CreateBond(crate::CreateBond::new(
+                first,
+                second,
+                DocumentBondPresentationV1::SolidWedge,
             )),
-            crate::TransitionAuthorizationV1::authoring_capability(
+            crate::TransitionAuthorization::authoring_capability(
                 session.issue_authoring_capability_v1(),
             ),
         );
         assert!(
             session
-                .prepare_session_operation_transition_v1(request)
+                .prepare_session_operation_transition(request)
                 .is_err()
         );
         assert_eq!(session.snapshot().expect("snapshot").revision(), 0);
     }
-    let request = crate::SessionOperationTransitionRequestV1::new(
+    let request = crate::SessionOperationTransitionRequest::new(
         0,
-        crate::SessionOperation::V1(crate::SessionOperationV1::CreateBondV1(
-            crate::CreateBondV1::new(start, end, DocumentBondPresentationV1::SolidWedge),
+        crate::SessionOperation::CreateBond(crate::CreateBond::new(
+            start,
+            end,
+            DocumentBondPresentationV1::SolidWedge,
         )),
-        crate::TransitionAuthorizationV1::authoring_capability(
+        crate::TransitionAuthorization::authoring_capability(
             session.issue_authoring_capability_v1(),
         ),
     );
     let mut prepared = session
-        .prepare_session_operation_transition_v1(request)
+        .prepare_session_operation_transition(request)
         .expect("bond prepares");
     let accepted = session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("bond commits");
     assert!(matches!(
         accepted.outcome(),
-        crate::SessionOperationOutcomeV1::BondCreatedV1(outcome) if !outcome.bond_identifier().as_str().is_empty()
+        crate::SessionOperationOutcome::BondCreated(outcome) if !outcome.bond_identifier().as_str().is_empty()
     ));
 }
 
@@ -448,7 +454,7 @@ fn revision_exhaustion_is_a_typed_error_without_state_change() {
     session.set_revision_for_test(u64::MAX);
     let before = session.snapshot().expect("snapshot must work");
     assert!(matches!(
-        session.apply_document_operation_v1(u64::MAX, set_atom("N")),
+        session.apply_document_operation(u64::MAX, set_atom("N")),
         Err(DocumentSessionError::RevisionExhausted)
     ));
     assert_eq!(session.snapshot().expect("snapshot must work"), before);
@@ -458,7 +464,7 @@ fn revision_exhaustion_is_a_typed_error_without_state_change() {
 fn recovery_export_and_observation_never_commit_or_mark_the_session_saved() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let changed = session
-        .apply_document_operation_v1(0, set_atom("N"))
+        .apply_document_operation(0, set_atom("N"))
         .expect("edit must succeed");
     let observed = session
         .observe(changed.observation().snapshot().revision())
@@ -491,7 +497,7 @@ fn new_edit_after_undo_discards_the_redo_branch() {
     assert!(!session.can_undo());
     assert!(!session.can_redo());
     let changed = session
-        .apply_document_operation_v1(0, set_atom("N"))
+        .apply_document_operation(0, set_atom("N"))
         .expect("first edit");
     assert!(session.can_undo());
     assert!(!session.can_redo());
@@ -501,7 +507,7 @@ fn new_edit_after_undo_discards_the_redo_branch() {
     assert!(!session.can_undo());
     assert!(session.can_redo());
     let branched = session
-        .apply_document_operation_v1(undone.observation().snapshot().revision(), set_atom("O"))
+        .apply_document_operation(undone.observation().snapshot().revision(), set_atom("O"))
         .expect("branch edit");
     assert!(session.can_undo());
     assert!(!session.can_redo());
@@ -515,7 +521,7 @@ fn new_edit_after_undo_discards_the_redo_branch() {
 fn saved_content_stays_clean_after_its_history_entry_is_evicted() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let first = session
-        .apply_document_operation_v1(0, set_atom("N"))
+        .apply_document_operation(0, set_atom("N"))
         .expect("first edit");
     session
         .record_save_outcome_for_test(PublicationDurability::Confirmed)
@@ -525,7 +531,7 @@ fn saved_content_stays_clean_after_its_history_entry_is_evicted() {
     for index in 0..20 {
         let element = if index % 2 == 0 { "C" } else { "N" };
         revision = session
-            .apply_document_operation_v1(revision, set_atom(element))
+            .apply_document_operation(revision, set_atom(element))
             .expect("alternating edit must succeed")
             .observation()
             .snapshot()

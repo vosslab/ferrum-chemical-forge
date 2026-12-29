@@ -21,9 +21,9 @@ def text_projection(observation: object) -> object:
 
 
 def test_text_properties_are_one_frozen_atomic_edit_with_history() -> None:
-	style = ferrum_chem.DocumentTextEditStyleV1
-	run_type = ferrum_chem.DocumentTextEditRunV1
-	change_type = ferrum_chem.DocumentTextPropertyChangeV1
+	style = ferrum_chem.AuthoredTextStyle
+	run_type = ferrum_chem.AuthoredTextRun
+	change_type = ferrum_chem.DocumentTextPropertyChange
 	runs = (
 		run_type.create("H", ()),
 		run_type.create("2", (style.subscript,)),
@@ -38,8 +38,8 @@ def test_text_properties_are_one_frozen_atomic_edit_with_history() -> None:
 	)
 	session = ferrum_chem.DocumentSession.load(SOURCE)
 	text_object_id = text_projection(session.observe(0)).target.document_object_id
-	changed = session.apply_document_operation_v1(
-		0, ferrum_chem.DocumentOperationV1.set_text_properties(text_object_id, changes),
+	changed = session.apply_document_operation(
+		0, ferrum_chem.SessionOperation.set_text_properties(text_object_id, changes),
 	).observation
 	text = text_projection(changed)
 
@@ -66,9 +66,9 @@ def test_text_properties_reject_non_closed_python_intent_without_mutation() -> N
 	class TupleSubclass(tuple):
 		pass
 
-	style = ferrum_chem.DocumentTextEditStyleV1
-	run_type = ferrum_chem.DocumentTextEditRunV1
-	change_type = ferrum_chem.DocumentTextPropertyChangeV1
+	style = ferrum_chem.AuthoredTextStyle
+	run_type = ferrum_chem.AuthoredTextRun
+	change_type = ferrum_chem.DocumentTextPropertyChange
 	run = run_type.create("x", (style.superscript,))
 	change = change_type.runs((run,))
 	session = ferrum_chem.DocumentSession.load(SOURCE)
@@ -84,13 +84,13 @@ def test_text_properties_reject_non_closed_python_intent_without_mutation() -> N
 	with pytest.raises(ferrum_chem.OperationValidationError):
 		change_type.runs(())
 	with pytest.raises(TypeError):
-		ferrum_chem.DocumentOperationV1.set_text_properties(text_object_id, [change])
+		ferrum_chem.SessionOperation.set_text_properties(text_object_id, [change])
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_text_properties(
+		ferrum_chem.SessionOperation.set_text_properties(
 			text_object_id, TupleSubclass((change,)),
 		)
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_text_properties(text_object_id, (change,) * 6)
+		ferrum_chem.SessionOperation.set_text_properties(text_object_id, (change,) * 6)
 
 	after = session.snapshot()
 	assert (after.revision, after.digest) == (before.revision, before.digest)

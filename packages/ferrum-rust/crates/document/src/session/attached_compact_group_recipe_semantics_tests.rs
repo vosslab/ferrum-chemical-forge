@@ -1,8 +1,8 @@
 use super::tests::{SOURCE, commit_attachment_for};
 use super::*;
 use crate::{
-    DocumentCompactGroupMaterializationRequestV1, SessionOperation, SessionOperationOutcomeV1,
-    SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+    DocumentCompactGroupMaterializationRequestV1, SessionOperation, SessionOperationOutcome,
+    SessionOperationTransitionRequest, TransitionAuthorization,
 };
 
 fn assert_materialized_attached_nitro(
@@ -383,17 +383,16 @@ fn attached_nitro_materialization_retains_charged_nitrogen_focus() {
         attached.compact_group_object_id().clone(),
     );
     let mut pending = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             attached_snapshot.revision(),
-            SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)),
-            TransitionAuthorizationV1::None,
+            SessionOperation::MaterializeCompactGroup(request),
+            TransitionAuthorization::None,
         ))
         .expect("Nitro materialization prepares");
     let materialized = session
-        .commit_session_operation_transition_v1(&mut pending)
+        .commit_session_operation_transition(&mut pending)
         .expect("Nitro materialization commits");
-    let SessionOperationOutcomeV1::CompactGroupMaterializedV1(outcome) = materialized.outcome()
-    else {
+    let SessionOperationOutcome::CompactGroupMaterialized(outcome) = materialized.outcome() else {
         panic!("Nitro materialization returns a focused outcome");
     };
     assert_materialized_attached_nitro(&session, outcome.focus_atom_id(), &exterior_bond_id);
@@ -439,17 +438,16 @@ fn attached_hydroxymethyl_materialization_retains_carbon_focus_and_exterior_iden
         attached.compact_group_object_id().clone(),
     );
     let mut pending = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             attached_snapshot.revision(),
-            SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)),
-            TransitionAuthorizationV1::None,
+            SessionOperation::MaterializeCompactGroup(request),
+            TransitionAuthorization::None,
         ))
         .expect("Hydroxymethyl materialization prepares");
     let materialized = session
-        .commit_session_operation_transition_v1(&mut pending)
+        .commit_session_operation_transition(&mut pending)
         .expect("Hydroxymethyl materialization commits");
-    let SessionOperationOutcomeV1::CompactGroupMaterializedV1(outcome) = materialized.outcome()
-    else {
+    let SessionOperationOutcome::CompactGroupMaterialized(outcome) = materialized.outcome() else {
         panic!("Hydroxymethyl materialization returns a focused outcome");
     };
     assert_materialized_attached_hydroxymethyl(
@@ -497,17 +495,16 @@ fn attached_carboxyl_materialization_retains_carbon_focus_and_exterior_identity(
         attached.compact_group_object_id().clone(),
     );
     let mut pending = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             attached_snapshot.revision(),
-            SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)),
-            TransitionAuthorizationV1::None,
+            SessionOperation::MaterializeCompactGroup(request),
+            TransitionAuthorization::None,
         ))
         .expect("Carboxyl materialization prepares");
     let materialized = session
-        .commit_session_operation_transition_v1(&mut pending)
+        .commit_session_operation_transition(&mut pending)
         .expect("Carboxyl materialization commits");
-    let SessionOperationOutcomeV1::CompactGroupMaterializedV1(outcome) = materialized.outcome()
-    else {
+    let SessionOperationOutcome::CompactGroupMaterialized(outcome) = materialized.outcome() else {
         panic!("Carboxyl materialization returns a focused outcome");
     };
     assert_materialized_attached_carboxyl(&session, outcome.focus_atom_id(), &exterior_bond_id);
@@ -559,17 +556,16 @@ fn attached_cyano_materialization_retains_carbon_focus_and_exterior_identity() {
         attached.compact_group_object_id().clone(),
     );
     let mut pending = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             attached_snapshot.revision(),
-            SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)),
-            TransitionAuthorizationV1::None,
+            SessionOperation::MaterializeCompactGroup(request),
+            TransitionAuthorization::None,
         ))
         .expect("Cyano materialization prepares");
     let materialized = session
-        .commit_session_operation_transition_v1(&mut pending)
+        .commit_session_operation_transition(&mut pending)
         .expect("Cyano materialization commits");
-    let SessionOperationOutcomeV1::CompactGroupMaterializedV1(outcome) = materialized.outcome()
-    else {
+    let SessionOperationOutcome::CompactGroupMaterialized(outcome) = materialized.outcome() else {
         panic!("Cyano materialization returns a focused outcome");
     };
     assert_materialized_attached_cyano(

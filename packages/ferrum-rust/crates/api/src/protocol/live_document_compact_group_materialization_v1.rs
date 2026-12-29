@@ -1,7 +1,7 @@
 //! Compact-group target admission, transition execution, and receipt assembly.
 
 use ferrum_document::{
-    DocumentObjectIdV1, DocumentSession, SessionOperationOutcomeV1, SessionOperationResultV1,
+    DocumentObjectIdV1, DocumentSession, SessionOperationOutcome, SessionOperationResult,
 };
 use serde::Deserialize;
 
@@ -100,20 +100,17 @@ pub(super) fn execute_materialization(
 
 fn materialized_response(
     session: &DocumentSession,
-    result: SessionOperationResultV1,
+    result: SessionOperationResult,
     request_id: String,
     expected_revision: u64,
     expected_digest_hex: String,
     molecule_object_id: String,
     compact_group_object_id: String,
 ) -> Result<
-    (
-        OperationProtocolEnvelopeV1,
-        Option<SessionOperationResultV1>,
-    ),
+    (OperationProtocolEnvelopeV1, Option<SessionOperationResult>),
     OperationProtocolInputErrorV1,
 > {
-    let SessionOperationOutcomeV1::CompactGroupMaterializedV1(materialization) = result.outcome()
+    let SessionOperationOutcome::CompactGroupMaterialized(materialization) = result.outcome()
     else {
         return Err(internal_input_error(
             "generic compact-group transition returned an unexpected outcome",

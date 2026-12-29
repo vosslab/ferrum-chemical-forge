@@ -12,7 +12,7 @@ impl DocumentSession {
         object_ids: &[DocumentObjectIdV1],
         expected_class: TypedClass,
     ) -> Result<Vec<PersistentId>, SessionOperationError> {
-        let document = self.current_document_v1();
+        let document = self.current_document();
         let molecule = document
             .resolve_document_object_id(molecule_object_id)
             .map_err(|_| {
@@ -71,7 +71,7 @@ impl DocumentSession {
                 SessionOperationError::UnknownDocumentObject(molecule_object_id.as_str().to_owned())
             })?;
         let molecule = self
-            .current_document_v1()
+            .current_document()
             .resolve_document_object_id(molecule_object_id)
             .map_err(|_| {
                 SessionOperationError::InvalidLiveChemicalTarget(
@@ -91,7 +91,7 @@ impl DocumentSession {
         target: LiveChemicalPresentationTargetV1,
     ) -> Result<String, SessionOperationError> {
         let record = self
-            .current_document_v1()
+            .current_document()
             .resolve_document_object_id(object_id)
             .map_err(|_| {
                 SessionOperationError::InvalidLiveChemicalTarget(object_id.as_str().to_owned())
@@ -119,7 +119,7 @@ impl DocumentSession {
         &self,
         member_object_ids: &[DocumentObjectIdV1; 2],
     ) -> Result<(), SessionOperationError> {
-        let document = self.current_document_v1();
+        let document = self.current_document();
         let [left_object_id, right_object_id] = member_object_ids;
         let left = document
             .resolve_document_object_id(left_object_id)
@@ -209,7 +209,7 @@ mod tests {
 
     fn object(session: &DocumentSession, source: &str) -> DocumentObjectIdV1 {
         session
-            .current_document_v1()
+            .current_document()
             .document_object_id_for_source_id_v1(
                 &PersistentId::new(source).expect("test source identifier"),
             )

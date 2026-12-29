@@ -9,9 +9,9 @@ use thiserror::Error;
 
 use crate::{
     CDML_NAMESPACE, CoreProjectionError, DocumentMoleculeGraphError, DocumentSession,
-    INTERCHANGE_IMPORT_NAMESPACE_V1, SessionOperation, SessionOperationV1, TypedClass,
-    TypedDocument, UnrecognizedNode, build_interchange_record_batch_insertion_v1,
-    document_molecule_coordinate_stereo_graph_v1, observe_interchange_record_metadata_v1,
+    INTERCHANGE_IMPORT_NAMESPACE_V1, SessionOperation, TypedClass, TypedDocument, UnrecognizedNode,
+    build_interchange_record_batch_insertion_v1, document_molecule_coordinate_stereo_graph_v1,
+    observe_interchange_record_metadata_v1,
 };
 
 pub use ferrum_chemistry::INTERCHANGE_MAX_TEXT_BYTES_V1;
@@ -167,9 +167,9 @@ fn encode_cdml(
     )?;
     let batch = build_interchange_record_batch_insertion_v1(engine, records, placement)?
         .centered_on_page(observation.projection().paper_layout())?;
-    session.apply_document_operation_v1(
+    session.apply_document_operation(
         baseline.revision(),
-        SessionOperation::V1(SessionOperationV1::InsertInterchangeRecordBatchV1(batch)),
+        SessionOperation::InsertInterchangeRecordBatch(batch),
     )?;
     let snapshot = session.snapshot()?;
     let observation = session.observe_render_v2(snapshot.revision())?;

@@ -38,8 +38,8 @@
         {"kind": "set_charge", "atom": "reaction/proton", "charge": 0}
       ],
       "motions": [
-        {"kind": "translate_group", "atoms": {"fragment": "reaction/gamma_p"}, "by": {"x": 160.66101, "y": 61.43021}, "control": {"x":67.30832,"y":81.06693}},
-        {"kind": "move_atom", "atom": "reaction/proton", "to": {"x": 359.63515, "y": 482.83538}, "control": {"x":367.09261,"y":501.50867}}
+        {"kind": "translate_group", "atoms": {"fragment": "reaction/gamma_p"}, "by": {"x": 126.77903, "y": -33.01522}, "control": {"x": 63.38951, "y": -16.50761}},
+        {"kind": "move_atom", "atom": "reaction/proton", "to": {"x": 260.48689, "y": 434.537}, "control": {"x": 261.46534, "y": 454.62053}}
       ],
       "highlights": [
         {"kind": "bond", "bond": {"a": "reaction/enol_oxygen", "b": "reaction/gamma_p"}, "color": "#f08479"},

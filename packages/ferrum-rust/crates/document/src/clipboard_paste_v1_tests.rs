@@ -113,7 +113,7 @@ fn paste_is_one_history_step_and_repeated_use_allocates_fresh_roots() {
     for object_id in &first_object_ids {
         assert!(
             session
-                .current_document_v1()
+                .current_document()
                 .resolve_document_object_id(object_id)
                 .expect("redo document identity index must resolve")
                 .is_some(),
@@ -125,7 +125,7 @@ fn paste_is_one_history_step_and_repeated_use_allocates_fresh_roots() {
     for object_id in &first_object_ids {
         assert!(
             reopened
-                .current_document_v1()
+                .current_document()
                 .resolve_document_object_id(object_id)
                 .expect("reopened document identity index must resolve")
                 .is_some(),

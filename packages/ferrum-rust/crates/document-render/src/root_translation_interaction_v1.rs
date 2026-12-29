@@ -6,9 +6,9 @@
 
 use ferrum_document::renderer_admission::RendererTranslationSnapRefusalV1;
 use ferrum_document::{
-    AdmittedSessionTransitionRefusalV1, DocumentSessionError, SessionOperation,
-    SessionOperationTransitionRequestV1, SessionOperationV1, TopLevelRootSelectorV1,
-    TopLevelRootTranslationV1, TransitionAuthorizationV1,
+    AdmittedSessionTransitionRefusal, DocumentSessionError, SessionOperation,
+    SessionOperationTransitionRequest, TopLevelRootSelectorV1, TopLevelRootTranslationV1,
+    TransitionAuthorization,
 };
 use ferrum_geometry::{HexGrid, Point2};
 
@@ -90,15 +90,15 @@ pub(crate) fn commit_root_translation_interaction_v1(
         .map_err(|_| RenderInteractionErrorV1::SelectionChanged)?;
     let mut prepared = session
         .session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             gesture.selection.fence.revision(),
-            SessionOperation::V1(SessionOperationV1::TranslateTopLevelRootsV1(translation)),
-            TransitionAuthorizationV1::AuthoringCapability(gesture.authoring_capability),
+            SessionOperation::TranslateTopLevelRoots(translation),
+            TransitionAuthorization::AuthoringCapability(gesture.authoring_capability),
         ))
         .map_err(map_translation_prepare_error)?;
     let result = session
         .session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .map_err(map_translation_commit_error)?;
     Ok(CommittedRenderInteractionTranslationV1 {
         changed: preview.dx != 0.0 || preview.dy != 0.0,
@@ -171,10 +171,10 @@ fn map_translation_prepare_error(error: DocumentSessionError) -> RenderInteracti
 }
 
 fn map_translation_commit_error(
-    error: AdmittedSessionTransitionRefusalV1,
+    error: AdmittedSessionTransitionRefusal,
 ) -> RenderInteractionErrorV1 {
     match error {
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        AdmittedSessionTransitionRefusal::RendererAdmission => {
             RenderInteractionErrorV1::RendererAdmission
         }
         _ => RenderInteractionErrorV1::SessionConflict,

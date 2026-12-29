@@ -2,8 +2,7 @@ use ferrum_geometry::CDML_POINTS_PER_CENTIMETRE_V1;
 
 use crate::{
     DocumentObjectIdV1, DocumentSession, PresentationRootProjectionV1, SessionOperation,
-    SessionOperationV1, TopLevelRootKindV1, TopLevelRootSelectorV1, TopLevelRootTranslationV1,
-    TransitionAuthorizationV1,
+    TopLevelRootKindV1, TopLevelRootSelectorV1, TopLevelRootTranslationV1, TransitionAuthorization,
     typed_coordinate::{canonical_authored_coordinate, parse_coordinate},
 };
 
@@ -35,9 +34,9 @@ fn mixed_targets(session: &DocumentSession) -> Vec<TopLevelRootSelectorV1> {
 }
 
 fn translation(targets: Vec<TopLevelRootSelectorV1>, dx: f64, dy: f64) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::TranslateTopLevelRootsV1(
+    SessionOperation::TranslateTopLevelRoots(
         TopLevelRootTranslationV1::new(targets, dx, dy).expect("fixture translation"),
-    ))
+    )
 }
 
 fn submit_translation(
@@ -46,17 +45,17 @@ fn submit_translation(
     targets: Vec<TopLevelRootSelectorV1>,
     dx: f64,
     dy: f64,
-) -> crate::SessionOperationResultV1 {
+) -> crate::SessionOperationResult {
     let capability = session.issue_authoring_capability_v1();
     let mut prepared = session
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             expected_revision,
             translation(targets, dx, dy),
-            TransitionAuthorizationV1::authoring_capability(capability),
+            TransitionAuthorization::authoring_capability(capability),
         ))
         .expect("translation prepares");
     session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("translation commits")
 }
 
@@ -158,13 +157,11 @@ fn nonfinite_transform_rejection_preserves_the_observation() {
     );
     assert!(
         session
-            .prepare_session_operation_transition_v1(
-                crate::SessionOperationTransitionRequestV1::new(
-                    0,
-                    translation(vec![target], f64::MAX, 4.0),
-                    TransitionAuthorizationV1::authoring_capability(capability),
-                )
-            )
+            .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
+                0,
+                translation(vec![target], f64::MAX, 4.0),
+                TransitionAuthorization::authoring_capability(capability),
+            ))
             .is_err()
     );
     assert_eq!(

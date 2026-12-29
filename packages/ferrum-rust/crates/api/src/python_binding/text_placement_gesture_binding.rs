@@ -1,13 +1,13 @@
 //! PyO3 boundary for opaque standalone Text placement.
 
-use super::binding::{PyDocumentSession, PySessionOperationResultV1};
+use super::binding::{PyDocumentSession, PySessionOperationResult};
 use super::presentation_creation_gesture_binding::digest;
 use super::presentation_text_render_binding::PyDocumentTextRenderV1;
 use super::render_binding::{PyRenderPaintV3, paint_from};
-use super::text_properties_binding::PyDocumentTextEditRunV1;
+use super::text_properties_binding::PyAuthoredTextRun;
 use ferrum_document::{
-    DocumentFenceV1, PendingTextPlacementV1, PresentationGesturePoint2V1, Rgb24V1,
-    TextPlacementContentV1, TextPlacementErrorV1, TextPlacementGestureV1,
+    DocumentFenceV1, PendingTextPlacement, PresentationGesturePoint2V1, Rgb24V1,
+    TextPlacementContent, TextPlacementError as NativeTextPlacementError, TextPlacementGesture,
 };
 use pyo3::create_exception;
 use pyo3::prelude::*;
@@ -23,11 +23,11 @@ create_exception!(
     eq,
     hash,
     module = "ferrum_chem",
-    name = "TextPlacementErrorCategoryV1",
+    name = "TextPlacementErrorCategory",
     rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
-enum PyTextPlacementErrorCategoryV1 {
+enum PyTextPlacementErrorCategory {
     StaleSnapshot,
     ForeignSession,
     MismatchedPreview,
@@ -45,11 +45,11 @@ enum PyTextPlacementErrorCategoryV1 {
     eq,
     hash,
     module = "ferrum_chem",
-    name = "TextPlacementRecoveryV1",
+    name = "TextPlacementRecovery",
     rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
-enum PyTextPlacementRecoveryV1 {
+enum PyTextPlacementRecovery {
     RestartTool,
     ChooseAnotherLocation,
     CorrectText,
@@ -57,19 +57,19 @@ enum PyTextPlacementRecoveryV1 {
     RecoverCanvas,
     RefreshThenRetry,
 }
-#[pyclass(unsendable, module = "ferrum_chem", name = "TextPlacementGestureV1")]
-pub(crate) struct PyTextPlacementGestureV1 {
-    gesture: TextPlacementGestureV1,
+#[pyclass(unsendable, module = "ferrum_chem", name = "TextPlacementGesture")]
+pub(crate) struct PyTextPlacementGesture {
+    gesture: TextPlacementGesture,
 }
 #[pyclass(unsendable, module = "ferrum_chem", name = "TextPlacementPreviewV1")]
 pub(crate) struct PyTextPlacementPreviewV1 {
-    preview: PendingTextPlacementV1,
+    preview: PendingTextPlacement,
     #[pyo3(get)]
     overlay: PyDocumentTextRenderV1,
 }
-#[pyclass(frozen, module = "ferrum_chem", name = "TextPlacementDefaultsV1")]
-pub(crate) struct PyTextPlacementDefaultsV1 {
-    runs: Vec<PyDocumentTextEditRunV1>,
+#[pyclass(frozen, module = "ferrum_chem", name = "TextPlacementDefaults")]
+pub(crate) struct PyTextPlacementDefaults {
+    runs: Vec<PyAuthoredTextRun>,
     #[pyo3(get)]
     font_size: f64,
     #[pyo3(get)]
@@ -82,7 +82,7 @@ pub(crate) struct PyTextPlacementDefaultsV1 {
     font_family_supported: bool,
 }
 #[pymethods]
-impl PyTextPlacementDefaultsV1 {
+impl PyTextPlacementDefaults {
     #[getter]
     fn runs(&self, py: Python<'_>) -> PyResult<Py<PyTuple>> {
         Ok(PyTuple::new(py, self.runs.iter().cloned())?.unbind())
@@ -93,33 +93,33 @@ pub(crate) struct PyTextPlacementCommitV1 {
     #[pyo3(get)]
     document_object_id: String,
     #[pyo3(get)]
-    result: PySessionOperationResultV1,
+    result: PySessionOperationResult,
 }
 
 #[pymethods]
 impl PyDocumentSession {
-    fn begin_text_placement_gesture_v1(
+    fn begin_text_placement_gesture(
         &mut self,
         py: Python<'_>,
         expected_revision: u64,
         expected_digest_hex: String,
         x: f64,
         y: f64,
-    ) -> PyResult<PyTextPlacementGestureV1> {
+    ) -> PyResult<PyTextPlacementGesture> {
         let anchor = PresentationGesturePoint2V1::new(x, y)
-            .map_err(|_| text_error(py, TextPlacementErrorV1::InvalidAnchor))?;
+            .map_err(|_| text_error(py, NativeTextPlacementError::InvalidAnchor))?;
         self.session
-            .begin_text_placement_gesture_v1(
+            .begin_text_placement_gesture(
                 DocumentFenceV1::new(expected_revision, digest(&expected_digest_hex)?),
                 anchor,
             )
-            .map(|gesture| PyTextPlacementGestureV1 { gesture })
+            .map(|gesture| PyTextPlacementGesture { gesture })
             .map_err(|error| text_error(py, error))
     }
-    fn preview_text_placement_gesture_v1(
+    fn preview_text_placement_gesture(
         &mut self,
         py: Python<'_>,
-        gesture: PyRef<'_, PyTextPlacementGestureV1>,
+        gesture: PyRef<'_, PyTextPlacementGesture>,
         runs: &Bound<'_, PyAny>,
         font_size: Option<u16>,
         color: Option<String>,
@@ -128,7 +128,7 @@ impl PyDocumentSession {
             .cast::<PyTuple>()?
             .iter()
             .map(|item| {
-                item.extract::<PyRef<'_, PyDocumentTextEditRunV1>>()
+                item.extract::<PyRef<'_, PyAuthoredTextRun>>()
                     .map(|value| value.run.clone())
                     .map_err(Into::into)
             })
@@ -136,34 +136,34 @@ impl PyDocumentSession {
         let color = color
             .map(|value| {
                 Rgb24V1::new(value)
-                    .ok_or_else(|| text_error(py, TextPlacementErrorV1::InvalidFontOverride))
+                    .ok_or_else(|| text_error(py, NativeTextPlacementError::InvalidFontOverride))
             })
             .transpose()?;
-        let content = TextPlacementContentV1::new(runs, font_size, color)
+        let content = TextPlacementContent::new(runs, font_size, color)
             .map_err(|error| text_error(py, error))?;
         self.session
-            .prepare_text_placement_gesture_v1(&gesture.gesture, content)
+            .prepare_text_placement_gesture(&gesture.gesture, content)
             .map(|preview| PyTextPlacementPreviewV1 {
                 overlay: preview.overlay().into(),
                 preview,
             })
             .map_err(|error| text_error(py, error))
     }
-    fn text_placement_defaults_v1(
+    fn text_placement_defaults(
         &mut self,
         py: Python<'_>,
-        gesture: PyRef<'_, PyTextPlacementGestureV1>,
-    ) -> PyResult<PyTextPlacementDefaultsV1> {
-        let run = ferrum_document::AuthoredTextRunV1::new("Text", Vec::new())
-            .expect("fixed default valid");
-        let pending = self.session.prepare_text_placement_gesture_v1(
+        gesture: PyRef<'_, PyTextPlacementGesture>,
+    ) -> PyResult<PyTextPlacementDefaults> {
+        let run =
+            ferrum_document::AuthoredTextRun::new("Text", Vec::new()).expect("fixed default valid");
+        let pending = self.session.prepare_text_placement_gesture(
             &gesture.gesture,
-            TextPlacementContentV1::new(vec![run.clone()], None, None)
+            TextPlacementContent::new(vec![run.clone()], None, None)
                 .map_err(|error| text_error(py, error))?,
         );
         pending
-            .map(|value| PyTextPlacementDefaultsV1 {
-                runs: vec![PyDocumentTextEditRunV1 { run }],
+            .map(|value| PyTextPlacementDefaults {
+                runs: vec![PyAuthoredTextRun { run }],
                 font_size: value.overlay().operation().size().get(),
                 paint: paint_from(value.overlay().operation().paint()),
                 bold_supported: false,
@@ -172,17 +172,17 @@ impl PyDocumentSession {
             })
             .map_err(|error| text_error(py, error))
     }
-    fn commit_text_placement_gesture_v1(
+    fn commit_text_placement_gesture(
         &mut self,
         py: Python<'_>,
-        gesture: PyRef<'_, PyTextPlacementGestureV1>,
+        gesture: PyRef<'_, PyTextPlacementGesture>,
         mut preview: PyRefMut<'_, PyTextPlacementPreviewV1>,
     ) -> PyResult<PyTextPlacementCommitV1> {
         if !preview.preview.matches(&gesture.gesture) {
-            return Err(text_error(py, TextPlacementErrorV1::MismatchedPreview));
+            return Err(text_error(py, NativeTextPlacementError::MismatchedPreview));
         }
         self.session
-            .commit_text_placement_gesture_v1(&mut preview.preview)
+            .commit_text_placement_gesture(&mut preview.preview)
             .map(|value| PyTextPlacementCommitV1 {
                 document_object_id: value.document_object_id().as_str().to_owned(),
                 result: value.result().clone().into(),
@@ -190,60 +190,56 @@ impl PyDocumentSession {
             .map_err(|error| text_error(py, error))
     }
 }
-fn text_error(py: Python<'_>, error: TextPlacementErrorV1) -> PyErr {
+fn text_error(py: Python<'_>, error: NativeTextPlacementError) -> PyErr {
     let category = match error.category() {
-        ferrum_document::TextPlacementErrorCategoryV1::StaleSnapshot => {
-            PyTextPlacementErrorCategoryV1::StaleSnapshot
+        ferrum_document::TextPlacementErrorCategory::StaleSnapshot => {
+            PyTextPlacementErrorCategory::StaleSnapshot
         }
-        ferrum_document::TextPlacementErrorCategoryV1::ForeignSession => {
-            PyTextPlacementErrorCategoryV1::ForeignSession
+        ferrum_document::TextPlacementErrorCategory::ForeignSession => {
+            PyTextPlacementErrorCategory::ForeignSession
         }
-        ferrum_document::TextPlacementErrorCategoryV1::MismatchedPreview => {
-            PyTextPlacementErrorCategoryV1::MismatchedPreview
+        ferrum_document::TextPlacementErrorCategory::MismatchedPreview => {
+            PyTextPlacementErrorCategory::MismatchedPreview
         }
-        ferrum_document::TextPlacementErrorCategoryV1::Consumed => {
-            PyTextPlacementErrorCategoryV1::Consumed
+        ferrum_document::TextPlacementErrorCategory::Consumed => {
+            PyTextPlacementErrorCategory::Consumed
         }
-        ferrum_document::TextPlacementErrorCategoryV1::InvalidAnchor => {
-            PyTextPlacementErrorCategoryV1::InvalidAnchor
+        ferrum_document::TextPlacementErrorCategory::InvalidAnchor => {
+            PyTextPlacementErrorCategory::InvalidAnchor
         }
-        ferrum_document::TextPlacementErrorCategoryV1::BlankContent => {
-            PyTextPlacementErrorCategoryV1::BlankContent
+        ferrum_document::TextPlacementErrorCategory::BlankContent => {
+            PyTextPlacementErrorCategory::BlankContent
         }
-        ferrum_document::TextPlacementErrorCategoryV1::UnsupportedStyle => {
-            PyTextPlacementErrorCategoryV1::UnsupportedStyle
+        ferrum_document::TextPlacementErrorCategory::UnsupportedStyle => {
+            PyTextPlacementErrorCategory::UnsupportedStyle
         }
-        ferrum_document::TextPlacementErrorCategoryV1::InvalidFontOverride => {
-            PyTextPlacementErrorCategoryV1::InvalidFontOverride
+        ferrum_document::TextPlacementErrorCategory::InvalidFontOverride => {
+            PyTextPlacementErrorCategory::InvalidFontOverride
         }
-        ferrum_document::TextPlacementErrorCategoryV1::UnrenderableStandard => {
-            PyTextPlacementErrorCategoryV1::UnrenderableStandard
+        ferrum_document::TextPlacementErrorCategory::UnrenderableStandard => {
+            PyTextPlacementErrorCategory::UnrenderableStandard
         }
-        ferrum_document::TextPlacementErrorCategoryV1::RenderPreparation => {
-            PyTextPlacementErrorCategoryV1::RenderPreparation
+        ferrum_document::TextPlacementErrorCategory::RenderPreparation => {
+            PyTextPlacementErrorCategory::RenderPreparation
         }
-        ferrum_document::TextPlacementErrorCategoryV1::SessionConflict => {
-            PyTextPlacementErrorCategoryV1::SessionConflict
+        ferrum_document::TextPlacementErrorCategory::SessionConflict => {
+            PyTextPlacementErrorCategory::SessionConflict
         }
     };
     let recovery = match error.recovery() {
-        ferrum_document::TextPlacementRecoveryV1::RestartTool => {
-            PyTextPlacementRecoveryV1::RestartTool
+        ferrum_document::TextPlacementRecovery::RestartTool => PyTextPlacementRecovery::RestartTool,
+        ferrum_document::TextPlacementRecovery::ChooseAnotherLocation => {
+            PyTextPlacementRecovery::ChooseAnotherLocation
         }
-        ferrum_document::TextPlacementRecoveryV1::ChooseAnotherLocation => {
-            PyTextPlacementRecoveryV1::ChooseAnotherLocation
+        ferrum_document::TextPlacementRecovery::CorrectText => PyTextPlacementRecovery::CorrectText,
+        ferrum_document::TextPlacementRecovery::RepairDrawingStandard => {
+            PyTextPlacementRecovery::RepairDrawingStandard
         }
-        ferrum_document::TextPlacementRecoveryV1::CorrectText => {
-            PyTextPlacementRecoveryV1::CorrectText
+        ferrum_document::TextPlacementRecovery::RecoverCanvas => {
+            PyTextPlacementRecovery::RecoverCanvas
         }
-        ferrum_document::TextPlacementRecoveryV1::RepairDrawingStandard => {
-            PyTextPlacementRecoveryV1::RepairDrawingStandard
-        }
-        ferrum_document::TextPlacementRecoveryV1::RecoverCanvas => {
-            PyTextPlacementRecoveryV1::RecoverCanvas
-        }
-        ferrum_document::TextPlacementRecoveryV1::RefreshThenRetry => {
-            PyTextPlacementRecoveryV1::RefreshThenRetry
+        ferrum_document::TextPlacementRecovery::RefreshThenRetry => {
+            PyTextPlacementRecovery::RefreshThenRetry
         }
     };
     let exception = TextPlacementError::new_err(error.to_string());
@@ -261,10 +257,10 @@ pub(crate) fn initialize(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "TextPlacementError",
         module.py().get_type::<TextPlacementError>(),
     )?;
-    module.add_class::<PyTextPlacementErrorCategoryV1>()?;
-    module.add_class::<PyTextPlacementRecoveryV1>()?;
-    module.add_class::<PyTextPlacementGestureV1>()?;
+    module.add_class::<PyTextPlacementErrorCategory>()?;
+    module.add_class::<PyTextPlacementRecovery>()?;
+    module.add_class::<PyTextPlacementGesture>()?;
     module.add_class::<PyTextPlacementPreviewV1>()?;
-    module.add_class::<PyTextPlacementDefaultsV1>()?;
+    module.add_class::<PyTextPlacementDefaults>()?;
     module.add_class::<PyTextPlacementCommitV1>()
 }

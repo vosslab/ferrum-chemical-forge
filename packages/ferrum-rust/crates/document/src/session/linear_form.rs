@@ -1,9 +1,9 @@
 //! Revision-bound linear-form conversion over the generic admitted transition.
 
 use super::{
-    AdmittedSessionTransitionRefusalV1, DocumentObjectIdV1, DocumentSession, DocumentSessionError,
-    PersistentId, PreparedSessionTransitionV1, RevisionState, SessionOperationError,
-    SessionOperationResultV1, SessionTransitionEffectsV1,
+    AdmittedSessionTransitionRefusal, DocumentObjectIdV1, DocumentSession, DocumentSessionError,
+    PersistentId, PreparedSessionTransition, RevisionState, SessionOperationError,
+    SessionOperationResult, SessionTransitionEffects,
 };
 use crate::linear_form_convert_v1::{LinearFormCandidateV1, LinearFormDocumentErrorV1};
 
@@ -11,13 +11,13 @@ use crate::linear_form_convert_v1::{LinearFormCandidateV1, LinearFormDocumentErr
 pub struct PendingLinearFormConvertV1 {
     revision: u64,
     fragment_id: PersistentId,
-    transition: PreparedSessionTransitionV1,
+    transition: PreparedSessionTransition,
 }
 
 /// The complete outcome of classifying one native linear-form request.
 pub enum PreparedLinearFormConvertResultV1 {
     /// The request left the document unchanged. The result observes the current state.
-    NoChange(Box<SessionOperationResultV1>),
+    NoChange(Box<SessionOperationResult>),
     /// The request produced an admitted candidate awaiting commit.
     Pending(Box<PendingLinearFormConvertV1>),
 }
@@ -37,7 +37,7 @@ impl std::fmt::Debug for PendingLinearFormConvertV1 {
             .debug_struct("PendingLinearFormConvertV1")
             .field("revision", &self.revision)
             .field("fragment_id", &self.fragment_id)
-            .field("is_resolved", &self.transition.is_consumed_v1())
+            .field("is_resolved", &self.transition.is_consumed())
             .finish()
     }
 }
@@ -68,7 +68,7 @@ impl DocumentSession {
             return Err(SessionOperationError::EmptyLinearFormSelection.into());
         }
         let classified = self
-            .current_state_v1()
+            .current_state()
             .document()
             .prepare_linear_form_convert_v1(molecule_object_id, selected_atoms)
             .map_err(map_linear_form_error)?;
@@ -80,13 +80,13 @@ impl DocumentSession {
                         Ok((fragment_id, next))
                     })?;
                 let candidate = self
-                    .current_state_v1()
+                    .current_state()
                     .document()
                     .apply_linear_form_convert_v1(molecule_object_id, selected_atoms, &fragment_id)
                     .map_err(map_linear_form_error)?;
                 (candidate, effects)
             }
-            other => (other, SessionTransitionEffectsV1::none()),
+            other => (other, SessionTransitionEffects::none()),
         };
         let LinearFormCandidateV1::Repair {
             candidate,
@@ -99,7 +99,7 @@ impl DocumentSession {
                 .map(PreparedLinearFormConvertResultV1::NoChange);
         };
         let (source_revision, source_digest, revision) = {
-            let current = self.current_state_v1();
+            let current = self.current_state();
             (
                 current.revision(),
                 *current.digest(),
@@ -109,7 +109,7 @@ impl DocumentSession {
         let revision = revision.ok_or(DocumentSessionError::RevisionExhausted)?;
         let state = RevisionState::from_document(revision, *candidate)
             .map_err(DocumentSessionError::Load)?;
-        let transition = self.prepare_changed_session_transition_v1(
+        let transition = self.prepare_changed_session_transition(
             source_revision,
             source_digest,
             state,
@@ -134,8 +134,8 @@ impl DocumentSession {
         &mut self,
         expected_revision: u64,
         pending: &mut PendingLinearFormConvertV1,
-    ) -> Result<SessionOperationResultV1, DocumentSessionError> {
-        if pending.transition.is_consumed_v1() {
+    ) -> Result<SessionOperationResult, DocumentSessionError> {
+        if pending.transition.is_consumed() {
             return Err(DocumentSessionError::PreparedOperationConsumed);
         }
         if pending.revision != expected_revision {
@@ -144,7 +144,7 @@ impl DocumentSession {
                 actual: expected_revision,
             });
         }
-        self.commit_session_operation_transition_v1(&mut pending.transition)
+        self.commit_session_operation_transition(&mut pending.transition)
             .map_err(|refusal| map_transition_refusal(self, pending.revision, refusal))
     }
 }
@@ -163,23 +163,21 @@ fn map_linear_form_error(error: LinearFormDocumentErrorV1) -> DocumentSessionErr
 fn map_transition_refusal(
     session: &DocumentSession,
     expected_revision: u64,
-    refusal: AdmittedSessionTransitionRefusalV1,
+    refusal: AdmittedSessionTransitionRefusal,
 ) -> DocumentSessionError {
     match refusal {
-        AdmittedSessionTransitionRefusalV1::ForeignSession => {
+        AdmittedSessionTransitionRefusal::ForeignSession => {
             DocumentSessionError::PreparedOperationForeignSession
         }
-        AdmittedSessionTransitionRefusalV1::Consumed
-        | AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        AdmittedSessionTransitionRefusal::Consumed
+        | AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             DocumentSessionError::PreparedOperationConsumed
         }
-        AdmittedSessionTransitionRefusalV1::StaleSnapshot => {
-            DocumentSessionError::RevisionConflict {
-                expected: expected_revision,
-                actual: session.current_revision_v1(),
-            }
-        }
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        AdmittedSessionTransitionRefusal::StaleSnapshot => DocumentSessionError::RevisionConflict {
+            expected: expected_revision,
+            actual: session.current_revision(),
+        },
+        AdmittedSessionTransitionRefusal::RendererAdmission => {
             DocumentSessionError::RendererAdmission
         }
     }

@@ -1,4 +1,4 @@
-use ferrum_document::{SessionOperation, SessionOperationV1, TopLevelRootLayoutTransformModeV1};
+use ferrum_document::{SessionOperation, TopLevelRootLayoutTransformModeV1};
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyString, PyTuple};
 
@@ -6,7 +6,7 @@ use super::super::document_error_binding::document_result;
 use super::super::molecule_coordinate_binding::{
     PyPreparedCleanGeometryV1, PyPreparedMoleculeCoordinatesV1,
 };
-use super::super::session_operation_result_binding::PySessionOperationResultV1;
+use super::super::session_operation_result_binding::PySessionOperationResult;
 use super::{PyDocumentSession, require_live_fence};
 
 pub(super) fn rotate_live_document_atoms(
@@ -17,7 +17,7 @@ pub(super) fn rotate_live_document_atoms(
     targets: &Bound<'_, PyTuple>,
     rotation_center: (&Bound<'_, PyAny>, &Bound<'_, PyAny>),
     angle_radians: &Bound<'_, PyAny>,
-) -> PyResult<PySessionOperationResultV1> {
+) -> PyResult<PySessionOperationResult> {
     require_live_fence(
         py,
         &session.session,
@@ -43,7 +43,7 @@ pub(super) fn rotate_live_document_atoms(
         py,
         session
             .session
-            .apply_document_operation_v1(expected_revision, operation),
+            .apply_document_operation(expected_revision, operation),
     )
     .map(Into::into)
 }
@@ -56,7 +56,7 @@ pub(super) fn repair_live_document_geometry(
     molecule_object_ids: &Bound<'_, PyTuple>,
     kind: PyRef<'_, super::super::geometry_repair_binding::PyDocumentGeometryRepairKindV1>,
     target_spacing_points: &Bound<'_, PyAny>,
-) -> PyResult<PySessionOperationResultV1> {
+) -> PyResult<PySessionOperationResult> {
     require_live_fence(
         py,
         &session.session,
@@ -77,7 +77,7 @@ pub(super) fn repair_live_document_geometry(
         py,
         session
             .session
-            .apply_document_operation_v1(expected_revision, operation),
+            .apply_document_operation(expected_revision, operation),
     )
     .map(Into::into)
 }
@@ -89,7 +89,7 @@ pub(super) fn align_live_document_roots(
     expected_digest_hex: String,
     targets: &Bound<'_, PyTuple>,
     alignment: PyRef<'_, super::super::top_level_transform_binding::PyDocumentTopLevelAlignmentV1>,
-) -> PyResult<PySessionOperationResultV1> {
+) -> PyResult<PySessionOperationResult> {
     let transform = match *alignment {
         super::super::top_level_transform_binding::PyDocumentTopLevelAlignmentV1::Top => {
             TopLevelRootLayoutTransformModeV1::AlignTop
@@ -128,7 +128,7 @@ pub(super) fn scale_live_document_roots(
     targets: &Bound<'_, PyTuple>,
     scale_x: &Bound<'_, PyAny>,
     scale_y: &Bound<'_, PyAny>,
-) -> PyResult<PySessionOperationResultV1> {
+) -> PyResult<PySessionOperationResult> {
     let transform = super::super::top_level_transform_binding::scale_mode(py, scale_x, scale_y)?;
     apply_live_top_level_layout(
         session,
@@ -147,7 +147,7 @@ pub(super) fn mirror_live_document_roots(
     expected_digest_hex: String,
     targets: &Bound<'_, PyTuple>,
     orientation: PyRef<'_, super::super::top_level_transform_binding::PyDocumentTopLevelMirrorV1>,
-) -> PyResult<PySessionOperationResultV1> {
+) -> PyResult<PySessionOperationResult> {
     let transform = match *orientation {
         super::super::top_level_transform_binding::PyDocumentTopLevelMirrorV1::Vertical => {
             TopLevelRootLayoutTransformModeV1::MirrorVertical
@@ -173,7 +173,7 @@ pub(super) fn set_document_molecule_name(
     expected_digest: &Bound<'_, PyString>,
     molecule_id: &Bound<'_, PyString>,
     name: &Bound<'_, PyString>,
-) -> PyResult<PySessionOperationResultV1> {
+) -> PyResult<PySessionOperationResult> {
     super::super::document_molecule_name_binding::set_document_molecule_name_v1(
         py,
         &mut session.session,
@@ -192,7 +192,7 @@ pub(super) fn convert_linear_form(
     expected_digest: &Bound<'_, PyString>,
     molecule_id: &Bound<'_, PyString>,
     selected_atom_ids: &Bound<'_, PyAny>,
-) -> PyResult<PySessionOperationResultV1> {
+) -> PyResult<PySessionOperationResult> {
     super::super::document_linear_form_binding::convert_linear_form_v1(
         py,
         &mut session.session,
@@ -269,7 +269,7 @@ pub(super) fn apply_clipboard_cut(
     expected_revision: u64,
     expected_digest: &Bound<'_, PyString>,
     prepared: PyRef<'_, super::super::clipboard_cut_binding::PyDocumentClipboardCutPlanV1>,
-) -> PyResult<PySessionOperationResultV1> {
+) -> PyResult<PySessionOperationResult> {
     super::super::clipboard_cut_binding::apply_clipboard_cut_v1_binding(
         py,
         &mut session.session,
@@ -284,15 +284,15 @@ pub(super) fn apply_molecule_coordinates(
     py: Python<'_>,
     expected_revision: u64,
     prepared: PyRef<'_, PyPreparedMoleculeCoordinatesV1>,
-) -> PyResult<PySessionOperationResultV1> {
-    let operation = SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions {
+) -> PyResult<PySessionOperationResult> {
+    let operation = SessionOperation::SetMoleculeAtomPositions {
         update: prepared.update().clone(),
-    });
+    };
     document_result(
         py,
         session
             .session
-            .apply_document_operation_v1(expected_revision, operation),
+            .apply_document_operation(expected_revision, operation),
     )
     .map(Into::into)
 }
@@ -302,15 +302,15 @@ pub(super) fn apply_clean_geometry(
     py: Python<'_>,
     expected_revision: u64,
     prepared: PyRef<'_, PyPreparedCleanGeometryV1>,
-) -> PyResult<PySessionOperationResultV1> {
-    let operation = SessionOperation::V1(SessionOperationV1::SetCleanGeometry {
+) -> PyResult<PySessionOperationResult> {
+    let operation = SessionOperation::SetCleanGeometry {
         update: prepared.update().clone(),
-    });
+    };
     document_result(
         py,
         session
             .session
-            .apply_document_operation_v1(expected_revision, operation),
+            .apply_document_operation(expected_revision, operation),
     )
     .map(Into::into)
 }
@@ -322,7 +322,7 @@ fn apply_live_top_level_layout(
     expected_digest_hex: String,
     targets: &Bound<'_, PyTuple>,
     transform: TopLevelRootLayoutTransformModeV1,
-) -> PyResult<PySessionOperationResultV1> {
+) -> PyResult<PySessionOperationResult> {
     require_live_fence(
         py,
         &session.session,
@@ -343,7 +343,7 @@ fn apply_live_top_level_layout(
         py,
         session
             .session
-            .apply_document_operation_v1(expected_revision, operation),
+            .apply_document_operation(expected_revision, operation),
     )
     .map(Into::into)
 }

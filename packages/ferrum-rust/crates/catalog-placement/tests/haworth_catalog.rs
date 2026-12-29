@@ -2,8 +2,8 @@
 
 use ferrum_catalog_placement::resolve_catalog_molecule_placement_v1;
 use ferrum_document::{
-    DocumentSession, PresentationGesturePoint2V1, SessionOperation, SessionOperationOutcomeV1,
-    SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+    DocumentSession, PresentationGesturePoint2V1, SessionOperation, SessionOperationOutcome,
+    SessionOperationTransitionRequest, TransitionAuthorization,
 };
 
 const KEYS: [&str; 4] = [
@@ -22,17 +22,16 @@ fn haworth_catalog_operations_preserve_key_anchor_and_directed_stereo() {
         let request =
             resolve_catalog_molecule_placement_v1(key, anchor).expect("closed catalog key");
         let mut prepared = session
-            .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+            .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 0,
-                SessionOperation::V1(SessionOperationV1::PlaceCatalogMoleculeV1(request)),
-                TransitionAuthorizationV1::None,
+                SessionOperation::PlaceCatalogMolecule(request),
+                TransitionAuthorization::None,
             ))
             .expect("generic transition");
         let result = session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("generic commit");
-        let SessionOperationOutcomeV1::CatalogMoleculePlacementV1(outcome) = result.outcome()
-        else {
+        let SessionOperationOutcome::CatalogMoleculePlacement(outcome) = result.outcome() else {
             panic!("catalog outcome");
         };
         assert_eq!(outcome.catalog_key().as_str(), key);

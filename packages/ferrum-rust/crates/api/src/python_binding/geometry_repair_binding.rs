@@ -2,7 +2,6 @@
 
 use ferrum_document::{
     DocumentObjectIdV1, GeometryRepairKindV1, GeometryRepairV1, SessionOperation,
-    SessionOperationV1,
 };
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBool, PyFloat, PyInt, PyString, PyTuple};
@@ -69,9 +68,7 @@ pub(crate) fn repair_geometry(
         exact_positive_finite(py, target_spacing_points)?,
     )
     .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(SessionOperationV1::RepairGeometry {
-        repair,
-    }))
+    Ok(SessionOperation::RepairGeometry { repair })
 }
 
 pub(crate) fn live_molecule_ids(
@@ -96,9 +93,7 @@ pub(crate) fn repair(
         exact_positive_finite(py, target_spacing_points)?,
     )
     .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(SessionOperationV1::RepairGeometry {
-        repair,
-    }))
+    Ok(SessionOperation::RepairGeometry { repair })
 }
 
 fn exact_positive_finite(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<f64> {

@@ -20,10 +20,10 @@ import ferrum_qt.depiction
 def _commit(session: ferrum_chem.DocumentSession, operation: object) -> object:
 	"""Commit one revision-bound typed operation to a fresh capture document."""
 	revision = session.snapshot().revision
-	prepared = session.prepare_session_operation_transition_v1(
-		operation.transition_request_v1(revision),
+	prepared = session.prepare_session_operation_transition(
+		operation.transition_request(revision),
 	)
-	return session.commit_session_operation_transition_v1(prepared)
+	return session.commit_session_operation_transition(prepared)
 
 #============================================
 def _a2_landscape_session() -> ferrum_chem.DocumentSession:
@@ -37,7 +37,7 @@ def _a2_landscape_session() -> ferrum_chem.DocumentSession:
 			ferrum_chem.PaperOrientationV1.landscape,
 		),
 	)
-	_commit(session, ferrum_chem.DocumentOperationV1.set_paper_properties(changes))
+	_commit(session, ferrum_chem.SessionOperation.set_paper_properties(changes))
 	return session
 
 #============================================
@@ -58,7 +58,7 @@ def _insert_smiles(session: ferrum_chem.DocumentSession, smiles: str) -> object:
 	# Do not canonicalize first: that would parse a second time and could replace
 	# the user-supplied CID 65146 spelling before Ferrum receives it.
 	prepared = ferrum_chem.prepare_smiles_molecule_v1(smiles, placement)
-	return _commit(session, ferrum_chem.DocumentOperationV1.insert_molecule_v1(prepared))
+	return _commit(session, ferrum_chem.SessionOperation.insert_molecule(prepared))
 
 #============================================
 def smiles_document_source(smiles: str) -> str:
@@ -194,7 +194,7 @@ def _mirror_molecule_across_horizontal_axis(
 	target = ferrum_chem.DocumentTopLevelRootSelectorV1.create(
 		molecule.document_object_id, ferrum_chem.DocumentTopLevelRootKindV1.molecule,
 	)
-	_commit(session, ferrum_chem.DocumentOperationV1.mirror_top_level_roots(
+	_commit(session, ferrum_chem.SessionOperation.mirror_top_level_roots(
 		(target,), ferrum_chem.DocumentTopLevelMirrorV1.horizontal,
 	))
 

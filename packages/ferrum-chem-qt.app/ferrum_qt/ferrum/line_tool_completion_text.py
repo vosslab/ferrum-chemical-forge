@@ -65,17 +65,17 @@ class FerrumNativeLineToolTextCompletionMixin:
 		"""Present closed Rust Text failures without parsing error prose for policy."""
 		import ferrum_qt.ferrum.engine as engine
 		category = getattr(error, "category", None)
-		if category is engine.TextPlacementErrorCategoryV1.unrenderable_standard:
+		if category is engine.TextPlacementErrorCategory.unrenderable_standard:
 			message = "Text insertion is unchanged. Repair the drawing standard, then start the tool again."
 		elif category in (
-			engine.TextPlacementErrorCategoryV1.blank_content,
-			engine.TextPlacementErrorCategoryV1.unsupported_style,
-			engine.TextPlacementErrorCategoryV1.invalid_font_override,
+			engine.TextPlacementErrorCategory.blank_content,
+			engine.TextPlacementErrorCategory.unsupported_style,
+			engine.TextPlacementErrorCategory.invalid_font_override,
 		):
 			message = "Text insertion is unchanged. Correct the text or supported formatting and try again."
 		elif category in (
-			engine.TextPlacementErrorCategoryV1.stale_snapshot,
-			engine.TextPlacementErrorCategoryV1.session_conflict,
+			engine.TextPlacementErrorCategory.stale_snapshot,
+			engine.TextPlacementErrorCategory.session_conflict,
 		):
 			message = "Text insertion is unchanged. Refresh the Rust view and start the tool again."
 		else:

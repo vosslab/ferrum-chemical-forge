@@ -1,30 +1,30 @@
 <cdml xmlns="urn:ferrum:cdml" version="26.07">
   <molecule id="reaction">
     <atom id="c1" name="C" explicit_hydrogens="0"><point x="522.96729" y="270.49849"/></atom>
-    <atom id="o1" name="O" explicit_hydrogens="0"><point x="503.44882" y="162.24402"/></atom>
+    <atom id="o1" name="O" explicit_hydrogens="0"><point x="522.96729" y="160.49849"/></atom>
     <atom id="donor_o" name="O" explicit_hydrogens="0"><point x="628.57233" y="301.28121"/></atom>
     <atom id="c2" name="C" explicit_hydrogens="1"><point x="437.3698" y="339.58589"/></atom>
     <atom id="o2" name="O" explicit_hydrogens="0"><point x="454.40249" y="448.25919"/></atom>
     <atom id="h2" name="H" explicit_hydrogens="0"><point x="531.33955" y="478.04071"/></atom>
     <atom id="c3" name="C" explicit_hydrogens="2"><point x="334.7396" y="299.99999"/></atom>
-    <atom id="o3" name="O" explicit_hydrogens="0"><point x="317.7069" y="191.32669"/></atom>
-    <atom id="p3" name="P" explicit_hydrogens="0"><point x="215.07671" y="151.74079"/></atom>
-    <atom id="p3o" name="O" explicit_hydrogens="0"><point x="254.66261" y="49.11059"/></atom>
-    <atom id="p3a" name="O" explicit_hydrogens="0" charge="-1"><point x="175.49081" y="254.37098"/></atom>
-    <atom id="p3b" name="O" explicit_hydrogens="0" charge="-1"><point x="112.44651" y="112.15489"/></atom>
-    <atom id="gamma_p" name="P" explicit_hydrogens="0"><point x="733.29754" y="267.62666"/></atom>
-    <atom id="gamma_oxo" name="O" explicit_hydrogens="0"><point x="699.643" y="162.90144"/></atom>
-    <atom id="gamma_left" name="O" explicit_hydrogens="0" charge="-1"><point x="715.68125" y="376.20689"/></atom>
-    <atom id="gamma_right" name="O" explicit_hydrogens="0" charge="-1"><point x="823.16543" y="331.0598"/></atom>
+    <atom id="o3" name="O" explicit_hydrogens="0"><point x="297.11738" y="196.6338"/></atom>
+    <atom id="p3" name="P" explicit_hydrogens="0"><point x="187.11738" y="196.6338"/></atom>
+    <atom id="p3o" name="O" explicit_hydrogens="0"><point x="187.11738" y="86.6338"/></atom>
+    <atom id="p3a" name="O" explicit_hydrogens="0" charge="-1"><point x="187.11738" y="306.6338"/></atom>
+    <atom id="p3b" name="O" explicit_hydrogens="0" charge="-1"><point x="77.11738" y="196.6338"/></atom>
+    <atom id="gamma_p" name="P" explicit_hydrogens="0"><point x="738.57233" y="301.28121"/></atom>
+    <atom id="gamma_oxo" name="O" explicit_hydrogens="0"><point x="738.57233" y="191.28121"/></atom>
+    <atom id="gamma_left" name="O" explicit_hydrogens="0" charge="-1"><point x="683.57233" y="396.544"/></atom>
+    <atom id="gamma_right" name="O" explicit_hydrogens="0" charge="-1"><point x="793.57233" y="396.544"/></atom>
     <atom id="alpha_p" name="P" explicit_hydrogens="0"><point x="1366.123" y="361.6165"/></atom>
     <atom id="alpha_oxo" name="O" explicit_hydrogens="0"><point x="1366.123" y="251.6165"/></atom>
-    <atom id="alpha_minus" name="O" explicit_hydrogens="0" charge="-1"><point x="1337.1801" y="467.74052"/></atom>
+    <atom id="alpha_minus" name="O" explicit_hydrogens="0" charge="-1"><point x="1366.123" y="471.6165"/></atom>
     <atom id="adenosine_oxygen" name="O" explicit_hydrogens="0"><point x="1476.123" y="361.6165"/></atom>
     <atom id="adenosine_methyl" name="C" explicit_hydrogens="3"><point x="1571.31989" y="416.73049"/></atom>
     <atom id="beta_bridge" name="O" explicit_hydrogens="0"><point x="1256.123" y="361.6165"/></atom>
     <atom id="beta_p" name="P" explicit_hydrogens="0"><point x="1146.123" y="361.6165"/></atom>
     <atom id="beta_oxo" name="O" explicit_hydrogens="0"><point x="1146.123" y="251.6165"/></atom>
-    <atom id="beta_minus_a" name="O" explicit_hydrogens="0" charge="-1"><point x="1117.1801" y="467.74052"/></atom>
+    <atom id="beta_minus_a" name="O" explicit_hydrogens="0" charge="-1"><point x="1146.123" y="471.6165"/></atom>
     <atom id="beta_acceptor" name="O" explicit_hydrogens="0" charge="-1"><point x="1036.123" y="361.6165"/></atom>
     <bond id="c1_o1" start="c1" end="o1" type="n2"/>
     <bond id="c1_donor_o" start="c1" end="donor_o" type="n1"/>

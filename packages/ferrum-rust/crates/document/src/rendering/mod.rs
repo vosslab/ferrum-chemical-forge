@@ -22,8 +22,7 @@ pub use native_artifact_v1::{
 };
 pub use observation::{
     DOCUMENT_RENDER_OBSERVATION_SCHEMA_V2, DocumentRenderObservationErrorV1,
-    DocumentRenderObservationV2, DocumentRenderObservationWireV2,
-    derive_document_render_observation_from_accepted_operation_v2,
+    DocumentRenderObservationV2, derive_document_render_observation_from_accepted_operation_v2,
     derive_document_render_observation_with_profile_v2, observe_document_render_v2,
 };
 pub use selection_svg_v1::{

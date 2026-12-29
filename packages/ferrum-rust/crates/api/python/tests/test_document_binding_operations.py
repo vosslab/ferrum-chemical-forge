@@ -58,8 +58,8 @@ HAWORTH_POSITION_SOURCE = (
 )
 
 
-def set_atom(element: str) -> ferrum_chem.DocumentOperationV1:
-	return ferrum_chem.DocumentOperationV1.set_atom_element("a", element)
+def set_atom(element: str) -> ferrum_chem.SessionOperation:
+	return ferrum_chem.SessionOperation.set_atom_element("a", element)
 
 
 def test_haworth_position_projection_preserves_closed_depth_and_reports_malformed() -> None:
@@ -86,17 +86,17 @@ def test_bond_properties_reject_hostile_python_intent_without_mutation() -> None
 	before = session.snapshot()
 
 	with pytest.raises(TypeError):
-		ferrum_chem.DocumentOperationV1.set_bond_properties("ab", [presentation])
+		ferrum_chem.SessionOperation.set_bond_properties("ab", [presentation])
 	with pytest.raises(TypeError):
-		ferrum_chem.DocumentOperationV1.set_bond_properties("ab", (object(),))
+		ferrum_chem.SessionOperation.set_bond_properties("ab", (object(),))
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_bond_properties(
+		ferrum_chem.SessionOperation.set_bond_properties(
 			"ab", TupleSubclass((presentation,)),
 		)
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_bond_properties("ab", (presentation,) * 8)
+		ferrum_chem.SessionOperation.set_bond_properties("ab", (presentation,) * 8)
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_bond_properties(
+		ferrum_chem.SessionOperation.set_bond_properties(
 			"ab", (presentation, presentation),
 		)
 	for invalid in (0.0, float("nan"), float("inf")):
@@ -111,23 +111,23 @@ def test_bond_properties_reject_hostile_python_intent_without_mutation() -> None
 	with pytest.raises(AttributeError):
 		presentation.value = ferrum_chem.DocumentBondPresentationV1.normal_single
 	with pytest.raises(ferrum_chem.RevisionConflictError):
-		session.apply_document_operation_v1(
+		session.apply_document_operation(
 			1,
-			ferrum_chem.DocumentOperationV1.set_bond_properties("ab", (presentation,)),
+			ferrum_chem.SessionOperation.set_bond_properties("ab", (presentation,)),
 		)
 	with pytest.raises(ferrum_chem.UnknownDocumentObjectError):
-		session.apply_document_operation_v1(
+		session.apply_document_operation(
 			0,
-			ferrum_chem.DocumentOperationV1.set_bond_properties("missing", (presentation,)),
+			ferrum_chem.SessionOperation.set_bond_properties("missing", (presentation,)),
 		)
 	unsupported = ferrum_chem.DocumentSession.load(
 		BOND_PROPERTIES_SOURCE.replace('type="n1"', 'type="l1"'),
 	)
 	unsupported_before = unsupported.snapshot()
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		unsupported.apply_document_operation_v1(
+		unsupported.apply_document_operation(
 			0,
-			ferrum_chem.DocumentOperationV1.set_bond_properties("ab", (presentation,)),
+			ferrum_chem.SessionOperation.set_bond_properties("ab", (presentation,)),
 		)
 	unsupported_after = unsupported.snapshot()
 	assert (unsupported_after.revision, unsupported_after.digest) == (
@@ -136,8 +136,8 @@ def test_bond_properties_reject_hostile_python_intent_without_mutation() -> None
 	after = session.snapshot()
 	assert (after.revision, after.digest) == (before.revision, before.digest)
 
-	no_change = session.apply_document_operation_v1(
-		0, ferrum_chem.DocumentOperationV1.set_bond_properties("ab", ()),
+	no_change = session.apply_document_operation(
+		0, ferrum_chem.SessionOperation.set_bond_properties("ab", ()),
 	).observation.snapshot
 	assert no_change.revision == 0 and no_change.is_dirty is False
 
@@ -152,8 +152,8 @@ def test_atom_deletion_removes_incident_bonds_and_uses_one_history_entry() -> No
 	)
 	session = ferrum_chem.DocumentSession.load(source)
 	expected_remaining = session.observe(0).projection.molecules[0].atoms[0].document_object_id
-	deleted = session.apply_document_operation_v1(
-		0, ferrum_chem.DocumentOperationV1.delete_atom("b"),
+	deleted = session.apply_document_operation(
+		0, ferrum_chem.SessionOperation.delete_atom("b"),
 	).observation
 
 	assert tuple(
@@ -175,8 +175,8 @@ def test_bond_deletion_preserves_atoms_and_uses_one_history_entry() -> None:
 		'</molecule></cdml>'
 	)
 	session = ferrum_chem.DocumentSession.load(source)
-	deleted = session.apply_document_operation_v1(
-		0, ferrum_chem.DocumentOperationV1.delete_bond("ab"),
+	deleted = session.apply_document_operation(
+		0, ferrum_chem.SessionOperation.delete_bond("ab"),
 	).observation
 
 	assert len(deleted.projection.molecules[0].atoms) == 2
@@ -184,7 +184,7 @@ def test_bond_deletion_preserves_atoms_and_uses_one_history_entry() -> None:
 	assert len(session.undo(1).observation.projection.molecules[0].bonds) == 1
 	assert not session.redo(2).observation.projection.molecules[0].bonds
 	with pytest.raises(ferrum_chem.UnknownDocumentObjectError) as caught:
-		session.apply_document_operation_v1(3, ferrum_chem.DocumentOperationV1.delete_bond("missing"))
+		session.apply_document_operation(3, ferrum_chem.SessionOperation.delete_bond("missing"))
 	assert caught.value.category == "unknown_document_object"
 	assert session.snapshot().revision == 3
 
@@ -198,17 +198,17 @@ def test_bond_order_change_is_typed_noop_aware_and_undoable() -> None:
 		'</molecule></cdml>'
 	)
 	session = ferrum_chem.DocumentSession.load(source)
-	no_change = session.apply_document_operation_v1(
+	no_change = session.apply_document_operation(
 		0,
-		ferrum_chem.DocumentOperationV1.set_bond_order(
+		ferrum_chem.SessionOperation.set_bond_order(
 			"ab", ferrum_chem.DocumentBondOrderV1.single,
 		),
 	).observation
 	assert no_change.snapshot.revision == 0
 
-	changed = session.apply_document_operation_v1(
+	changed = session.apply_document_operation(
 		0,
-		ferrum_chem.DocumentOperationV1.set_bond_order(
+		ferrum_chem.SessionOperation.set_bond_order(
 			"ab", ferrum_chem.DocumentBondOrderV1.double,
 		),
 	).observation
@@ -218,9 +218,9 @@ def test_bond_order_change_is_typed_noop_aware_and_undoable() -> None:
 	assert session.undo(1).observation.projection.molecules[0].bonds[0].source_type == "n1"
 	assert session.redo(2).observation.projection.molecules[0].bonds[0].source_type == "n2"
 	with pytest.raises(ferrum_chem.UnknownDocumentObjectError) as caught:
-		session.apply_document_operation_v1(
+		session.apply_document_operation(
 			3,
-			ferrum_chem.DocumentOperationV1.set_bond_order(
+			ferrum_chem.SessionOperation.set_bond_order(
 				"missing", ferrum_chem.DocumentBondOrderV1.triple,
 			),
 		)
@@ -232,13 +232,13 @@ def test_operation_validation_errors_are_specific_and_structured() -> None:
 	session = ferrum_chem.DocumentSession.load(SOURCE)
 
 	with pytest.raises(ferrum_chem.InvalidAtomElementError):
-		session.apply_document_operation_v1(0, set_atom("2"))
+		session.apply_document_operation(0, set_atom("2"))
 	with pytest.raises(ferrum_chem.InvalidAtomElementError):
-		session.apply_document_operation_v1(0, set_atom("Xx"))
+		session.apply_document_operation(0, set_atom("Xx"))
 	with pytest.raises(ferrum_chem.UnknownDocumentObjectError) as caught:
-		session.apply_document_operation_v1(
+		session.apply_document_operation(
 			0,
-			ferrum_chem.DocumentOperationV1.set_atom_element("missing", "N"),
+			ferrum_chem.SessionOperation.set_atom_element("missing", "N"),
 		)
 
 	assert caught.value.category == "unknown_document_object"
@@ -248,27 +248,25 @@ def test_operation_validation_errors_are_specific_and_structured() -> None:
 def test_generic_atom_and_bond_authoring_expose_committed_typed_outcomes() -> None:
 	session = ferrum_chem.DocumentSession.load(SOURCE)
 	molecule_object_id = session.observe(0).projection.molecules[0].document_object_id
-	atom_operation = ferrum_chem.DocumentOperationV1.create_atom_v1(
+	atom_operation = ferrum_chem.SessionOperation.create_atom(
 		molecule_object_id, "O", 3.0, 4.0, 0.0,
 	)
-	atom_result = session.apply_document_operation_v1(0, atom_operation)
-	assert atom_result.outcome.kind == "atom_created_v1"
-	assert atom_result.outcome.atom_created is not None
+	atom_result = session.apply_document_operation(0, atom_operation)
+	assert type(atom_result.outcome) is ferrum_chem.AtomCreatedOutcome
 	assert atom_result.observation.snapshot.revision == 1
 	with pytest.raises(ferrum_chem.RevisionConflictError):
-		session.apply_document_operation_v1(0, atom_operation)
+		session.apply_document_operation(0, atom_operation)
 	assert session.snapshot().revision == 1
 
 	bonds = ferrum_chem.DocumentSession.load(BOND_SOURCE)
 	start, end = (
 		atom.document_object_id for atom in bonds.observe(0).projection.molecules[0].atoms
 	)
-	bond_operation = ferrum_chem.DocumentOperationV1.create_bond_v1(
+	bond_operation = ferrum_chem.SessionOperation.create_bond(
 		start, end, ferrum_chem.DocumentBondPresentationV1.solid_wedge,
 	)
-	bond_result = bonds.apply_document_operation_v1(0, bond_operation)
-	assert bond_result.outcome.kind == "bond_created_v1"
-	assert bond_result.outcome.bond_created is not None
+	bond_result = bonds.apply_document_operation(0, bond_operation)
+	assert type(bond_result.outcome) is ferrum_chem.BondCreatedOutcome
 	assert bond_result.observation.snapshot.revision == 1
 
 
@@ -285,10 +283,10 @@ def test_live_bond_authoring_requires_durable_endpoints_and_commits_one_transiti
 	request = session.resolve_create_bond_v1(
 		0, start, end, ferrum_chem.DocumentBondPresentationV1.normal_single,
 	)
-	prepared = session.prepare_session_operation_transition_v1(request)
-	result = session.commit_session_operation_transition_v1(prepared)
+	prepared = session.prepare_session_operation_transition(request)
+	result = session.commit_session_operation_transition(prepared)
 
-	assert result.outcome.kind == "bond_created_v1"
+	assert type(result.outcome) is ferrum_chem.BondCreatedOutcome
 	assert result.observation.snapshot.revision == 1
 
 
@@ -296,7 +294,7 @@ def test_confirmed_save_or_unconfirmed_outcome_preserves_exact_contract(
 	tmp_path: Path,
 ) -> None:
 	session = ferrum_chem.DocumentSession.load(SOURCE)
-	changed = session.apply_document_operation_v1(0, set_atom("N")).observation.snapshot
+	changed = session.apply_document_operation(0, set_atom("N")).observation.snapshot
 	published = session.save_atomic(tmp_path / "saved.cdml", changed.revision)
 
 	revisions = (published.published_snapshot.revision, published.snapshot.revision)
@@ -308,7 +306,7 @@ def test_confirmed_save_or_unconfirmed_outcome_preserves_exact_contract(
 
 def test_recovery_export_never_changes_the_session_state(tmp_path: Path) -> None:
 	session = ferrum_chem.DocumentSession.load(SOURCE)
-	changed = session.apply_document_operation_v1(0, set_atom("N")).observation.snapshot
+	changed = session.apply_document_operation(0, set_atom("N")).observation.snapshot
 	exported = session.recovery_export(tmp_path / "recovery.cdml", changed.revision)
 	current = session.snapshot()
 
@@ -450,7 +448,7 @@ def test_render_interaction_translation_rejects_stale_gesture_without_history_mu
 	gesture = session.begin_render_interaction_translation_v1(
 		selection, 0.0, 0.0, ferrum_chem.RenderInteractionSnapV1.free(),
 	)
-	intervening = session.apply_document_operation_v1(0, set_atom("N")).observation.snapshot
+	intervening = session.apply_document_operation(0, set_atom("N")).observation.snapshot
 
 	with pytest.raises(ferrum_chem.RevisionConflictError):
 		session.commit_render_interaction_translation_v1(gesture, 6.0, 0.0)
@@ -585,13 +583,13 @@ def test_presentation_creation_gesture_binding_resolves_normal_arrow_generically
 	assert preview.plan.roots[0].bounds.right > 14.0
 	assert session.snapshot().revision == 0
 	request = session.resolve_presentation_creation_gesture_v1(gesture, preview)
-	prepared = session.prepare_session_operation_transition_v1(request)
-	result = session.commit_session_operation_transition_v1(prepared)
-	assert result.outcome.kind == "created_presentation_root_v1"
-	assert result.outcome.created_presentation_root.kind == (
-		ferrum_chem.CreatedPresentationRootKindV1.straight_normal_arrow
+	prepared = session.prepare_session_operation_transition(request)
+	result = session.commit_session_operation_transition(prepared)
+	assert type(result.outcome) is ferrum_chem.CreatedPresentationRootOutcome
+	assert result.outcome.kind == (
+		ferrum_chem.CreatedPresentationRootKind.straight_normal_arrow
 	)
-	assert result.outcome.created_presentation_root.document_object_id.startswith(
+	assert result.outcome.document_object_id.startswith(
 		"ferrum-document-object-v1/",
 	)
 	assert result.observation.snapshot.revision == 1
@@ -613,10 +611,10 @@ def test_equilibrium_creation_binding_requires_kind_owned_style() -> None:
 	assert preview.plan.schema == "ferrum-presentation-preview-render-plan-v1"
 	assert len(preview.plan.roots[0].vector_operations) == 3
 	request = session.resolve_presentation_creation_gesture_v1(gesture, preview)
-	prepared = session.prepare_session_operation_transition_v1(request)
-	result = session.commit_session_operation_transition_v1(prepared)
-	assert result.outcome.created_presentation_root.kind == (
-		ferrum_chem.CreatedPresentationRootKindV1.straight_equilibrium_arrow
+	prepared = session.prepare_session_operation_transition(request)
+	result = session.commit_session_operation_transition(prepared)
+	assert result.outcome.kind == (
+		ferrum_chem.CreatedPresentationRootKind.straight_equilibrium_arrow
 	)
 	assert result.observation.snapshot.revision == 1
 
@@ -633,9 +631,9 @@ def test_presentation_creation_gesture_binding_resolves_plus_generically() -> No
 	assert preview.plan.schema == "ferrum-presentation-preview-render-plan-v1"
 	assert session.snapshot().revision == 0
 	request = session.resolve_presentation_creation_gesture_v1(gesture, preview)
-	prepared = session.prepare_session_operation_transition_v1(request)
-	result = session.commit_session_operation_transition_v1(prepared)
-	assert result.outcome.created_presentation_root.kind == ferrum_chem.CreatedPresentationRootKindV1.plus
+	prepared = session.prepare_session_operation_transition(request)
+	result = session.commit_session_operation_transition(prepared)
+	assert result.outcome.kind == ferrum_chem.CreatedPresentationRootKind.plus
 	assert '<plus' in result.observation.snapshot.cdml
 
 

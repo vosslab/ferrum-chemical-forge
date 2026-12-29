@@ -1,7 +1,6 @@
 use super::{
     DocumentObjectIdV1, DocumentSession, DocumentSessionError, MoleculeCoordinateBatchUpdateV1,
     MoleculeCoordinateBatchUpdateV1Error, MoleculeCoordinateUpdateV1, Point3V1, SessionOperation,
-    SessionOperationV1,
 };
 use crate::page_growth_v1::{GENERATED_PAGE_MARGIN_PT, keep_placement_on_page};
 use ferrum_geometry::Point2;
@@ -102,11 +101,9 @@ fn point3_coordinate_batch_commits_all_targets_in_one_history_transition() {
         .expect("targets are unique and share a source");
 
     let result = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
-            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositionsBatch {
-                update: prepared,
-            }),
+            SessionOperation::SetMoleculeAtomPositionsBatch { update: prepared },
         )
         .expect("batch must commit");
 
@@ -151,21 +148,19 @@ fn point3_coordinate_batch_rejects_stale_and_invalid_targets_without_mutation() 
     let mut session = DocumentSession::load(SOURCE).expect("fixture must load");
     let stale = batch(&session);
     session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
-            SessionOperation::V1(SessionOperationV1::SetAtomPosition {
+            SessionOperation::SetAtomPosition {
                 atom_id: "a".to_owned(),
                 position: point(1.0, 0.0, 1.0),
-            }),
+            },
         )
         .expect("intervening mutation must commit");
     let after_intervening = session.snapshot().expect("snapshot must work");
     assert!(matches!(
-        session.apply_document_operation_v1(
+        session.apply_document_operation(
             1,
-            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositionsBatch {
-                update: stale
-            })
+            SessionOperation::SetMoleculeAtomPositionsBatch { update: stale }
         ),
         Err(DocumentSessionError::Operation(
             super::SessionOperationError::MoleculeCoordinateRevisionMismatch { .. }
@@ -199,11 +194,9 @@ fn point3_coordinate_batch_rejects_stale_and_invalid_targets_without_mutation() 
     )
     .expect("unique targets form a valid request shape");
     assert!(matches!(
-        session.apply_document_operation_v1(
+        session.apply_document_operation(
             snapshot.revision(),
-            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositionsBatch {
-                update: invalid
-            })
+            SessionOperation::SetMoleculeAtomPositionsBatch { update: invalid }
         ),
         Err(DocumentSessionError::Operation(
             super::SessionOperationError::Candidate(

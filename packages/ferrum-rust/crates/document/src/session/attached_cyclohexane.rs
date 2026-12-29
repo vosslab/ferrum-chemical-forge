@@ -3,9 +3,9 @@
 use thiserror::Error;
 
 use super::{
-    AdmittedSessionTransitionRefusalV1, DocumentFenceV1, DocumentObjectIdV1, DocumentSession,
-    PersistentId, PreparedSessionTransitionV1, RevisionState, SessionDocumentObservationV1,
-    SessionOperationResultV1,
+    AdmittedSessionTransitionRefusal, DocumentFenceV1, DocumentObjectIdV1, DocumentSession,
+    PersistentId, PreparedSessionTransition, RevisionState, SessionDocumentObservationV1,
+    SessionOperationResult,
 };
 use crate::{
     AuthoringCapabilityIssuerV1, Point3V1,
@@ -22,7 +22,7 @@ use ferrum_render::{
 pub struct PendingAttachedCyclohexaneV1 {
     session_issuer: AuthoringCapabilityIssuerV1,
     fence: DocumentFenceV1,
-    transition: PreparedSessionTransitionV1,
+    transition: PreparedSessionTransition,
     precommit_overlay: DocumentPrecommitOverlayV1,
 }
 
@@ -31,7 +31,7 @@ impl std::fmt::Debug for PendingAttachedCyclohexaneV1 {
         formatter
             .debug_struct("PendingAttachedCyclohexaneV1")
             .field("revision", &self.fence.revision())
-            .field("is_consumed", &self.transition.is_consumed_v1())
+            .field("is_consumed", &self.transition.is_consumed())
             .finish()
     }
 }
@@ -40,7 +40,7 @@ impl PendingAttachedCyclohexaneV1 {
     /// Return identifier-free renderer paint facts while this candidate remains live.
     #[must_use]
     pub fn precommit_overlay_v1(&self) -> Option<&DocumentPrecommitOverlayV1> {
-        (!self.transition.is_consumed_v1()).then_some(&self.precommit_overlay)
+        (!self.transition.is_consumed()).then_some(&self.precommit_overlay)
     }
 }
 
@@ -114,7 +114,7 @@ impl DocumentSession {
         let atom_ids: [PersistentId; 5] = atom_ids.try_into().expect("fixed C6 atom reservation");
         let bond_ids: [PersistentId; 6] = bond_ids.try_into().expect("fixed C6 bond reservation");
         let document = self
-            .current_document_v1()
+            .current_document()
             .with_attach_cyclohexane_v1(
                 &resolved.molecule_id,
                 &resolved.anchor_id,
@@ -124,7 +124,7 @@ impl DocumentSession {
             )
             .map_err(|_| AttachedCyclohexaneSessionErrorV1::SessionConflict)?;
         let revision = self
-            .next_revision_v1()
+            .next_revision()
             .ok_or(AttachedCyclohexaneSessionErrorV1::SessionConflict)?;
         let overlay_targets = atom_ids
             .iter()
@@ -146,15 +146,15 @@ impl DocumentSession {
         let state = RevisionState::from_document(revision, document)
             .map_err(|_| AttachedCyclohexaneSessionErrorV1::SessionConflict)?;
         let mut transition = self
-            .prepare_changed_session_transition_v1(fence.revision(), fence.digest(), state, effects)
+            .prepare_changed_session_transition(fence.revision(), fence.digest(), state, effects)
             .map_err(map_prepare_error)?;
         let overlay_request = AcceptedRenderOverlayRequestV1::new(overlay_targets)
             .map_err(|_| AttachedCyclohexaneSessionErrorV1::RendererAdmission)?;
         let precommit_overlay = transition
-            .renderer_precommit_overlay_v1(&overlay_request)
+            .renderer_precommit_overlay(&overlay_request)
             .map_err(|_| AttachedCyclohexaneSessionErrorV1::RendererAdmission)?;
         transition
-            .install_precommit_overlay_v1(precommit_overlay.clone())
+            .install_precommit_overlay(precommit_overlay.clone())
             .map_err(|_| AttachedCyclohexaneSessionErrorV1::RendererAdmission)?;
         Ok(PendingAttachedCyclohexaneV1 {
             session_issuer: self.authoring_capability_issuer.clone(),
@@ -168,8 +168,8 @@ impl DocumentSession {
     pub fn commit_attach_cyclohexane_v1(
         &mut self,
         pending: &mut PendingAttachedCyclohexaneV1,
-    ) -> Result<SessionOperationResultV1, AttachedCyclohexaneSessionErrorV1> {
-        if pending.transition.is_consumed_v1() {
+    ) -> Result<SessionOperationResult, AttachedCyclohexaneSessionErrorV1> {
+        if pending.transition.is_consumed() {
             return Err(AttachedCyclohexaneSessionErrorV1::Consumed);
         }
         if !pending
@@ -178,7 +178,7 @@ impl DocumentSession {
         {
             return Err(AttachedCyclohexaneSessionErrorV1::ForeignSession);
         }
-        self.commit_session_operation_transition_v1(&mut pending.transition)
+        self.commit_session_operation_transition(&mut pending.transition)
             .map_err(map_commit_error)
     }
 
@@ -193,10 +193,10 @@ impl DocumentSession {
         {
             return Err(AttachedCyclohexaneSessionErrorV1::ForeignSession);
         }
-        if pending.transition.is_consumed_v1() {
+        if pending.transition.is_consumed() {
             return Err(AttachedCyclohexaneSessionErrorV1::Consumed);
         }
-        self.cancel_session_operation_transition_v1(&mut pending.transition)
+        self.cancel_session_operation_transition(&mut pending.transition)
             .map_err(map_commit_error)
     }
 }
@@ -210,21 +210,19 @@ fn map_prepare_error(error: super::DocumentSessionError) -> AttachedCyclohexaneS
     }
 }
 
-fn map_commit_error(
-    error: AdmittedSessionTransitionRefusalV1,
-) -> AttachedCyclohexaneSessionErrorV1 {
+fn map_commit_error(error: AdmittedSessionTransitionRefusal) -> AttachedCyclohexaneSessionErrorV1 {
     match error {
-        AdmittedSessionTransitionRefusalV1::ForeignSession => {
+        AdmittedSessionTransitionRefusal::ForeignSession => {
             AttachedCyclohexaneSessionErrorV1::ForeignSession
         }
-        AdmittedSessionTransitionRefusalV1::Consumed => AttachedCyclohexaneSessionErrorV1::Consumed,
-        AdmittedSessionTransitionRefusalV1::StaleSnapshot => {
+        AdmittedSessionTransitionRefusal::Consumed => AttachedCyclohexaneSessionErrorV1::Consumed,
+        AdmittedSessionTransitionRefusal::StaleSnapshot => {
             AttachedCyclohexaneSessionErrorV1::StaleRevision
         }
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        AdmittedSessionTransitionRefusal::RendererAdmission => {
             AttachedCyclohexaneSessionErrorV1::RendererAdmission
         }
-        AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             AttachedCyclohexaneSessionErrorV1::SessionConflict
         }
     }
@@ -234,10 +232,10 @@ fn require_fence(
     session: &DocumentSession,
     fence: DocumentFenceV1,
 ) -> Result<(), AttachedCyclohexaneSessionErrorV1> {
-    if session.current_revision_v1() != fence.revision() {
+    if session.current_revision() != fence.revision() {
         return Err(AttachedCyclohexaneSessionErrorV1::StaleRevision);
     }
-    if session.current_digest_v1() != fence.digest() {
+    if session.current_digest() != fence.digest() {
         return Err(AttachedCyclohexaneSessionErrorV1::StaleDigest);
     }
     Ok(())
@@ -323,7 +321,7 @@ fn map_core_error(error: AttachedCyclohexaneErrorV1) -> AttachedCyclohexaneSessi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{SessionOperation, SessionOperationV1};
+    use crate::SessionOperation;
 
     const SOURCE: &str = "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\"><atom id=\"a\" name=\"C\"><point x=\"0\" y=\"0\"/></atom></molecule></cdml>";
     const HOST_BOND_SOURCE: &str = concat!(
@@ -507,12 +505,12 @@ mod tests {
             .expect("prepare before independent change");
         let revision = before.revision();
         session
-            .apply_document_operation_v1(
+            .apply_document_operation(
                 revision,
-                SessionOperation::V1(SessionOperationV1::SetAtomElement {
+                SessionOperation::SetAtomElement {
                     atom_id: "a".to_owned(),
                     element: "N".to_owned(),
-                }),
+                },
             )
             .expect("independent generic transition");
         let after_transition = session.snapshot().expect("transition snapshot");

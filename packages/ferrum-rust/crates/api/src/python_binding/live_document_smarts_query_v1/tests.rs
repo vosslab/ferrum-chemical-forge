@@ -12,7 +12,7 @@ use ferrum_chemistry::{
 };
 use ferrum_document::{
     DocumentFenceV1, DocumentSession, Point3V1, SessionOperation,
-    SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+    SessionOperationTransitionRequest, TransitionAuthorization,
 };
 use pyo3::types::PyAnyMethods;
 
@@ -133,17 +133,17 @@ fn receipt_row_is_reserved(
 fn move_fixture_atom(session: &mut RenderInteractionSessionV1) {
     let expected = fence(session);
     let mut prepared = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             expected.revision(),
-            SessionOperation::V1(SessionOperationV1::SetAtomPosition {
+            SessionOperation::SetAtomPosition {
                 atom_id: "a".to_owned(),
                 position: Point3V1::new(3.0, 2.0, 0.0).expect("finite replacement point"),
-            }),
-            TransitionAuthorizationV1::None,
+            },
+            TransitionAuthorization::None,
         ))
         .expect("changed document prepares");
     session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("changed document commits");
 }
 
@@ -485,17 +485,17 @@ fn selected_readiness_reports_a_stale_token() {
         .expect("published renderer plan");
     let selected = selected_query_token(&session, &bridge, expected);
     let mut prepared = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             expected.revision(),
-            SessionOperation::V1(SessionOperationV1::SetAtomPosition {
+            SessionOperation::SetAtomPosition {
                 atom_id: "a".to_owned(),
                 position: Point3V1::new(3.0, 2.0, 0.0).expect("finite replacement point"),
-            }),
-            TransitionAuthorizationV1::None,
+            },
+            TransitionAuthorization::None,
         ))
         .expect("changed document prepares");
     session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("changed document commits");
 
     let readiness = bridge.selected_readiness(&session, &selected);

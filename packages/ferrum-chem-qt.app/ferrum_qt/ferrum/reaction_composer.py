@@ -471,8 +471,8 @@ class ReactionComposerController(PySide6.QtCore.QObject):
 		member_ids = reactants + products + [arrow] + pluses + conditions
 		try:
 			request = tab.resolve_create_reaction_command(reactants, products, arrow, conditions, pluses)
-			prepared = tab.prepare_session_operation_transition_v1(request)
-			result = tab.commit_session_operation_transition_v1(prepared)
+			prepared = tab.prepare_session_operation_transition(request)
+			result = tab.commit_session_operation_transition(prepared)
 			created = tab.install_reaction_created_result(result)
 		except ferrum_qt.ferrum.document_tab_errors.FerrumNativeDocumentTabMutationPresentationError as exc:
 			self._recover_accepted_presentation_failure(tab, exc.accepted_receipt, member_ids)
@@ -529,10 +529,10 @@ class ReactionComposerController(PySide6.QtCore.QObject):
 				recovered = False
 		self._window.statusBar().showMessage(
 			self.tr("Reaction {0} was created, but the authoritative display needs recovery.").format(
-				result.outcome.reaction_created.reaction_document_object_id,
+				result.outcome.reaction_document_object_id,
 			) if not recovered else self.tr(
 				"Reaction {0} was created. Refresh and select the reaction members again.",
-			).format(result.outcome.reaction_created.reaction_document_object_id), 5000,
+			).format(result.outcome.reaction_document_object_id), 5000,
 		)
 		self._window._refresh_actions()
 

@@ -63,9 +63,8 @@ def _molecule_object_id(session: object) -> str:
 
 def _direct_bond_facts(result: object) -> object:
 	"""Return the direct-bond facts carried by one generic operation result."""
-	assert result.outcome.kind == "direct_bond_v1"
-	assert result.outcome.direct_bond is not None
-	return result.outcome.direct_bond
+	assert type(result.outcome) is ferrum_chem.DirectBondOperationOutcome
+	return result.outcome
 
 
 def _committed_bond(result: object) -> object:
@@ -117,10 +116,10 @@ def _commit_direct_bond(
 		ferrum_chem.DirectBondSnapPolicyV1(),
 	)
 	request = gesture.resolve_end(session, end)
-	prepared = session.prepare_session_operation_transition_v1(request)
-	presentation = prepared.presentation_v1()
+	prepared = session.prepare_session_operation_transition(request)
+	presentation = prepared.presentation()
 	assert presentation.precommit_overlay is not None
-	result = session.commit_session_operation_transition_v1(prepared)
+	result = session.commit_session_operation_transition(prepared)
 	return session, result
 
 
@@ -222,7 +221,7 @@ def test_direct_bond_same_atom_refusal_preserves_admission_semantics(
 	)
 	request = gesture.resolve_end(session, probe)
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		session.prepare_session_operation_transition_v1(request)
+		session.prepare_session_operation_transition(request)
 	after = session.observe(0).snapshot
 	assert after.revision == before.revision
 	assert after.digest == before.digest
@@ -241,7 +240,7 @@ def test_direct_bond_preparation_transfers_one_gesture_once() -> None:
 		ferrum_chem.DirectBondSnapPolicyV1(),
 	)
 	request = gesture.resolve_end(session, _direct_probe(_atom_object_id(session, "atom-c")))
-	prepared = session.prepare_session_operation_transition_v1(request)
+	prepared = session.prepare_session_operation_transition(request)
 	after_admissions = session.snapshot()
 	assert (after_admissions.revision, after_admissions.digest, after_admissions.cdml) == (
 		before.revision,
@@ -252,12 +251,12 @@ def test_direct_bond_preparation_transfers_one_gesture_once() -> None:
 	with pytest.raises(ferrum_chem.DirectBondGestureError):
 		gesture.resolve_end(session, _direct_probe(_atom_object_id(session, "atom-c")))
 
-	result = session.commit_session_operation_transition_v1(prepared)
+	result = session.commit_session_operation_transition(prepared)
 	assert _direct_bond_facts(result).bond_document_object_id
 	after_first_commit = session.snapshot()
 	assert after_first_commit.revision == before.revision + 1
 	with pytest.raises(ferrum_chem.PreparedOperationConsumedError):
-		session.commit_session_operation_transition_v1(prepared)
+		session.commit_session_operation_transition(prepared)
 
 
 def test_direct_bond_foreign_commit_keeps_owner_transition_redeemable() -> None:
@@ -274,14 +273,14 @@ def test_direct_bond_foreign_commit_keeps_owner_transition_redeemable() -> None:
 		ferrum_chem.DirectBondSnapPolicyV1(),
 	)
 	request = gesture.resolve_end(owner, _direct_probe(_atom_object_id(owner, "atom-c")))
-	prepared = owner.prepare_session_operation_transition_v1(request)
+	prepared = owner.prepare_session_operation_transition(request)
 
 	with pytest.raises(ferrum_chem.PreparedOperationForeignSessionError):
-		foreign.commit_session_operation_transition_v1(prepared)
+		foreign.commit_session_operation_transition(prepared)
 	assert foreign.snapshot().revision == 0
 	assert owner.snapshot().revision == before.revision
 
-	result = owner.commit_session_operation_transition_v1(prepared)
+	result = owner.commit_session_operation_transition(prepared)
 	assert result.observation.snapshot.revision == before.revision + 1
 
 
@@ -298,7 +297,7 @@ def test_direct_bond_stale_preparation_preserves_intervening_mutation() -> None:
 		ferrum_chem.DirectBondSnapPolicyV1(),
 	)
 	stale_request = gesture.resolve_end(session, _direct_probe(_atom_object_id(session, "atom-c")))
-	stale_prepared = session.prepare_session_operation_transition_v1(stale_request)
+	stale_prepared = session.prepare_session_operation_transition(stale_request)
 	intervening_gesture = session.begin_direct_bond_gesture(
 		before.revision,
 		before.digest,
@@ -308,12 +307,12 @@ def test_direct_bond_stale_preparation_preserves_intervening_mutation() -> None:
 		ferrum_chem.DirectBondSnapPolicyV1(),
 	)
 	intervening_request = intervening_gesture.resolve_end(session, _empty_probe(80.0, 0.0))
-	intervening_prepared = session.prepare_session_operation_transition_v1(intervening_request)
-	intervening_result = session.commit_session_operation_transition_v1(intervening_prepared)
+	intervening_prepared = session.prepare_session_operation_transition(intervening_request)
+	intervening_result = session.commit_session_operation_transition(intervening_prepared)
 	intervening_snapshot = intervening_result.observation.snapshot
 
 	with pytest.raises(ferrum_chem.PreparedOperationStaleSnapshotError):
-		session.commit_session_operation_transition_v1(stale_prepared)
+		session.commit_session_operation_transition(stale_prepared)
 	after = session.snapshot()
 	assert (after.revision, after.digest, after.cdml) == (
 		intervening_snapshot.revision,
@@ -335,8 +334,8 @@ def test_direct_bond_next_pointer_candidate_prepares_before_prior_commit() -> No
 		ferrum_chem.DirectBondSnapPolicyV1(),
 	)
 	first_request = first_gesture.resolve_end(session, _empty_probe(0.0, 40.0))
-	first_prepared = session.prepare_session_operation_transition_v1(first_request)
-	assert first_prepared.presentation_v1().precommit_overlay is not None
+	first_prepared = session.prepare_session_operation_transition(first_request)
+	assert first_prepared.presentation().precommit_overlay is not None
 
 	second_gesture = session.begin_direct_bond_gesture(
 		before.revision,
@@ -347,8 +346,8 @@ def test_direct_bond_next_pointer_candidate_prepares_before_prior_commit() -> No
 		ferrum_chem.DirectBondSnapPolicyV1(),
 	)
 	second_request = second_gesture.resolve_end(session, _empty_probe(0.0, 40.0))
-	second_prepared = session.prepare_session_operation_transition_v1(second_request)
-	assert second_prepared.presentation_v1().precommit_overlay is not None
+	second_prepared = session.prepare_session_operation_transition(second_request)
+	assert second_prepared.presentation().precommit_overlay is not None
 
 
 def test_direct_bond_directed_wedge_is_undoable_and_durable(
@@ -419,7 +418,7 @@ def test_direct_bond_typed_probe_and_post_resolution_refusals_are_nonmutating() 
 		_committed_session, _direct_probe(_atom_object_id(_committed_session, "atom-c")),
 	)
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		_committed_session.prepare_session_operation_transition_v1(request)
+		_committed_session.prepare_session_operation_transition(request)
 	assert (
 		_committed_session.snapshot().revision,
 		_committed_session.snapshot().digest,

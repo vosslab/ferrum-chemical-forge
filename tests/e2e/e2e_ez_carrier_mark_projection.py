@@ -88,8 +88,8 @@ def main() -> int:
 	placement = ferrum_chem.validate_insertion_placement_v1(40.0, 200.0, 150.0)
 	session = ferrum_chem.DocumentSession.load("<cdml xmlns='urn:ferrum:cdml'/>")
 	molecule = ferrum_chem.prepare_smiles_molecule_v1("F/C=C/F", placement)
-	committed = session.apply_document_operation_v1(
-		0, ferrum_chem.DocumentOperationV1.insert_molecule_v1(molecule),
+	committed = session.apply_document_operation(
+		0, ferrum_chem.SessionOperation.insert_molecule(molecule),
 	)
 	observation = committed.observation
 	molecule_id = observation.projection.molecules[0].document_object_id

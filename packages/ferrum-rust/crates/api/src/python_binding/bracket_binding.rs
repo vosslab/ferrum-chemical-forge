@@ -3,7 +3,7 @@
 use ferrum_document::{
     BracketPairProjectionV1, BracketPropertiesPatchV1, BracketPropertyChangeV1, BracketStyleV1,
     DocumentObjectIdV1, GeometricLineWidthV1, PendingCreateBracket, PresentationBracketStyleV1,
-    Rgb24V1, SessionOperation, SessionOperationV1,
+    Rgb24V1, SessionOperation,
 };
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBool, PyFloat, PyInt, PyString, PyTuple};
@@ -214,9 +214,7 @@ pub(crate) fn set_bracket_properties_for_members(
         .collect::<PyResult<Vec<_>>>()?;
     let patch = BracketPropertiesPatchV1::new(members, changes)
         .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(
-        SessionOperationV1::SetBracketProperties { patch },
-    ))
+    Ok(SessionOperation::SetBracketProperties { patch })
 }
 
 fn bracket_members(

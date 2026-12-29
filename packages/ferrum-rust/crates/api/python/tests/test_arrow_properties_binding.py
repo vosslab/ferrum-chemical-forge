@@ -30,8 +30,8 @@ def test_arrow_properties_edit_updates_semantics_and_history() -> None:
 		change_type.line_width(2.5),
 		change_type.color("#AbC"),
 	)
-	operation = ferrum_chem.DocumentOperationV1.set_arrow_properties(arrow_object_id, changes)
-	changed = session.apply_document_operation_v1(0, operation).observation
+	operation = ferrum_chem.SessionOperation.set_arrow_properties(arrow_object_id, changes)
+	changed = session.apply_document_operation(0, operation).observation
 	arrow = _arrow(changed)
 	assert changed.snapshot.revision == 1
 	assert arrow.target.document_object_id == changed.projection.direct_roots[0].document_object_id
@@ -62,7 +62,7 @@ def test_arrow_properties_reject_hostile_shapes_without_mutation() -> None:
 	with pytest.raises(ferrum_chem.OperationValidationError):
 		change_type.line_width(0.09)
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_arrow_properties(
+		ferrum_chem.SessionOperation.set_arrow_properties(
 			arrow_object_id, tuple(change_type.start_head(True) for _ in range(6)),
 		)
 
@@ -70,22 +70,22 @@ def test_arrow_properties_reject_hostile_shapes_without_mutation() -> None:
 		"""Hostile tuple subclass rejected before item extraction."""
 
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_arrow_properties(
+		ferrum_chem.SessionOperation.set_arrow_properties(
 			arrow_object_id, TupleSubclass((change_type.start_head(True),)),
 		)
 	assert session.observe(0).snapshot.digest == before.digest
-	unknown = ferrum_chem.DocumentOperationV1.set_arrow_properties(
+	unknown = ferrum_chem.SessionOperation.set_arrow_properties(
 		"ferrum-document-object-v1/00000000000000000000000000000001",
 		(change_type.start_head(True),),
 	)
 	with pytest.raises(ferrum_chem.UnknownDocumentObjectError):
-		session.apply_document_operation_v1(0, unknown)
+		session.apply_document_operation(0, unknown)
 	assert session.observe(0).snapshot.digest == before.digest
-	operation = ferrum_chem.DocumentOperationV1.set_arrow_properties(
+	operation = ferrum_chem.SessionOperation.set_arrow_properties(
 		arrow_object_id, (change_type.start_head(True),),
 	)
-	session.apply_document_operation_v1(0, operation)
+	session.apply_document_operation(0, operation)
 	with pytest.raises(ferrum_chem.RevisionConflictError):
-		session.apply_document_operation_v1(0, operation)
+		session.apply_document_operation(0, operation)
 	arrow = session.observe(1).projection.presentation_stack.entries[0].arrow
 	assert (arrow.kind.kind, arrow.kind.start_head) == ("normal", True)

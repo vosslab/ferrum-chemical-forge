@@ -14,7 +14,7 @@ pub(super) fn reaction_session(
     let digest = parse_digest_hex(&expected_digest_hex)?;
     if snapshot.revision() != expected_revision || snapshot.digest() != &digest {
         return Err(ExecutionFailureV1::reaction_transition_refusal(
-            ferrum_document::AdmittedSessionTransitionRefusalV1::StaleSnapshot,
+            ferrum_document::AdmittedSessionTransitionRefusal::StaleSnapshot,
         ));
     }
     Ok((
@@ -138,7 +138,7 @@ pub(super) fn execute_reaction_create(
         .resolve_create_reaction_command_v1(command)
         .map_err(ExecutionFailureV1::reaction_authoring_command_refusal)?;
     let result = prepare_and_commit(&mut session, transition)?;
-    let SessionOperationOutcomeV1::ReactionCreatedV1(outcome) = result.outcome() else {
+    let SessionOperationOutcome::ReactionCreated(outcome) = result.outcome() else {
         return Err(ExecutionFailureV1::reaction_invalid_request());
     };
     let reaction_document_object_id = outcome.reaction_document_object_id().as_str().to_owned();
@@ -177,7 +177,7 @@ pub(super) fn execute_reaction_patch(
         .resolve_replace_reaction_members_command_v1(command)
         .map_err(ExecutionFailureV1::reaction_authoring_command_refusal)?;
     let result = prepare_and_commit(&mut session, transition)?;
-    let SessionOperationOutcomeV1::ReactionMembershipReplacedV1(outcome) = result.outcome() else {
+    let SessionOperationOutcome::ReactionMembershipReplaced(outcome) = result.outcome() else {
         return Err(ExecutionFailureV1::reaction_invalid_request());
     };
     let reaction_document_object_id = outcome.reaction_document_object_id().as_str().to_owned();
@@ -209,7 +209,7 @@ pub(super) fn execute_reaction_delete(
         .resolve_delete_reaction_command_v1(command)
         .map_err(ExecutionFailureV1::reaction_authoring_command_refusal)?;
     let result = prepare_and_commit(&mut session, transition)?;
-    let SessionOperationOutcomeV1::ReactionDefinitionDeletedV1(outcome) = result.outcome() else {
+    let SessionOperationOutcome::ReactionDefinitionDeleted(outcome) = result.outcome() else {
         return Err(ExecutionFailureV1::reaction_invalid_request());
     };
     let reaction_document_object_id = outcome.reaction_document_object_id().as_str().to_owned();
@@ -266,12 +266,12 @@ fn reaction_selection(
 
 fn prepare_and_commit(
     session: &mut RenderInteractionSessionV1,
-    request: ferrum_document::SessionOperationTransitionRequestV1,
-) -> Result<ferrum_document::SessionOperationResultV1, ExecutionFailureV1> {
+    request: ferrum_document::SessionOperationTransitionRequest,
+) -> Result<ferrum_document::SessionOperationResult, ExecutionFailureV1> {
     let mut prepared = session
-        .prepare_session_operation_transition_v1(request)
+        .prepare_session_operation_transition(request)
         .map_err(|_| ExecutionFailureV1::reaction_invalid_request())?;
     session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .map_err(|_| ExecutionFailureV1::reaction_invalid_request())
 }

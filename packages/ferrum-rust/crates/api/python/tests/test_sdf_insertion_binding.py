@@ -37,15 +37,15 @@ def test_sdf_batch_is_frozen_ordered_and_one_document_history_step() -> None:
 	session = ferrum_chem.DocumentSession.load(
 		"<cdml xmlns='urn:ferrum:cdml'><opaque payload=\"retained\"/></cdml>",
 	)
-	operation = ferrum_chem.DocumentOperationV1.insert_interchange_record_batch_v1(batch)
-	prepared = session.prepare_session_operation_transition_v1(
-		operation.transition_request_v1(0))
-	result = session.commit_session_operation_transition_v1(prepared)
+	operation = ferrum_chem.SessionOperation.insert_interchange_record_batch(batch)
+	prepared = session.prepare_session_operation_transition(
+		operation.transition_request(0))
+	result = session.commit_session_operation_transition(prepared)
 
 	assert batch.record_count == 2
 	assert tuple(
 		len(record.atom_identifiers)
-		for record in result.outcome.interchange_record_batch_inserted.records
+		for record in result.outcome.records
 	) == (3, 1)
 	assert result.observation.snapshot.revision == 1
 	assert tuple(
@@ -69,10 +69,10 @@ def test_decoded_sdf_stereo_reaches_the_durable_molecule_report() -> None:
 	sdf = ferrum_chem.records_to_sdf((record,), ferrum_chem.MolblockVersionV1.v3000)
 	batch = ferrum_chem.prepare_sdf_molecules_v1(sdf, placement)
 	session = ferrum_chem.DocumentSession.load("<cdml xmlns='urn:ferrum:cdml'/>")
-	operation = ferrum_chem.DocumentOperationV1.insert_interchange_record_batch_v1(batch)
-	prepared = session.prepare_session_operation_transition_v1(
-		operation.transition_request_v1(0))
-	committed = session.commit_session_operation_transition_v1(prepared)
+	operation = ferrum_chem.SessionOperation.insert_interchange_record_batch(batch)
+	prepared = session.prepare_session_operation_transition(
+		operation.transition_request(0))
+	committed = session.commit_session_operation_transition(prepared)
 	snapshot = committed.observation.snapshot
 	molecule_id = committed.observation.projection.molecules[0].document_object_id
 	response = json.loads(ferrum_chem.execute_operation_v1(json.dumps({

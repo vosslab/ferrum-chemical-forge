@@ -28,11 +28,11 @@ def test_wavy_properties_preserve_authored_path_and_history() -> None:
 	)
 	session = ferrum_chem.DocumentSession.load(source)
 	change_type = ferrum_chem.DocumentWavyPropertyChangeV1
-	operation = ferrum_chem.DocumentOperationV1.set_wavy_properties(
+	operation = ferrum_chem.SessionOperation.set_wavy_properties(
 		_wavy_id(session),
 		(change_type.line_width(2.5), change_type.line_color("#445566")),
 	)
-	changed = session.apply_document_operation_v1(0, operation).observation
+	changed = session.apply_document_operation(0, operation).observation
 	wavy = _wavy(changed)
 	assert [(point.x, point.y) for point in wavy.path.points] == [
 		(0.0, 0.0), (3.0, 2.0), (6.0, 0.0),
@@ -60,7 +60,7 @@ def test_wavy_properties_reject_hostile_or_wrong_targets_atomically() -> None:
 	with pytest.raises(ferrum_chem.OperationValidationError):
 		change_type.line_color("#abc")
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_wavy_properties(
+		ferrum_chem.SessionOperation.set_wavy_properties(
 			wavy_id, tuple(change_type.line_width(1.0) for _ in range(3)),
 		)
 
@@ -68,17 +68,17 @@ def test_wavy_properties_reject_hostile_or_wrong_targets_atomically() -> None:
 		"""Hostile tuple subclass rejected before item extraction."""
 
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_wavy_properties(
+		ferrum_chem.SessionOperation.set_wavy_properties(
 			wavy_id, TupleSubclass((change_type.line_width(1.0),)),
 		)
 	ordinary_id = session.observe(0).projection.presentation_stack.entries[1].polyline.target.document_object_id
 	missing_id = "ferrum-document-object-v1/00000000000000000000000000000001"
 	for identifier in (ordinary_id, missing_id):
-		operation = ferrum_chem.DocumentOperationV1.set_wavy_properties(
+		operation = ferrum_chem.SessionOperation.set_wavy_properties(
 			identifier, (change_type.line_width(2.0),),
 		)
 		with pytest.raises(ferrum_chem.UnknownDocumentObjectError):
-			session.apply_document_operation_v1(0, operation)
+			session.apply_document_operation(0, operation)
 		assert session.observe(0).snapshot.digest == before.digest
 
 

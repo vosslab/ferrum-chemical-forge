@@ -4,8 +4,8 @@ use ferrum_chemistry::{ChemEngine, MolGraph};
 use ferrum_document::{
     DocumentBondPresentationV1, DocumentMoleculePreparationErrorV2, DocumentSession,
     DocumentSessionError, MoleculeInsertionAtomV1, MoleculeInsertionBondV1, MoleculeInsertionV1,
-    MoleculeInsertionV1Error, Point3V1, SessionOperation, SessionOperationTransitionRequestV1,
-    SessionOperationV1, TransitionAuthorizationV1, prepare_complete_graph_for_document_v2,
+    MoleculeInsertionV1Error, Point3V1, SessionOperation, SessionOperationTransitionRequest,
+    TransitionAuthorization, prepare_complete_graph_for_document_v2,
     render_document_session_to_svg_v1,
 };
 use ferrum_geometry::{MoleculePlacementV1, Point2, drawing_standard::BOND_LENGTH_PT};
@@ -107,10 +107,7 @@ pub fn render_coordination_graph_svg_v1(
     let revision = observation.snapshot().revision();
     let revision = if let Some(patch) = paper_growth {
         session
-            .apply_document_operation_v1(
-                revision,
-                SessionOperation::V1(SessionOperationV1::SetPaperProperties { patch }),
-            )?
+            .apply_document_operation(revision, SessionOperation::SetPaperProperties { patch })?
             .observation()
             .snapshot()
             .revision()
@@ -123,15 +120,15 @@ pub fn render_coordination_graph_svg_v1(
         prepared.stereo_depictions().cloned(),
     )
     .map_err(|error| CoordinationErrorV1::Transition(error.to_string()))?;
-    let operation = SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(request));
-    let transition = SessionOperationTransitionRequestV1::new(
+    let operation = SessionOperation::InsertMolecule(request);
+    let transition = SessionOperationTransitionRequest::new(
         revision,
         operation,
-        TransitionAuthorizationV1::none(),
+        TransitionAuthorization::none(),
     );
-    let mut staged = session.prepare_session_operation_transition_v1(transition)?;
+    let mut staged = session.prepare_session_operation_transition(transition)?;
     session
-        .commit_session_operation_transition_v1(&mut staged)
+        .commit_session_operation_transition(&mut staged)
         .map_err(|error| CoordinationErrorV1::Transition(format!("{error:?}")))?;
     let budget = SvgOutputBudgetV1::new(LOCAL_SVG_COMPLETED_BYTES_V1)?;
     let committed_revision = session.snapshot()?.revision();

@@ -2,7 +2,7 @@
 
 use ferrum_document::{
     ArrowHeadShapeV1, ArrowPathV1, ArrowProjectionKindV1, ArrowProjectionV1,
-    CurvedTerminalArrowKindV1,
+    CurvedTerminalArrowKind,
 };
 use pyo3::prelude::*;
 
@@ -105,9 +105,9 @@ impl From<&ArrowProjectionKindV1> for PyArrowProjectionKindV1 {
                 end_head: None,
                 terminal_kind: Some(
                     match terminal_kind {
-                        CurvedTerminalArrowKindV1::Electron => "electron",
-                        CurvedTerminalArrowKindV1::Retro => "retro",
-                        CurvedTerminalArrowKindV1::Normal => "normal",
+                        CurvedTerminalArrowKind::Electron => "electron",
+                        CurvedTerminalArrowKind::Retro => "retro",
+                        CurvedTerminalArrowKind::Normal => "normal",
                     }
                     .to_owned(),
                 ),

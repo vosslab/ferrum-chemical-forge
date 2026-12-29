@@ -70,7 +70,7 @@ impl DocumentSession {
         self.require_current(expected_revision)
             .map_err(map_document_refusal)?;
         let (anchor_x, anchor_y) = self
-            .current_state_v1()
+            .current_state()
             .document()
             .top_level_translation_anchor_v1(targets)
             .map_err(|_| RendererTranslationSnapRefusalV1::Selection)?;

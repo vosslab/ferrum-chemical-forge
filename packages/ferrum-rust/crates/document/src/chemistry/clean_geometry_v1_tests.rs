@@ -1,9 +1,6 @@
 use std::cell::{Cell, RefCell};
 
-use crate::{
-    CleanGeometryMoleculeV1, CleanGeometryUpdateV1, DocumentSession, SessionOperation,
-    SessionOperationV1,
-};
+use crate::{CleanGeometryMoleculeV1, CleanGeometryUpdateV1, DocumentSession, SessionOperation};
 use ferrum_chemistry::{
     BondStereo, ChemEngine, ChemistryError, Coordinates, KekulizeOptions, MolGraph,
     Point2 as ChemistryPoint2, SmilesMolecule,
@@ -118,10 +115,7 @@ fn clean_geometry_lowers_stereo_into_native_layout_and_commits_carrier_marks() {
         BondStereo::E
     );
     let result = session
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetCleanGeometry { update }),
-        )
+        .apply_document_operation(0, SessionOperation::SetCleanGeometry { update })
         .expect("configured geometry commits");
     let depictions = result
         .observation()
@@ -159,10 +153,7 @@ fn direct_clean_geometry_refreshes_carrier_marks_from_final_positions() {
     )
     .expect("valid direct clean update");
     let result = session
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetCleanGeometry { update }),
-        )
+        .apply_document_operation(0, SessionOperation::SetCleanGeometry { update })
         .expect("final stereo geometry remains valid");
     let depictions = result
         .observation()
@@ -206,10 +197,7 @@ fn clean_geometry_commits_multiple_centroid_preserving_layouts_atomically() {
         .expect("both layouts prepare");
     assert_eq!(engine.calls.get(), 2);
     let repaired = session
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetCleanGeometry { update }),
-        )
+        .apply_document_operation(0, SessionOperation::SetCleanGeometry { update })
         .expect("one batch commits");
     let molecules = repaired.observation().projection().molecules();
     let first = molecules[0].atoms();
@@ -346,12 +334,12 @@ fn clean_geometry_rejects_stale_preparation_without_mutation() {
     let update = build_clean_geometry_update_v1(&engine, &observation, &[molecule_id], 60.0)
         .expect("clean geometry prepares");
     let changed = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
-            SessionOperation::V1(SessionOperationV1::SetAtomElement {
+            SessionOperation::SetAtomElement {
                 atom_id: "a".to_owned(),
                 element: "N".to_owned(),
-            }),
+            },
         )
         .expect("intervening mutation commits")
         .observation()
@@ -360,9 +348,9 @@ fn clean_geometry_rejects_stale_preparation_without_mutation() {
 
     assert!(
         session
-            .apply_document_operation_v1(
+            .apply_document_operation(
                 changed.revision(),
-                SessionOperation::V1(SessionOperationV1::SetCleanGeometry { update }),
+                SessionOperation::SetCleanGeometry { update },
             )
             .is_err()
     );
@@ -399,10 +387,7 @@ fn clean_geometry_equal_authored_coordinates_do_not_create_history() {
     .expect("valid batch");
 
     let unchanged = session
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetCleanGeometry { update }),
-        )
+        .apply_document_operation(0, SessionOperation::SetCleanGeometry { update })
         .expect("equal authored coordinates are a no-op");
     assert_eq!(unchanged.observation().snapshot().revision(), 0);
     assert_eq!(unchanged.observation().snapshot().cdml(), admitted_cdml);
@@ -452,10 +437,7 @@ fn clean_geometry_rejects_a_later_count_mismatch_without_partial_mutation() {
 
     assert!(
         session
-            .apply_document_operation_v1(
-                0,
-                SessionOperation::V1(SessionOperationV1::SetCleanGeometry { update }),
-            )
+            .apply_document_operation(0, SessionOperation::SetCleanGeometry { update },)
             .is_err()
     );
     let retained = session

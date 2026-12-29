@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
-    CreateHaworthMoleculeV1, SessionOperation, SessionOperationTransitionRequestV1,
-    SessionOperationV1, TransitionAuthorizationV1,
+    CreateHaworthMolecule, SessionOperation, SessionOperationTransitionRequest,
+    TransitionAuthorization,
 };
 use ferrum_domain::haworth::StandaloneDGlucoseHaworthRecipeV1;
 
@@ -12,14 +12,14 @@ impl DocumentSession {
         expected_revision: u64,
         recipe: StandaloneDGlucoseHaworthRecipeV1,
         anchor: Point3V1,
-    ) -> Result<SessionOperationTransitionRequestV1, DocumentSessionError> {
+    ) -> Result<SessionOperationTransitionRequest, DocumentSessionError> {
         self.require_current(expected_revision)?;
-        Ok(SessionOperationTransitionRequestV1::new(
+        Ok(SessionOperationTransitionRequest::new(
             expected_revision,
-            SessionOperation::V1(SessionOperationV1::CreateHaworthMoleculeV1(
-                CreateHaworthMoleculeV1::standalone_d_glucose(recipe, anchor),
+            SessionOperation::CreateHaworthMolecule(CreateHaworthMolecule::standalone_d_glucose(
+                recipe, anchor,
             )),
-            TransitionAuthorizationV1::authoring_capability(self.issue_authoring_capability_v1()),
+            TransitionAuthorization::authoring_capability(self.issue_authoring_capability_v1()),
         ))
     }
 }

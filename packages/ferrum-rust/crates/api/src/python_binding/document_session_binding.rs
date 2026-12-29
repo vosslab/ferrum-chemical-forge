@@ -10,13 +10,13 @@ use super::bracket_binding::{
     PyDocumentBracketBoundsV1, PyDocumentBracketStyleV1, PyPreparedBracketInsertion,
 };
 use super::document_error_binding::document_result;
-use super::document_operation_binding::PyDocumentOperationV1;
+use super::document_operation_binding::PySessionOperation;
 use super::molecule_coordinate_binding::{
     PyPreparedCleanGeometryV1, PyPreparedMoleculeCoordinatesV1,
 };
 use super::projection_binding::PySessionDocumentObservationV1;
 use super::render_binding::{self, PyRenderObservationV2};
-use super::session_operation_result_binding::PySessionOperationResultV1;
+use super::session_operation_result_binding::PySessionOperationResult;
 use super::session_publication_binding::PyDocumentSnapshot;
 
 mod document_mutations;
@@ -295,16 +295,16 @@ impl PyDocumentSession {
     }
 
     /// Apply one closed V1 operation against an exact expected revision.
-    fn apply_document_operation_v1(
+    fn apply_document_operation(
         &mut self,
         py: Python<'_>,
         expected_revision: u64,
-        operation: PyRef<'_, PyDocumentOperationV1>,
-    ) -> PyResult<PySessionOperationResultV1> {
+        operation: PyRef<'_, PySessionOperation>,
+    ) -> PyResult<PySessionOperationResult> {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation.operation.clone()),
+                .apply_document_operation(expected_revision, operation.operation.clone()),
         )
         .map(Into::into)
     }
@@ -320,7 +320,7 @@ impl PyDocumentSession {
         center_x: &Bound<'_, PyAny>,
         center_y: &Bound<'_, PyAny>,
         angle_radians: &Bound<'_, PyAny>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         document_mutations::rotate_live_document_atoms(
             self,
             py,
@@ -341,7 +341,7 @@ impl PyDocumentSession {
         molecule_object_ids: &Bound<'_, PyTuple>,
         kind: PyRef<'_, super::geometry_repair_binding::PyDocumentGeometryRepairKindV1>,
         target_spacing_points: &Bound<'_, PyAny>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         document_mutations::repair_live_document_geometry(
             self,
             py,
@@ -361,7 +361,7 @@ impl PyDocumentSession {
         expected_digest_hex: String,
         targets: &Bound<'_, PyTuple>,
         alignment: PyRef<'_, super::top_level_transform_binding::PyDocumentTopLevelAlignmentV1>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         document_mutations::align_live_document_roots(
             self,
             py,
@@ -381,7 +381,7 @@ impl PyDocumentSession {
         targets: &Bound<'_, PyTuple>,
         scale_x: &Bound<'_, PyAny>,
         scale_y: &Bound<'_, PyAny>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         document_mutations::scale_live_document_roots(
             self,
             py,
@@ -401,7 +401,7 @@ impl PyDocumentSession {
         expected_digest_hex: String,
         targets: &Bound<'_, PyTuple>,
         orientation: PyRef<'_, super::top_level_transform_binding::PyDocumentTopLevelMirrorV1>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         document_mutations::mirror_live_document_roots(
             self,
             py,
@@ -420,7 +420,7 @@ impl PyDocumentSession {
         expected_digest: &Bound<'_, pyo3::types::PyString>,
         molecule_id: &Bound<'_, pyo3::types::PyString>,
         name: &Bound<'_, pyo3::types::PyString>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         document_mutations::set_document_molecule_name(
             self,
             py,
@@ -439,7 +439,7 @@ impl PyDocumentSession {
         expected_digest: &Bound<'_, pyo3::types::PyString>,
         molecule_id: &Bound<'_, pyo3::types::PyString>,
         selected_atom_ids: &Bound<'_, pyo3::types::PyAny>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         document_mutations::convert_linear_form(
             self,
             py,
@@ -519,7 +519,7 @@ impl PyDocumentSession {
         expected_revision: u64,
         expected_digest: &Bound<'_, pyo3::types::PyString>,
         prepared: PyRef<'_, super::clipboard_cut_binding::PyDocumentClipboardCutPlanV1>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         document_mutations::apply_clipboard_cut(
             self,
             py,
@@ -535,7 +535,7 @@ impl PyDocumentSession {
         py: Python<'_>,
         expected_revision: u64,
         prepared: PyRef<'_, PyPreparedMoleculeCoordinatesV1>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         document_mutations::apply_molecule_coordinates(self, py, expected_revision, prepared)
     }
 
@@ -545,7 +545,7 @@ impl PyDocumentSession {
         py: Python<'_>,
         expected_revision: u64,
         prepared: PyRef<'_, PyPreparedCleanGeometryV1>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         document_mutations::apply_clean_geometry(self, py, expected_revision, prepared)
     }
 
@@ -554,7 +554,7 @@ impl PyDocumentSession {
         &mut self,
         py: Python<'_>,
         expected_revision: u64,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         document_result(py, self.session.undo(expected_revision)).map(Into::into)
     }
 
@@ -563,7 +563,7 @@ impl PyDocumentSession {
         &mut self,
         py: Python<'_>,
         expected_revision: u64,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         document_result(py, self.session.redo(expected_revision)).map(Into::into)
     }
 
@@ -594,7 +594,7 @@ impl PyDocumentSession {
         py: Python<'_>,
         expected_revision: u64,
         prepared: PyRefMut<'_, PyPreparedWavyInsertion>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         prepared_authoring::commit_create_wavy(self, py, expected_revision, prepared)
     }
 
@@ -615,7 +615,7 @@ impl PyDocumentSession {
         py: Python<'_>,
         expected_revision: u64,
         prepared: PyRefMut<'_, PyPreparedBracketInsertion>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         prepared_authoring::commit_create_bracket(self, py, expected_revision, prepared)
     }
 
@@ -630,7 +630,7 @@ impl PyDocumentSession {
         x: f64,
         y: f64,
         z: f64,
-    ) -> PyResult<super::prepared_transition_binding::PySessionOperationTransitionRequestV1> {
+    ) -> PyResult<super::prepared_transition_binding::PySessionOperationTransitionRequest> {
         prepared_authoring::resolve_create_atom(
             self,
             py,
@@ -651,7 +651,7 @@ impl PyDocumentSession {
         start_atom_object_id: String,
         end_atom_object_id: String,
         presentation: PyRef<'_, PyDocumentBondPresentationV1>,
-    ) -> PyResult<super::prepared_transition_binding::PySessionOperationTransitionRequestV1> {
+    ) -> PyResult<super::prepared_transition_binding::PySessionOperationTransitionRequest> {
         prepared_authoring::resolve_create_bond(
             self,
             py,

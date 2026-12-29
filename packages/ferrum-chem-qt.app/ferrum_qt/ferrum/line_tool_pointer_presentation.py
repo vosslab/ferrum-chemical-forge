@@ -101,7 +101,7 @@ class FerrumNativeLineToolPresentationPointerMixin:
 				)
 			except Exception as exc:
 				self._cancel_line_gesture(clear_status=False)
-				if ferrum_qt.ferrum.terminal_arrow.is_native_error(state.kind, exc):
+				if ferrum_qt.ferrum.terminal_arrow.is_native_error(exc):
 					self._show_edit_refusal(self._terminal_arrow_refusal(state.kind, exc))
 					return
 				raise

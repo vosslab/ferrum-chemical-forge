@@ -169,12 +169,12 @@ explicit fixed distance controls the length.
 
 Directed direct-bond authoring uses the sole current unversioned in-process
 Rust/PyO3 pointer capability: begin a direct-bond gesture, resolve its endpoint,
-prepare the generic `PreparedSessionTransitionV1`, then generically commit it.
+prepare the generic `PreparedSessionTransition`, then generically commit it.
 Qt owns pointer events, finite viewport-to-scene conversion, and exact
 `none`/unique/ambiguous scene-hit evidence; it neither scans projected atoms
 nor applies endpoint geometry. `ferrum-document-render` resolves the UI pointer
 probe and one-use authoring capability. `ferrum-document` owns the durable
-`CreateDirectBondV1` request and generic transition, including endpoint forms,
+`CreateDirectBond` request and generic transition, including endpoint forms,
 fencing, candidate construction, renderer admission, and the immutable
 operations Qt paints. A probe error and a post-resolution document refusal are
 separate typed native outcomes with closed nonmodal recovery. A same-atom

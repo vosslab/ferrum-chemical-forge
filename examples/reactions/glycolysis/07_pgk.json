@@ -35,7 +35,7 @@
         {"kind": "set_charge", "atom": "reaction/donor_o", "charge": -1}
       ],
       "motions": [
-        {"kind": "translate_group", "atoms": {"fragment": "reaction/gamma_p"}, "by": {"x": 192.82545, "y": 93.98984}}
+        {"kind": "translate_group", "atoms": {"fragment": "reaction/gamma_p"}, "by": {"x": 187.55067, "y": 60.33529}}
       ],
       "highlights": [
         {"kind": "bond", "bond": {"a": "reaction/donor_o", "b": "reaction/gamma_p"}, "color": "#f08479"},

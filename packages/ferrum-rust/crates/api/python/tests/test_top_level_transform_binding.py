@@ -35,8 +35,8 @@ def test_scale_and_mirror_share_the_closed_revisioned_operation_boundary() -> No
     kinds = ferrum_chem.DocumentTopLevelRootKindV1
     session = ferrum_chem.DocumentSession.load(SOURCE)
     targets = _targets(session, kinds)
-    scale = ferrum_chem.DocumentOperationV1.scale_top_level_roots(targets, 2, 1.0)
-    scaled = session.apply_document_operation_v1(0, scale).observation
+    scale = ferrum_chem.SessionOperation.scale_top_level_roots(targets, 2, 1.0)
+    scaled = session.apply_document_operation(0, scale).observation
     assert scaled.projection.molecules[0].atoms[0].position.x == pytest.approx(
         -1.0, abs=AUTHORED_HALF_UNIT_POINTS,
     )
@@ -44,10 +44,10 @@ def test_scale_and_mirror_share_the_closed_revisioned_operation_boundary() -> No
         7.0, abs=AUTHORED_HALF_UNIT_POINTS,
     )
 
-    mirror = ferrum_chem.DocumentOperationV1.mirror_top_level_roots(
+    mirror = ferrum_chem.SessionOperation.mirror_top_level_roots(
         targets, ferrum_chem.DocumentTopLevelMirrorV1.horizontal,
     )
-    mirrored = session.apply_document_operation_v1(1, mirror).observation
+    mirrored = session.apply_document_operation(1, mirror).observation
     assert mirrored.projection.molecules[0].atoms[0].position.y == pytest.approx(
         7.0, abs=AUTHORED_HALF_UNIT_POINTS,
     )
@@ -62,9 +62,9 @@ def test_rigid_transform_factory_rejects_forged_or_invalid_intent() -> None:
     session = ferrum_chem.DocumentSession.load(SOURCE)
     selector = _targets(session, kinds)[1]
     with pytest.raises(ferrum_chem.OperationValidationError):
-        ferrum_chem.DocumentOperationV1.scale_top_level_roots((selector,), 0, 2)
+        ferrum_chem.SessionOperation.scale_top_level_roots((selector,), 0, 2)
     with pytest.raises(ferrum_chem.OperationValidationError):
-        ferrum_chem.DocumentOperationV1.align_top_level_roots(
+        ferrum_chem.SessionOperation.align_top_level_roots(
             (selector,), ferrum_chem.DocumentTopLevelAlignmentV1.left,
         )
     with pytest.raises(AttributeError):

@@ -3,7 +3,6 @@ use std::fmt::Write;
 
 use crate::{
     DocumentSession, DocumentSessionError, SessionOperation, SessionOperationError,
-    SessionOperationV1,
     page_growth_v1::{GENERATED_PAGE_MARGIN_PT, keep_placement_on_page},
 };
 use ferrum_chemistry::{
@@ -140,10 +139,7 @@ fn generated_coordinates_move_only_the_clipped_axis_and_preserve_scale_z_and_und
     assert_eq!(received.atoms()[1].atomic_number().symbol(), "N");
 
     let result = session
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
-        )
+        .apply_document_operation(0, SessionOperation::SetMoleculeAtomPositions { update })
         .expect("current complete update must commit");
     let atoms = result.observation().projection().molecules()[0].atoms();
     assert_eq!(
@@ -182,10 +178,7 @@ fn prepared_coordinates_cannot_cross_same_revision_documents() {
         .expect("source must prepare");
     let mut other = DocumentSession::load(&source("O", "n1")).expect("other source must load");
     let error = other
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
-        )
+        .apply_document_operation(0, SessionOperation::SetMoleculeAtomPositions { update })
         .expect_err("equal revision must not bypass digest provenance");
     assert!(matches!(
         error,
@@ -255,9 +248,9 @@ fn coordinate_regeneration_retains_the_minimum_scale_and_centers_tiny_imports() 
             let update = build_molecule_coordinate_update_v1(&zigzag, &observation, molecule_id)
                 .expect("pentane coordinates must prepare");
             let result = session
-                .apply_document_operation_v1(
+                .apply_document_operation(
                     observation.snapshot().revision(),
-                    SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
+                    SessionOperation::SetMoleculeAtomPositions { update },
                 )
                 .expect("pentane coordinates must commit");
             observation = result.observation().clone();
@@ -296,10 +289,7 @@ fn generated_coordinates_grow_the_landscape_page_at_the_retained_scale() {
         build_molecule_coordinate_update_v1(&engine(&[(0.0, 0.0), (0.0, 2.0)]), &observation, id)
             .expect("source scale can be retained by growing the page");
     let result = session
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
-        )
+        .apply_document_operation(0, SessionOperation::SetMoleculeAtomPositions { update })
         .expect("coordinates and paper commit together");
     assert_eq!(result.observation().snapshot().revision(), 1);
     assert_ne!(
@@ -403,10 +393,7 @@ fn coordinate_regeneration_retains_authored_wedge_depiction() {
     let update = build_molecule_coordinate_update_v1(&engine, &observation, &molecule_id)
         .expect("wedge depiction must not prevent a position-only update");
     let result = session
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
-        )
+        .apply_document_operation(0, SessionOperation::SetMoleculeAtomPositions { update })
         .expect("update must commit");
     assert!(engine.received.borrow().is_some());
     assert!(
@@ -437,10 +424,7 @@ fn double_bond_geometry_uses_semantics_and_reorients_carrier_marks() {
             .all(|bond| bond.direction() == BondDirection::None)
     );
     let result = session
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
-        )
+        .apply_document_operation(0, SessionOperation::SetMoleculeAtomPositions { update })
         .expect("apply alkene layout");
     let cdml = result.observation().snapshot().cdml();
     assert!(cdml.contains("configuration=\"E\""));
@@ -526,10 +510,7 @@ fn coordinate_regeneration_retains_tetrahedral_semantics_and_directed_depiction(
         "coordinate generation must retain CDML wedge ink rather than treating it as native input"
     );
     let result = session
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
-        )
+        .apply_document_operation(0, SessionOperation::SetMoleculeAtomPositions { update })
         .expect("configured coordinate update must commit");
     let cdml = result.observation().snapshot().cdml();
     assert!(cdml.contains("<tetrahedral center=\"0\" ligands=\"1,2,3,H\" parity=\"clockwise\"/>"));
@@ -596,10 +577,7 @@ fn explicit_coordinates_refresh_directed_stereo_and_retain_depth() {
     )
     .expect("mapped points must prepare one complete update");
     let result = session
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
-        )
+        .apply_document_operation(0, SessionOperation::SetMoleculeAtomPositions { update })
         .expect("mapped update must commit");
     let atoms = result.observation().projection().molecules()[0].atoms();
     assert_eq!(atoms[0].position().z(), 3.0);
@@ -695,19 +673,16 @@ fn explicit_coordinates_remain_bound_to_the_observed_revision() {
     )
     .expect("mapped points must prepare one complete update");
     session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
-            SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions {
+            SessionOperation::SetMoleculeAtomPositions {
                 update: update.clone(),
-            }),
+            },
         )
         .expect("current update must commit");
     assert!(
         session
-            .apply_document_operation_v1(
-                1,
-                SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
-            )
+            .apply_document_operation(1, SessionOperation::SetMoleculeAtomPositions { update },)
             .is_err()
     );
 }

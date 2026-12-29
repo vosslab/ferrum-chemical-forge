@@ -62,7 +62,7 @@ impl DocumentSession {
     ) -> Result<Vec<String>, SessionOperationError> {
         if molecule_object_ids.is_empty() {
             return self
-                .current_document_v1()
+                .current_document()
                 .root()
                 .typed_children()
                 .iter()
@@ -106,7 +106,7 @@ impl DocumentSession {
         class: TypedClass,
     ) -> Result<&crate::TypedRecord, SessionOperationError> {
         let record = self
-            .current_document_v1()
+            .current_document()
             .resolve_document_object_id(object_id)
             .map_err(|_| {
                 SessionOperationError::InvalidCreateAtomTarget(object_id.as_str().to_owned())
@@ -158,7 +158,7 @@ mod tests {
 
     fn object(session: &DocumentSession, source: &str) -> DocumentObjectIdV1 {
         session
-            .current_document_v1()
+            .current_document()
             .document_object_id_for_source_id_v1(
                 &PersistentId::new(source).expect("test source identifier"),
             )

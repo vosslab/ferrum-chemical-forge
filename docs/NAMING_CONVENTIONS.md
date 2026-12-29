@@ -46,14 +46,19 @@ one clear owner and must not conceal a second public route.
 
 ## Durable versions and lifecycle
 
-Use `V1` in Rust type names and `_v1` in Rust function/module names only for a
-durable serialized, public protocol, schema, receipt, or cross-boundary
-contract. Use an unversioned name for internal implementations, helpers, and
-private in-process state. Tests carry a version only when they mirror a real
-versioned contract. Versions never record migration chronology.
+Use unversioned names for Rust models, operations, receipts, functions,
+modules, Python bindings, and Qt callers. This includes public and cross-crate
+APIs built and shipped together. A session revision identifies document state.
 
-Ferrum is pre-production. Rename an obsolete name in place and update its
-callers. Use one canonical present-tense name for each responsibility.
+Keep format identifiers at the boundary that reads or writes them. For
+example, the CLI can identify a request as `presentation.author.v1` while
+Rust and Python both use `SessionOperation`. Use a version in a code name
+only when the implementation must distinguish different representations or
+match an externally defined symbol, such as a native ABI entry point.
+
+Ferrum is pre-production. Change the owning model and its callers together.
+Remove superseded names and adapters. Add compatibility code only for a
+specific format or caller Ferrum has committed to support.
 
 Lifecycle words describe state, not age:
 
@@ -108,7 +113,7 @@ Avoid duplicating a generated, vendored, or generic policy locally.
 - Does Rust issue chemistry, document, and transport facts exactly once?
 - Does Python present issued facts without reconstructing labels, aliases, IDs,
   or chemistry meaning?
-- Does a `V1` or `_v1` name identify a real durable contract?
+- Which representations or external symbols does a version suffix distinguish?
 - Does the lifecycle name identify the exact current state transition?
 - Does the path and test name state the behavior or contract it owns?
 - Has an obsolete pre-production name been renamed in place?

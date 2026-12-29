@@ -2,7 +2,7 @@
 
 use super::{
     DocumentSession, DocumentSessionError, SessionOperation, SessionOperationError,
-    SessionOperationV1, TypedDocumentError,
+    TypedDocumentError,
 };
 use crate::{
     GeometricLineWidthV1, GeometricPropertiesPatchV1, GeometricPropertiesPatchV1Error,
@@ -22,17 +22,17 @@ const SOURCE: &str = concat!(
 );
 
 fn patch(identifier: &str, changes: Vec<GeometricPropertyChangeV1>) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::SetGeometricProperties {
+    SessionOperation::SetGeometricProperties {
         patch: GeometricPropertiesPatchV1::new(identifier, changes)
             .expect("valid geometric properties patch"),
-    })
+    }
 }
 
 #[test]
 fn closed_shape_appearance_commits_once_preserves_content_and_follows_history() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let changed = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             patch(
                 "shape",
@@ -85,7 +85,7 @@ fn closed_shape_appearance_commits_once_preserves_content_and_follows_history() 
 fn legacy_color_and_fill_spellings_compare_semantically_without_rewriting() {
     let mut session = DocumentSession::load(SOURCE).expect("source must load");
     let result = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             patch(
                 "shape",
@@ -145,7 +145,7 @@ fn invalid_inapplicable_specialized_unknown_and_stale_intent_are_atomic() {
         ),
     ] {
         let error = session
-            .apply_document_operation_v1(0, patch(identifier, vec![change]))
+            .apply_document_operation(0, patch(identifier, vec![change]))
             .expect_err("invalid intent must fail");
         match (expected, error) {
             (
@@ -166,7 +166,7 @@ fn invalid_inapplicable_specialized_unknown_and_stale_intent_are_atomic() {
     }
 
     assert!(matches!(
-        session.apply_document_operation_v1(
+        session.apply_document_operation(
             0,
             patch(
                 "missing",
@@ -180,7 +180,7 @@ fn invalid_inapplicable_specialized_unknown_and_stale_intent_are_atomic() {
         ))
     ));
     session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             patch(
                 "line",
@@ -192,7 +192,7 @@ fn invalid_inapplicable_specialized_unknown_and_stale_intent_are_atomic() {
         .expect("ordinary polyline stroke must commit");
     let accepted = session.snapshot().expect("snapshot");
     assert!(matches!(
-        session.apply_document_operation_v1(
+        session.apply_document_operation(
             0,
             patch("shape", vec![GeometricPropertyChangeV1::FillColor(None)])
         ),

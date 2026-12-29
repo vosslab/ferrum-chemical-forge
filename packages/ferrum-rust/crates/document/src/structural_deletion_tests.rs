@@ -63,7 +63,7 @@ fn structural_deletion_splits_in_source_order_and_receipts_induced_bonds() {
     for object_id in split_root_ids.iter().chain(&surviving_child_ids) {
         assert!(
             session
-                .current_document_v1()
+                .current_document()
                 .resolve_document_object_id(object_id)
                 .expect("durable object ID resolves without an identity failure")
                 .is_some()
@@ -73,7 +73,7 @@ fn structural_deletion_splits_in_source_order_and_receipts_induced_bonds() {
     for object_id in &surviving_child_ids {
         assert!(
             session
-                .current_document_v1()
+                .current_document()
                 .resolve_document_object_id(object_id)
                 .expect("durable object ID resolves without an identity failure")
                 .is_some()
@@ -87,7 +87,7 @@ fn structural_deletion_splits_in_source_order_and_receipts_induced_bonds() {
     for object_id in split_root_ids.iter().chain(&surviving_child_ids) {
         assert!(
             reopened
-                .current_document_v1()
+                .current_document()
                 .resolve_document_object_id(object_id)
                 .expect("durable object ID resolves without an identity failure")
                 .is_some()

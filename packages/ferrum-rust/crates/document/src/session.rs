@@ -30,7 +30,7 @@ use super::{
         PresentationGestureStyleV1,
     },
     publication::{PublicationDurability, publish_snapshot},
-    session_operation::{SessionOperation, SessionOperationError, SessionOperationResultV1},
+    session_operation::{SessionOperation, SessionOperationError, SessionOperationResult},
     session_state::{RevisionState, SavedBaseline},
     typed_bond_insertion::BondedAtomInsertion,
 };
@@ -73,12 +73,11 @@ mod structural_deletion;
 mod text_placement;
 mod user_template;
 mod wavy;
-use admitted_transition_v1::SessionTransitionEffectsV1;
+use admitted_transition_v1::SessionTransitionEffects;
 pub use admitted_transition_v1::{
-    AdmittedSessionTransitionRefusalV1, PreparedSessionTransitionPresentationRefusalV1,
-    PreparedSessionTransitionPresentationV1, PreparedSessionTransitionV1,
-    SessionOperationTransitionRequestV1, TransitionAuthorizationRefusalV1,
-    TransitionAuthorizationV1,
+    AdmittedSessionTransitionRefusal, PreparedSessionTransition,
+    PreparedSessionTransitionPresentation, PreparedSessionTransitionPresentationRefusal,
+    SessionOperationTransitionRequest, TransitionAuthorization, TransitionAuthorizationRefusal,
 };
 pub use attached_compact_group::{
     AttachedCompactGroupAvailabilityCategoryV1, AttachedCompactGroupAvailabilityV1,
@@ -117,7 +116,7 @@ pub use reaction_member_selection_v1::{
     ReactionMemberSelectionRefusalV1,
 };
 pub use structural_deletion::{PendingDeleteCompactGroupV1, PendingDeleteStructureV1};
-pub use text_placement::PendingTextPlacementV1;
+pub use text_placement::PendingTextPlacement;
 #[allow(unused_imports)]
 pub use user_template::{
     DocumentUserTemplatePublicationErrorV1, DocumentUserTemplateResultV1,
@@ -258,7 +257,7 @@ pub enum DocumentSessionError {
     Operation(#[from] SessionOperationError),
     /// The supplied authorization does not match the semantic operation.
     #[error("session transition authorization refused: {0:?}")]
-    TransitionAuthorization(TransitionAuthorizationRefusalV1),
+    TransitionAuthorization(TransitionAuthorizationRefusal),
     /// A direct-bond semantic request was rejected before a state transition.
     #[error(transparent)]
     DirectBondAdmission(#[from] DirectBondAdmissionRefusalV1),
@@ -387,11 +386,11 @@ impl DocumentSession {
     pub fn contains_durable_id_v1(&self, identifier: &str) -> bool {
         PersistentId::new(identifier.to_owned())
             .ok()
-            .is_some_and(|id| self.current_index_v1().resolve_id(&id).is_some())
+            .is_some_and(|id| self.current_index().resolve_id(&id).is_some())
     }
     /// Produce an owned structural serialization of the retained tree.
     pub fn snapshot(&self) -> Result<DocumentSnapshot, DocumentSessionError> {
-        let current = self.current_state_v1();
+        let current = self.current_state();
         Ok(current.snapshot(!self.saved_baseline.is_current(current)))
     }
 
@@ -412,7 +411,7 @@ impl DocumentSession {
         &self,
         request: &super::DocumentAtomOxidationObservationRequestV1,
     ) -> Result<super::DocumentAtomOxidationResultV1, super::DocumentAtomOxidationRefusalV1> {
-        let current = self.current_state_v1();
+        let current = self.current_state();
         let snapshot = current.snapshot(!self.saved_baseline.is_current(current));
         super::chemistry::observe_current_document_atom_oxidation_v1(
             current.document(),
@@ -424,13 +423,13 @@ impl DocumentSession {
     /// Return whether the retained session history has an earlier state.
     #[must_use]
     pub fn can_undo(&self) -> bool {
-        self.has_undo_history_v1()
+        self.has_undo_history()
     }
 
     /// Return whether the retained session history has a later state.
     #[must_use]
     pub fn can_redo(&self) -> bool {
-        self.has_redo_history_v1()
+        self.has_redo_history()
     }
 
     /// Observe complete-document literal-ID ambiguity facts at one exact revision.
@@ -442,9 +441,7 @@ impl DocumentSession {
         expected_revision: u64,
     ) -> Result<super::CompleteDocumentIdentityFactsV1, DocumentSessionError> {
         self.require_current(expected_revision)?;
-        Ok(self
-            .current_index_v1()
-            .complete_document_identity_facts_v1())
+        Ok(self.current_index().complete_document_identity_facts_v1())
     }
 
     /// Apply one narrow typed operation through renderer admission.
@@ -455,10 +452,10 @@ impl DocumentSession {
     pub fn undo(
         &mut self,
         expected_revision: u64,
-    ) -> Result<SessionOperationResultV1, DocumentSessionError> {
-        self.execute_history_navigation_transition_v1(
+    ) -> Result<SessionOperationResult, DocumentSessionError> {
+        self.execute_history_navigation_transition(
             expected_revision,
-            admitted_transition_v1::HistoryNavigationDirectionV1::Undo,
+            admitted_transition_v1::HistoryNavigationDirection::Undo,
         )
     }
 
@@ -466,10 +463,10 @@ impl DocumentSession {
     pub fn redo(
         &mut self,
         expected_revision: u64,
-    ) -> Result<SessionOperationResultV1, DocumentSessionError> {
-        self.execute_history_navigation_transition_v1(
+    ) -> Result<SessionOperationResult, DocumentSessionError> {
+        self.execute_history_navigation_transition(
             expected_revision,
-            admitted_transition_v1::HistoryNavigationDirectionV1::Redo,
+            admitted_transition_v1::HistoryNavigationDirection::Redo,
         )
     }
 
@@ -495,10 +492,10 @@ impl DocumentSession {
     }
 
     fn require_fence(&self, fence: DocumentFenceV1) -> Result<(), DirectBondGestureErrorV1> {
-        if self.current_revision_v1() != fence.revision() {
+        if self.current_revision() != fence.revision() {
             return Err(DirectBondGestureErrorV1::StaleRevision);
         }
-        if self.current_digest_v1() != fence.digest() {
+        if self.current_digest() != fence.digest() {
             return Err(DirectBondGestureErrorV1::StaleDigest);
         }
         Ok(())
@@ -509,7 +506,7 @@ impl DocumentSession {
         object_id: &DocumentObjectIdV1,
     ) -> Result<Option<DirectBondPoint2V1>, crate::ProjectionError> {
         let Some(target) = self
-            .current_document_v1()
+            .current_document()
             .resolve_document_object_id(object_id)?
         else {
             return Ok(None);
@@ -544,7 +541,7 @@ impl DocumentSession {
     }
 
     fn require_current(&self, expected_revision: u64) -> Result<(), DocumentSessionError> {
-        let actual = self.current_revision_v1();
+        let actual = self.current_revision();
         if actual == expected_revision {
             Ok(())
         } else {
@@ -555,13 +552,12 @@ impl DocumentSession {
         }
     }
 
-    fn operation_result(&self) -> Result<SessionOperationResultV1, DocumentSessionError> {
-        self.document_observation()
-            .map(SessionOperationResultV1::new)
+    fn operation_result(&self) -> Result<SessionOperationResult, DocumentSessionError> {
+        self.document_observation().map(SessionOperationResult::new)
     }
 
     fn document_observation(&self) -> Result<SessionDocumentObservationV1, DocumentSessionError> {
-        let current = self.current_state_v1();
+        let current = self.current_state();
         let snapshot = current.snapshot(!self.saved_baseline.is_current(current));
         SessionDocumentObservationV1::from_snapshot_with_profile(snapshot, self.depiction_profile)
             .map_err(DocumentSessionError::Projection)
@@ -585,7 +581,7 @@ impl DocumentSession {
         let snapshot = self.snapshot()?;
         let durability = publish_snapshot(path, snapshot.cdml())?;
         if durability == PublicationDurability::Confirmed {
-            self.saved_baseline = SavedBaseline::from_state(self.current_state_v1());
+            self.saved_baseline = SavedBaseline::from_state(self.current_state());
         }
         let current = self.snapshot()?;
         Ok(Publication::from_durability(snapshot, current, durability))
@@ -593,7 +589,7 @@ impl DocumentSession {
 
     #[cfg(test)]
     pub(super) fn set_revision_for_test(&mut self, revision: u64) {
-        self.set_current_revision_for_test_v1(revision);
+        self.set_current_revision_for_test(revision);
     }
 
     #[cfg(test)]
@@ -603,7 +599,7 @@ impl DocumentSession {
     ) -> Result<Publication, DocumentSessionError> {
         let published = self.snapshot()?;
         if durability == PublicationDurability::Confirmed {
-            self.saved_baseline = SavedBaseline::from_state(self.current_state_v1());
+            self.saved_baseline = SavedBaseline::from_state(self.current_state());
         }
         let current = self.snapshot()?;
         Ok(Publication::from_durability(published, current, durability))

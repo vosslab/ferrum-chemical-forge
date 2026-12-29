@@ -8,7 +8,7 @@ use super::*;
 ///
 /// The pending value remains owned by its source session after every refusal.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AdmittedSessionTransitionRefusalV1 {
+pub enum AdmittedSessionTransitionRefusal {
     /// The opaque transition was prepared by another live session.
     ForeignSession,
     /// The opaque transition was already consumed.
@@ -23,14 +23,14 @@ pub enum AdmittedSessionTransitionRefusalV1 {
 
 /// Closed authorization supplied beside one semantic session operation.
 #[derive(Debug)]
-pub enum TransitionAuthorizationV1 {
+pub enum TransitionAuthorization {
     /// Explicitly authorize an operation that requires no authoring receipt.
     None,
     /// Move one opaque authoring receipt into generic transition preparation.
     AuthoringCapability(AuthoringCapabilityV1),
 }
 
-impl TransitionAuthorizationV1 {
+impl TransitionAuthorization {
     /// Authorize an operation whose contract requires no authoring capability.
     #[must_use]
     pub const fn none() -> Self {
@@ -47,23 +47,23 @@ impl TransitionAuthorizationV1 {
 /// Opaque input for one generic renderer-admitted session transition.
 ///
 /// The request moves a semantic operation and its authorization together into
-/// [`DocumentSession::prepare_session_operation_transition_v1`]. Its fields
+/// [`DocumentSession::prepare_session_operation_transition`]. Its fields
 /// remain private so only the generic transition lifecycle can inspect the
 /// revision fence, operation facts, or capability-bearing authorization.
 #[derive(Debug)]
-pub struct SessionOperationTransitionRequestV1 {
+pub struct SessionOperationTransitionRequest {
     pub(super) expected_revision: u64,
     pub(super) operation: SessionOperation,
-    pub(super) authorization: TransitionAuthorizationV1,
+    pub(super) authorization: TransitionAuthorization,
 }
 
-impl SessionOperationTransitionRequestV1 {
+impl SessionOperationTransitionRequest {
     /// Assemble the complete input consumed by generic transition preparation.
     #[must_use]
     pub const fn new(
         expected_revision: u64,
         operation: SessionOperation,
-        authorization: TransitionAuthorizationV1,
+        authorization: TransitionAuthorization,
     ) -> Self {
         Self {
             expected_revision,
@@ -75,7 +75,7 @@ impl SessionOperationTransitionRequestV1 {
 
 /// Closed refusal set for semantic-operation authorization.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum TransitionAuthorizationRefusalV1 {
+pub enum TransitionAuthorizationRefusal {
     /// The semantic operation requires an authoring capability.
     AuthoringCapabilityRequired,
     /// The semantic operation accepts only explicit absent authorization.
@@ -90,24 +90,24 @@ pub enum TransitionAuthorizationRefusalV1 {
 ///
 /// It deliberately exposes neither candidate CDML, mutable state, renderer proof,
 /// pending identity, nor deferred session effects. Callers can only commit it through
-/// [`DocumentSession::commit_session_operation_transition_v1`] or cancel it through
-/// [`DocumentSession::cancel_session_operation_transition_v1`].
-pub struct PreparedSessionTransitionV1 {
+/// [`DocumentSession::commit_session_operation_transition`] or cancel it through
+/// [`DocumentSession::cancel_session_operation_transition`].
+pub struct PreparedSessionTransition {
     pub(super) issuer: AuthoringCapabilityIssuerV1,
     pub(super) source_revision: u64,
     pub(super) source_digest: [u8; 32],
-    pub(super) kind: PreparedSessionTransitionKindV1,
+    pub(super) kind: PreparedSessionTransitionKind,
 }
 
-impl fmt::Debug for PreparedSessionTransitionV1 {
+impl fmt::Debug for PreparedSessionTransition {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let lifecycle = if self.is_consumed_v1() {
+        let lifecycle = if self.is_consumed() {
             "consumed"
         } else {
             "pending"
         };
         formatter
-            .debug_struct("PreparedSessionTransitionV1")
+            .debug_struct("PreparedSessionTransition")
             .field("lifecycle", &lifecycle)
             .finish()
     }
@@ -120,11 +120,11 @@ impl fmt::Debug for PreparedSessionTransitionV1 {
 /// expose prospective document identifiers, or otherwise affect the source
 /// transition.
 #[derive(Clone, Debug, PartialEq)]
-pub struct PreparedSessionTransitionPresentationV1 {
+pub struct PreparedSessionTransitionPresentation {
     pub(super) precommit_overlay: Option<ferrum_render::DocumentPrecommitOverlayV1>,
 }
 
-impl PreparedSessionTransitionPresentationV1 {
+impl PreparedSessionTransitionPresentation {
     /// Return the copied inert precommit paint subset when the transition has one.
     #[must_use]
     pub const fn precommit_overlay(&self) -> Option<&ferrum_render::DocumentPrecommitOverlayV1> {
@@ -134,38 +134,38 @@ impl PreparedSessionTransitionPresentationV1 {
 
 /// Refusal from extracting a display value from a prepared transition.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum PreparedSessionTransitionPresentationRefusalV1 {
+pub enum PreparedSessionTransitionPresentationRefusal {
     /// The source transition was already consumed.
     Consumed,
 }
 
 #[derive(Debug)]
-pub(super) enum PreparedSessionTransitionKindV1 {
-    NoChange(Box<PreparedNoChangeSessionTransitionV1>),
-    Changed(Box<PreparedChangedSessionTransitionV1>),
+pub(super) enum PreparedSessionTransitionKind {
+    NoChange(Box<PreparedNoChangeSessionTransition>),
+    Changed(Box<PreparedChangedSessionTransition>),
 }
 
 #[derive(Debug)]
-pub(super) struct PreparedNoChangeSessionTransitionV1 {
-    pub(super) result: Option<SessionOperationResultV1>,
+pub(super) struct PreparedNoChangeSessionTransition {
+    pub(super) result: Option<SessionOperationResult>,
 }
 
 /// Candidate facts that remain fenced together until one changed transition commits.
 #[derive(Debug)]
-pub(in crate::session) struct ChangedSessionTransitionRequestV1 {
+pub(in crate::session) struct ChangedSessionTransitionRequest {
     pub(super) source_revision: u64,
     pub(super) source_digest: [u8; 32],
     pub(super) state: RevisionState,
-    pub(super) effects: SessionTransitionEffectsV1,
+    pub(super) effects: SessionTransitionEffects,
 }
 
-impl ChangedSessionTransitionRequestV1 {
+impl ChangedSessionTransitionRequest {
     #[must_use]
     pub(in crate::session) const fn new(
         source_revision: u64,
         source_digest: [u8; 32],
         state: RevisionState,
-        effects: SessionTransitionEffectsV1,
+        effects: SessionTransitionEffects,
     ) -> Self {
         Self {
             source_revision,
@@ -178,17 +178,17 @@ impl ChangedSessionTransitionRequestV1 {
 
 /// Commit-only facts applied atomically with one fenced changed candidate.
 #[derive(Debug)]
-pub(in crate::session) struct ChangedSessionTransitionCommitRequestV1 {
-    pub(super) commit: ChangedTransitionCommitV1,
-    pub(super) outcome: SessionOperationOutcomeStagingV1,
+pub(in crate::session) struct ChangedSessionTransitionCommitRequest {
+    pub(super) commit: ChangedTransitionCommit,
+    pub(super) outcome: SessionOperationOutcomeStaging,
     pub(super) authorization_claim: Option<AuthoringCapabilityClaimV1>,
 }
 
-impl ChangedSessionTransitionCommitRequestV1 {
+impl ChangedSessionTransitionCommitRequest {
     #[must_use]
     pub(in crate::session) const fn new(
-        commit: ChangedTransitionCommitV1,
-        outcome: SessionOperationOutcomeStagingV1,
+        commit: ChangedTransitionCommit,
+        outcome: SessionOperationOutcomeStaging,
         authorization_claim: Option<AuthoringCapabilityClaimV1>,
     ) -> Self {
         Self {
@@ -200,20 +200,20 @@ impl ChangedSessionTransitionCommitRequestV1 {
 }
 
 #[derive(Debug)]
-pub(super) struct PreparedChangedSessionTransitionV1 {
+pub(super) struct PreparedChangedSessionTransition {
     pub(super) state: Option<RevisionState>,
     pub(super) observation: SessionDocumentObservationV1,
     pub(super) renderer_admission: RendererAdmittedPending,
-    pub(super) effects: SessionTransitionEffectsV1,
-    pub(super) commit: ChangedTransitionCommitV1,
-    pub(super) result: Option<SessionOperationResultV1>,
-    pub(super) outcome: Option<SessionOperationOutcomeStagingV1>,
+    pub(super) effects: SessionTransitionEffects,
+    pub(super) commit: ChangedTransitionCommit,
+    pub(super) result: Option<SessionOperationResult>,
+    pub(super) outcome: Option<SessionOperationOutcomeStaging>,
     pub(super) precommit_overlay: Option<ferrum_render::DocumentPrecommitOverlayV1>,
     pub(super) authorization_claim: Option<AuthoringCapabilityClaimV1>,
 }
 
-impl PreparedChangedSessionTransitionV1 {
-    pub(super) fn consume_authorization_claim_v1(&mut self) {
+impl PreparedChangedSessionTransition {
+    pub(super) fn consume_authorization_claim(&mut self) {
         if let Some(claim) = self.authorization_claim.take() {
             claim.consume();
         }
@@ -221,56 +221,56 @@ impl PreparedChangedSessionTransitionV1 {
 }
 
 #[derive(Debug)]
-pub(in crate::session) enum SessionOperationOutcomeStagingV1 {
+pub(in crate::session) enum SessionOperationOutcomeStaging {
     Standard,
-    DirectBondV1(super::super::direct_bond::DirectBondOutcomeStagingV1),
-    AtomCreatedV1(PersistentId),
-    BondCreatedV1(PersistentId),
-    MoleculeHydrogensMaterializedV1(crate::DocumentMoleculeHydrogenMaterializationResultV1),
-    CompactGroupMaterializedV1(crate::DocumentCompactGroupMaterializationResultV1),
-    MoleculeInsertedV1 {
+    DirectBond(super::super::direct_bond::DirectBondOutcomeStaging),
+    AtomCreated(PersistentId),
+    BondCreated(PersistentId),
+    MoleculeHydrogensMaterialized(crate::DocumentMoleculeHydrogenMaterializationResultV1),
+    CompactGroupMaterialized(crate::DocumentCompactGroupMaterializationResultV1),
+    MoleculeInserted {
         molecule_identifier: PersistentId,
         atom_identifiers: Vec<PersistentId>,
         bond_identifiers: Vec<PersistentId>,
     },
-    InterchangeRecordBatchInsertedV1(Vec<(PersistentId, Vec<PersistentId>, Vec<PersistentId>)>),
-    CatalogMoleculePlacementV1(
-        super::super::catalog_molecule_placement::CatalogMoleculePlacementOutcomeStagingV1,
+    InterchangeRecordBatchInserted(Vec<(PersistentId, Vec<PersistentId>, Vec<PersistentId>)>),
+    CatalogMoleculePlacement(
+        super::super::catalog_molecule_placement::CatalogMoleculePlacementOutcomeStaging,
     ),
-    CreatedPresentationRootV1(
+    CreatedPresentationRoot(
         crate::PresentationRootSelectorV1,
-        CreatedPresentationRootKindV1,
+        CreatedPresentationRootKind,
     ),
-    ReactionCreatedV1(crate::DocumentObjectIdV1),
-    ReactionMembershipReplacedV1(crate::DocumentObjectIdV1),
-    ReactionDefinitionDeletedV1(crate::DocumentObjectIdV1),
+    ReactionCreated(crate::DocumentObjectIdV1),
+    ReactionMembershipReplaced(crate::DocumentObjectIdV1),
+    ReactionDefinitionDeleted(crate::DocumentObjectIdV1),
 }
 
-impl PreparedSessionTransitionV1 {
+impl PreparedSessionTransition {
     /// Consume any retained authorization and discard the transition exactly once.
     ///
     /// The caller reaches this only after ownership and all fallible commit
     /// preflight have succeeded, or while terminally retiring the transition.
-    pub(super) fn consume_terminal_authorization_v1(&mut self) {
+    pub(super) fn consume_terminal_authorization(&mut self) {
         match &mut self.kind {
-            PreparedSessionTransitionKindV1::NoChange(no_change) => {
+            PreparedSessionTransitionKind::NoChange(no_change) => {
                 let _ = no_change.result.take();
             }
-            PreparedSessionTransitionKindV1::Changed(changed) => {
-                changed.consume_authorization_claim_v1();
+            PreparedSessionTransitionKind::Changed(changed) => {
+                changed.consume_authorization_claim();
             }
         }
     }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(in crate::session) enum ChangedTransitionCommitV1 {
+pub(in crate::session) enum ChangedTransitionCommit {
     Append,
-    Navigate(HistoryNavigationDirectionV1),
+    Navigate(HistoryNavigationDirection),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(in crate::session) enum HistoryNavigationDirectionV1 {
+pub(in crate::session) enum HistoryNavigationDirection {
     Undo,
     Redo,
 }
@@ -279,21 +279,21 @@ pub(in crate::session) enum HistoryNavigationDirectionV1 {
 ///
 /// Routes add effects here instead of mutating the live document during preparation.
 #[derive(Debug, Default)]
-pub(in crate::session) struct SessionTransitionEffectsV1 {
+pub(in crate::session) struct SessionTransitionEffects {
     provisional_token: Option<ProvisionalToken>,
     next_generated_ids: Option<super::super::GeneratedIdSequences>,
 }
 
 /// Refusal from combining two document-owned deferred effect sets.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(in crate::session) enum SessionTransitionEffectCompositionRefusalV1 {
+pub(in crate::session) enum SessionTransitionEffectCompositionRefusal {
     /// Both effect sets attempted to consume a provisional token.
     DuplicateProvisionalToken,
     /// Both effect sets attempted to install generated-ID sequences.
     DuplicateGeneratedIds,
 }
 
-impl SessionTransitionEffectsV1 {
+impl SessionTransitionEffects {
     pub(in crate::session) fn none() -> Self {
         Self::default()
     }
@@ -321,16 +321,16 @@ impl SessionTransitionEffectsV1 {
     pub(super) fn compose(
         self,
         extension: Self,
-    ) -> Result<Self, SessionTransitionEffectCompositionRefusalV1> {
+    ) -> Result<Self, SessionTransitionEffectCompositionRefusal> {
         let provisional_token = match (self.provisional_token, extension.provisional_token) {
             (Some(_), Some(_)) => {
-                return Err(SessionTransitionEffectCompositionRefusalV1::DuplicateProvisionalToken);
+                return Err(SessionTransitionEffectCompositionRefusal::DuplicateProvisionalToken);
             }
             (primary, extension) => primary.or(extension),
         };
         let next_generated_ids = match (self.next_generated_ids, extension.next_generated_ids) {
             (Some(_), Some(_)) => {
-                return Err(SessionTransitionEffectCompositionRefusalV1::DuplicateGeneratedIds);
+                return Err(SessionTransitionEffectCompositionRefusal::DuplicateGeneratedIds);
             }
             (primary, extension) => primary.or(extension),
         };
@@ -375,77 +375,75 @@ impl SessionTransitionEffectsV1 {
     }
 }
 
-impl PreparedSessionTransitionV1 {
+impl PreparedSessionTransition {
     /// Return whether this prepared transition was already consumed.
     #[must_use]
-    pub fn is_consumed_v1(&self) -> bool {
+    pub fn is_consumed(&self) -> bool {
         match &self.kind {
-            PreparedSessionTransitionKindV1::NoChange(no_change) => no_change.result.is_none(),
-            PreparedSessionTransitionKindV1::Changed(changed) => changed.state.is_none(),
+            PreparedSessionTransitionKind::NoChange(no_change) => no_change.result.is_none(),
+            PreparedSessionTransitionKind::Changed(changed) => changed.state.is_none(),
         }
     }
 
     /// Copy the immutable display facts from one live prepared transition.
     ///
     /// This read-only extraction leaves the transition redeemable by its owner.
-    pub fn presentation_v1(
+    pub fn presentation(
         &self,
-    ) -> Result<
-        PreparedSessionTransitionPresentationV1,
-        PreparedSessionTransitionPresentationRefusalV1,
-    > {
+    ) -> Result<PreparedSessionTransitionPresentation, PreparedSessionTransitionPresentationRefusal>
+    {
         let precommit_overlay = match &self.kind {
-            PreparedSessionTransitionKindV1::NoChange(no_change) if no_change.result.is_some() => {
+            PreparedSessionTransitionKind::NoChange(no_change) if no_change.result.is_some() => {
                 None
             }
-            PreparedSessionTransitionKindV1::Changed(changed)
+            PreparedSessionTransitionKind::Changed(changed)
                 if changed.state.is_some() && changed.result.is_some() =>
             {
                 changed.precommit_overlay.as_ref()
             }
-            _ => return Err(PreparedSessionTransitionPresentationRefusalV1::Consumed),
+            _ => return Err(PreparedSessionTransitionPresentationRefusal::Consumed),
         };
-        Ok(PreparedSessionTransitionPresentationV1 {
+        Ok(PreparedSessionTransitionPresentation {
             precommit_overlay: precommit_overlay.cloned(),
         })
     }
 
-    pub(crate) fn install_precommit_overlay_v1(
+    pub(crate) fn install_precommit_overlay(
         &mut self,
         overlay: ferrum_render::DocumentPrecommitOverlayV1,
-    ) -> Result<(), PreparedSessionTransitionPresentationRefusalV1> {
-        let PreparedSessionTransitionKindV1::Changed(changed) = &mut self.kind else {
-            return Err(PreparedSessionTransitionPresentationRefusalV1::Consumed);
+    ) -> Result<(), PreparedSessionTransitionPresentationRefusal> {
+        let PreparedSessionTransitionKind::Changed(changed) = &mut self.kind else {
+            return Err(PreparedSessionTransitionPresentationRefusal::Consumed);
         };
         if changed.state.is_none() || changed.result.is_none() {
-            return Err(PreparedSessionTransitionPresentationRefusalV1::Consumed);
+            return Err(PreparedSessionTransitionPresentationRefusal::Consumed);
         }
         changed.precommit_overlay = Some(overlay);
         Ok(())
     }
 
-    pub(crate) fn renderer_precommit_overlay_v1(
+    pub(crate) fn renderer_precommit_overlay(
         &self,
         request: &ferrum_render::AcceptedRenderOverlayRequestV1,
     ) -> Result<
         ferrum_render::DocumentPrecommitOverlayV1,
-        PreparedSessionTransitionPresentationRefusalV1,
+        PreparedSessionTransitionPresentationRefusal,
     > {
-        let PreparedSessionTransitionKindV1::Changed(changed) = &self.kind else {
-            return Err(PreparedSessionTransitionPresentationRefusalV1::Consumed);
+        let PreparedSessionTransitionKind::Changed(changed) = &self.kind else {
+            return Err(PreparedSessionTransitionPresentationRefusal::Consumed);
         };
         if changed.state.is_none() || changed.result.is_none() {
-            return Err(PreparedSessionTransitionPresentationRefusalV1::Consumed);
+            return Err(PreparedSessionTransitionPresentationRefusal::Consumed);
         }
         changed
             .renderer_admission
             .precommit_overlay(request)
-            .map_err(|_| PreparedSessionTransitionPresentationRefusalV1::Consumed)
+            .map_err(|_| PreparedSessionTransitionPresentationRefusal::Consumed)
     }
 }
 
-impl Drop for PreparedSessionTransitionV1 {
+impl Drop for PreparedSessionTransition {
     fn drop(&mut self) {
-        self.consume_terminal_authorization_v1();
+        self.consume_terminal_authorization();
     }
 }

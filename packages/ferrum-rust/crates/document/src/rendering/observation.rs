@@ -159,6 +159,3 @@ pub enum DocumentRenderObservationErrorV1 {
     #[error("document render observation provenance did not match")]
     ProvenanceMismatch,
 }
-
-/// The document-owned wire view is exactly the pure immutable renderer wire format.
-pub type DocumentRenderObservationWireV2 = ResolvedDocumentRenderWireV2;

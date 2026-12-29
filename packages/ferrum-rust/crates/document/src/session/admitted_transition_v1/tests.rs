@@ -1,29 +1,29 @@
 //! Behavioral contracts for the document-owned admitted transition core.
 
 use super::*;
-use crate::{DrawingStandardPatchV1, DrawingStandardPropertyChangeV1, SessionOperationV1};
+use crate::{DrawingStandardPatchV1, DrawingStandardPropertyChangeV1};
 
 fn changed_operation(line_width: f64) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::SetDrawingStandard {
+    SessionOperation::SetDrawingStandard {
         patch: DrawingStandardPatchV1::new(vec![DrawingStandardPropertyChangeV1::LineWidth(
             line_width,
         )])
         .expect("test change is valid"),
-    })
+    }
 }
 
 fn no_change_operation() -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::SetDrawingStandard {
+    SessionOperation::SetDrawingStandard {
         patch: DrawingStandardPatchV1::new(Vec::new()).expect("empty patch is valid"),
-    })
+    }
 }
 
 fn direct_bond_operation(session: &DocumentSession) -> SessionOperation {
     let snapshot = session.snapshot().expect("snapshot");
     let fence = crate::DocumentFenceV1::new(snapshot.revision(), *snapshot.digest());
     let point = |x, y| crate::DirectBondPoint2V1::new(x, y).expect("finite point");
-    SessionOperation::V1(SessionOperationV1::CreateDirectBondV1(
-        crate::CreateDirectBondV1::new(
+    SessionOperation::CreateDirectBond(
+        crate::CreateDirectBond::new(
             fence,
             crate::DirectBondEndpointIntent::NewAtomAt {
                 raw_point: point(0.0, 0.0),
@@ -36,7 +36,7 @@ fn direct_bond_operation(session: &DocumentSession) -> SessionOperation {
             crate::DirectBondSnapPolicyV1::free(),
         )
         .expect("direct-bond request"),
-    ))
+    )
 }
 
 const REACTION_SOURCE: &str = concat!(
@@ -62,14 +62,14 @@ fn reaction_members(product: &str) -> Vec<(crate::DirectReactionRoleV1, String)>
 fn prepare_generic_reaction(
     session: &mut DocumentSession,
     operation: SessionOperation,
-) -> PreparedSessionTransitionV1 {
+) -> PreparedSessionTransition {
     let revision = session.snapshot().expect("snapshot").revision();
     let capability = session.authoring_capability_issuer_v1().issue();
     session
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             revision,
             operation,
-            TransitionAuthorizationV1::authoring_capability(capability),
+            TransitionAuthorization::authoring_capability(capability),
         ))
         .expect("generic reaction transition prepares")
 }
@@ -79,9 +79,9 @@ fn generic_reaction_outcomes_publish_only_after_successful_commit() {
     let mut session = DocumentSession::load(REACTION_SOURCE).expect("reaction fixture loads");
     let mut create = prepare_generic_reaction(
         &mut session,
-        SessionOperation::V1(SessionOperationV1::CreateReactionV1(
-            crate::CreateReactionV1::new(reaction_members("product")).expect("create request"),
-        )),
+        SessionOperation::CreateReaction(
+            crate::CreateReaction::new(reaction_members("product")).expect("create request"),
+        ),
     );
     assert!(
         !session
@@ -92,10 +92,10 @@ fn generic_reaction_outcomes_publish_only_after_successful_commit() {
     );
 
     let created = session
-        .commit_session_operation_transition_v1(&mut create)
+        .commit_session_operation_transition(&mut create)
         .expect("create commits");
     let reaction_document_object_id = match created.outcome() {
-        SessionOperationOutcomeV1::ReactionCreatedV1(outcome) => {
+        SessionOperationOutcome::ReactionCreated(outcome) => {
             outcome.reaction_document_object_id().clone()
         }
         outcome => panic!("expected created reaction outcome, got {outcome:?}"),
@@ -103,35 +103,32 @@ fn generic_reaction_outcomes_publish_only_after_successful_commit() {
 
     let mut replace = prepare_generic_reaction(
         &mut session,
-        SessionOperation::V1(SessionOperationV1::ReplaceReactionMembersV1(
-            crate::ReplaceReactionMembersV1::new(
-                "rxn-1".to_owned(),
-                reaction_members("replacement"),
-            )
-            .expect("replacement request"),
-        )),
+        SessionOperation::ReplaceReactionMembers(
+            crate::ReplaceReactionMembers::new("rxn-1".to_owned(), reaction_members("replacement"))
+                .expect("replacement request"),
+        ),
     );
     let replaced = session
-        .commit_session_operation_transition_v1(&mut replace)
+        .commit_session_operation_transition(&mut replace)
         .expect("membership replacement commits");
     assert!(matches!(
         replaced.outcome(),
-        SessionOperationOutcomeV1::ReactionMembershipReplacedV1(outcome)
+        SessionOperationOutcome::ReactionMembershipReplaced(outcome)
             if outcome.reaction_document_object_id() == &reaction_document_object_id
     ));
 
     let mut delete = prepare_generic_reaction(
         &mut session,
-        SessionOperation::V1(SessionOperationV1::DeleteReactionV1(
-            crate::DeleteReactionV1::new("rxn-1".to_owned()).expect("delete request"),
-        )),
+        SessionOperation::DeleteReaction(
+            crate::DeleteReaction::new("rxn-1".to_owned()).expect("delete request"),
+        ),
     );
     let deleted = session
-        .commit_session_operation_transition_v1(&mut delete)
+        .commit_session_operation_transition(&mut delete)
         .expect("definition deletion commits");
     assert!(matches!(
         deleted.outcome(),
-        SessionOperationOutcomeV1::ReactionDefinitionDeletedV1(outcome)
+        SessionOperationOutcome::ReactionDefinitionDeleted(outcome)
             if outcome.reaction_document_object_id() == &reaction_document_object_id
     ));
     assert!(
@@ -147,20 +144,20 @@ fn generic_reaction_outcomes_publish_only_after_successful_commit() {
 fn refused_generic_reactions_preserve_the_authoritative_observation() {
     let mut session = DocumentSession::load(REACTION_SOURCE).expect("reaction fixture loads");
     let before = session.snapshot().expect("snapshot");
-    let missing_members = SessionOperation::V1(SessionOperationV1::CreateReactionV1(
-        crate::CreateReactionV1::new(reaction_members("missing")).expect("request shape is valid"),
-    ));
+    let missing_members = SessionOperation::CreateReaction(
+        crate::CreateReaction::new(reaction_members("missing")).expect("request shape is valid"),
+    );
     let capability = session.authoring_capability_issuer_v1().issue();
     assert!(matches!(
-        session.prepare_session_operation_transition_v1(
-            crate::SessionOperationTransitionRequestV1::new(
+        session.prepare_session_operation_transition(
+            crate::SessionOperationTransitionRequest::new(
                 before.revision(),
                 missing_members,
-                TransitionAuthorizationV1::authoring_capability(capability),
+                TransitionAuthorization::authoring_capability(capability),
             )
         ),
         Err(DocumentSessionError::Operation(
-            SessionOperationError::Reaction(crate::ReactionOperationRefusalV1::MissingMember)
+            SessionOperationError::Reaction(crate::ReactionOperationRefusal::MissingMember)
         ))
     ));
     assert_eq!(
@@ -170,17 +167,17 @@ fn refused_generic_reactions_preserve_the_authoritative_observation() {
 
     let mut stale = prepare_generic_reaction(
         &mut session,
-        SessionOperation::V1(SessionOperationV1::CreateReactionV1(
-            crate::CreateReactionV1::new(reaction_members("product")).expect("create request"),
-        )),
+        SessionOperation::CreateReaction(
+            crate::CreateReaction::new(reaction_members("product")).expect("create request"),
+        ),
     );
     session
-        .apply_document_operation_v1(before.revision(), changed_operation(2.0))
+        .apply_document_operation(before.revision(), changed_operation(2.0))
         .expect("independent transition commits");
     let after_independent = session.snapshot().expect("independent snapshot");
     assert_eq!(
-        session.commit_session_operation_transition_v1(&mut stale),
-        Err(AdmittedSessionTransitionRefusalV1::StaleSnapshot)
+        session.commit_session_operation_transition(&mut stale),
+        Err(AdmittedSessionTransitionRefusal::StaleSnapshot)
     );
     assert_eq!(
         session.snapshot().expect("stale refusal snapshot"),
@@ -193,15 +190,15 @@ fn direct_bond_requires_generic_authorization_and_consumes_it_on_generic_commit(
     let mut session = DocumentSession::create_empty_document_v1().expect("empty session");
     let before = session.snapshot().expect("snapshot");
     assert!(matches!(
-        session.prepare_session_operation_transition_v1(
-            crate::SessionOperationTransitionRequestV1::new(
+        session.prepare_session_operation_transition(
+            crate::SessionOperationTransitionRequest::new(
                 before.revision(),
                 direct_bond_operation(&session),
-                TransitionAuthorizationV1::None,
+                TransitionAuthorization::None,
             )
         ),
         Err(DocumentSessionError::TransitionAuthorization(
-            TransitionAuthorizationRefusalV1::AuthoringCapabilityRequired
+            TransitionAuthorizationRefusal::AuthoringCapabilityRequired
         ))
     ));
     assert_eq!(session.snapshot().expect("unchanged snapshot"), before);
@@ -209,15 +206,15 @@ fn direct_bond_requires_generic_authorization_and_consumes_it_on_generic_commit(
     let foreign = DocumentSession::create_empty_document_v1().expect("foreign session");
     let foreign_capability = foreign.authoring_capability_issuer_v1().issue();
     assert!(matches!(
-        session.prepare_session_operation_transition_v1(
-            crate::SessionOperationTransitionRequestV1::new(
+        session.prepare_session_operation_transition(
+            crate::SessionOperationTransitionRequest::new(
                 before.revision(),
                 direct_bond_operation(&session),
-                TransitionAuthorizationV1::authoring_capability(foreign_capability),
+                TransitionAuthorization::authoring_capability(foreign_capability),
             )
         ),
         Err(DocumentSessionError::TransitionAuthorization(
-            TransitionAuthorizationRefusalV1::ForeignSession
+            TransitionAuthorizationRefusal::ForeignSession
         ))
     ));
 
@@ -228,28 +225,28 @@ fn direct_bond_requires_generic_authorization_and_consumes_it_on_generic_commit(
         .expect("claim")
         .consume();
     assert!(matches!(
-        session.prepare_session_operation_transition_v1(
-            crate::SessionOperationTransitionRequestV1::new(
+        session.prepare_session_operation_transition(
+            crate::SessionOperationTransitionRequest::new(
                 before.revision(),
                 direct_bond_operation(&session),
-                TransitionAuthorizationV1::authoring_capability(consumed_capability),
+                TransitionAuthorization::authoring_capability(consumed_capability),
             )
         ),
         Err(DocumentSessionError::TransitionAuthorization(
-            TransitionAuthorizationRefusalV1::Consumed
+            TransitionAuthorizationRefusal::Consumed
         ))
     ));
 
     let capability = issuer.issue();
     let mut prepared = session
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             before.revision(),
             direct_bond_operation(&session),
-            TransitionAuthorizationV1::authoring_capability(capability.clone()),
+            TransitionAuthorization::authoring_capability(capability.clone()),
         ))
         .expect("generic direct-bond transition prepares");
     let presentation = prepared
-        .presentation_v1()
+        .presentation()
         .expect("prepared transition exposes inert precommit paint");
     assert!(
         !presentation
@@ -259,12 +256,12 @@ fn direct_bond_requires_generic_authorization_and_consumes_it_on_generic_commit(
             .is_empty()
     );
     let committed = session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("generic direct-bond transition commits");
-    let SessionOperationOutcomeV1::DirectBondV1(outcome) = committed.outcome() else {
+    let SessionOperationOutcome::DirectBond(outcome) = committed.outcome() else {
         panic!("generic direct-bond transition returns its direct-bond receipt");
     };
-    let document = session.current_document_v1();
+    let document = session.current_document();
     assert!(matches!(
         document.resolve_document_object_id(outcome.bond_document_object_id()),
         Ok(Some(_))
@@ -280,19 +277,19 @@ fn direct_bond_requires_generic_authorization_and_consumes_it_on_generic_commit(
         ));
     }
     assert_eq!(
-        prepared.presentation_v1(),
-        Err(PreparedSessionTransitionPresentationRefusalV1::Consumed)
+        prepared.presentation(),
+        Err(PreparedSessionTransitionPresentationRefusal::Consumed)
     );
     assert!(matches!(
-        session.prepare_session_operation_transition_v1(
-            crate::SessionOperationTransitionRequestV1::new(
+        session.prepare_session_operation_transition(
+            crate::SessionOperationTransitionRequest::new(
                 session.snapshot().expect("committed snapshot").revision(),
                 direct_bond_operation(&session),
-                TransitionAuthorizationV1::authoring_capability(capability),
+                TransitionAuthorization::authoring_capability(capability),
             )
         ),
         Err(DocumentSessionError::TransitionAuthorization(
-            TransitionAuthorizationRefusalV1::Consumed
+            TransitionAuthorizationRefusal::Consumed
         ))
     ));
 }
@@ -324,7 +321,7 @@ fn changed_state(session: &DocumentSession, line_width: f64) -> (u64, [u8; 32], 
 fn prepared_generated_id_transition(
     session: &mut DocumentSession,
     line_width: f64,
-) -> (String, PreparedSessionTransitionV1) {
+) -> (String, PreparedSessionTransition) {
     let (identifier, effects) = session
         .reserve_generated_ids_for_transition_v1(|sequences, indexed| {
             sequences.reserve_atom(indexed)
@@ -332,7 +329,7 @@ fn prepared_generated_id_transition(
         .expect("atom identifier reserves");
     let (source_revision, source_digest, state) = changed_state(session, line_width);
     let prepared = session
-        .prepare_changed_session_transition_v1(source_revision, source_digest, state, effects)
+        .prepare_changed_session_transition(source_revision, source_digest, state, effects)
         .expect("admitted transition prepares");
     (identifier.as_str().to_owned(), prepared)
 }
@@ -341,20 +338,20 @@ fn prepared_generated_id_transition(
 fn changed_transition_is_renderer_admitted_atomic_and_one_use() {
     let mut session = DocumentSession::create_empty_document_v1().expect("empty session");
     let mut prepared = session
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             0,
             changed_operation(2.0),
-            TransitionAuthorizationV1::None,
+            TransitionAuthorization::None,
         ))
         .expect("changed transition is admitted");
     let _result = session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("admitted transition commits");
     assert_eq!(session.snapshot().expect("snapshot").revision(), 1);
-    assert!(prepared.is_consumed_v1());
+    assert!(prepared.is_consumed());
     assert_eq!(
-        session.commit_session_operation_transition_v1(&mut prepared),
-        Err(AdmittedSessionTransitionRefusalV1::Consumed)
+        session.commit_session_operation_transition(&mut prepared),
+        Err(AdmittedSessionTransitionRefusal::Consumed)
     );
 }
 
@@ -362,19 +359,19 @@ fn changed_transition_is_renderer_admitted_atomic_and_one_use() {
 fn no_change_transition_is_history_free_and_one_use() {
     let mut session = DocumentSession::create_empty_document_v1().expect("empty session");
     let mut prepared = session
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             0,
             no_change_operation(),
-            TransitionAuthorizationV1::None,
+            TransitionAuthorization::None,
         ))
         .expect("no-change transition prepares");
     let _result = session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("no-change transition completes");
     assert_eq!(session.snapshot().expect("snapshot").revision(), 0);
     assert_eq!(
-        session.commit_session_operation_transition_v1(&mut prepared),
-        Err(AdmittedSessionTransitionRefusalV1::Consumed)
+        session.commit_session_operation_transition(&mut prepared),
+        Err(AdmittedSessionTransitionRefusal::Consumed)
     );
 }
 
@@ -387,22 +384,22 @@ fn prepared_transition_debug_reports_only_lifecycle_state() {
     );
     let mut session = DocumentSession::load(source).expect("private source loads");
     let mut prepared = session
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             0,
             changed_operation(2.0),
-            TransitionAuthorizationV1::None,
+            TransitionAuthorization::None,
         ))
         .expect("changed transition prepares");
 
     let pending_debug = format!("{prepared:?}");
-    assert!(pending_debug.contains("PreparedSessionTransitionV1"));
+    assert!(pending_debug.contains("PreparedSessionTransition"));
     assert!(pending_debug.contains("lifecycle: \"pending\""));
     assert!(!pending_debug.contains("debug-private-candidate-content"));
     assert!(!pending_debug.contains("source_digest"));
     assert!(!pending_debug.contains("renderer_admission"));
 
     session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("transition commits");
     assert!(format!("{prepared:?}").contains("lifecycle: \"consumed\""));
 }
@@ -411,23 +408,23 @@ fn prepared_transition_debug_reports_only_lifecycle_state() {
 fn presentation_extraction_keeps_a_live_changed_transition_redeemable() {
     let mut session = DocumentSession::create_empty_document_v1().expect("empty session");
     let mut prepared = session
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             0,
             changed_operation(2.0),
-            TransitionAuthorizationV1::None,
+            TransitionAuthorization::None,
         ))
         .expect("changed transition prepares");
     let presentation = prepared
-        .presentation_v1()
+        .presentation()
         .expect("live transition exposes copied presentation");
 
     assert!(presentation.precommit_overlay().is_none());
     session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("presentation extraction leaves transition redeemable");
     assert_eq!(
-        prepared.presentation_v1(),
-        Err(PreparedSessionTransitionPresentationRefusalV1::Consumed)
+        prepared.presentation(),
+        Err(PreparedSessionTransitionPresentationRefusal::Consumed)
     );
 }
 
@@ -435,23 +432,23 @@ fn presentation_extraction_keeps_a_live_changed_transition_redeemable() {
 fn no_change_presentation_has_no_paint_contract_and_is_consumed_when_cancelled() {
     let mut session = DocumentSession::create_empty_document_v1().expect("empty session");
     let mut prepared = session
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             0,
             no_change_operation(),
-            TransitionAuthorizationV1::None,
+            TransitionAuthorization::None,
         ))
         .expect("no-change transition prepares");
     let presentation = prepared
-        .presentation_v1()
+        .presentation()
         .expect("live no-change transition exposes presentation");
 
     assert!(presentation.precommit_overlay().is_none());
     session
-        .cancel_session_operation_transition_v1(&mut prepared)
+        .cancel_session_operation_transition(&mut prepared)
         .expect("transition cancels");
     assert_eq!(
-        prepared.presentation_v1(),
-        Err(PreparedSessionTransitionPresentationRefusalV1::Consumed)
+        prepared.presentation(),
+        Err(PreparedSessionTransitionPresentationRefusal::Consumed)
     );
 }
 
@@ -459,30 +456,30 @@ fn no_change_presentation_has_no_paint_contract_and_is_consumed_when_cancelled()
 fn prepared_siblings_share_the_history_append_slot_without_mutating_history() {
     let mut session = DocumentSession::create_empty_document_v1().expect("empty session");
     let mut first = session
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             0,
             changed_operation(2.0),
-            TransitionAuthorizationV1::None,
+            TransitionAuthorization::None,
         ))
         .expect("first sibling prepares");
     let mut second = session
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             0,
             changed_operation(3.0),
-            TransitionAuthorizationV1::None,
+            TransitionAuthorization::None,
         ))
         .expect("second sibling prepares against the same preallocated history slot");
     assert_eq!(session.snapshot().expect("snapshot").revision(), 0);
     assert!(session.admitted_history.undo_target().is_none());
 
     session
-        .commit_session_operation_transition_v1(&mut first)
+        .commit_session_operation_transition(&mut first)
         .expect("first sibling commits");
     assert_eq!(
-        session.commit_session_operation_transition_v1(&mut second),
-        Err(AdmittedSessionTransitionRefusalV1::StaleSnapshot)
+        session.commit_session_operation_transition(&mut second),
+        Err(AdmittedSessionTransitionRefusal::StaleSnapshot)
     );
-    assert!(!second.is_consumed_v1());
+    assert!(!second.is_consumed());
 }
 
 #[test]
@@ -492,32 +489,32 @@ fn cancellation_is_semantic_and_preserves_history_resources() {
     let (identifier, mut prepared) = prepared_generated_id_transition(&mut session, 2.0);
 
     session
-        .cancel_session_operation_transition_v1(&mut prepared)
+        .cancel_session_operation_transition(&mut prepared)
         .expect("owner cancels transition");
 
     assert_eq!(session.snapshot().expect("snapshot"), before);
     assert!(session.admitted_history.undo_target().is_none());
     assert_eq!(next_reserved_atom_identifier(&session), identifier);
-    assert!(prepared.is_consumed_v1());
+    assert!(prepared.is_consumed());
     assert_eq!(
-        session.commit_session_operation_transition_v1(&mut prepared),
-        Err(AdmittedSessionTransitionRefusalV1::Consumed)
+        session.commit_session_operation_transition(&mut prepared),
+        Err(AdmittedSessionTransitionRefusal::Consumed)
     );
 
     let mut replacement = session
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             0,
             changed_operation(2.0),
-            TransitionAuthorizationV1::None,
+            TransitionAuthorization::None,
         ))
         .expect("fresh transition prepares after cancellation");
     session
-        .commit_session_operation_transition_v1(&mut replacement)
+        .commit_session_operation_transition(&mut replacement)
         .expect("replacement renderer-admitted transition commits");
     assert_eq!(session.snapshot().expect("snapshot").revision(), 1);
     assert_eq!(
-        session.cancel_session_operation_transition_v1(&mut replacement),
-        Err(AdmittedSessionTransitionRefusalV1::Consumed)
+        session.cancel_session_operation_transition(&mut replacement),
+        Err(AdmittedSessionTransitionRefusal::Consumed)
     );
 }
 
@@ -535,7 +532,7 @@ fn dropped_preparation_leaves_generated_ids_tentative_until_replacement_commits(
     assert_eq!(next_reserved_atom_identifier(&session), identifier);
 
     session
-        .commit_session_operation_transition_v1(&mut replacement)
+        .commit_session_operation_transition(&mut replacement)
         .expect("replacement commits");
     assert_eq!(next_reserved_atom_identifier(&session), "ferrum-atom-v1-1");
 }
@@ -545,20 +542,20 @@ fn foreign_cancellation_cannot_invalidate_the_owner_pending_transition() {
     let mut owner = DocumentSession::create_empty_document_v1().expect("owner session");
     let mut other = DocumentSession::create_empty_document_v1().expect("other session");
     let mut prepared = owner
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             0,
             changed_operation(2.0),
-            TransitionAuthorizationV1::None,
+            TransitionAuthorization::None,
         ))
         .expect("owner transition prepares");
 
     assert_eq!(
-        other.cancel_session_operation_transition_v1(&mut prepared),
-        Err(AdmittedSessionTransitionRefusalV1::ForeignSession)
+        other.cancel_session_operation_transition(&mut prepared),
+        Err(AdmittedSessionTransitionRefusal::ForeignSession)
     );
-    assert!(!prepared.is_consumed_v1());
+    assert!(!prepared.is_consumed());
     owner
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("foreign cancellation refusal leaves owner transition committable");
 }
 
@@ -566,37 +563,37 @@ fn foreign_cancellation_cannot_invalidate_the_owner_pending_transition() {
 fn consumed_transition_cannot_expose_or_bypass_renderer_admission() {
     let mut session = DocumentSession::create_empty_document_v1().expect("empty session");
     let mut consumed = session
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             0,
             changed_operation(2.0),
-            TransitionAuthorizationV1::None,
+            TransitionAuthorization::None,
         ))
         .expect("renderer-admitted transition prepares");
     assert!(
         consumed
-            .presentation_v1()
+            .presentation()
             .expect("live transition presents inert display facts")
             .precommit_overlay()
             .is_none()
     );
 
     session
-        .cancel_session_operation_transition_v1(&mut consumed)
+        .cancel_session_operation_transition(&mut consumed)
         .expect("transition cancels");
     assert_eq!(
-        session.commit_session_operation_transition_v1(&mut consumed),
-        Err(AdmittedSessionTransitionRefusalV1::Consumed)
+        session.commit_session_operation_transition(&mut consumed),
+        Err(AdmittedSessionTransitionRefusal::Consumed)
     );
 
     let mut replacement = session
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             0,
             changed_operation(2.0),
-            TransitionAuthorizationV1::None,
+            TransitionAuthorization::None,
         ))
         .expect("only a fresh renderer-admitted transition can replace it");
     session
-        .commit_session_operation_transition_v1(&mut replacement)
+        .commit_session_operation_transition(&mut replacement)
         .expect("fresh renderer-admitted transition commits");
 }
 
@@ -607,12 +604,12 @@ fn generated_ids_install_only_after_successful_renderer_admitted_redemption() {
     assert_eq!(identifier, "ferrum-atom-v1-0");
     assert_eq!(next_reserved_atom_identifier(&session), identifier);
     session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("admitted transition commits");
     assert_eq!(next_reserved_atom_identifier(&session), "ferrum-atom-v1-1");
     assert_eq!(
-        session.commit_session_operation_transition_v1(&mut prepared),
-        Err(AdmittedSessionTransitionRefusalV1::Consumed)
+        session.commit_session_operation_transition(&mut prepared),
+        Err(AdmittedSessionTransitionRefusal::Consumed)
     );
     assert_eq!(next_reserved_atom_identifier(&session), "ferrum-atom-v1-1");
 }
@@ -623,18 +620,18 @@ fn generated_ids_remain_tentative_after_foreign_stale_or_complete_render_refusal
     let mut other = DocumentSession::create_empty_document_v1().expect("other session");
     let (identifier, mut foreign) = prepared_generated_id_transition(&mut owner, 2.0);
     assert_eq!(
-        other.commit_session_operation_transition_v1(&mut foreign),
-        Err(AdmittedSessionTransitionRefusalV1::ForeignSession)
+        other.commit_session_operation_transition(&mut foreign),
+        Err(AdmittedSessionTransitionRefusal::ForeignSession)
     );
     assert_eq!(next_reserved_atom_identifier(&owner), identifier);
 
     let (_identifier, mut stale) = prepared_generated_id_transition(&mut owner, 3.0);
     owner
-        .apply_document_operation_v1(0, changed_operation(4.0))
+        .apply_document_operation(0, changed_operation(4.0))
         .expect("independent transition advances source fence");
     assert_eq!(
-        owner.commit_session_operation_transition_v1(&mut stale),
-        Err(AdmittedSessionTransitionRefusalV1::StaleSnapshot)
+        owner.commit_session_operation_transition(&mut stale),
+        Err(AdmittedSessionTransitionRefusal::StaleSnapshot)
     );
     assert_eq!(next_reserved_atom_identifier(&owner), identifier);
 
@@ -642,15 +639,15 @@ fn generated_ids_remain_tentative_after_foreign_stale_or_complete_render_refusal
         DocumentSession::create_empty_document_v1().expect("renderer session");
     let (identifier, mut renderer_refused) =
         prepared_generated_id_transition(&mut renderer_session, 2.0);
-    let PreparedSessionTransitionKindV1::Changed(changed) = &mut renderer_refused.kind else {
+    let PreparedSessionTransitionKind::Changed(changed) = &mut renderer_refused.kind else {
         panic!("test transition must be changed");
     };
     changed.observation = renderer_session
         .document_observation()
         .expect("current observation");
     assert_eq!(
-        renderer_session.commit_session_operation_transition_v1(&mut renderer_refused),
-        Err(AdmittedSessionTransitionRefusalV1::RendererAdmission)
+        renderer_session.commit_session_operation_transition(&mut renderer_refused),
+        Err(AdmittedSessionTransitionRefusal::RendererAdmission)
     );
     assert_eq!(
         renderer_session
@@ -659,7 +656,7 @@ fn generated_ids_remain_tentative_after_foreign_stale_or_complete_render_refusal
             .revision(),
         0
     );
-    assert!(!renderer_refused.is_consumed_v1());
+    assert!(!renderer_refused.is_consumed());
     assert_eq!(next_reserved_atom_identifier(&renderer_session), identifier);
 }
 
@@ -667,7 +664,7 @@ fn generated_ids_remain_tentative_after_foreign_stale_or_complete_render_refusal
 fn admitted_history_navigation_preserves_monotonic_revisions() {
     let mut session = DocumentSession::create_empty_document_v1().expect("empty session");
     let changed = session
-        .apply_document_operation_v1(0, changed_operation(2.0))
+        .apply_document_operation(0, changed_operation(2.0))
         .expect("changed transition commits");
     let undone = session
         .undo(changed.observation().snapshot().revision())
@@ -685,36 +682,36 @@ fn foreign_or_stale_refusal_preserves_the_owner_pending_transition() {
     let mut owner = DocumentSession::create_empty_document_v1().expect("owner session");
     let mut other = DocumentSession::create_empty_document_v1().expect("other session");
     let mut foreign = owner
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             0,
             changed_operation(2.0),
-            TransitionAuthorizationV1::None,
+            TransitionAuthorization::None,
         ))
         .expect("owner transition prepares");
     assert_eq!(
-        other.commit_session_operation_transition_v1(&mut foreign),
-        Err(AdmittedSessionTransitionRefusalV1::ForeignSession)
+        other.commit_session_operation_transition(&mut foreign),
+        Err(AdmittedSessionTransitionRefusal::ForeignSession)
     );
-    assert!(!foreign.is_consumed_v1());
+    assert!(!foreign.is_consumed());
     owner
-        .commit_session_operation_transition_v1(&mut foreign)
+        .commit_session_operation_transition(&mut foreign)
         .expect("foreign refusal left owner transition redeemable");
 
     let mut stale = owner
-        .prepare_session_operation_transition_v1(crate::SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(crate::SessionOperationTransitionRequest::new(
             1,
             changed_operation(3.0),
-            TransitionAuthorizationV1::None,
+            TransitionAuthorization::None,
         ))
         .expect("stale transition prepares");
     owner
-        .apply_document_operation_v1(1, changed_operation(4.0))
+        .apply_document_operation(1, changed_operation(4.0))
         .expect("independent transition advances source fence");
     assert_eq!(
-        owner.commit_session_operation_transition_v1(&mut stale),
-        Err(AdmittedSessionTransitionRefusalV1::StaleSnapshot)
+        owner.commit_session_operation_transition(&mut stale),
+        Err(AdmittedSessionTransitionRefusal::StaleSnapshot)
     );
-    assert!(!stale.is_consumed_v1());
+    assert!(!stale.is_consumed());
 }
 
 #[test]
@@ -731,11 +728,11 @@ fn renderer_refusal_leaves_the_source_session_unchanged() {
     );
     let mut session = DocumentSession::load(source).expect("retained source is valid");
     assert!(matches!(
-        session.prepare_session_operation_transition_v1(
-            crate::SessionOperationTransitionRequestV1::new(
+        session.prepare_session_operation_transition(
+            crate::SessionOperationTransitionRequest::new(
                 0,
                 changed_operation(2.0),
-                TransitionAuthorizationV1::None
+                TransitionAuthorization::None
             )
         ),
         Err(DocumentSessionError::RendererAdmission)

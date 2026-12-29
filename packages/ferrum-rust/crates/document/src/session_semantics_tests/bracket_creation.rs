@@ -2,7 +2,6 @@ use super::super::{
     BracketPropertiesPatchV1, BracketPropertiesPatchV1Error, BracketPropertyChangeV1,
     BracketStyleV1, DocumentObjectIdV1, DocumentSession, DocumentSessionError,
     GeometricLineWidthV1, PresentationRootProjectionV1, Rgb24V1, SessionOperation,
-    SessionOperationV1,
 };
 use ferrum_document_projection::PresentationBracketStyleV1;
 
@@ -10,10 +9,10 @@ fn properties(
     members: [DocumentObjectIdV1; 2],
     changes: Vec<BracketPropertyChangeV1>,
 ) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::SetBracketProperties {
+    SessionOperation::SetBracketProperties {
         patch: BracketPropertiesPatchV1::new(members, changes)
             .expect("valid bracket-properties patch"),
-    })
+    }
 }
 
 #[test]
@@ -204,7 +203,7 @@ fn common_bracket_appearance_commits_once_preserves_content_and_follows_history(
         pair.members().clone()
     };
     let changed = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             properties(
                 members.clone(),
@@ -232,7 +231,7 @@ fn common_bracket_appearance_commits_once_preserves_content_and_follows_history(
     assert!(cdml.contains("v:opaque"));
 
     let no_change = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             1,
             properties(
                 members,
@@ -289,7 +288,7 @@ fn duplicate_malformed_unknown_and_stale_bracket_properties_are_atomic() {
     ] {
         assert!(
             session
-                .apply_document_operation_v1(
+                .apply_document_operation(
                     0,
                     properties(
                         members,
@@ -324,7 +323,7 @@ fn duplicate_malformed_unknown_and_stale_bracket_properties_are_atomic() {
     };
     let accepted = valid.snapshot().expect("snapshot");
     assert!(matches!(
-        valid.apply_document_operation_v1(
+        valid.apply_document_operation(
             0,
             properties(
                 members,
@@ -376,7 +375,7 @@ fn bracket_properties_reject_members_from_different_authoritative_pairs() {
 
     assert!(
         session
-            .apply_document_operation_v1(
+            .apply_document_operation(
                 2,
                 properties(
                     foreign_members,

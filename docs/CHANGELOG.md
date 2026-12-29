@@ -48,6 +48,17 @@ archive navigation continues chronologically back through 2026-08-11.
 
 ### Behavior or Interface Changes
 
+- Unified document edits under `SessionOperation` in Rust and Python. Python
+  callers read the single typed outcome from `result.outcome` or receive
+  `None` for ordinary edits. Updated Qt, examples, and tests together.
+- Shared one authored text model and CDML encoder between placement and
+  editing. Electron, retro, and normal curved arrows now share a gesture
+  API with the kind chosen at the start. Existing file and protocol
+  identifiers stay intact. Updated the [naming conventions](NAMING_CONVENTIONS.md).
+- Leveled the ATP and ADP chains and made the P=O bonds vertical in
+  [glycolysis steps 1, 3, 7 and 10](galleries/GLYCOLYSIS_GALLERY.md).
+  Hexokinase uses a smaller glucose ring and a longer C5-C6 arm to clear
+  the incoming phosphate. The shared Haworth templates are unchanged.
 - Placed the thick edge of standardized Haworth rings at the bottom. The
   ring and its branches turn together to preserve the sugar's relative faces.
 - Gave [transferring hydrogens](REACTION_API.md#route-a-moving-hydrogen)

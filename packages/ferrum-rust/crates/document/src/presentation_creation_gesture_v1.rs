@@ -415,23 +415,23 @@ mod tests {
 mod session_tests {
     use super::*;
     use crate::{
-        CreatedPresentationRootKindV1, DocumentSession, SessionOperationOutcomeV1,
-        SessionOperationResultV1,
+        CreatedPresentationRootKind, DocumentSession, SessionOperationOutcome,
+        SessionOperationResult,
     };
 
     fn commit(
         session: &mut DocumentSession,
         gesture: &PresentationCreationGestureV1,
         preview: &PresentationCreationPreviewV1,
-    ) -> SessionOperationResultV1 {
+    ) -> SessionOperationResult {
         let request = session
             .resolve_presentation_creation_gesture_v1(gesture, preview)
             .expect("generic request resolves");
         let mut prepared = session
-            .prepare_session_operation_transition_v1(request)
+            .prepare_session_operation_transition(request)
             .expect("generic transition prepares");
         session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("generic transition commits")
     }
 
@@ -470,8 +470,8 @@ mod session_tests {
         assert_eq!(committed.observation().snapshot().revision(), 1);
         assert!(matches!(
             committed.outcome(),
-            SessionOperationOutcomeV1::CreatedPresentationRootV1(outcome)
-                if outcome.kind() == CreatedPresentationRootKindV1::StraightNormalArrow
+            SessionOperationOutcome::CreatedPresentationRoot(outcome)
+                if outcome.kind() == CreatedPresentationRootKind::StraightNormalArrow
         ));
         let cdml = committed.observation().snapshot().cdml();
         assert!(cdml.contains("width=\"1.0\""));
@@ -514,8 +514,8 @@ mod session_tests {
         let committed = commit(&mut session, &gesture, &preview);
         assert!(matches!(
             committed.outcome(),
-            SessionOperationOutcomeV1::CreatedPresentationRootV1(outcome)
-                if outcome.kind() == CreatedPresentationRootKindV1::Plus
+            SessionOperationOutcome::CreatedPresentationRoot(outcome)
+                if outcome.kind() == CreatedPresentationRootKind::Plus
         ));
         let cdml = committed.observation().snapshot().cdml();
         assert!(cdml.contains("<plus"));
@@ -576,8 +576,8 @@ mod session_tests {
         assert!(!cdml.contains(" end="));
         assert!(matches!(
             committed.outcome(),
-            SessionOperationOutcomeV1::CreatedPresentationRootV1(outcome)
-                if outcome.kind() == CreatedPresentationRootKindV1::StraightEquilibriumArrow
+            SessionOperationOutcome::CreatedPresentationRoot(outcome)
+                if outcome.kind() == CreatedPresentationRootKind::StraightEquilibriumArrow
         ));
     }
 
@@ -652,21 +652,21 @@ mod session_tests {
 #[cfg(test)]
 mod replay_tests {
     use super::*;
-    use crate::{DocumentSession, SessionOperationResultV1};
+    use crate::{DocumentSession, SessionOperationResult};
 
     fn commit(
         session: &mut DocumentSession,
         gesture: &PresentationCreationGestureV1,
         preview: &PresentationCreationPreviewV1,
-    ) -> SessionOperationResultV1 {
+    ) -> SessionOperationResult {
         let request = session
             .resolve_presentation_creation_gesture_v1(gesture, preview)
             .expect("generic request resolves");
         let mut prepared = session
-            .prepare_session_operation_transition_v1(request)
+            .prepare_session_operation_transition(request)
             .expect("generic transition prepares");
         session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("generic transition commits")
     }
 

@@ -495,8 +495,8 @@ class ReactionInspectorController(PySide6.QtCore.QObject):
 			request = self._tab.resolve_replace_reaction_members_command(
 				self._selection(), reactants, products, arrow, conditions, pluses,
 			)
-			prepared = self._tab.prepare_session_operation_transition_v1(request)
-			result = self._tab.commit_session_operation_transition_v1(prepared)
+			prepared = self._tab.prepare_session_operation_transition(request)
+			result = self._tab.commit_session_operation_transition(prepared)
 			self._tab.install_reaction_membership_replaced_result(result)
 		except ferrum_qt.ferrum.document_tab_errors.FerrumNativeDocumentTabMutationPresentationError:
 			self._recover_accepted_mutation(
@@ -529,8 +529,8 @@ class ReactionInspectorController(PySide6.QtCore.QObject):
 			return
 		try:
 			request = self._tab.resolve_delete_reaction_command(self._selection())
-			prepared = self._tab.prepare_session_operation_transition_v1(request)
-			result = self._tab.commit_session_operation_transition_v1(prepared)
+			prepared = self._tab.prepare_session_operation_transition(request)
+			result = self._tab.commit_session_operation_transition(prepared)
 			self._tab.install_reaction_definition_deleted_result(result)
 		except ferrum_qt.ferrum.document_tab_errors.FerrumNativeDocumentTabMutationPresentationError:
 			self._recover_accepted_mutation("Deleted the reaction definition", rehighlight=False)

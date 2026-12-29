@@ -182,7 +182,7 @@ impl PyDocumentSession {
         py: Python<'_>,
         mut gesture: PyRefMut<'_, PyPresentationVectorGestureV1>,
         mut preview: PyRefMut<'_, PyPresentationVectorPreviewV1>,
-    ) -> PyResult<super::prepared_transition_binding::PySessionOperationTransitionRequestV1> {
+    ) -> PyResult<super::prepared_transition_binding::PySessionOperationTransitionRequest> {
         let gesture = gesture
             .gesture
             .take()
@@ -192,7 +192,7 @@ impl PyDocumentSession {
             .take()
             .ok_or_else(|| vector_error(py, PresentationVectorGestureErrorV1::Consumed))?;
         resolve_api_presentation_vector_gesture_v1(&self.session, gesture, preview)
-            .map(super::prepared_transition_binding::PySessionOperationTransitionRequestV1::from_request)
+            .map(super::prepared_transition_binding::PySessionOperationTransitionRequest::from_request)
             .map_err(|error| vector_error(py, error))
     }
 }

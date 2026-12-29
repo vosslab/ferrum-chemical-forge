@@ -59,54 +59,10 @@ class TerminalArrowState:
 
 
 #============================================
-class TerminalArrowOperation:
-	"""Dispatch one closed terminal-arrow kind to its explicit Rust session API."""
-
-	@staticmethod
-	def begin(session: object, revision: int, digest: str, kind: TerminalArrowKind,
-			start: tuple[float, float], control: tuple[float, float]) -> object:
-		"""Begin the native operation after Qt has captured start and control points."""
-		if kind is TerminalArrowKind.ELECTRON:
-			return session.begin_curved_electron_arrow_gesture_v1(
-				revision, digest, start[0], start[1], control[0], control[1],
-			)
-		if kind is TerminalArrowKind.RETRO:
-			return session.begin_curved_retro_arrow_gesture_v1(
-				revision, digest, start[0], start[1], control[0], control[1],
-			)
-		return session.begin_curved_normal_reaction_arrow_gesture_v1(
-			revision, digest, start[0], start[1], control[0], control[1],
-		)
-
-	@staticmethod
-	def preview(session: object, kind: TerminalArrowKind, gesture: object,
-			end: tuple[float, float]) -> object:
-		"""Ask Rust for the complete immutable preview projection."""
-		if kind is TerminalArrowKind.ELECTRON:
-			return session.preview_curved_electron_arrow_gesture_v1(gesture, end[0], end[1])
-		if kind is TerminalArrowKind.RETRO:
-			return session.preview_curved_retro_arrow_gesture_v1(gesture, end[0], end[1])
-		return session.preview_curved_normal_reaction_arrow_gesture_v1(gesture, end[0], end[1])
-
-	@staticmethod
-	def resolve(session: object, kind: TerminalArrowKind, gesture: object, preview: object) -> object:
-		"""Resolve one validated Rust gesture into a generic transition request."""
-		if kind is TerminalArrowKind.ELECTRON:
-			return session.resolve_curved_electron_arrow_gesture_v1(gesture, preview)
-		if kind is TerminalArrowKind.RETRO:
-			return session.resolve_curved_retro_arrow_gesture_v1(gesture, preview)
-		return session.resolve_curved_normal_reaction_arrow_gesture_v1(gesture, preview)
-
-
-#============================================
-def is_native_error(kind: TerminalArrowKind, error: Exception) -> bool:
-	"""Accept only the exact native error class for one closed arrow kind."""
+def is_native_error(error: Exception) -> bool:
+	"""Identify a native terminal-arrow refusal."""
 	import ferrum_qt.ferrum.engine as engine
-	if kind is TerminalArrowKind.ELECTRON:
-		return type(error) is engine.CurvedElectronArrowGestureError
-	if kind is TerminalArrowKind.RETRO:
-		return type(error) is engine.CurvedRetroArrowGestureError
-	return type(error) is engine.CurvedNormalReactionArrowGestureError
+	return type(error) is engine.CurvedTerminalArrowGestureError
 
 
 #============================================
@@ -115,17 +71,10 @@ def needs_endpoint(state: TerminalArrowState, error: Exception) -> bool:
 	if len(state.points) != 2:
 		return False
 	import ferrum_qt.ferrum.engine as engine
-	if not is_native_error(state.kind, error):
+	if not is_native_error(error):
 		return False
-	if state.kind is TerminalArrowKind.ELECTRON:
-		category = engine.CurvedElectronArrowGestureCategoryV1
-		recovery = engine.CurvedElectronArrowGestureRecoveryV1
-	elif state.kind is TerminalArrowKind.RETRO:
-		category = engine.CurvedRetroArrowGestureCategoryV1
-		recovery = engine.CurvedRetroArrowGestureRecoveryV1
-	else:
-		category = engine.CurvedNormalReactionArrowGestureCategoryV1
-		recovery = engine.CurvedNormalReactionArrowGestureRecoveryV1
+	category = engine.CurvedTerminalArrowGestureCategory
+	recovery = engine.CurvedTerminalArrowGestureRecovery
 	return error.category in (
 		category.collapsed_span, category.control_too_near_chord,
 	) and error.recovery == recovery.change_geometry
@@ -136,13 +85,8 @@ def refusal_message(kind: TerminalArrowKind, error: Exception) -> str:
 	"""Map one exact native refusal to its closed actionable recovery wording."""
 	import ferrum_qt.ferrum.engine as engine
 	description = kind.description.capitalize()
-	if is_native_error(kind, error):
-		if kind is TerminalArrowKind.ELECTRON:
-			category = engine.CurvedElectronArrowGestureCategoryV1
-		elif kind is TerminalArrowKind.RETRO:
-			category = engine.CurvedRetroArrowGestureCategoryV1
-		else:
-			category = engine.CurvedNormalReactionArrowGestureCategoryV1
+	if is_native_error(error):
+		category = engine.CurvedTerminalArrowGestureCategory
 		if error.category in (
 				category.collapsed_span, category.control_too_near_chord,
 				category.exceeds_geometry_limit,

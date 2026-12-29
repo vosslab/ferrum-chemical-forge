@@ -9,16 +9,13 @@ import PySide6.QtWidgets
 
 # local repo modules
 import ferrum_qt.dialogs.rich_text_dialog
+import ferrum_qt.ferrum.text_placement
 from ferrum_qt.ferrum.document_tab_errors import FerrumNativeDocumentTabError
 
 
 _STYLE_TO_DIALOG = {
 	"subscript": "sub",
 	"superscript": "sup",
-}
-_STYLE_TO_RUST = {
-	"sub": "subscript",
-	"sup": "superscript",
 }
 
 
@@ -79,7 +76,7 @@ class FerrumNativeTextPropertiesMixin:
 		if type(changes) is not tuple:
 			raise TypeError("Ferrum Text properties require an exact change tuple")
 		import ferrum_qt.ferrum.engine as engine
-		if any(type(change) is not engine.DocumentTextPropertyChangeV1
+		if any(type(change) is not engine.DocumentTextPropertyChange
 				for change in changes):
 			raise TypeError("Ferrum Text properties require exact frozen Ferrum changes")
 		text_id = self._selected_presentation_identifier(
@@ -138,26 +135,10 @@ def property_changes_from_dialog(
 	if type(color) is not str:
 		raise TypeError("Ferrum Text color must be a string")
 	import ferrum_qt.ferrum.engine as engine
-	change_type = engine.DocumentTextPropertyChangeV1
+	change_type = engine.DocumentTextPropertyChange
 	changes = []
 	if runs != model.runs:
-		converted_runs = []
-		for run in runs:
-			if type(run) is not tuple or len(run) != 2:
-				raise TypeError("Ferrum Text runs must contain exact text/style pairs")
-			text, styles = run
-			if type(text) is not str or type(styles) is not tuple:
-				raise TypeError("Ferrum Text runs must contain plain immutable values")
-			converted_styles = []
-			for style in styles:
-				style_name = _STYLE_TO_RUST.get(style)
-				if style_name is None:
-					raise ValueError("Ferrum Text editing supports baseline, subscript, and superscript")
-				converted_styles.append(getattr(engine.DocumentTextEditStyleV1, style_name))
-			converted_runs.append(
-				engine.DocumentTextEditRunV1.create(text, tuple(converted_styles)),
-			)
-		changes.append(change_type.runs(tuple(converted_runs)))
+		changes.append(change_type.runs(ferrum_qt.ferrum.text_placement.runs_from_dialog(runs)))
 	if font_size != model.font_size:
 		changes.append(change_type.font_size(font_size))
 	if color.lower() != model.color.lower():

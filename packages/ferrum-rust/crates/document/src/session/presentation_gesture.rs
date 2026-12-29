@@ -1,10 +1,10 @@
 use super::DocumentSession;
 use crate::{
-    AuthoringGesturePairAccessErrorV1, CreatePresentationRootV1, DocumentFenceV1,
+    AuthoringGesturePairAccessErrorV1, CreatePresentationRoot, DocumentFenceV1,
     PresentationCreationGestureV1, PresentationCreationPreviewV1, PresentationGestureErrorV1,
     PresentationGestureKindV1, PresentationGesturePoint2V1, PresentationGestureSnapPolicyV1,
-    PresentationGestureStyleV1, SessionOperation, SessionOperationTransitionRequestV1,
-    SessionOperationV1, TransitionAuthorizationV1,
+    PresentationGestureStyleV1, SessionOperation, SessionOperationTransitionRequest,
+    TransitionAuthorization,
 };
 
 pub(super) fn begin(
@@ -54,7 +54,7 @@ pub(super) fn resolve(
     session: &DocumentSession,
     gesture: &PresentationCreationGestureV1,
     preview: &PresentationCreationPreviewV1,
-) -> Result<SessionOperationTransitionRequestV1, PresentationGestureErrorV1> {
+) -> Result<SessionOperationTransitionRequest, PresentationGestureErrorV1> {
     session
         .authoring_capability_issuer
         .validate_gesture_pair_for_prepare_v1(
@@ -68,20 +68,20 @@ pub(super) fn resolve(
         (
             PresentationGestureKindV1::StraightNormalArrow,
             PresentationGestureStyleV1::Normal(style),
-        ) => CreatePresentationRootV1::straight_normal_arrow(gesture.start, preview.end, style),
+        ) => CreatePresentationRoot::straight_normal_arrow(gesture.start, preview.end, style),
         (
             PresentationGestureKindV1::StraightEquilibriumArrow,
             PresentationGestureStyleV1::Equilibrium,
-        ) => CreatePresentationRootV1::straight_equilibrium_arrow(gesture.start, preview.end),
+        ) => CreatePresentationRoot::straight_equilibrium_arrow(gesture.start, preview.end),
         (PresentationGestureKindV1::Plus, PresentationGestureStyleV1::Plus) => {
-            CreatePresentationRootV1::standard_plus(gesture.start)
+            CreatePresentationRoot::standard_plus(gesture.start)
         }
         _ => return Err(PresentationGestureErrorV1::InvalidGestureStyle),
     };
-    Ok(SessionOperationTransitionRequestV1::new(
+    Ok(SessionOperationTransitionRequest::new(
         gesture.fence.revision(),
-        SessionOperation::V1(SessionOperationV1::CreatePresentationRootV1(operation)),
-        TransitionAuthorizationV1::authoring_capability(gesture.capability.clone()),
+        SessionOperation::CreatePresentationRoot(operation),
+        TransitionAuthorization::authoring_capability(gesture.capability.clone()),
     ))
 }
 
@@ -114,9 +114,9 @@ fn require_fence(
     session: &DocumentSession,
     fence: DocumentFenceV1,
 ) -> Result<(), PresentationGestureErrorV1> {
-    if session.current_revision_v1() != fence.revision() {
+    if session.current_revision() != fence.revision() {
         Err(PresentationGestureErrorV1::StaleRevision)
-    } else if session.current_digest_v1() != fence.digest() {
+    } else if session.current_digest() != fence.digest() {
         Err(PresentationGestureErrorV1::StaleDigest)
     } else {
         Ok(())

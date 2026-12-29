@@ -9,7 +9,7 @@ use pyo3::types::{PyAny, PyString, PyTuple};
 
 use super::document_error_binding::{digest_conflict_error, document_object_id, document_result};
 use super::document_session_binding::PyDocumentSession;
-use super::session_operation_result_binding::PySessionOperationResultV1;
+use super::session_operation_result_binding::PySessionOperationResult;
 
 /// Resolve selected durable children of one durable molecule to typed-operation IDs.
 pub(crate) fn molecule_member_source_ids(
@@ -40,7 +40,7 @@ impl PyDocumentSession {
         molecule_object_id: String,
         atom_object_id: String,
         changes: &Bound<'_, PyTuple>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let (_, atom_id) = fenced_live_atom_source_address(
             py,
             &self.session,
@@ -54,7 +54,7 @@ impl PyDocumentSession {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }
@@ -70,7 +70,7 @@ impl PyDocumentSession {
         atom_object_id: String,
         number: &Bound<'_, PyAny>,
         show_number: &Bound<'_, PyAny>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let (molecule_id, atom_id) = fenced_live_atom_source_address(
             py,
             &self.session,
@@ -89,7 +89,7 @@ impl PyDocumentSession {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }
@@ -102,7 +102,7 @@ impl PyDocumentSession {
         expected_digest_hex: String,
         molecule_object_id: String,
         atom_object_id: String,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let (molecule_id, atom_id) = fenced_live_atom_source_address(
             py,
             &self.session,
@@ -116,7 +116,7 @@ impl PyDocumentSession {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }
@@ -133,7 +133,7 @@ impl PyDocumentSession {
         action: PyRef<'_, super::atom_mark_binding::PyAtomMarkActionV1>,
         kind: PyRef<'_, super::atom_mark_binding::PyAtomMarkKindV1>,
         matching_mark_index: &Bound<'_, PyAny>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let (molecule_id, atom_id) = fenced_live_atom_source_address(
             py,
             &self.session,
@@ -153,7 +153,7 @@ impl PyDocumentSession {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }
@@ -167,7 +167,7 @@ impl PyDocumentSession {
         molecule_object_id: String,
         atom_object_id: String,
         element: String,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let (_, atom_id) = fenced_live_atom_source_address(
             py,
             &self.session,
@@ -180,7 +180,7 @@ impl PyDocumentSession {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }
@@ -197,7 +197,7 @@ impl PyDocumentSession {
         x: f64,
         y: f64,
         z: f64,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let (_, atom_id) = fenced_live_atom_source_address(
             py,
             &self.session,
@@ -211,7 +211,7 @@ impl PyDocumentSession {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }
@@ -224,7 +224,7 @@ impl PyDocumentSession {
         expected_digest_hex: String,
         molecule_object_id: String,
         atom_object_id: String,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let (_, atom_id) = fenced_live_atom_source_address(
             py,
             &self.session,
@@ -237,7 +237,7 @@ impl PyDocumentSession {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }
@@ -250,7 +250,7 @@ impl PyDocumentSession {
         expected_digest_hex: String,
         presentation_object_id: String,
         changes: &Bound<'_, PyTuple>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let presentation_id = presentation_source_id(
             py,
             &self.session,
@@ -267,7 +267,7 @@ impl PyDocumentSession {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }
@@ -280,7 +280,7 @@ impl PyDocumentSession {
         expected_digest_hex: String,
         wavy_object_id: String,
         changes: &Bound<'_, PyTuple>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let wavy_id = presentation_source_id(
             py,
             &self.session,
@@ -293,7 +293,7 @@ impl PyDocumentSession {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }
@@ -306,7 +306,7 @@ impl PyDocumentSession {
         expected_digest_hex: String,
         member_object_ids: &Bound<'_, PyTuple>,
         changes: &Bound<'_, PyTuple>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let member_object_ids =
             durable_object_ids(py, member_object_ids.as_any(), "bracket members")?;
         let member_object_ids: [DocumentObjectIdV1; 2] =
@@ -330,7 +330,7 @@ impl PyDocumentSession {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }
@@ -344,7 +344,7 @@ impl PyDocumentSession {
         molecule_object_id: String,
         bond_object_id: String,
         changes: &Bound<'_, PyTuple>,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         require_live_fence(py, &self.session, expected_revision, &expected_digest_hex)?;
         let molecule_object_id = document_object_id(py, molecule_object_id)?;
         let bond_object_id = document_object_id(py, bond_object_id)?;
@@ -369,7 +369,7 @@ impl PyDocumentSession {
         document_result(
             py,
             self.session
-                .apply_document_operation_v1(expected_revision, operation),
+                .apply_document_operation(expected_revision, operation),
         )
         .map(Into::into)
     }

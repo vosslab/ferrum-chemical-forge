@@ -1,8 +1,8 @@
 //! Exact Python factories for durable-root transforms.
 
 use ferrum_document::{
-    DocumentObjectIdV1, SessionOperation, SessionOperationV1, TopLevelRootKindV1,
-    TopLevelRootLayoutTransformModeV1, TopLevelRootLayoutTransformV1, TopLevelRootSelectorV1,
+    DocumentObjectIdV1, SessionOperation, TopLevelRootKindV1, TopLevelRootLayoutTransformModeV1,
+    TopLevelRootLayoutTransformV1, TopLevelRootSelectorV1,
 };
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBool, PyFloat, PyInt, PyTuple};
@@ -227,8 +227,8 @@ pub(crate) fn layout_operation(
 ) -> PyResult<SessionOperation> {
     let transform = TopLevelRootLayoutTransformV1::new(targets, transform)
         .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(
-        SessionOperationV1::ApplyTopLevelRootLayoutTransformV1(transform),
+    Ok(SessionOperation::ApplyTopLevelRootLayoutTransform(
+        transform,
     ))
 }
 
@@ -240,8 +240,8 @@ fn operation(
     let targets = selectors(py, targets)?;
     let transform = TopLevelRootLayoutTransformV1::new(targets, transform)
         .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(
-        SessionOperationV1::ApplyTopLevelRootLayoutTransformV1(transform),
+    Ok(SessionOperation::ApplyTopLevelRootLayoutTransform(
+        transform,
     ))
 }
 

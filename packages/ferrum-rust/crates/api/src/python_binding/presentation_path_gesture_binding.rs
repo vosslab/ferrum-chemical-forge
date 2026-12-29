@@ -193,7 +193,7 @@ impl PyDocumentSession {
         py: Python<'_>,
         mut gesture: PyRefMut<'_, PyPresentationPathGestureV1>,
         overlay: PyRef<'_, PyPresentationPathOverlayV1>,
-    ) -> PyResult<super::prepared_transition_binding::PySessionOperationTransitionRequestV1> {
+    ) -> PyResult<super::prepared_transition_binding::PySessionOperationTransitionRequest> {
         resolve_incremental_api_presentation_path_gesture_v1(
             &self.session,
             gesture
@@ -203,9 +203,7 @@ impl PyDocumentSession {
                 .take_overlay()
                 .ok_or_else(|| path_error(py, PresentationPathRenderErrorV1::Consumed))?,
         )
-        .map(
-            super::prepared_transition_binding::PySessionOperationTransitionRequestV1::from_request,
-        )
+        .map(super::prepared_transition_binding::PySessionOperationTransitionRequest::from_request)
         .map_err(|error| path_error(py, error))
     }
     fn cancel_presentation_path_gesture_v1(

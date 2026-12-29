@@ -41,7 +41,7 @@ class FerrumNativeLineToolPresentationCompletionMixin:
 			end = (float(point.x()), float(point.y()))
 		try:
 			preview = intent.tab.preview_terminal_arrow_gesture(
-				state.kind, intent.presentation_gesture, end,
+				intent.presentation_gesture, end,
 			)
 			overlay = ferrum_qt.ferrum.presentation_creation_preview.create_arrow_preview(
 				intent.tab, preview.plan,
@@ -52,7 +52,7 @@ class FerrumNativeLineToolPresentationCompletionMixin:
 				self._show_terminal_arrow_point_guidance(state.kind, 2)
 				return
 			self._cancel_line_gesture(clear_status=False)
-			if ferrum_qt.ferrum.terminal_arrow.is_native_error(state.kind, exc):
+			if ferrum_qt.ferrum.terminal_arrow.is_native_error(exc):
 				self._show_edit_refusal(self._terminal_arrow_refusal(state.kind, exc))
 				return
 			raise
@@ -80,11 +80,11 @@ class FerrumNativeLineToolPresentationCompletionMixin:
 		try:
 			import ferrum_qt.ferrum.engine as engine
 			request = current.tab.resolve_terminal_arrow_gesture(
-				current_state.kind, current.presentation_gesture, current.presentation_preview,
+				current.presentation_gesture, current.presentation_preview,
 			)
 			self._reset_line_gesture_start()
 			committed = self._commit_created_presentation_root_transition(
-				current.tab, request, engine.CreatedPresentationRootKindV1.curved_terminal_arrow,
+				current.tab, request, engine.CreatedPresentationRootKind.curved_terminal_arrow,
 				f"{current_state.kind.action_name} is unchanged. Refresh the Rust view and start the tool again.",
 			)
 			if committed is None:
@@ -100,7 +100,7 @@ class FerrumNativeLineToolPresentationCompletionMixin:
 		except Exception as exc:
 			self._cancel_line_gesture()
 			self._refresh_actions()
-			if ferrum_qt.ferrum.terminal_arrow.is_native_error(current_state.kind, exc):
+			if ferrum_qt.ferrum.terminal_arrow.is_native_error(exc):
 				self._show_edit_refusal(self._terminal_arrow_refusal(current_state.kind, exc))
 				return
 			raise
@@ -177,7 +177,7 @@ class FerrumNativeLineToolPresentationCompletionMixin:
 			)
 			self._reset_line_gesture_start()
 			committed = self._commit_created_presentation_root_transition(
-				current.tab, request, engine.CreatedPresentationRootKindV1.curved_equilibrium_arrow,
+				current.tab, request, engine.CreatedPresentationRootKind.curved_equilibrium_arrow,
 				"Curved equilibrium arrow is unchanged. Refresh the Rust view and start the tool again.",
 			)
 			if committed is None:
@@ -311,7 +311,7 @@ class FerrumNativeLineToolPresentationCompletionMixin:
 			)
 			self._reset_line_gesture_start()
 			committed = self._commit_created_presentation_root_transition(
-				current.tab, request, engine.CreatedPresentationRootKindV1.path,
+				current.tab, request, engine.CreatedPresentationRootKind.path,
 				"Path drawing is unchanged. Refresh the Rust view and start the tool again.",
 			)
 			if committed is None:
@@ -424,9 +424,9 @@ class FerrumNativeLineToolPresentationCompletionMixin:
 				current.presentation_gesture, current.presentation_preview,
 			)
 			expected_root_kind = (
-				engine.CreatedPresentationRootKindV1.straight_normal_arrow
+				engine.CreatedPresentationRootKind.straight_normal_arrow
 				if current.tool is _NativeLineTool.DRAW_ARROW
-				else engine.CreatedPresentationRootKindV1.straight_equilibrium_arrow
+				else engine.CreatedPresentationRootKind.straight_equilibrium_arrow
 			)
 			committed = self._commit_created_presentation_root_transition(
 				current.tab, request, expected_root_kind,
@@ -523,7 +523,7 @@ class FerrumNativeLineToolPresentationCompletionMixin:
 			)
 			self._reset_line_gesture_start()
 			committed = self._commit_created_presentation_root_transition(
-				current.tab, request, engine.CreatedPresentationRootKindV1.vector,
+				current.tab, request, engine.CreatedPresentationRootKind.vector,
 				"Vector drawing is unchanged. Refresh the Rust view and start the tool again.",
 			)
 			if committed is None:
@@ -574,7 +574,7 @@ class FerrumNativeLineToolPresentationCompletionMixin:
 				intent.presentation_gesture, intent.presentation_preview,
 			)
 			committed = self._commit_created_presentation_root_transition(
-				intent.tab, request, engine.CreatedPresentationRootKindV1.plus,
+				intent.tab, request, engine.CreatedPresentationRootKind.plus,
 				"Plus placement is unchanged. Refresh the Rust view and start the tool again.",
 			)
 			if committed is None:

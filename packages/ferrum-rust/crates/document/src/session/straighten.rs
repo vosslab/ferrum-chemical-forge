@@ -26,7 +26,7 @@ impl DocumentSession {
             .into());
         }
         let direct_molecule_count = self
-            .current_document_v1()
+            .current_document()
             .root()
             .children_of(TypedClass::Molecule)
             .count();
@@ -48,7 +48,7 @@ impl DocumentSession {
             }
             let object_key = object_id.as_str().to_owned();
             let record = self
-                .current_document_v1()
+                .current_document()
                 .resolve_document_object_id(&object_id)?
                 .ok_or_else(|| SessionOperationError::UnknownDocumentObject(object_key.clone()))?;
             if record.class() != TypedClass::Molecule {
@@ -72,7 +72,7 @@ impl DocumentSession {
             .into_iter()
             .map(|(source_id, object_id)| {
                 super::super::straighten_depiction_update_v1::prepare_molecule(
-                    self.current_document_v1(),
+                    self.current_document(),
                     &source_id,
                     object_id,
                     minimize_rotation,
@@ -81,8 +81,8 @@ impl DocumentSession {
             .collect::<Result<Vec<_>, _>>()
             .map_err(SessionOperationError::Candidate)?;
         PreparedStraightenDepictionsV1::new(
-            self.current_revision_v1(),
-            self.current_digest_v1(),
+            self.current_revision(),
+            self.current_digest(),
             molecules,
         )
         .map_err(|error| {

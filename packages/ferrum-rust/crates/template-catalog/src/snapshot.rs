@@ -5,8 +5,8 @@ use thiserror::Error;
 
 use ferrum_document::{
     DocumentSession, DocumentUserTemplateApplyErrorV1, DocumentUserTemplateResultV1,
-    PresentationGesturePoint2V1, SessionOperation, SessionOperationResultV1, SessionOperationV1,
-    apply_user_template_v1, prepare_user_template_v1,
+    PresentationGesturePoint2V1, SessionOperation, SessionOperationResult, apply_user_template_v1,
+    prepare_user_template_v1,
 };
 use ferrum_domain::catalog_manifest_v1;
 use ferrum_geometry::Point2;
@@ -428,7 +428,7 @@ mod tests {
 /// Committed placement receipt for a shipped or local selection.
 pub enum TemplateCatalogPlacementResultV1 {
     /// Session operation receipt for a shipped recipe.
-    Shipped(SessionOperationResultV1),
+    Shipped(SessionOperationResult),
     /// Session operation and inserted-molecule facts for a local CDML template.
     User(DocumentUserTemplateResultV1),
 }
@@ -443,7 +443,7 @@ impl TemplateCatalogPlacementResultV1 {
     }
     /// Borrow the common committed session operation receipt.
     #[must_use]
-    pub fn operation_result(&self) -> &SessionOperationResultV1 {
+    pub fn operation_result(&self) -> &SessionOperationResult {
         match self {
             Self::Shipped(value) => value,
             Self::User(value) => value.operation_result(),
@@ -518,9 +518,9 @@ pub fn apply_template_catalog_entry_v1(
                 anchor,
             )?;
             Ok(TemplateCatalogPlacementResultV1::Shipped(
-                session.apply_document_operation_v1(
+                session.apply_document_operation(
                     expected_revision,
-                    SessionOperation::V1(SessionOperationV1::PlaceCatalogMoleculeV1(request)),
+                    SessionOperation::PlaceCatalogMolecule(request),
                 )?,
             ))
         }

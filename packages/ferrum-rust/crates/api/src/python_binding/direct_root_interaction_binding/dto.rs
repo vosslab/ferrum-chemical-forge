@@ -217,7 +217,7 @@ impl PyStructureSelection {
 #[pyclass(frozen, module = "ferrum_chem", name = "StructureDeletionCommitV1")]
 pub(super) struct PyStructureCommit {
     #[pyo3(get)]
-    pub(super) result: super::super::binding::PySessionOperationResultV1,
+    pub(super) result: super::super::binding::PySessionOperationResult,
     #[pyo3(get)]
     pub(super) removed_atom_count: usize,
     #[pyo3(get)]
@@ -276,7 +276,7 @@ pub(super) struct PyCommit {
     #[pyo3(get)]
     pub(super) changed: bool,
     #[pyo3(get)]
-    pub(super) result: super::super::binding::PySessionOperationResultV1,
+    pub(super) result: super::super::binding::PySessionOperationResult,
     pub(super) selection: Py<PySelectionFacts>,
 }
 #[pymethods]

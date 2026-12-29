@@ -3,8 +3,8 @@
 use crate::{DocumentClipboardCutErrorV1, DocumentClipboardCutPlanV1};
 
 use super::{
-    AdmittedSessionTransitionRefusalV1, DocumentSession, DocumentSessionError, RevisionState,
-    SessionOperationResultV1, SessionTransitionEffectsV1,
+    AdmittedSessionTransitionRefusal, DocumentSession, DocumentSessionError, RevisionState,
+    SessionOperationResult, SessionTransitionEffects,
 };
 
 impl DocumentSession {
@@ -14,9 +14,9 @@ impl DocumentSession {
         expected_revision: u64,
         expected_digest: &[u8; 32],
         plan: &DocumentClipboardCutPlanV1,
-    ) -> Result<SessionOperationResultV1, DocumentSessionError> {
+    ) -> Result<SessionOperationResult, DocumentSessionError> {
         self.require_current(expected_revision)?;
-        let current = self.current_state_v1();
+        let current = self.current_state();
         if current.digest() != expected_digest {
             return Err(DocumentClipboardCutErrorV1::DigestMismatch.into());
         }
@@ -35,13 +35,13 @@ impl DocumentSession {
             )?;
         let state = RevisionState::from_document(revision, candidate)
             .map_err(DocumentSessionError::Load)?;
-        let mut transition = self.prepare_changed_session_transition_v1(
+        let mut transition = self.prepare_changed_session_transition(
             source_revision,
             source_digest,
             state,
-            SessionTransitionEffectsV1::none(),
+            SessionTransitionEffects::none(),
         )?;
-        self.commit_session_operation_transition_v1(&mut transition)
+        self.commit_session_operation_transition(&mut transition)
             .map_err(|refusal| map_transition_refusal(self, expected_revision, refusal))
     }
 }
@@ -49,23 +49,21 @@ impl DocumentSession {
 fn map_transition_refusal(
     session: &DocumentSession,
     expected_revision: u64,
-    refusal: AdmittedSessionTransitionRefusalV1,
+    refusal: AdmittedSessionTransitionRefusal,
 ) -> DocumentSessionError {
     match refusal {
-        AdmittedSessionTransitionRefusalV1::ForeignSession => {
+        AdmittedSessionTransitionRefusal::ForeignSession => {
             DocumentSessionError::PreparedOperationForeignSession
         }
-        AdmittedSessionTransitionRefusalV1::Consumed
-        | AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        AdmittedSessionTransitionRefusal::Consumed
+        | AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             DocumentSessionError::PreparedOperationConsumed
         }
-        AdmittedSessionTransitionRefusalV1::StaleSnapshot => {
-            DocumentSessionError::RevisionConflict {
-                expected: expected_revision,
-                actual: session.current_revision_v1(),
-            }
-        }
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        AdmittedSessionTransitionRefusal::StaleSnapshot => DocumentSessionError::RevisionConflict {
+            expected: expected_revision,
+            actual: session.current_revision(),
+        },
+        AdmittedSessionTransitionRefusal::RendererAdmission => {
             DocumentSessionError::RendererAdmission
         }
     }

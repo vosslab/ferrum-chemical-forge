@@ -2,7 +2,7 @@
 
 pub use ferrum_document_projection::{
     ArrowHeadShapeV1, ArrowPathV1, ArrowProjectionKindV1, ArrowProjectionV1,
-    CurvedTerminalArrowKindV1,
+    CurvedTerminalArrowKind,
 };
 
 use ferrum_document_projection::Point3V1;
@@ -37,21 +37,21 @@ pub(crate) fn arrow(
             target,
             defaults,
             issues,
-            CurvedTerminalArrowKindV1::Electron,
+            CurvedTerminalArrowKind::Electron,
         ),
         "retro" => curved_terminal_arrow(
             child.record(),
             target,
             defaults,
             issues,
-            CurvedTerminalArrowKindV1::Retro,
+            CurvedTerminalArrowKind::Retro,
         ),
         "curved-normal" => curved_terminal_arrow(
             child.record(),
             target,
             defaults,
             issues,
-            CurvedTerminalArrowKindV1::Normal,
+            CurvedTerminalArrowKind::Normal,
         ),
         other => unsupported_arrow(target, issues, other),
     })
@@ -150,7 +150,7 @@ fn curved_terminal_arrow(
     target: PresentationTargetV1,
     defaults: RootStrokeDefaultsV1<'_>,
     issues: &mut Vec<PresentationProjectionIssueV1>,
-    kind: CurvedTerminalArrowKindV1,
+    kind: CurvedTerminalArrowKind,
 ) -> Option<ArrowProjectionV1> {
     if has_normal_head_facts(record) {
         return invalid_fact(

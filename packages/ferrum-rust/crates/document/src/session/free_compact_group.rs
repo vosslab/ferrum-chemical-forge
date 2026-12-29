@@ -3,9 +3,8 @@
 use thiserror::Error;
 
 use super::{
-    AdmittedSessionTransitionRefusalV1, DocumentFenceV1, DocumentObjectIdV1, DocumentSession,
-    PreparedSessionTransitionV1, RevisionState, SessionDocumentObservationV1,
-    SessionOperationResultV1,
+    AdmittedSessionTransitionRefusal, DocumentFenceV1, DocumentObjectIdV1, DocumentSession,
+    PreparedSessionTransition, RevisionState, SessionDocumentObservationV1, SessionOperationResult,
 };
 use crate::{
     AuthoringCapabilityIssuerV1, FreeCompactGroupErrorV1, PlaceFreeCompactGroupV1,
@@ -15,7 +14,7 @@ use crate::{
 /// Opaque session-affine, one-use pending free compact-group placement.
 pub struct PendingPlaceFreeCompactGroupV1 {
     session_issuer: AuthoringCapabilityIssuerV1,
-    transition: PreparedSessionTransitionV1,
+    transition: PreparedSessionTransition,
     molecule_object_id: DocumentObjectIdV1,
     compact_group_object_id: DocumentObjectIdV1,
 }
@@ -24,7 +23,7 @@ impl std::fmt::Debug for PendingPlaceFreeCompactGroupV1 {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("PendingPlaceFreeCompactGroupV1")
-            .field("is_consumed", &self.transition.is_consumed_v1())
+            .field("is_consumed", &self.transition.is_consumed())
             .finish()
     }
 }
@@ -32,14 +31,14 @@ impl std::fmt::Debug for PendingPlaceFreeCompactGroupV1 {
 /// Authoritative durable facts from one accepted free compact-group placement.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FreeCompactGroupPlacementCommitResultV1 {
-    result: SessionOperationResultV1,
+    result: SessionOperationResult,
     molecule_object_id: DocumentObjectIdV1,
     compact_group_object_id: DocumentObjectIdV1,
 }
 
 impl FreeCompactGroupPlacementCommitResultV1 {
     fn new(
-        result: SessionOperationResultV1,
+        result: SessionOperationResult,
         molecule_object_id: DocumentObjectIdV1,
         compact_group_object_id: DocumentObjectIdV1,
     ) -> Self {
@@ -129,7 +128,7 @@ impl DocumentSession {
             .map_err(|_| FreeCompactGroupPlacementSessionErrorV1::SessionConflict)?;
         // Candidate admission validates the exact durable identities that the transition will commit.
         let document = self
-            .current_document_v1()
+            .current_document()
             .with_place_free_compact_group_v1(&molecule_id, &group_id, candidate)
             .map_err(|_| FreeCompactGroupPlacementSessionErrorV1::CandidateAdmission)?;
         let molecule_object_id = document
@@ -141,13 +140,13 @@ impl DocumentSession {
             .map_err(|_| FreeCompactGroupPlacementSessionErrorV1::CandidateAdmission)?
             .ok_or(FreeCompactGroupPlacementSessionErrorV1::CandidateAdmission)?;
         let revision = self
-            .next_revision_v1()
+            .next_revision()
             .ok_or(FreeCompactGroupPlacementSessionErrorV1::SessionConflict)?;
         let state = RevisionState::from_document(revision, document)
             .map_err(|_| FreeCompactGroupPlacementSessionErrorV1::CandidateAdmission)?;
         // Transition assembly retains reservation effects for the single renderer-admitted commit.
         let transition = self
-            .prepare_changed_session_transition_v1(fence.revision(), fence.digest(), state, effects)
+            .prepare_changed_session_transition(fence.revision(), fence.digest(), state, effects)
             .map_err(map_prepare_error)?;
         Ok(PendingPlaceFreeCompactGroupV1 {
             session_issuer: self.authoring_capability_issuer.clone(),
@@ -168,7 +167,7 @@ impl DocumentSession {
         pending: &mut PendingPlaceFreeCompactGroupV1,
     ) -> Result<FreeCompactGroupPlacementCommitResultV1, FreeCompactGroupPlacementSessionErrorV1>
     {
-        if pending.transition.is_consumed_v1() {
+        if pending.transition.is_consumed() {
             return Err(FreeCompactGroupPlacementSessionErrorV1::Consumed);
         }
         if !pending
@@ -178,7 +177,7 @@ impl DocumentSession {
             return Err(FreeCompactGroupPlacementSessionErrorV1::ForeignSession);
         }
         let result = self
-            .commit_session_operation_transition_v1(&mut pending.transition)
+            .commit_session_operation_transition(&mut pending.transition)
             .map_err(map_commit_error)?;
         Ok(FreeCompactGroupPlacementCommitResultV1::new(
             result,
@@ -202,10 +201,10 @@ impl DocumentSession {
         {
             return Err(FreeCompactGroupPlacementSessionErrorV1::ForeignSession);
         }
-        if pending.transition.is_consumed_v1() {
+        if pending.transition.is_consumed() {
             return Err(FreeCompactGroupPlacementSessionErrorV1::Consumed);
         }
-        self.cancel_session_operation_transition_v1(&mut pending.transition)
+        self.cancel_session_operation_transition(&mut pending.transition)
             .map_err(map_commit_error)
     }
 }
@@ -214,10 +213,10 @@ fn require_fence(
     session: &DocumentSession,
     fence: DocumentFenceV1,
 ) -> Result<(), FreeCompactGroupPlacementSessionErrorV1> {
-    if session.current_revision_v1() != fence.revision() {
+    if session.current_revision() != fence.revision() {
         return Err(FreeCompactGroupPlacementSessionErrorV1::StaleRevision);
     }
-    if session.current_digest_v1() != fence.digest() {
+    if session.current_digest() != fence.digest() {
         return Err(FreeCompactGroupPlacementSessionErrorV1::StaleDigest);
     }
     Ok(())
@@ -243,22 +242,22 @@ fn map_prepare_error(
 }
 
 fn map_commit_error(
-    error: AdmittedSessionTransitionRefusalV1,
+    error: AdmittedSessionTransitionRefusal,
 ) -> FreeCompactGroupPlacementSessionErrorV1 {
     match error {
-        AdmittedSessionTransitionRefusalV1::ForeignSession => {
+        AdmittedSessionTransitionRefusal::ForeignSession => {
             FreeCompactGroupPlacementSessionErrorV1::ForeignSession
         }
-        AdmittedSessionTransitionRefusalV1::Consumed => {
+        AdmittedSessionTransitionRefusal::Consumed => {
             FreeCompactGroupPlacementSessionErrorV1::Consumed
         }
-        AdmittedSessionTransitionRefusalV1::StaleSnapshot => {
+        AdmittedSessionTransitionRefusal::StaleSnapshot => {
             FreeCompactGroupPlacementSessionErrorV1::StaleRevision
         }
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        AdmittedSessionTransitionRefusal::RendererAdmission => {
             FreeCompactGroupPlacementSessionErrorV1::RendererAdmission
         }
-        AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             FreeCompactGroupPlacementSessionErrorV1::SessionConflict
         }
     }
@@ -270,7 +269,7 @@ mod tests {
     use crate::{CompactGroupCatalogKeyV1, Point3V1};
 
     fn fence(session: &DocumentSession) -> DocumentFenceV1 {
-        DocumentFenceV1::new(session.current_revision_v1(), session.current_digest_v1())
+        DocumentFenceV1::new(session.current_revision(), session.current_digest())
     }
 
     fn methyl_request() -> PlaceFreeCompactGroupV1 {
@@ -316,7 +315,7 @@ mod tests {
             session.snapshot().expect("undo snapshot").cdml(),
             before.cdml()
         );
-        let redone = session.redo(session.current_revision_v1()).expect("redo");
+        let redone = session.redo(session.current_revision()).expect("redo");
         assert_eq!(redone.observation().snapshot().cdml(), after.cdml());
         let reopened = DocumentSession::load(after.cdml()).expect("reopen serialized candidate");
         let reopened_observation = reopened

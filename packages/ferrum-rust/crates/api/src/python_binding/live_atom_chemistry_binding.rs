@@ -10,7 +10,7 @@ use pyo3::prelude::*;
 
 use super::binding::PyDocumentSession;
 use super::document_error_binding::{document_object_id, document_result};
-use super::session_operation_result_binding::PySessionOperationResultV1;
+use super::session_operation_result_binding::PySessionOperationResult;
 
 /// Frozen read-only observation returned by one fenced live selected-atom request.
 #[pyclass(frozen, name = "_LiveAtomOxidationObservationV1")]
@@ -105,7 +105,7 @@ impl PyDocumentSession {
         expected_digest_hex: String,
         molecule_object_id: String,
         anchor_atom_object_id: String,
-    ) -> PyResult<PySessionOperationResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let snapshot = require_fence(py, &self.session, expected_revision, &expected_digest_hex)?;
         let molecule_id = document_object_id(py, molecule_object_id)?;
         let anchor_atom_id = document_object_id(py, anchor_atom_object_id)?;

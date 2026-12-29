@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 
 use super::{
     DetachedRegularRingInsertionV1, DocumentSession, Point3V1, RegularRingOrientationV1,
-    RegularRingSizeV1, SessionOperation, SessionOperationOutcomeV1,
-    SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+    RegularRingSizeV1, SessionOperation, SessionOperationOutcome,
+    SessionOperationTransitionRequest, TransitionAuthorization,
 };
 
 fn ring(size: u8, center: Point3V1) -> DetachedRegularRingInsertionV1 {
@@ -82,16 +82,14 @@ fn every_admitted_regular_ring_size_lowers_to_one_detached_saturated_carbon_cycl
         let ring = ring(size, Point3V1::new(13.0, -7.0, 2.0).expect("finite centre"));
         let mut session = DocumentSession::create_empty_document_v1().expect("session creates");
         let mut prepared = session
-            .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+            .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 0,
-                SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(
-                    ring.molecule().expect("ring molecule").into(),
-                )),
-                TransitionAuthorizationV1::None,
+                SessionOperation::InsertMolecule(ring.molecule().expect("ring molecule").into()),
+                TransitionAuthorization::None,
             ))
             .expect("generic ring transition prepares");
         let accepted = session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("ring commits");
         let observation = accepted.observation();
         assert_eq!(observation.projection().molecules().len(), 1);
@@ -108,18 +106,16 @@ fn regular_ring_geometry_is_lowered_to_the_generic_molecule_operation() {
     let vertices = ring.vertices().expect("ring vertices");
     let mut session = DocumentSession::create_empty_document_v1().expect("session creates");
     let mut prepared = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             0,
-            SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(
-                ring.molecule().expect("ring molecule").into(),
-            )),
-            TransitionAuthorizationV1::None,
+            SessionOperation::InsertMolecule(ring.molecule().expect("ring molecule").into()),
+            TransitionAuthorization::None,
         ))
         .expect("generic ring transition prepares");
     let accepted = session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("ring commits");
-    let SessionOperationOutcomeV1::MoleculeInsertedV1(outcome) = accepted.outcome() else {
+    let SessionOperationOutcome::MoleculeInserted(outcome) = accepted.outcome() else {
         panic!("ring uses molecule outcome");
     };
     let molecule = accepted

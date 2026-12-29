@@ -11,7 +11,7 @@ use pyo3::create_exception;
 use pyo3::prelude::*;
 
 use super::{
-    binding::PyDocumentSession, prepared_transition_binding::PySessionOperationTransitionRequestV1,
+    binding::PyDocumentSession, prepared_transition_binding::PySessionOperationTransitionRequest,
 };
 
 create_exception!(ferrum_chem, DirectHaworthError, super::binding::FerrumError);
@@ -73,12 +73,12 @@ impl PyDocumentSession {
         source: PyRef<'_, PyDirectHaworthSourceV1>,
         anchor_x: f64,
         anchor_y: f64,
-    ) -> PyResult<PySessionOperationTransitionRequestV1> {
+    ) -> PyResult<PySessionOperationTransitionRequest> {
         let anchor = Point3V1::new(anchor_x, anchor_y, 0.0)
             .map_err(|_| receipt_error(py, "choose a finite empty page location"))?;
         self.session
             .resolve_direct_haworth_transition_v1(expected_revision, source.receipt.clone(), anchor)
-            .map(PySessionOperationTransitionRequestV1::from_request)
+            .map(PySessionOperationTransitionRequest::from_request)
             .map_err(|error| map_session_error(py, error))
     }
 }

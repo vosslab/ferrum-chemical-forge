@@ -64,13 +64,13 @@ a durable molecule ID and the mapped points, apply the prepared operation once.
 
 ```rust
 use ferrum_document::{
-    SessionOperation, SessionOperationV1, build_explicit_molecule_coordinate_update_v1,
+    SessionOperation, build_explicit_molecule_coordinate_update_v1,
 };
 
 let update = build_explicit_molecule_coordinate_update_v1(&observation, &molecule_id, &points)?;
-let result = session.apply_document_operation_v1(
+let result = session.apply_document_operation(
     observation.snapshot().revision(),
-    SessionOperation::V1(SessionOperationV1::SetMoleculeAtomPositions { update }),
+    SessionOperation::SetMoleculeAtomPositions { update },
 )?;
 ```
 

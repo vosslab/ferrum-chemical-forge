@@ -2,7 +2,7 @@
 
 use super::{
     DocumentSession, DocumentSessionError, SessionOperation, SessionOperationError,
-    SessionOperationV1, TypedDocumentError,
+    TypedDocumentError,
 };
 use crate::{
     AtomPropertiesPatchV1, AtomPropertiesPatchV1Error, AtomPropertyChangeV1, CDML_NAMESPACE,
@@ -20,9 +20,9 @@ const PROPERTY_SOURCE: &str = concat!(
 );
 
 fn patch(changes: Vec<AtomPropertyChangeV1>) -> SessionOperation {
-    SessionOperation::V1(SessionOperationV1::SetAtomProperties {
+    SessionOperation::SetAtomProperties {
         patch: AtomPropertiesPatchV1::new("a", changes).expect("valid atom patch"),
-    })
+    }
 }
 
 #[test]
@@ -40,7 +40,7 @@ fn atom_properties_commit_once_preserve_extensions_and_follow_history() {
     ];
     let mut session = DocumentSession::load(PROPERTY_SOURCE).expect("source must load");
     let changed = session
-        .apply_document_operation_v1(0, patch(changes))
+        .apply_document_operation(0, patch(changes))
         .expect("patch must commit");
     let atom = &changed.observation().projection().molecules()[0].atoms()[0];
     assert_eq!(changed.observation().snapshot().revision(), 1);
@@ -77,7 +77,7 @@ fn atom_properties_commit_once_preserve_extensions_and_follow_history() {
 fn atom_properties_clear_optional_defaults_without_materializing_other_facts() {
     let mut session = DocumentSession::load(PROPERTY_SOURCE).expect("source must load");
     let changed = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             patch(vec![
                 AtomPropertyChangeV1::FormalCharge(0),
@@ -100,11 +100,11 @@ fn atom_properties_clear_optional_defaults_without_materializing_other_facts() {
 fn empty_and_equal_atom_properties_patches_are_history_free() {
     let mut session = DocumentSession::load(PROPERTY_SOURCE).expect("source must load");
     let empty = session
-        .apply_document_operation_v1(0, patch(Vec::new()))
+        .apply_document_operation(0, patch(Vec::new()))
         .expect("empty patch");
     assert_eq!(empty.observation().snapshot().revision(), 0);
     let equal = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             patch(vec![AtomPropertyChangeV1::Element("C".to_owned())]),
         )
@@ -116,12 +116,12 @@ fn empty_and_equal_atom_properties_patches_are_history_free() {
 fn stale_atom_properties_patch_does_not_change_the_authoritative_snapshot() {
     let mut session = DocumentSession::load(PROPERTY_SOURCE).expect("source must load");
     let changed = session
-        .apply_document_operation_v1(0, patch(vec![AtomPropertyChangeV1::FormalCharge(-1)]))
+        .apply_document_operation(0, patch(vec![AtomPropertyChangeV1::FormalCharge(-1)]))
         .expect("initial patch must commit");
     let before = session.snapshot().expect("snapshot");
 
     assert!(matches!(
-        session.apply_document_operation_v1(
+        session.apply_document_operation(
             0,
             patch(vec![AtomPropertyChangeV1::Element("O".to_owned())])
         ),
@@ -174,10 +174,7 @@ fn atom_properties_reject_unknown_atom_or_ambiguous_font_without_state_change() 
     let mut session = DocumentSession::load(PROPERTY_SOURCE).expect("source must load");
     let before = session.snapshot().expect("snapshot");
     assert!(matches!(
-        session.apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::SetAtomProperties { patch: unknown })
-        ),
+        session.apply_document_operation(0, SessionOperation::SetAtomProperties { patch: unknown }),
         Err(DocumentSessionError::Operation(
             SessionOperationError::UnknownAtom(_)
         ))
@@ -191,7 +188,7 @@ fn atom_properties_reject_unknown_atom_or_ambiguous_font_without_state_change() 
     let mut ambiguous = DocumentSession::load(&ambiguous_source).expect("ambiguous source loads");
     let before = ambiguous.snapshot().expect("snapshot");
     assert!(matches!(
-        ambiguous.apply_document_operation_v1(
+        ambiguous.apply_document_operation(
             0,
             patch(vec![AtomPropertyChangeV1::FontSize(
                 PositiveFiniteV1::new(12.0).unwrap()
@@ -214,7 +211,7 @@ fn atom_properties_create_a_canonical_font_without_disturbing_foreign_font_child
     );
     let mut session = DocumentSession::load(source).expect("namespaced source must load");
     let changed = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
             patch(vec![
                 AtomPropertyChangeV1::FontSize(PositiveFiniteV1::new(14.0).unwrap()),

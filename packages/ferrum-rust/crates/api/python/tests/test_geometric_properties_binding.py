@@ -26,10 +26,10 @@ def test_geometric_properties_are_atomic_frozen_and_history_aware() -> None:
 		change_type.stroke_color("#445566"),
 		change_type.fill_color(None),
 	)
-	operation = ferrum_chem.DocumentOperationV1.set_geometric_properties(
+	operation = ferrum_chem.SessionOperation.set_geometric_properties(
 		"shape", changes,
 	)
-	changed = session.apply_document_operation_v1(0, operation).observation
+	changed = session.apply_document_operation(0, operation).observation
 	shape = _rectangle(changed)
 	assert changed.snapshot.revision == 1
 	assert (shape.stroke.width, shape.stroke.color) == (2.5, "#445566")
@@ -64,7 +64,7 @@ def test_geometric_properties_reject_hostile_or_inapplicable_intent() -> None:
 	with pytest.raises(ferrum_chem.OperationValidationError):
 		change_type.stroke_color(StringSubclass("#112233"))
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_geometric_properties(
+		ferrum_chem.SessionOperation.set_geometric_properties(
 			"line", tuple(change_type.line_width(1.0) for _ in range(4)),
 		)
 
@@ -72,22 +72,22 @@ def test_geometric_properties_reject_hostile_or_inapplicable_intent() -> None:
 		"""Hostile tuple subclass rejected before item extraction."""
 
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_geometric_properties(
+		ferrum_chem.SessionOperation.set_geometric_properties(
 			"line", TupleSubclass((change_type.line_width(1.0),)),
 		)
 	for identifier, change in (
 		("line", change_type.fill_color(None)),
 		("wave", change_type.line_width(2.0)),
 	):
-		operation = ferrum_chem.DocumentOperationV1.set_geometric_properties(
+		operation = ferrum_chem.SessionOperation.set_geometric_properties(
 			identifier, (change,),
 		)
 		with pytest.raises(ferrum_chem.OperationValidationError):
-			session.apply_document_operation_v1(0, operation)
+			session.apply_document_operation(0, operation)
 		assert session.observe(0).snapshot.digest == before.digest
-	unknown = ferrum_chem.DocumentOperationV1.set_geometric_properties(
+	unknown = ferrum_chem.SessionOperation.set_geometric_properties(
 		"ferrum-document-object-v1/00000000000000000000000000000000",
 		(change_type.line_width(2.0),),
 	)
 	with pytest.raises(ferrum_chem.UnknownDocumentObjectError):
-		session.apply_document_operation_v1(0, unknown)
+		session.apply_document_operation(0, unknown)

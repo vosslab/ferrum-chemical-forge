@@ -13,11 +13,11 @@ class FerrumNativeHaworthTabMixin:
 
 	def prepare_standalone_haworth_transition(self, request: object) -> object:
 		self._require_mutable()
-		return self._session.prepare_session_operation_transition_v1(request)
+		return self._session.prepare_session_operation_transition(request)
 
 	def commit_standalone_haworth_transition(self, prepared: object) -> object:
 		self._require_mutable()
-		result = self._session.commit_session_operation_transition_v1(prepared)
-		selection = tuple(result.outcome.molecule_inserted.atom_identifiers)
+		result = self._session.commit_session_operation_transition(prepared)
+		selection = tuple(result.outcome.atom_identifiers)
 		self._install_mutation_result(result, selection)
 		return result

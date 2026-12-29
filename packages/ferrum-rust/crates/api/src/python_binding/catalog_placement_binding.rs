@@ -1,11 +1,11 @@
 //! PyO3 transport for one generic catalog semantic operation.
 
-use super::binding::{PyDocumentSession, PySessionOperationResultV1};
+use super::binding::{PyDocumentSession, PySessionOperationResult};
 use super::presentation_creation_gesture_binding::digest;
 use ferrum_catalog_placement::{CatalogPlacementErrorV1, resolve_catalog_molecule_placement_v1};
 use ferrum_document::{
-    PresentationGesturePoint2V1, SessionOperation, SessionOperationOutcomeV1,
-    SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+    PresentationGesturePoint2V1, SessionOperation, SessionOperationOutcome,
+    SessionOperationTransitionRequest, TransitionAuthorization,
 };
 use ferrum_domain::{CatalogFamilyV1, catalog_manifest_v1, search_catalog_v1};
 use pyo3::create_exception;
@@ -33,14 +33,6 @@ struct PyCatalogSummaryV1 {
     label: String,
     #[pyo3(get)]
     provenance_source: String,
-}
-
-#[pyclass(frozen, module = "ferrum_chem", name = "CatalogPlacementResultV1")]
-struct PyCatalogPlacementResultV1 {
-    #[pyo3(get)]
-    root_identifier: String,
-    #[pyo3(get)]
-    result: PySessionOperationResultV1,
 }
 
 #[pyfunction]
@@ -78,7 +70,7 @@ fn list_catalog_v1(
 
 #[pymethods]
 impl PyDocumentSession {
-    fn place_catalog_molecule_v1(
+    fn place_catalog_molecule(
         &mut self,
         py: Python<'_>,
         expected_revision: u64,
@@ -86,7 +78,7 @@ impl PyDocumentSession {
         key: String,
         x: f64,
         y: f64,
-    ) -> PyResult<PyCatalogPlacementResultV1> {
+    ) -> PyResult<PySessionOperationResult> {
         let expected_digest = digest(&expected_digest_hex)?;
         let snapshot = self
             .session
@@ -101,24 +93,23 @@ impl PyDocumentSession {
             .map_err(|error| catalog_resolution_error(py, error))?;
         let mut prepared = self
             .session
-            .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+            .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 expected_revision,
-                SessionOperation::V1(SessionOperationV1::PlaceCatalogMoleculeV1(request)),
-                TransitionAuthorizationV1::None,
+                SessionOperation::PlaceCatalogMolecule(request),
+                TransitionAuthorization::None,
             ))
             .map_err(|_| catalog_error(py, "session_conflict", "refresh_and_restart"))?;
         let result = self
             .session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .map_err(|_| catalog_error(py, "session_conflict", "refresh_and_restart"))?;
-        let SessionOperationOutcomeV1::CatalogMoleculePlacementV1(outcome) = result.outcome()
-        else {
+        if !matches!(
+            result.outcome(),
+            SessionOperationOutcome::CatalogMoleculePlacement(_)
+        ) {
             return Err(catalog_error(py, "session_conflict", "refresh_and_restart"));
-        };
-        Ok(PyCatalogPlacementResultV1 {
-            root_identifier: outcome.root_identifier().as_str().to_owned(),
-            result: result.into(),
-        })
+        }
+        Ok(result.into())
     }
 }
 
@@ -148,6 +139,5 @@ pub(crate) fn initialize(module: &Bound<'_, PyModule>) -> PyResult<()> {
         module.py().get_type::<CatalogPlacementError>(),
     )?;
     module.add_class::<PyCatalogSummaryV1>()?;
-    module.add_class::<PyCatalogPlacementResultV1>()?;
     module.add_function(wrap_pyfunction!(list_catalog_v1, module)?)
 }

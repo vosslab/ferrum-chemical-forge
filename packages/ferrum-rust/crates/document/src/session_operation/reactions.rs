@@ -3,7 +3,7 @@ use super::*;
 
 /// Closed refusal vocabulary for semantic direct-reaction operations.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Error)]
-pub enum ReactionOperationRefusalV1 {
+pub enum ReactionOperationRefusal {
     /// The member list needs at least one reactant, one product, and exactly one arrow.
     #[error("reaction requires nonempty reactant and product members")]
     MissingRequiredMembers,
@@ -29,14 +29,14 @@ pub enum ReactionOperationRefusalV1 {
 
 /// Semantic request to create one direct reaction with document-owned ID allocation.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct CreateReactionV1 {
+pub struct CreateReaction {
     members: Vec<(DirectReactionRoleV1, String)>,
 }
 
-impl CreateReactionV1 {
+impl CreateReaction {
     pub(crate) fn new(
         members: Vec<(DirectReactionRoleV1, String)>,
-    ) -> Result<Self, ReactionOperationRefusalV1> {
+    ) -> Result<Self, ReactionOperationRefusal> {
         validate_reaction_members(&members)?;
         Ok(Self { members })
     }
@@ -49,18 +49,18 @@ impl CreateReactionV1 {
 
 /// Semantic request to replace all typed members of one strict direct reaction.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ReplaceReactionMembersV1 {
+pub struct ReplaceReactionMembers {
     reaction_id: String,
     members: Vec<(DirectReactionRoleV1, String)>,
 }
 
-impl ReplaceReactionMembersV1 {
+impl ReplaceReactionMembers {
     pub(crate) fn new(
         reaction_id: String,
         members: Vec<(DirectReactionRoleV1, String)>,
-    ) -> Result<Self, ReactionOperationRefusalV1> {
+    ) -> Result<Self, ReactionOperationRefusal> {
         if reaction_id.trim().is_empty() {
-            return Err(ReactionOperationRefusalV1::InvalidDefinition);
+            return Err(ReactionOperationRefusal::InvalidDefinition);
         }
         validate_reaction_members(&members)?;
         Ok(Self {
@@ -82,14 +82,14 @@ impl ReplaceReactionMembersV1 {
 
 /// Semantic request to delete one strict direct reaction definition.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct DeleteReactionV1 {
+pub struct DeleteReaction {
     reaction_id: String,
 }
 
-impl DeleteReactionV1 {
-    pub(crate) fn new(reaction_id: String) -> Result<Self, ReactionOperationRefusalV1> {
+impl DeleteReaction {
+    pub(crate) fn new(reaction_id: String) -> Result<Self, ReactionOperationRefusal> {
         if reaction_id.trim().is_empty() {
-            return Err(ReactionOperationRefusalV1::InvalidDefinition);
+            return Err(ReactionOperationRefusal::InvalidDefinition);
         }
         Ok(Self { reaction_id })
     }

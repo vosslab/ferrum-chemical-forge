@@ -1,1 +1,1 @@
-//! Regular-ring construction belongs to `DocumentOperationV1`.
+//! Regular-ring construction belongs to `SessionOperation`.

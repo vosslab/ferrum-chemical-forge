@@ -73,8 +73,9 @@ class FerrumNativeDirectRootInteractionTabMixin:
 	#============================================
 	def install_reaction_created_result(self, result: object) -> object:
 		"""Install a generic reaction-create result and return its typed outcome."""
-		outcome = result.outcome.reaction_created
-		if outcome is None:
+		import ferrum_qt.ferrum.engine as engine
+		outcome = result.outcome
+		if type(outcome) is not engine.ReactionCreatedOutcome:
 			raise RuntimeError("Ferrum reaction transition did not create a reaction")
 		self._install_reaction_transition_result(result)
 		return outcome
@@ -82,8 +83,9 @@ class FerrumNativeDirectRootInteractionTabMixin:
 	#============================================
 	def install_reaction_membership_replaced_result(self, result: object) -> object:
 		"""Install a generic membership result and return its typed outcome."""
-		outcome = result.outcome.reaction_membership_replaced
-		if outcome is None:
+		import ferrum_qt.ferrum.engine as engine
+		outcome = result.outcome
+		if type(outcome) is not engine.ReactionMembershipReplacedOutcome:
 			raise RuntimeError("Ferrum reaction transition did not replace membership")
 		self._install_reaction_transition_result(result)
 		return outcome
@@ -91,8 +93,9 @@ class FerrumNativeDirectRootInteractionTabMixin:
 	#============================================
 	def install_reaction_definition_deleted_result(self, result: object) -> object:
 		"""Install a generic definition-delete result and return its typed outcome."""
-		outcome = result.outcome.reaction_definition_deleted
-		if outcome is None:
+		import ferrum_qt.ferrum.engine as engine
+		outcome = result.outcome
+		if type(outcome) is not engine.ReactionDefinitionDeletedOutcome:
 			raise RuntimeError("Ferrum reaction transition did not delete a definition")
 		self._install_reaction_transition_result(result)
 		return outcome

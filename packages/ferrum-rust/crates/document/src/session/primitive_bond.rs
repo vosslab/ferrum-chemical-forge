@@ -1,23 +1,23 @@
-use super::admitted_transition_v1::{ChangedTransitionCommitV1, SessionOperationOutcomeStagingV1};
+use super::admitted_transition_v1::{ChangedTransitionCommit, SessionOperationOutcomeStaging};
 use super::*;
 use crate::{
     AuthoringCapabilityClaimV1,
-    session_operation::{CreateAtomV1, CreateBondV1},
+    session_operation::{CreateAtom, CreateBond},
 };
 
 impl DocumentSession {
     pub(crate) fn prepare_create_atom_transition_v1(
         &mut self,
         expected_revision: u64,
-        request: CreateAtomV1,
+        request: CreateAtom,
         authorization_claim: AuthoringCapabilityClaimV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
         self.require_current(expected_revision)?;
         let molecule_id = self.resolve_molecule_id(request.molecule())?;
         let (atom_id, effects) =
             self.reserve_generated_ids_for_transition_v1(|ids, indexed| ids.reserve_atom(indexed))?;
         let candidate = self
-            .current_state_v1()
+            .current_state()
             .document()
             .with_insert_atom(
                 &molecule_id,
@@ -27,21 +27,21 @@ impl DocumentSession {
             )
             .map_err(SessionOperationError::Candidate)?;
         let revision = self
-            .current_state_v1()
+            .current_state()
             .next_revision()
             .ok_or(DocumentSessionError::RevisionExhausted)?;
         let candidate = RevisionState::from_document(revision, candidate)
             .map_err(DocumentSessionError::Load)?;
-        self.prepare_changed_session_transition_with_commit_v1(
-            super::admitted_transition_v1::ChangedSessionTransitionRequestV1::new(
+        self.prepare_changed_session_transition_with_commit(
+            super::admitted_transition_v1::ChangedSessionTransitionRequest::new(
                 expected_revision,
-                self.current_digest_v1(),
+                self.current_digest(),
                 candidate,
                 effects,
             ),
-            super::admitted_transition_v1::ChangedSessionTransitionCommitRequestV1::new(
-                ChangedTransitionCommitV1::Append,
-                SessionOperationOutcomeStagingV1::AtomCreatedV1(atom_id),
+            super::admitted_transition_v1::ChangedSessionTransitionCommitRequest::new(
+                ChangedTransitionCommit::Append,
+                SessionOperationOutcomeStaging::AtomCreated(atom_id),
                 Some(authorization_claim),
             ),
         )
@@ -53,7 +53,7 @@ impl DocumentSession {
     ) -> Result<PersistentId, SessionOperationError> {
         let object_id = molecule_object_id.as_str().to_owned();
         let record = self
-            .current_state_v1()
+            .current_state()
             .document()
             .resolve_document_object_id(molecule_object_id)
             .map_err(|_| SessionOperationError::InvalidCreateAtomTarget(object_id.clone()))?
@@ -76,9 +76,9 @@ impl DocumentSession {
     pub(crate) fn prepare_create_bond_transition_v1(
         &mut self,
         expected_revision: u64,
-        request: CreateBondV1,
+        request: CreateBond,
         authorization_claim: AuthoringCapabilityClaimV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
         self.require_current(expected_revision)?;
         if request.start_atom() == request.end_atom() {
             return Err(SessionOperationError::CreateBondSelfLoop(
@@ -95,7 +95,7 @@ impl DocumentSession {
         let (bond_id, effects) =
             self.reserve_generated_ids_for_transition_v1(|ids, indexed| ids.reserve_bond(indexed))?;
         let candidate = self
-            .current_state_v1()
+            .current_state()
             .document()
             .with_insert_bond(
                 &start_molecule,
@@ -106,21 +106,21 @@ impl DocumentSession {
             )
             .map_err(SessionOperationError::Candidate)?;
         let revision = self
-            .current_state_v1()
+            .current_state()
             .next_revision()
             .ok_or(DocumentSessionError::RevisionExhausted)?;
         let candidate = RevisionState::from_document(revision, candidate)
             .map_err(DocumentSessionError::Load)?;
-        self.prepare_changed_session_transition_with_commit_v1(
-            super::admitted_transition_v1::ChangedSessionTransitionRequestV1::new(
+        self.prepare_changed_session_transition_with_commit(
+            super::admitted_transition_v1::ChangedSessionTransitionRequest::new(
                 expected_revision,
-                self.current_digest_v1(),
+                self.current_digest(),
                 candidate,
                 effects,
             ),
-            super::admitted_transition_v1::ChangedSessionTransitionCommitRequestV1::new(
-                ChangedTransitionCommitV1::Append,
-                SessionOperationOutcomeStagingV1::BondCreatedV1(bond_id),
+            super::admitted_transition_v1::ChangedSessionTransitionCommitRequest::new(
+                ChangedTransitionCommit::Append,
+                SessionOperationOutcomeStaging::BondCreated(bond_id),
                 Some(authorization_claim),
             ),
         )
@@ -131,7 +131,7 @@ impl DocumentSession {
         object_id: &DocumentObjectIdV1,
     ) -> Result<(PersistentId, PersistentId), SessionOperationError> {
         let object_key = object_id.as_str().to_owned();
-        let document = self.current_document_v1();
+        let document = self.current_document();
         let target = document
             .resolve_document_object_id(object_id)
             .map_err(|_| SessionOperationError::InvalidCreateBondTarget(object_key.clone()))?
@@ -169,7 +169,7 @@ impl DocumentSession {
         start_atom_id: &PersistentId,
         end_atom_id: &PersistentId,
     ) -> Result<(), SessionOperationError> {
-        let document = self.current_document_v1();
+        let document = self.current_document();
         let molecule = document
             .root()
             .children_of(TypedClass::Molecule)

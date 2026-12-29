@@ -681,11 +681,11 @@ X/Y geometry. This is the same order consumed by the filled and hashed wedge
 renderers, not an additional stereo record.
 
 The unversioned in-process direct-bond gesture begins, resolves its endpoint,
-prepares a generic `PreparedSessionTransitionV1`, and generically commits the
+prepares a generic `PreparedSessionTransition`, and generically commits the
 one-use transition. For both `w1` and `h1`, it writes the pointer start as
 `start` and the pointer end as `end`. Thus `Draw Solid Wedge Bond` and `Draw
 Hashed Wedge Bond` always author from tip to base. This direction is a durable
-CDML depiction fact shared by `CreateDirectBondV1`, committed projection, and
+CDML depiction fact shared by `CreateDirectBond`, committed projection, and
 rendering; it is not inferred from a later stereochemical analysis. The gesture
 capability itself is not serialized or compatibility-bound. The separate
 `ferrum-document` neutral mutation seam is native-Rust-only programmatic

@@ -1,8 +1,8 @@
 use super::*;
 use crate::direct_haworth_insertion_v1::{DirectHaworthInsertionV1, validate_candidate};
 use crate::{
-    AuthoringCapabilityClaimV1, CreateHaworthMoleculeV1, SessionOperation,
-    SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+    AuthoringCapabilityClaimV1, CreateHaworthMolecule, SessionOperation,
+    SessionOperationTransitionRequest, TransitionAuthorization,
 };
 use ferrum_domain::haworth::DirectGlycosidicHaworthAuthoringReceiptV1;
 
@@ -15,7 +15,7 @@ impl DocumentSession {
     ) -> Result<super::super::ReobservedDirectHaworthV1, DocumentSessionError> {
         self.require_current(expected_revision)?;
         let extracted = super::super::direct_haworth_reobservation_v1::extract(
-            self.current_document_v1(),
+            self.current_document(),
             molecule,
         )?;
         let observation = self.document_observation()?;
@@ -29,26 +29,26 @@ impl DocumentSession {
         expected_revision: u64,
         receipt: DirectGlycosidicHaworthAuthoringReceiptV1,
         anchor: Point3V1,
-    ) -> Result<SessionOperationTransitionRequestV1, DocumentSessionError> {
+    ) -> Result<SessionOperationTransitionRequest, DocumentSessionError> {
         self.require_current(expected_revision)?;
-        Ok(SessionOperationTransitionRequestV1::new(
+        Ok(SessionOperationTransitionRequest::new(
             expected_revision,
-            SessionOperation::V1(SessionOperationV1::CreateHaworthMoleculeV1(
-                CreateHaworthMoleculeV1::direct_glycosidic(receipt, anchor),
+            SessionOperation::CreateHaworthMolecule(CreateHaworthMolecule::direct_glycosidic(
+                receipt, anchor,
             )),
-            TransitionAuthorizationV1::authoring_capability(self.issue_authoring_capability_v1()),
+            TransitionAuthorization::authoring_capability(self.issue_authoring_capability_v1()),
         ))
     }
 
     pub(in crate::session) fn prepare_create_haworth_molecule_transition_v1(
         &mut self,
         expected_revision: u64,
-        request: CreateHaworthMoleculeV1,
+        request: CreateHaworthMolecule,
         authorization_claim: AuthoringCapabilityClaimV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
         self.require_current(expected_revision)?;
         let (candidate, molecule, atoms, bonds, effects) = match request {
-            CreateHaworthMoleculeV1::DirectGlycosidic(payload) => {
+            CreateHaworthMolecule::DirectGlycosidic(payload) => {
                 let (receipt, anchor) = payload.into_parts();
                 let insertion = DirectHaworthInsertionV1::from_receipt(&receipt, anchor)
                     .map_err(DocumentSessionError::Operation)?;
@@ -61,7 +61,7 @@ impl DocumentSession {
                         )
                     })?;
                 let candidate = self
-                    .current_document_v1()
+                    .current_document()
                     .with_insert_direct_haworth(
                         &identities.molecule,
                         &identities.atoms,
@@ -85,7 +85,7 @@ impl DocumentSession {
                     effects,
                 )
             }
-            CreateHaworthMoleculeV1::StandaloneDGlucose { recipe, anchor } => {
+            CreateHaworthMolecule::StandaloneDGlucose { recipe, anchor } => {
                 let (graph, layout) = recipe.projection().map_err(|error| {
                     DocumentSessionError::Operation(
                         SessionOperationError::InvalidStandaloneHaworthInsertion(error.to_string()),
@@ -100,7 +100,7 @@ impl DocumentSession {
                         )
                     })?;
                 let candidate = self
-                    .current_document_v1()
+                    .current_document()
                     .with_insert_standalone_haworth(&identities, &graph, &layout, anchor)
                     .map_err(DocumentSessionError::Operation)?;
                 (
@@ -113,16 +113,16 @@ impl DocumentSession {
             }
         };
         let revision = self
-            .next_revision_v1()
+            .next_revision()
             .ok_or(DocumentSessionError::RevisionExhausted)?;
         let overlay_targets = overlay_targets_from_document(&candidate, &atoms, &bonds)?;
         let state = RevisionState::from_document(revision, candidate)
             .map_err(DocumentSessionError::Load)?;
         let mut transition = self
-            .prepare_changed_session_transition_with_authorized_molecule_insertion_outcome_v1(
-                super::admitted_transition_v1::ChangedSessionTransitionRequestV1::new(
+            .prepare_changed_session_transition_with_authorized_molecule_insertion_outcome(
+                super::admitted_transition_v1::ChangedSessionTransitionRequest::new(
                     expected_revision,
-                    self.current_digest_v1(),
+                    self.current_digest(),
                     state,
                     effects,
                 ),
@@ -137,16 +137,16 @@ impl DocumentSession {
 }
 
 fn install_haworth_overlay(
-    transition: &mut PreparedSessionTransitionV1,
+    transition: &mut PreparedSessionTransition,
     targets: Vec<ferrum_render::AcceptedRenderOverlayTargetV1>,
 ) -> Result<(), DocumentSessionError> {
     let request = ferrum_render::AcceptedRenderOverlayRequestV1::new(targets)
         .map_err(|_| DocumentSessionError::RendererAdmission)?;
     let overlay = transition
-        .renderer_precommit_overlay_v1(&request)
+        .renderer_precommit_overlay(&request)
         .map_err(|_| DocumentSessionError::RendererAdmission)?;
     transition
-        .install_precommit_overlay_v1(overlay)
+        .install_precommit_overlay(overlay)
         .map_err(|_| DocumentSessionError::RendererAdmission)
 }
 

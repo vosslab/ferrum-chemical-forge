@@ -10,20 +10,20 @@ use crate::{
 /// Frontends must derive all follow-on projection and render facts from this one
 /// revision- and digest-bound value rather than re-reading separate session views.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SessionOperationResultV1 {
+pub struct SessionOperationResult {
     observation: SessionDocumentObservationV1,
-    outcome: SessionOperationOutcomeV1,
+    outcome: SessionOperationOutcome,
 }
 
-impl SessionOperationResultV1 {
+impl SessionOperationResult {
     pub(crate) fn new(observation: SessionDocumentObservationV1) -> Self {
         Self {
             observation,
-            outcome: SessionOperationOutcomeV1::Standard,
+            outcome: SessionOperationOutcome::Standard,
         }
     }
 
-    pub(crate) fn with_outcome(mut self, outcome: SessionOperationOutcomeV1) -> Self {
+    pub(crate) fn with_outcome(mut self, outcome: SessionOperationOutcome) -> Self {
         self.outcome = outcome;
         self
     }
@@ -36,51 +36,51 @@ impl SessionOperationResultV1 {
 
     /// Borrow the operation-specific facts accompanying the authoritative observation.
     #[must_use]
-    pub const fn outcome(&self) -> &SessionOperationOutcomeV1 {
+    pub const fn outcome(&self) -> &SessionOperationOutcome {
         &self.outcome
     }
 }
 
 /// Semantic facts that become authoritative only after a session operation commits.
 #[derive(Clone, Debug, PartialEq)]
-pub enum SessionOperationOutcomeV1 {
+pub enum SessionOperationOutcome {
     /// Existing operations have no operation-specific post-commit facts.
     Standard,
     /// Direct-bond facts produced by a successful direct-bond operation.
-    DirectBondV1(DirectBondOperationOutcomeV1),
+    DirectBond(DirectBondOperationOutcome),
     /// Identity allocated by a committed generic atom creation.
-    AtomCreatedV1(AtomCreatedOutcomeV1),
+    AtomCreated(AtomCreatedOutcome),
     /// Identity allocated by a committed generic bond creation.
-    BondCreatedV1(BondCreatedOutcomeV1),
+    BondCreated(BondCreatedOutcome),
     /// Explicit-hydrogen facts produced by a successful materialization operation.
-    MoleculeHydrogensMaterializedV1(DocumentMoleculeHydrogenMaterializationResultV1),
+    MoleculeHydrogensMaterialized(DocumentMoleculeHydrogenMaterializationResultV1),
     /// Typed compact-group facts produced by a successful materialization operation.
-    CompactGroupMaterializedV1(DocumentCompactGroupMaterializationResultV1),
+    CompactGroupMaterialized(DocumentCompactGroupMaterializationResultV1),
     /// Identity facts produced by a successful complete molecule insertion.
-    MoleculeInsertedV1(MoleculeInsertedOutcomeV1),
+    MoleculeInserted(MoleculeInsertedOutcome),
     /// Source-ordered identity facts produced by a successful interchange batch insertion.
-    InterchangeRecordBatchInsertedV1(InterchangeRecordBatchInsertedOutcomeV1),
+    InterchangeRecordBatchInserted(InterchangeRecordBatchInsertedOutcome),
     /// Catalog placement facts produced by a successful catalog operation.
-    CatalogMoleculePlacementV1(CatalogMoleculePlacementOutcomeV1),
+    CatalogMoleculePlacement(CatalogMoleculePlacementOutcome),
     /// Presentation-root facts produced by a successful semantic authoring operation.
-    CreatedPresentationRootV1(CreatedPresentationRootOutcomeV1),
+    CreatedPresentationRoot(CreatedPresentationRootOutcome),
     /// Reaction identity allocated by a successful generic reaction creation.
-    ReactionCreatedV1(ReactionCreatedOutcomeV1),
+    ReactionCreated(ReactionCreatedOutcome),
     /// Reaction identity retained by a successful generic membership replacement.
-    ReactionMembershipReplacedV1(ReactionMembershipReplacedOutcomeV1),
+    ReactionMembershipReplaced(ReactionMembershipReplacedOutcome),
     /// Reaction identity removed by a successful generic definition deletion.
-    ReactionDefinitionDeletedV1(ReactionDefinitionDeletedOutcomeV1),
+    ReactionDefinitionDeleted(ReactionDefinitionDeletedOutcome),
 }
 
 /// Complete semantic request for one atom authoring operation.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CreateAtomV1 {
+pub struct CreateAtom {
     molecule: DocumentObjectIdV1,
     element: String,
     position: Point3V1,
 }
 
-impl CreateAtomV1 {
+impl CreateAtom {
     /// Request a new atom at a finite document point in the selected molecule.
     ///
     /// The session resolves the molecule and validates the element during preparation.
@@ -111,13 +111,13 @@ impl CreateAtomV1 {
 
 /// Complete semantic request for one bond authoring operation.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CreateBondV1 {
+pub struct CreateBond {
     start_atom: DocumentObjectIdV1,
     end_atom: DocumentObjectIdV1,
     presentation: DocumentBondPresentationV1,
 }
 
-impl CreateBondV1 {
+impl CreateBond {
     /// Request an authored bond between two existing atom objects.
     ///
     /// Preparation checks that the endpoints belong to one molecule and can be
@@ -153,10 +153,10 @@ impl CreateBondV1 {
 
 /// Durable atom identity that becomes authoritative only after generic commit.
 #[derive(Clone, Debug, PartialEq)]
-pub struct AtomCreatedOutcomeV1 {
+pub struct AtomCreatedOutcome {
     atom_identifier: PersistentId,
 }
-impl AtomCreatedOutcomeV1 {
+impl AtomCreatedOutcome {
     pub(crate) const fn new(atom_identifier: PersistentId) -> Self {
         Self { atom_identifier }
     }
@@ -169,10 +169,10 @@ impl AtomCreatedOutcomeV1 {
 
 /// Durable bond identity that becomes authoritative only after generic commit.
 #[derive(Clone, Debug, PartialEq)]
-pub struct BondCreatedOutcomeV1 {
+pub struct BondCreatedOutcome {
     bond_identifier: PersistentId,
 }
-impl BondCreatedOutcomeV1 {
+impl BondCreatedOutcome {
     pub(crate) const fn new(bond_identifier: PersistentId) -> Self {
         Self { bond_identifier }
     }
@@ -185,13 +185,13 @@ impl BondCreatedOutcomeV1 {
 
 /// Durable identifiers created by one committed complete molecule insertion.
 #[derive(Clone, Debug, PartialEq)]
-pub struct MoleculeInsertedOutcomeV1 {
+pub struct MoleculeInsertedOutcome {
     molecule_identifier: PersistentId,
     atom_identifiers: Vec<PersistentId>,
     bond_identifiers: Vec<PersistentId>,
 }
 
-impl MoleculeInsertedOutcomeV1 {
+impl MoleculeInsertedOutcome {
     pub(crate) fn new(
         molecule_identifier: PersistentId,
         atom_identifiers: Vec<PersistentId>,
@@ -225,29 +225,29 @@ impl MoleculeInsertedOutcomeV1 {
 
 /// Source-ordered committed outcomes for one atomic interchange batch.
 #[derive(Clone, Debug, PartialEq)]
-pub struct InterchangeRecordBatchInsertedOutcomeV1 {
-    records: Vec<MoleculeInsertedOutcomeV1>,
+pub struct InterchangeRecordBatchInsertedOutcome {
+    records: Vec<MoleculeInsertedOutcome>,
 }
 
-impl InterchangeRecordBatchInsertedOutcomeV1 {
-    pub(crate) fn new(records: Vec<MoleculeInsertedOutcomeV1>) -> Self {
+impl InterchangeRecordBatchInsertedOutcome {
+    pub(crate) fn new(records: Vec<MoleculeInsertedOutcome>) -> Self {
         Self { records }
     }
 
     /// Return one molecule outcome for each imported record, in input order.
     #[must_use]
-    pub fn records(&self) -> &[MoleculeInsertedOutcomeV1] {
+    pub fn records(&self) -> &[MoleculeInsertedOutcome] {
         &self.records
     }
 }
 
 /// Durable reaction identity that becomes authoritative only after generic commit.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ReactionCreatedOutcomeV1 {
+pub struct ReactionCreatedOutcome {
     reaction_document_object_id: DocumentObjectIdV1,
 }
 
-impl ReactionCreatedOutcomeV1 {
+impl ReactionCreatedOutcome {
     pub(crate) const fn new(reaction_document_object_id: DocumentObjectIdV1) -> Self {
         Self {
             reaction_document_object_id,
@@ -263,11 +263,11 @@ impl ReactionCreatedOutcomeV1 {
 
 /// Durable reaction identity whose members were replaced by generic commit.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ReactionMembershipReplacedOutcomeV1 {
+pub struct ReactionMembershipReplacedOutcome {
     reaction_document_object_id: DocumentObjectIdV1,
 }
 
-impl ReactionMembershipReplacedOutcomeV1 {
+impl ReactionMembershipReplacedOutcome {
     pub(crate) const fn new(reaction_document_object_id: DocumentObjectIdV1) -> Self {
         Self {
             reaction_document_object_id,
@@ -283,11 +283,11 @@ impl ReactionMembershipReplacedOutcomeV1 {
 
 /// Durable reaction identity whose definition was removed by generic commit.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ReactionDefinitionDeletedOutcomeV1 {
+pub struct ReactionDefinitionDeletedOutcome {
     reaction_document_object_id: DocumentObjectIdV1,
 }
 
-impl ReactionDefinitionDeletedOutcomeV1 {
+impl ReactionDefinitionDeletedOutcome {
     pub(crate) const fn new(reaction_document_object_id: DocumentObjectIdV1) -> Self {
         Self {
             reaction_document_object_id,
@@ -307,15 +307,15 @@ impl ReactionDefinitionDeletedOutcomeV1 {
 /// session-private deferred effects. This narrow operation-owned value carries
 /// only the reaction fact that becomes public after generic redemption.
 #[derive(Debug)]
-pub(crate) enum ReactionOperationOutcomeStagingV1 {
-    ReactionCreatedV1(DocumentObjectIdV1),
-    ReactionMembershipReplacedV1(DocumentObjectIdV1),
-    ReactionDefinitionDeletedV1(DocumentObjectIdV1),
+pub(crate) enum ReactionOperationOutcomeStaging {
+    Created(DocumentObjectIdV1),
+    MembershipReplaced(DocumentObjectIdV1),
+    DefinitionDeleted(DocumentObjectIdV1),
 }
 
 /// Closed semantic class for a newly committed presentation root.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CreatedPresentationRootKindV1 {
+pub enum CreatedPresentationRootKind {
     /// A straight arrow with explicit endpoint heads.
     StraightNormalArrow,
     /// A straight arrow with the standard equilibrium heads.
@@ -334,15 +334,15 @@ pub enum CreatedPresentationRootKindV1 {
 
 /// Durable presentation selector that becomes authoritative only after commit.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct CreatedPresentationRootOutcomeV1 {
+pub struct CreatedPresentationRootOutcome {
     root: crate::PresentationRootSelectorV1,
-    kind: CreatedPresentationRootKindV1,
+    kind: CreatedPresentationRootKind,
 }
 
-impl CreatedPresentationRootOutcomeV1 {
+impl CreatedPresentationRootOutcome {
     pub(crate) const fn new(
         root: crate::PresentationRootSelectorV1,
-        kind: CreatedPresentationRootKindV1,
+        kind: CreatedPresentationRootKind,
     ) -> Self {
         Self { root, kind }
     }
@@ -355,16 +355,16 @@ impl CreatedPresentationRootOutcomeV1 {
 
     /// Return the authoring family that produced the persisted root.
     #[must_use]
-    pub const fn kind(&self) -> CreatedPresentationRootKindV1 {
+    pub const fn kind(&self) -> CreatedPresentationRootKind {
         self.kind
     }
 }
 
 /// Stable catalog key preserved as semantic user intent.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct CatalogPlacementKeyV1(String);
+pub struct CatalogPlacementKey(String);
 
-impl CatalogPlacementKeyV1 {
+impl CatalogPlacementKey {
     /// Retain the original spelling of the catalog key.
     ///
     /// # Errors
@@ -388,7 +388,7 @@ impl CatalogPlacementKeyV1 {
 
 /// Closed catalog content lowered by the document session.
 #[derive(Clone, Debug, PartialEq)]
-pub enum CatalogMoleculePlacementContentV1 {
+pub enum CatalogMoleculePlacementContent {
     /// Complete validated molecule insertion content from a catalog entry.
     Molecule(MoleculeInsertionV1),
     /// A standalone D-glucose recipe lowered to Haworth molecule content.
@@ -397,19 +397,19 @@ pub enum CatalogMoleculePlacementContentV1 {
 
 /// Semantic intent to place one closed catalog entry at one finite anchor.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CatalogMoleculePlacementV1 {
-    catalog_key: CatalogPlacementKeyV1,
+pub struct CatalogMoleculePlacement {
+    catalog_key: CatalogPlacementKey,
     anchor: super::super::PresentationGesturePoint2V1,
-    content: CatalogMoleculePlacementContentV1,
+    content: CatalogMoleculePlacementContent,
 }
 
-impl CatalogMoleculePlacementV1 {
+impl CatalogMoleculePlacement {
     /// Combine a catalog key, document placement point, and closed molecule content.
     #[must_use]
     pub const fn new(
-        catalog_key: CatalogPlacementKeyV1,
+        catalog_key: CatalogPlacementKey,
         anchor: super::super::PresentationGesturePoint2V1,
-        content: CatalogMoleculePlacementContentV1,
+        content: CatalogMoleculePlacementContent,
     ) -> Self {
         Self {
             catalog_key,
@@ -420,7 +420,7 @@ impl CatalogMoleculePlacementV1 {
 
     /// Return the key naming the chosen catalog entry.
     #[must_use]
-    pub const fn catalog_key(&self) -> &CatalogPlacementKeyV1 {
+    pub const fn catalog_key(&self) -> &CatalogPlacementKey {
         &self.catalog_key
     }
     /// Return the requested placement in document coordinates.
@@ -430,22 +430,22 @@ impl CatalogMoleculePlacementV1 {
     }
     /// Borrow the catalog content that the session will lower.
     #[must_use]
-    pub const fn content(&self) -> &CatalogMoleculePlacementContentV1 {
+    pub const fn content(&self) -> &CatalogMoleculePlacementContent {
         &self.content
     }
 }
 
 /// Authoritative catalog facts returned only after generic commit.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CatalogMoleculePlacementOutcomeV1 {
-    catalog_key: CatalogPlacementKeyV1,
+pub struct CatalogMoleculePlacementOutcome {
+    catalog_key: CatalogPlacementKey,
     anchor: super::super::PresentationGesturePoint2V1,
     root_identifier: PersistentId,
 }
 
-impl CatalogMoleculePlacementOutcomeV1 {
+impl CatalogMoleculePlacementOutcome {
     pub(crate) fn new(
-        catalog_key: CatalogPlacementKeyV1,
+        catalog_key: CatalogPlacementKey,
         anchor: super::super::PresentationGesturePoint2V1,
         root_identifier: PersistentId,
     ) -> Self {
@@ -457,7 +457,7 @@ impl CatalogMoleculePlacementOutcomeV1 {
     }
     /// Return the catalog key preserved by the committed placement.
     #[must_use]
-    pub const fn catalog_key(&self) -> &CatalogPlacementKeyV1 {
+    pub const fn catalog_key(&self) -> &CatalogPlacementKey {
         &self.catalog_key
     }
     /// Return the resolved document anchor recorded by the placement.
@@ -474,7 +474,7 @@ impl CatalogMoleculePlacementOutcomeV1 {
 
 /// Authoritative facts from one committed direct-bond operation.
 #[derive(Clone, Debug, PartialEq)]
-pub struct DirectBondOperationOutcomeV1 {
+pub struct DirectBondOperationOutcome {
     bond_document_object_id: DocumentObjectIdV1,
     end_atom_document_object_id: DocumentObjectIdV1,
     second_created_atom_document_object_id: Option<DocumentObjectIdV1>,
@@ -482,7 +482,7 @@ pub struct DirectBondOperationOutcomeV1 {
     created_new_molecule: bool,
 }
 
-impl DirectBondOperationOutcomeV1 {
+impl DirectBondOperationOutcome {
     pub(crate) fn new(
         bond_document_object_id: DocumentObjectIdV1,
         end_atom_document_object_id: DocumentObjectIdV1,
@@ -528,7 +528,7 @@ impl DirectBondOperationOutcomeV1 {
 
 /// Semantic direct-bond request accepted by the generic session operation protocol.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CreateDirectBondV1 {
+pub struct CreateDirectBond {
     fence: DocumentFenceV1,
     start: DirectBondEndpointIntent,
     end: DirectBondEndpointIntent,
@@ -537,7 +537,7 @@ pub struct CreateDirectBondV1 {
     snap: DirectBondSnapPolicyV1,
 }
 
-impl CreateDirectBondV1 {
+impl CreateDirectBond {
     /// Assemble a fenced direct-bond intent for document-owned endpoint resolution.
     ///
     /// # Errors

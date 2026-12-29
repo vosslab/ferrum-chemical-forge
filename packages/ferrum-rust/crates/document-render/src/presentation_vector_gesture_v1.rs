@@ -1,10 +1,10 @@
 //! Renderer-owned vector geometry and document-owned vector transition admission.
 
 use ferrum_document::{
-    AuthoringCapabilityV1, CreatePresentationVectorV1, DocumentFenceV1, DocumentSession,
+    AuthoringCapabilityV1, CreatePresentationVector, DocumentFenceV1, DocumentSession,
     GeometricLineWidthV1, PresentationAppearanceV1, PresentationGesturePoint2V1,
-    PresentationVectorCreateKindV1, Rgb24V1, SessionOperation, SessionOperationTransitionRequestV1,
-    SessionOperationV1, TransitionAuthorizationV1, TransparentOrRgb24V1,
+    PresentationVectorCreateKindV1, Rgb24V1, SessionOperation, SessionOperationTransitionRequest,
+    TransitionAuthorization, TransparentOrRgb24V1,
 };
 use ferrum_render::{RenderPaintV3, Rgb24};
 use thiserror::Error;
@@ -363,7 +363,7 @@ pub fn resolve_presentation_vector_gesture_v1(
     session: &DocumentSession,
     gesture: PresentationVectorGestureV1,
     preview: PresentationVectorPreviewV1,
-) -> Result<SessionOperationTransitionRequestV1, PresentationVectorGestureErrorV1> {
+) -> Result<SessionOperationTransitionRequest, PresentationVectorGestureErrorV1> {
     if gesture.fence != preview.fence
         || gesture.kind != preview.kind
         || gesture.start != preview.start
@@ -373,21 +373,19 @@ pub fn resolve_presentation_vector_gesture_v1(
     }
     presentation_gesture_fence::require_fence(session, gesture.fence)
         .map_err(|_| PresentationVectorGestureErrorV1::StaleSnapshot)?;
-    Ok(SessionOperationTransitionRequestV1::new(
+    Ok(SessionOperationTransitionRequest::new(
         gesture.fence.revision(),
-        SessionOperation::V1(SessionOperationV1::CreatePresentationVectorV1(
-            CreatePresentationVectorV1::new(
-                vector_kind(gesture.kind),
-                gesture.start,
-                preview.end,
-                PresentationAppearanceV1::new(
-                    document_rgb(&gesture.appearance.stroke_paint),
-                    gesture.appearance.stroke_width,
-                    gesture.appearance.fill_paint.as_ref().map(document_rgb),
-                ),
+        SessionOperation::CreatePresentationVector(CreatePresentationVector::new(
+            vector_kind(gesture.kind),
+            gesture.start,
+            preview.end,
+            PresentationAppearanceV1::new(
+                document_rgb(&gesture.appearance.stroke_paint),
+                gesture.appearance.stroke_width,
+                gesture.appearance.fill_paint.as_ref().map(document_rgb),
             ),
         )),
-        TransitionAuthorizationV1::authoring_capability(gesture.capability),
+        TransitionAuthorization::authoring_capability(gesture.capability),
     ))
 }
 

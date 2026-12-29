@@ -536,16 +536,13 @@ def test_hydrogen_action_captures_fenced_target_before_selection_cleanup(
 	"""Transient cleanup may retire selection after one valid hydrogen target is captured."""
 	tab = _selected_atom_tab(qapp, main_window, "hydrogen-captured-target.cdml")
 	address = tab.selected_molecule_atom_address()
+	materialize = tab._session.materialize_live_molecule_hydrogens_v1
 	refusals: list[str] = []
 	calls: list[tuple[object, ...]] = []
 	monkeypatch.setattr(main_window, "_show_edit_refusal", refusals.append)
 	monkeypatch.setattr(
 		tab._session, "materialize_live_molecule_hydrogens_v1",
-		lambda *args: calls.append(args) or types.SimpleNamespace(
-			outcome=types.SimpleNamespace(
-				molecule_hydrogens_materialized=types.SimpleNamespace(changed=False),
-			),
-		),
+		lambda *args: calls.append(args) or materialize(*args),
 	)
 	assert main_window._make_hydrogens_explicit()
 	assert tab._structure_action_selection_v1 is None

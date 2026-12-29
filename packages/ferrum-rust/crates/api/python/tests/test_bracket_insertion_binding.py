@@ -72,25 +72,25 @@ def test_pair_properties_are_closed_atomic_and_update_both_members() -> None:
 	before = session.observe(1).snapshot
 	change = ferrum_chem.DocumentBracketPropertyChangeV1.line_color("#123456")
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.set_bracket_properties(
+		ferrum_chem.SessionOperation.set_bracket_properties(
 			members, TupleSubclass((change,)),
 		)
 	assert session.observe(1).snapshot.digest == before.digest
 
-	operation = ferrum_chem.DocumentOperationV1.set_bracket_properties(
+	operation = ferrum_chem.SessionOperation.set_bracket_properties(
 		members,
 		(
 			ferrum_chem.DocumentBracketPropertyChangeV1.line_width(2.5),
 			change,
 		),
 	)
-	result = session.apply_document_operation_v1(1, operation)
+	result = session.apply_document_operation(1, operation)
 	pair = result.observation.projection.presentation_stack.bracket_pairs[0]
 	assert (pair.line_width, pair.line_color) == (2.5, "#123456")
 	assert [root.polyline.stroke.width for root in
 			result.observation.projection.presentation_stack.entries] == [2.5, 2.5]
 	with pytest.raises(ferrum_chem.RevisionConflictError):
-		session.apply_document_operation_v1(1, operation)
+		session.apply_document_operation(1, operation)
 	assert session.observe(2).snapshot.digest == result.observation.snapshot.digest
 
 

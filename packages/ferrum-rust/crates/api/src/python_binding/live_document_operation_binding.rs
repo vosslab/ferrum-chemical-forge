@@ -3,7 +3,7 @@
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
-use super::binding::{PyDocumentSession, PySessionOperationResultV1};
+use super::binding::{PyDocumentSession, PySessionOperationResult};
 
 /// Frozen result of one generic live-document operation.
 #[pyclass(frozen, name = "_LiveDocumentOperationReceiptV1")]
@@ -11,7 +11,7 @@ pub(crate) struct PyLiveDocumentOperationReceiptV1 {
     #[pyo3(get)]
     response_json: String,
     #[pyo3(get)]
-    mutation_result: Option<PySessionOperationResultV1>,
+    mutation_result: Option<PySessionOperationResult>,
     #[pyo3(get)]
     source_revision: u64,
     #[pyo3(get)]
@@ -72,7 +72,7 @@ impl PyDocumentSession {
 mod tests {
     use ferrum_document::{
         MoleculeInsertionAtomV1, MoleculeInsertionV1, Point3V1, SessionOperation,
-        SessionOperationTransitionRequestV1, SessionOperationV1, TransitionAuthorizationV1,
+        SessionOperationTransitionRequest, TransitionAuthorization,
     };
     use pyo3::types::PyAnyMethods;
     use serde_json::json;
@@ -93,14 +93,14 @@ mod tests {
         let insertion = MoleculeInsertionV1::new(vec![oxygen], Vec::new()).expect("molecule");
         let revision = session.snapshot().expect("snapshot").revision();
         let mut prepared = session
-            .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+            .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
                 revision,
-                SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(insertion.into())),
-                TransitionAuthorizationV1::none(),
+                SessionOperation::InsertMolecule(insertion.into()),
+                TransitionAuthorization::none(),
             ))
             .expect("ordinary skeleton preparation");
         session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("ordinary skeleton installation");
         session
     }
@@ -145,10 +145,8 @@ mod tests {
                 .bind(py)
                 .getattr("mutation_result")
                 .expect("applied mutation result");
-            let applied_outcome = applied.getattr("outcome").expect("applied outcome");
-            let applied_materialization = applied_outcome
-                .getattr("molecule_hydrogens_materialized")
-                .expect("applied hydrogen materialization outcome");
+            let applied_materialization = applied.getattr("outcome").expect("applied outcome");
+
             let anchor_atom_identifier = applied_materialization
                 .getattr("anchor_atom_identifier")
                 .expect("applied anchor identifier")
@@ -178,10 +176,8 @@ mod tests {
                 .bind(py)
                 .getattr("mutation_result")
                 .expect("no-change mutation result");
-            let no_op_outcome = no_op.getattr("outcome").expect("no-change outcome");
-            let no_op_materialization = no_op_outcome
-                .getattr("molecule_hydrogens_materialized")
-                .expect("no-change hydrogen materialization outcome");
+            let no_op_materialization = no_op.getattr("outcome").expect("no-change outcome");
+
             assert!(
                 !no_op_materialization
                     .getattr("changed")

@@ -1,13 +1,13 @@
 use super::{
-    AdmittedSessionTransitionRefusalV1, DocumentBondOrderV1, DocumentBondPresentationV1,
+    AdmittedSessionTransitionRefusal, DocumentBondOrderV1, DocumentBondPresentationV1,
     DocumentDirectedBondDepictionV1, DocumentDoubleBondCarrierMarkDepictionV1,
     DocumentDoubleBondCarrierMarkV1, DocumentDoubleBondConfigurationV1, DocumentDoubleBondStereoV1,
     DocumentSession, DocumentStereoDepictionReportV1, DocumentStereoLigandV1,
     DocumentStereoSemanticReportV1, DocumentTetrahedralParityV1, DocumentTetrahedralStereoV1,
     MoleculeInsertionAtomV1, MoleculeInsertionBondV1, MoleculeInsertionRequestV1,
     MoleculeInsertionV1, MoleculeInsertionV1Error, Point3V1, PreparedDocumentMoleculeV2,
-    SessionOperation, SessionOperationOutcomeV1, SessionOperationTransitionRequestV1,
-    SessionOperationV1, TransitionAuthorizationV1, TypedDocument,
+    SessionOperation, SessionOperationOutcome, SessionOperationTransitionRequest,
+    TransitionAuthorization, TypedDocument,
 };
 use ferrum_render::{DoubleBondCarrierMarkDirectionV1, RenderOp};
 
@@ -39,11 +39,11 @@ fn carbonyl() -> MoleculeInsertionV1 {
     .expect("valid test graph")
 }
 
-fn request(revision: u64, molecule: MoleculeInsertionV1) -> SessionOperationTransitionRequestV1 {
-    SessionOperationTransitionRequestV1::new(
+fn request(revision: u64, molecule: MoleculeInsertionV1) -> SessionOperationTransitionRequest {
+    SessionOperationTransitionRequest::new(
         revision,
-        SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(molecule.into())),
-        TransitionAuthorizationV1::None,
+        SessionOperation::InsertMolecule(molecule.into()),
+        TransitionAuthorization::None,
     )
 }
 
@@ -83,10 +83,10 @@ fn insertion_serializes_exact_radical_mark_and_multiplicity() {
         let molecule = MoleculeInsertionV1::new(vec![radical], vec![]).expect("one atom is valid");
         let mut session = DocumentSession::load(SOURCE).expect("source loads");
         let mut prepared = session
-            .prepare_session_operation_transition_v1(request(0, molecule))
+            .prepare_session_operation_transition(request(0, molecule))
             .expect("radical insertion prepares");
         let accepted = session
-            .commit_session_operation_transition_v1(&mut prepared)
+            .commit_session_operation_transition(&mut prepared)
             .expect("radical insertion commits");
         let cdml = accepted.observation().snapshot().cdml();
 
@@ -127,10 +127,7 @@ fn insertion_places_generated_radical_marks_in_the_free_bond_sector() {
     .expect("valid radical bond");
     let mut session = DocumentSession::load(SOURCE).expect("source loads");
     let accepted = session
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(molecule.into())),
-        )
+        .apply_document_operation(0, SessionOperation::InsertMolecule(molecule.into()))
         .expect("radical insertion commits");
     let cdml = accepted.observation().snapshot().cdml();
     let bearing = |source: &str| {
@@ -149,14 +146,14 @@ fn generic_molecule_insertion_publishes_ids_only_after_commit_and_is_one_history
     let mut session = DocumentSession::load(SOURCE).expect("source loads");
     let baseline = session.snapshot().expect("baseline snapshot");
     let mut prepared = session
-        .prepare_session_operation_transition_v1(request(0, carbonyl()))
+        .prepare_session_operation_transition(request(0, carbonyl()))
         .expect("generic transition prepares");
     assert_eq!(session.snapshot().expect("preparation is inert"), baseline);
 
     let accepted = session
-        .commit_session_operation_transition_v1(&mut prepared)
+        .commit_session_operation_transition(&mut prepared)
         .expect("generic transition commits");
-    let SessionOperationOutcomeV1::MoleculeInsertedV1(outcome) = accepted.outcome() else {
+    let SessionOperationOutcome::MoleculeInserted(outcome) = accepted.outcome() else {
         panic!("commit publishes molecule insertion facts");
     };
     assert_eq!(
@@ -183,31 +180,31 @@ fn generic_molecule_transition_refusals_leave_state_and_id_allocation_unchanged(
     let mut owner = DocumentSession::create_empty_document_v1().expect("owner creates");
     let mut foreign = DocumentSession::create_empty_document_v1().expect("foreign creates");
     let mut prepared = owner
-        .prepare_session_operation_transition_v1(request(0, carbonyl()))
+        .prepare_session_operation_transition(request(0, carbonyl()))
         .expect("transition prepares");
     let baseline = owner.snapshot().expect("baseline snapshot");
     assert_eq!(
-        foreign.commit_session_operation_transition_v1(&mut prepared),
-        Err(AdmittedSessionTransitionRefusalV1::ForeignSession)
+        foreign.commit_session_operation_transition(&mut prepared),
+        Err(AdmittedSessionTransitionRefusal::ForeignSession)
     );
     assert_eq!(
         owner.snapshot().expect("foreign refusal is inert"),
         baseline
     );
     owner
-        .cancel_session_operation_transition_v1(&mut prepared)
+        .cancel_session_operation_transition(&mut prepared)
         .expect("transition cancels");
     assert_eq!(
-        owner.commit_session_operation_transition_v1(&mut prepared),
-        Err(AdmittedSessionTransitionRefusalV1::Consumed)
+        owner.commit_session_operation_transition(&mut prepared),
+        Err(AdmittedSessionTransitionRefusal::Consumed)
     );
     let mut fresh = owner
-        .prepare_session_operation_transition_v1(request(0, carbonyl()))
+        .prepare_session_operation_transition(request(0, carbonyl()))
         .expect("equivalent request prepares after cancellation");
     let accepted = owner
-        .commit_session_operation_transition_v1(&mut fresh)
+        .commit_session_operation_transition(&mut fresh)
         .expect("fresh transition commits");
-    let SessionOperationOutcomeV1::MoleculeInsertedV1(outcome) = accepted.outcome() else {
+    let SessionOperationOutcome::MoleculeInserted(outcome) = accepted.outcome() else {
         panic!("committed outcome is molecule insertion");
     };
     assert_eq!(
@@ -283,10 +280,7 @@ fn stereo_cdml_round_trip_v2_uses_one_generic_molecule_transition() {
         .expect("prepared semantics remain valid for generic insertion");
     let mut session = DocumentSession::load(SOURCE).expect("source loads");
     let accepted = session
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(request)),
-        )
+        .apply_document_operation(0, SessionOperation::InsertMolecule(request))
         .expect("one generic operation commits");
     assert_eq!(accepted.observation().snapshot().revision(), 1);
     let saved = session.snapshot().expect("saved snapshot");
@@ -371,10 +365,7 @@ fn sulfoxide_lone_pair_stereo_round_trips_through_cdml() {
         .expect("neutral sulfoxide lone-pair semantics are admitted");
     let mut session = DocumentSession::load(SOURCE).expect("source loads");
     session
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(request)),
-        )
+        .apply_document_operation(0, SessionOperation::InsertMolecule(request))
         .expect("sulfoxide insertion commits");
     let saved = session.snapshot().expect("saved snapshot");
     assert!(saved.cdml().contains("ligands=\"1,2,3,LP\""));
@@ -626,10 +617,7 @@ fn generic_ez_stereo_round_trip_preserves_typed_semantics_and_depiction() {
     .expect("matching E/Z reports admit");
     let mut session = DocumentSession::load(SOURCE).expect("source loads");
     session
-        .apply_document_operation_v1(
-            0,
-            SessionOperation::V1(SessionOperationV1::InsertMoleculeV1(request)),
-        )
+        .apply_document_operation(0, SessionOperation::InsertMolecule(request))
         .expect("one generic operation commits");
     let saved = session.snapshot().expect("saved snapshot");
     let reopened = DocumentSession::load(saved.cdml()).expect("canonical CDML reopens");

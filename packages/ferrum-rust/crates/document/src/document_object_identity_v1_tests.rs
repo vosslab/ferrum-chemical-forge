@@ -1,8 +1,8 @@
 use ferrum_document_projection::DocumentLocationKindV1;
 
 use super::{
-    DocumentObjectIdV1, DocumentSession, PersistentId, Point3V1, SessionOperation,
-    SessionOperationV1, TypedClass, TypedDocument, TypedDocumentError,
+    DocumentObjectIdV1, DocumentSession, PersistentId, Point3V1, SessionOperation, TypedClass,
+    TypedDocument, TypedDocumentError,
     projection_identity_v1::projection_document_object_id_from_record_v1,
 };
 
@@ -184,12 +184,12 @@ fn authored_records_and_history_retain_persisted_document_object_ids() {
         .expect("baseline snapshot reopens");
     let baseline_ids = molecule_and_atom_ids(&baseline);
     let changed = session
-        .apply_document_operation_v1(
+        .apply_document_operation(
             0,
-            SessionOperation::V1(SessionOperationV1::SetAtomElement {
+            SessionOperation::SetAtomElement {
                 atom_id: "a".to_owned(),
                 element: "N".to_owned(),
-            }),
+            },
         )
         .expect("typed edit commits");
     let changed_revision = changed.observation().snapshot().revision();

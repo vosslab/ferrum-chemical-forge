@@ -3,9 +3,8 @@
 use ferrum_document::{
     DocumentMoleculeHydrogenMaterializationRefusalV1 as DocumentRefusal,
     DocumentMoleculeHydrogenMaterializationRequestV1 as DocumentRequest, DocumentObjectIdV1,
-    DocumentSessionError, SessionOperation, SessionOperationError, SessionOperationOutcomeV1,
-    SessionOperationResultV1, SessionOperationTransitionRequestV1, SessionOperationV1,
-    TransitionAuthorizationV1,
+    DocumentSessionError, SessionOperation, SessionOperationError, SessionOperationOutcome,
+    SessionOperationResult, SessionOperationTransitionRequest, TransitionAuthorization,
 };
 
 use super::execution::{ExecutionFailureV1, admit_document, hex_digest};
@@ -24,7 +23,7 @@ pub(super) fn execute_document_molecule_hydrogen_materialize(
 pub(crate) fn execute_document_molecule_hydrogen_materialize_on_session(
     session: &mut ferrum_document::DocumentSession,
     request: DocumentMoleculeHydrogenMaterializationRequestV1,
-) -> Result<(OperationProtocolOutcomeV1, Option<SessionOperationResultV1>), ExecutionFailureV1> {
+) -> Result<(OperationProtocolOutcomeV1, Option<SessionOperationResult>), ExecutionFailureV1> {
     let molecule_id = parse_object_id(&request.molecule_id, "molecule_id")?;
     let anchor_atom_id = parse_object_id(&request.anchor_atom_id, "anchor_atom_id")?;
     let expected_digest = parse_digest(&request.document.expected_digest_hex)?;
@@ -36,19 +35,16 @@ pub(crate) fn execute_document_molecule_hydrogen_materialize_on_session(
         molecule_id,
         anchor_atom_id,
     );
-    let transition = SessionOperationTransitionRequestV1::new(
+    let transition = SessionOperationTransitionRequest::new(
         request.document.expected_revision,
-        SessionOperation::V1(SessionOperationV1::MaterializeMoleculeHydrogensV1(
-            materialization_request,
-        )),
-        TransitionAuthorizationV1::None,
+        SessionOperation::MaterializeMoleculeHydrogens(materialization_request),
+        TransitionAuthorization::None,
     );
-    let (outcome, operation_result) = match session
-        .prepare_session_operation_transition_v1(transition)
+    let (outcome, operation_result) = match session.prepare_session_operation_transition(transition)
     {
-        Ok(mut prepared) => match session.commit_session_operation_transition_v1(&mut prepared) {
+        Ok(mut prepared) => match session.commit_session_operation_transition(&mut prepared) {
             Ok(result) => {
-                let SessionOperationOutcomeV1::MoleculeHydrogensMaterializedV1(materialization) =
+                let SessionOperationOutcome::MoleculeHydrogensMaterialized(materialization) =
                     result.outcome()
                 else {
                     return Err(ExecutionFailureV1::internal(

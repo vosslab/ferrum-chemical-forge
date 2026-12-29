@@ -2,7 +2,7 @@
 
 use ferrum_document::{
     PresentationRecordKindV1, PresentationRootDeletionSetV1, PresentationRootDeletionV1,
-    SessionOperation, SessionOperationV1,
+    SessionOperation,
 };
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
@@ -57,9 +57,7 @@ pub(crate) fn delete_presentation_root(
         parse_document_object_id(py, document_object_id)?,
         (*kind).into(),
     );
-    Ok(SessionOperation::V1(
-        SessionOperationV1::DeletePresentationRoot { deletion },
-    ))
+    Ok(SessionOperation::DeletePresentationRoot { deletion })
 }
 
 pub(crate) fn delete_presentation_roots(
@@ -79,7 +77,5 @@ pub(crate) fn delete_presentation_roots(
         .collect();
     let deletions = PresentationRootDeletionSetV1::new(deletions)
         .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(
-        SessionOperationV1::DeletePresentationRoots { deletions },
-    ))
+    Ok(SessionOperation::DeletePresentationRoots { deletions })
 }

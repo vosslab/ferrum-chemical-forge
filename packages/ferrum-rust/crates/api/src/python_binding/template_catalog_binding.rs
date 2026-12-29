@@ -13,7 +13,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyString};
 
 use super::binding::{
-    DocumentError, PyDocumentSession, PyDocumentSnapshot, PySessionOperationResultV1,
+    DocumentError, PyDocumentSession, PyDocumentSnapshot, PySessionOperationResult,
 };
 
 create_exception!(ferrum_chem, TemplateCatalogError, DocumentError);
@@ -123,7 +123,7 @@ struct PyTemplateCatalogPlacementResultV1 {
     #[pyo3(get)]
     source_kind: String,
     #[pyo3(get)]
-    result: PySessionOperationResultV1,
+    result: PySessionOperationResult,
     #[pyo3(get)]
     inserted_molecule_object_id: Option<String>,
     #[pyo3(get)]

@@ -19,8 +19,6 @@ mod clipboard_fragment_binding;
 mod clipboard_paste_binding;
 mod curved_electron_arrow_gesture_binding;
 mod curved_equilibrium_arrow_gesture_binding;
-mod curved_normal_reaction_arrow_gesture_binding;
-mod curved_retro_arrow_gesture_binding;
 mod direct_bond_gesture_binding;
 mod direct_bond_gesture_support;
 mod direct_haworth_binding;

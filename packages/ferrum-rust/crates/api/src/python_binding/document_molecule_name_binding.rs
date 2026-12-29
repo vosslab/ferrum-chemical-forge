@@ -7,7 +7,7 @@ use ferrum_document::{
     DocumentMoleculeNameErrorV1, DocumentMoleculeNameRequestV1,
     set_document_molecule_name_v1 as set_rust_document_molecule_name_v1,
 };
-use ferrum_document::{DocumentObjectIdV1, DocumentSession, SessionOperationResultV1};
+use ferrum_document::{DocumentObjectIdV1, DocumentSession, SessionOperationResult};
 use pyo3::create_exception;
 use pyo3::prelude::*;
 use pyo3::types::PyString;
@@ -29,7 +29,7 @@ pub(crate) fn set_document_molecule_name_v1(
     expected_digest: &Bound<'_, PyString>,
     molecule_id: &Bound<'_, PyString>,
     name: &Bound<'_, PyString>,
-) -> PyResult<SessionOperationResultV1> {
+) -> PyResult<SessionOperationResult> {
     let expected_digest = expected_digest
         .to_str()
         .map_err(|_| name_error(py, DIGEST_TEXT_REASON))?;

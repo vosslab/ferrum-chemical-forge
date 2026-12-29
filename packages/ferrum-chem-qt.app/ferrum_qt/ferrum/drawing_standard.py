@@ -61,7 +61,7 @@ class FerrumNativeDrawingStandardTabMixin:
 			for change in changes
 			):
 			raise TypeError("Ferrum drawing-standard changes require frozen Ferrum values")
-		operation = engine.DocumentOperationV1.set_drawing_standard(changes)
+		operation = engine.SessionOperation.set_drawing_standard(changes)
 		result = self._apply_current_document_operation_v1(operation)
 		self._install_mutation_result(result)
 		return result

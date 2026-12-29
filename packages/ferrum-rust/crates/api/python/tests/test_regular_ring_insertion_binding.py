@@ -34,15 +34,15 @@ def _is_carbon_single_cycle(molecule: object) -> bool:
 def test_regular_ring_generic_operation_commits_one_durable_cycle() -> None:
 	"""One regular-ring operation commits through the generic session lifecycle."""
 	session = ferrum_chem.DocumentSession.create_empty_document_v1()
-	operation = ferrum_chem.DocumentOperationV1.insert_regular_ring_v1(
+	operation = ferrum_chem.SessionOperation.insert_regular_ring(
 		6, 13.0, -7.0, 40.0)
-	prepared = session.prepare_session_operation_transition_v1(
-		operation.transition_request_v1(0))
-	result = session.commit_session_operation_transition_v1(prepared)
+	prepared = session.prepare_session_operation_transition(
+		operation.transition_request(0))
+	result = session.commit_session_operation_transition(prepared)
 	molecule = result.observation.projection.molecules[0]
 
 	assert _is_carbon_single_cycle(molecule)
-	inserted = result.outcome.molecule_inserted
+	inserted = result.outcome
 	assert inserted is not None
 	assert inserted.molecule_identifier
 	assert len(inserted.atom_identifiers) == len(molecule.atoms)
@@ -55,18 +55,18 @@ def test_private_regular_ring_refusal_preserves_current_snapshot() -> None:
 	session = ferrum_chem.DocumentSession.create_empty_document_v1()
 	baseline = session.snapshot()
 	with pytest.raises(ferrum_chem.OperationValidationError):
-		ferrum_chem.DocumentOperationV1.insert_regular_ring_v1(
+		ferrum_chem.SessionOperation.insert_regular_ring(
 			6, 0.0, 0.0, float("inf"))
 	assert _snapshot_facts(session.snapshot()) == _snapshot_facts(baseline)
 
-	stale = session.prepare_session_operation_transition_v1(
-		ferrum_chem.DocumentOperationV1.insert_regular_ring_v1(6, 0.0, 0.0, 40.0)
-		.transition_request_v1(0))
-	accepted = session.prepare_session_operation_transition_v1(
-		ferrum_chem.DocumentOperationV1.insert_regular_ring_v1(6, 80.0, 0.0, 40.0)
-		.transition_request_v1(0))
-	session.commit_session_operation_transition_v1(accepted)
+	stale = session.prepare_session_operation_transition(
+		ferrum_chem.SessionOperation.insert_regular_ring(6, 0.0, 0.0, 40.0)
+		.transition_request(0))
+	accepted = session.prepare_session_operation_transition(
+		ferrum_chem.SessionOperation.insert_regular_ring(6, 80.0, 0.0, 40.0)
+		.transition_request(0))
+	session.commit_session_operation_transition(accepted)
 	before_refusal = session.snapshot()
 	with pytest.raises(ferrum_chem.PreparedOperationStaleSnapshotError):
-		session.commit_session_operation_transition_v1(stale)
+		session.commit_session_operation_transition(stale)
 	assert _snapshot_facts(session.snapshot()) == _snapshot_facts(before_refusal)

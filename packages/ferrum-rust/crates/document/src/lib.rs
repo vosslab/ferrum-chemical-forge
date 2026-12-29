@@ -177,9 +177,7 @@ pub use attached_compact_group_v1::{
     AttachedCompactGroupReleaseV1, attached_compact_group_choices_v1,
 };
 pub use attached_cyclohexane_v1::{AttachedCyclohexaneErrorV1, AttachedCyclohexaneReleaseV1};
-pub use authored_text_v1::{
-    AuthoredTextRunV1, AuthoredTextStyleV1, normalize_authored_text_runs_v1,
-};
+pub use authored_text_v1::{AuthoredTextRun, AuthoredTextStyle, TextAuthoringError};
 pub use authoring_capability_v1::AuthoringCapabilityV1;
 pub(crate) use authoring_capability_v1::{
     AuthoringCapabilityAccessErrorV1, AuthoringCapabilityClaimV1, AuthoringCapabilityIssuerV1,
@@ -275,7 +273,7 @@ pub use explicit_fragment_v1::{
 pub use ferrum_document_projection::BracketPairProjectionV1;
 pub use ferrum_document_projection::{
     ArrowHeadShapeV1, ArrowPathV1, ArrowProjectionKindV1, ArrowProjectionV1,
-    ArrowProjectionV1Error, CurvedTerminalArrowKindV1, PresentationArrowPreviewRequestV1,
+    ArrowProjectionV1Error, CurvedTerminalArrowKind, PresentationArrowPreviewRequestV1,
 };
 pub use ferrum_document_projection::{
     AtomMarkKindV1, AtomMarkProjectionV1, AtomProjectionV1, BondEndpointKindV1, BondEndpointV1,
@@ -408,10 +406,9 @@ pub use rendering::{
     DOCUMENT_SELECTION_SVG_SCHEMA_V1, DocumentNativeArtifactErrorV1,
     DocumentNativeArtifactProfileV1, DocumentNativeHighlightTargetV1, DocumentNativeHighlightV1,
     DocumentPdfArtifactErrorV1, DocumentPngArtifactErrorV1, DocumentRenderObservationErrorV1,
-    DocumentRenderObservationV2, DocumentRenderObservationWireV2, DocumentSelectionSvgErrorV1,
-    DocumentSelectionSvgRootV1, DocumentSelectionSvgV1, DocumentSvgArtifactErrorV1,
-    DocumentSvgSelectionV1, PreparedDocumentNativeArtifactV1,
-    compose_complete_document_render_plan_v1,
+    DocumentRenderObservationV2, DocumentSelectionSvgErrorV1, DocumentSelectionSvgRootV1,
+    DocumentSelectionSvgV1, DocumentSvgArtifactErrorV1, DocumentSvgSelectionV1,
+    PreparedDocumentNativeArtifactV1, compose_complete_document_render_plan_v1,
     derive_document_render_observation_from_accepted_operation_v2,
     derive_document_render_observation_with_profile_v2, observe_document_render_v2,
     prepare_document_native_artifact_v1, prepare_document_native_artifact_with_presentation_v1,
@@ -420,12 +417,11 @@ pub use rendering::{
     render_document_session_to_png_v1, render_document_session_to_svg_v1,
 };
 pub use reports_v1::{CdmlInspection, CdmlValidation, MoleculeInspection, RewriteCheck};
-pub use session::PendingTextPlacementV1;
+pub use session::PendingTextPlacement;
 pub use session::{
-    AdmittedSessionTransitionRefusalV1, PreparedSessionTransitionPresentationRefusalV1,
-    PreparedSessionTransitionPresentationV1, PreparedSessionTransitionV1,
-    SessionOperationTransitionRequestV1, TransitionAuthorizationRefusalV1,
-    TransitionAuthorizationV1,
+    AdmittedSessionTransitionRefusal, PreparedSessionTransition,
+    PreparedSessionTransitionPresentation, PreparedSessionTransitionPresentationRefusal,
+    SessionOperationTransitionRequest, TransitionAuthorization, TransitionAuthorizationRefusal,
 };
 pub use session::{
     AttachedCompactGroupAvailabilityCategoryV1, AttachedCompactGroupAvailabilityV1,
@@ -463,30 +459,26 @@ pub use session::{
 };
 pub use session_observation::SessionDocumentObservationV1;
 pub use session_operation::{
-    AtomCreatedOutcomeV1, BondCreatedOutcomeV1, CatalogMoleculePlacementContentV1,
-    CatalogMoleculePlacementOutcomeV1, CatalogMoleculePlacementV1, CatalogPlacementKeyV1,
-    CreateAtomV1, CreateBondV1, CreateCurvedEquilibriumArrowV1, CreateCurvedTerminalArrowV1,
-    CreateDirectBondV1, CreateHaworthMoleculeV1, CreatePresentationPathV1,
-    CreatePresentationRootV1, CreatePresentationVectorV1, CreatedPresentationRootKindV1,
-    CreatedPresentationRootOutcomeV1, DirectBondOperationOutcomeV1,
-    InterchangeRecordBatchInsertedOutcomeV1, MoleculeInsertedOutcomeV1, ReactionCreatedOutcomeV1,
-    ReactionDefinitionDeletedOutcomeV1, ReactionMembershipReplacedOutcomeV1,
-    ReactionOperationRefusalV1, SessionOperation, SessionOperationError, SessionOperationOutcomeV1,
-    SessionOperationResultV1, SessionOperationV1,
+    AtomCreatedOutcome, BondCreatedOutcome, CatalogMoleculePlacement,
+    CatalogMoleculePlacementContent, CatalogMoleculePlacementOutcome, CatalogPlacementKey,
+    CreateAtom, CreateBond, CreateCurvedEquilibriumArrow, CreateCurvedTerminalArrow,
+    CreateDirectBond, CreateHaworthMolecule, CreatePresentationPath, CreatePresentationRoot,
+    CreatePresentationVector, CreatedPresentationRootKind, CreatedPresentationRootOutcome,
+    DirectBondOperationOutcome, InterchangeRecordBatchInsertedOutcome, MoleculeInsertedOutcome,
+    ReactionCreatedOutcome, ReactionDefinitionDeletedOutcome, ReactionMembershipReplacedOutcome,
+    ReactionOperationRefusal, SessionOperation, SessionOperationError, SessionOperationOutcome,
+    SessionOperationResult,
 };
-pub(crate) use session_operation::{CreateReactionV1, DeleteReactionV1, ReplaceReactionMembersV1};
+pub(crate) use session_operation::{CreateReaction, DeleteReaction, ReplaceReactionMembers};
 pub use straighten_depiction_update_v1::{
     PreparedStraightenDepictionsV1, StraightenDepictionUpdateV1Error,
     StraightenedDepictionMoleculeV1,
 };
 pub use text_placement_gesture_v1::{
-    CommittedTextPlacementV1, TextPlacementContentV1, TextPlacementErrorCategoryV1,
-    TextPlacementErrorV1, TextPlacementGestureV1, TextPlacementRecoveryV1,
+    CommittedTextPlacement, TextPlacementContent, TextPlacementError, TextPlacementErrorCategory,
+    TextPlacementGesture, TextPlacementRecovery,
 };
-pub use text_properties_patch_v1::{
-    MAX_TEXT_FONT_SIZE_V1, MIN_TEXT_FONT_SIZE_V1, TextEditRunV1, TextEditStyleV1,
-    TextPropertiesPatchV1, TextPropertiesPatchV1Error, TextPropertyChangeV1,
-};
+pub use text_properties_patch_v1::{TextPropertiesPatch, TextPropertyChange};
 pub use top_level_transform_v1::{
     TopLevelRootKindV1, TopLevelRootLayoutTransformModeV1, TopLevelRootLayoutTransformV1,
     TopLevelRootSelectorV1, TopLevelRootTranslationV1, TopLevelTransformV1Error,

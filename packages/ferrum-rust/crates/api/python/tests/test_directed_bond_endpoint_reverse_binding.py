@@ -26,8 +26,8 @@ def test_directed_bond_endpoint_reverse_factory_uses_the_generic_session_lifecyc
         before.start.document_object_id,
         before.end.document_object_id,
     )
-    changed = session.apply_document_operation_v1(
-        0, ferrum_chem.DocumentOperationV1.reverse_directed_bond_endpoints(source_bond_id="ab"),
+    changed = session.apply_document_operation(
+        0, ferrum_chem.SessionOperation.reverse_directed_bond_endpoints(source_bond_id="ab"),
     ).observation
     bond = changed.projection.molecules[0].bonds[0]
 
@@ -45,4 +45,4 @@ def test_directed_bond_endpoint_reverse_factory_uses_the_generic_session_lifecyc
     )
 
     with pytest.raises(ferrum_chem.OperationValidationError):
-        ferrum_chem.DocumentOperationV1.reverse_directed_bond_endpoints(source_bond_id="")
+        ferrum_chem.SessionOperation.reverse_directed_bond_endpoints(source_bond_id="")

@@ -1,11 +1,11 @@
-//! Opaque PyO3 transport for renderer-preflighted quadratic electron arrows.
+//! Opaque PyO3 transport for renderer-preflighted quadratic terminal arrows.
 
-use ferrum_document::{DocumentFenceV1, PresentationGesturePoint2V1};
+use ferrum_document::{CurvedTerminalArrowKind, DocumentFenceV1, PresentationGesturePoint2V1};
 use ferrum_document_render::{
-    CurvedElectronArrowGestureCategoryV1, CurvedElectronArrowGestureErrorV1,
-    CurvedElectronArrowGestureRecoveryV1, CurvedElectronArrowGestureV1,
-    CurvedElectronArrowPreviewV1, begin_curved_electron_arrow_gesture_v1,
-    preview_curved_electron_arrow_gesture_v1, resolve_curved_electron_arrow_gesture_v1,
+    CurvedTerminalArrowGesture, CurvedTerminalArrowGestureCategory,
+    CurvedTerminalArrowGestureError as NativeGestureError, CurvedTerminalArrowGestureRecovery,
+    CurvedTerminalArrowPreview, begin_curved_terminal_arrow_gesture,
+    preview_curved_terminal_arrow_gesture, resolve_curved_terminal_arrow_gesture,
 };
 use pyo3::create_exception;
 use pyo3::prelude::*;
@@ -13,9 +13,24 @@ use pyo3::prelude::*;
 use super::binding::PyDocumentSession;
 use super::presentation_creation_gesture_binding::{PyPresentationPreviewRenderPlanV1, digest};
 
+#[pyclass(
+    frozen,
+    eq,
+    hash,
+    module = "ferrum_chem",
+    name = "CurvedTerminalArrowKind",
+    rename_all = "snake_case"
+)]
+#[derive(Clone, Copy, Eq, Hash, PartialEq)]
+enum PyCurvedTerminalArrowKind {
+    Electron,
+    Retro,
+    Normal,
+}
+
 create_exception!(
     ferrum_chem,
-    CurvedElectronArrowGestureError,
+    CurvedTerminalArrowGestureError,
     super::binding::DocumentError
 );
 
@@ -24,11 +39,11 @@ create_exception!(
     eq,
     hash,
     module = "ferrum_chem",
-    name = "CurvedElectronArrowGestureCategoryV1",
+    name = "CurvedTerminalArrowGestureCategory",
     rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
-enum PyCurvedElectronArrowGestureCategoryV1 {
+enum PyCurvedTerminalArrowGestureCategory {
     ForeignSession,
     StaleSnapshot,
     MismatchedPreview,
@@ -46,11 +61,11 @@ enum PyCurvedElectronArrowGestureCategoryV1 {
     eq,
     hash,
     module = "ferrum_chem",
-    name = "CurvedElectronArrowGestureRecoveryV1",
+    name = "CurvedTerminalArrowGestureRecovery",
     rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
-enum PyCurvedElectronArrowGestureRecoveryV1 {
+enum PyCurvedTerminalArrowGestureRecovery {
     RefreshAndRestart,
     ChangeGeometry,
     DocumentUnchanged,
@@ -59,19 +74,19 @@ enum PyCurvedElectronArrowGestureRecoveryV1 {
 #[pyclass(
     unsendable,
     module = "ferrum_chem",
-    name = "CurvedElectronArrowGestureV1"
+    name = "CurvedTerminalArrowGesture"
 )]
-pub(crate) struct PyCurvedElectronArrowGestureV1 {
-    gesture: Option<CurvedElectronArrowGestureV1>,
+pub(crate) struct PyCurvedTerminalArrowGesture {
+    gesture: Option<CurvedTerminalArrowGesture>,
 }
 
 #[pyclass(
     unsendable,
     module = "ferrum_chem",
-    name = "CurvedElectronArrowPreviewV1"
+    name = "CurvedTerminalArrowPreview"
 )]
-pub(crate) struct PyCurvedElectronArrowPreviewV1 {
-    preview: CurvedElectronArrowPreviewV1,
+pub(crate) struct PyCurvedTerminalArrowPreview {
+    preview: CurvedTerminalArrowPreview,
     #[pyo3(get)]
     plan: PyPresentationPreviewRenderPlanV1,
 }
@@ -79,7 +94,7 @@ pub(crate) struct PyCurvedElectronArrowPreviewV1 {
 #[pymethods]
 impl PyDocumentSession {
     #[allow(clippy::too_many_arguments)]
-    fn begin_curved_electron_arrow_gesture_v1(
+    fn begin_curved_terminal_arrow_gesture(
         &self,
         py: Python<'_>,
         expected_revision: u64,
@@ -88,117 +103,114 @@ impl PyDocumentSession {
         start_y: f64,
         control_x: f64,
         control_y: f64,
-    ) -> PyResult<PyCurvedElectronArrowGestureV1> {
+        kind: PyRef<'_, PyCurvedTerminalArrowKind>,
+    ) -> PyResult<PyCurvedTerminalArrowGesture> {
         let fence = DocumentFenceV1::new(expected_revision, digest(&expected_digest_hex)?);
         let start = point(start_x, start_y, py)?;
         let control = point(control_x, control_y, py)?;
-        begin_curved_electron_arrow_gesture_v1(&self.session, fence, start, control)
-            .map(|gesture| PyCurvedElectronArrowGestureV1 {
+        let kind = match *kind {
+            PyCurvedTerminalArrowKind::Electron => CurvedTerminalArrowKind::Electron,
+            PyCurvedTerminalArrowKind::Retro => CurvedTerminalArrowKind::Retro,
+            PyCurvedTerminalArrowKind::Normal => CurvedTerminalArrowKind::Normal,
+        };
+        begin_curved_terminal_arrow_gesture(&self.session, fence, start, control, kind)
+            .map(|gesture| PyCurvedTerminalArrowGesture {
                 gesture: Some(gesture),
             })
-            .map_err(|error| electron_error(py, error))
+            .map_err(|error| terminal_error(py, error))
     }
 
-    fn preview_curved_electron_arrow_gesture_v1(
+    fn preview_curved_terminal_arrow_gesture(
         &self,
         py: Python<'_>,
-        gesture: PyRef<'_, PyCurvedElectronArrowGestureV1>,
+        gesture: PyRef<'_, PyCurvedTerminalArrowGesture>,
         end_x: f64,
         end_y: f64,
-    ) -> PyResult<PyCurvedElectronArrowPreviewV1> {
-        preview_curved_electron_arrow_gesture_v1(
+    ) -> PyResult<PyCurvedTerminalArrowPreview> {
+        preview_curved_terminal_arrow_gesture(
             &self.session,
             gesture
                 .gesture
                 .as_ref()
-                .ok_or_else(|| electron_error(py, CurvedElectronArrowGestureErrorV1::Consumed))?,
+                .ok_or_else(|| terminal_error(py, NativeGestureError::Consumed))?,
             point(end_x, end_y, py)?,
         )
-        .map(|preview| preview_to_python(py, preview))
-        .map_err(|error| electron_error(py, error))
+        .map(|preview| PyCurvedTerminalArrowPreview {
+            plan: preview.plan().into(),
+            preview,
+        })
+        .map_err(|error| terminal_error(py, error))
     }
 
-    fn resolve_curved_electron_arrow_gesture_v1(
+    fn resolve_curved_terminal_arrow_gesture(
         &self,
         py: Python<'_>,
-        mut gesture: PyRefMut<'_, PyCurvedElectronArrowGestureV1>,
-        preview: PyRef<'_, PyCurvedElectronArrowPreviewV1>,
-    ) -> PyResult<super::prepared_transition_binding::PySessionOperationTransitionRequestV1> {
-        resolve_curved_electron_arrow_gesture_v1(
+        mut gesture: PyRefMut<'_, PyCurvedTerminalArrowGesture>,
+        preview: PyRef<'_, PyCurvedTerminalArrowPreview>,
+    ) -> PyResult<super::prepared_transition_binding::PySessionOperationTransitionRequest> {
+        resolve_curved_terminal_arrow_gesture(
             &self.session,
             gesture
                 .gesture
                 .take()
-                .ok_or_else(|| electron_error(py, CurvedElectronArrowGestureErrorV1::Consumed))?,
+                .ok_or_else(|| terminal_error(py, NativeGestureError::Consumed))?,
             preview.preview.clone(),
         )
-        .map(
-            super::prepared_transition_binding::PySessionOperationTransitionRequestV1::from_request,
-        )
-        .map_err(|error| electron_error(py, error))
+        .map(super::prepared_transition_binding::PySessionOperationTransitionRequest::from_request)
+        .map_err(|error| terminal_error(py, error))
     }
 }
 
 fn point(x: f64, y: f64, py: Python<'_>) -> PyResult<PresentationGesturePoint2V1> {
     PresentationGesturePoint2V1::new(x, y)
-        .map_err(|_| electron_error(py, CurvedElectronArrowGestureErrorV1::InvalidPoint))
+        .map_err(|_| terminal_error(py, NativeGestureError::InvalidPoint))
 }
 
-fn preview_to_python(
-    _py: Python<'_>,
-    preview: CurvedElectronArrowPreviewV1,
-) -> PyCurvedElectronArrowPreviewV1 {
-    PyCurvedElectronArrowPreviewV1 {
-        plan: preview.plan().into(),
-        preview,
-    }
-}
-
-fn electron_error(py: Python<'_>, error: CurvedElectronArrowGestureErrorV1) -> PyErr {
+fn terminal_error(py: Python<'_>, error: NativeGestureError) -> PyErr {
     let category = match error.category() {
-        CurvedElectronArrowGestureCategoryV1::ForeignSession => {
-            PyCurvedElectronArrowGestureCategoryV1::ForeignSession
+        CurvedTerminalArrowGestureCategory::ForeignSession => {
+            PyCurvedTerminalArrowGestureCategory::ForeignSession
         }
-        CurvedElectronArrowGestureCategoryV1::StaleSnapshot => {
-            PyCurvedElectronArrowGestureCategoryV1::StaleSnapshot
+        CurvedTerminalArrowGestureCategory::StaleSnapshot => {
+            PyCurvedTerminalArrowGestureCategory::StaleSnapshot
         }
-        CurvedElectronArrowGestureCategoryV1::MismatchedPreview => {
-            PyCurvedElectronArrowGestureCategoryV1::MismatchedPreview
+        CurvedTerminalArrowGestureCategory::MismatchedPreview => {
+            PyCurvedTerminalArrowGestureCategory::MismatchedPreview
         }
-        CurvedElectronArrowGestureCategoryV1::Consumed => {
-            PyCurvedElectronArrowGestureCategoryV1::Consumed
+        CurvedTerminalArrowGestureCategory::Consumed => {
+            PyCurvedTerminalArrowGestureCategory::Consumed
         }
-        CurvedElectronArrowGestureCategoryV1::InvalidPoint => {
-            PyCurvedElectronArrowGestureCategoryV1::InvalidPoint
+        CurvedTerminalArrowGestureCategory::InvalidPoint => {
+            PyCurvedTerminalArrowGestureCategory::InvalidPoint
         }
-        CurvedElectronArrowGestureCategoryV1::CollapsedSpan => {
-            PyCurvedElectronArrowGestureCategoryV1::CollapsedSpan
+        CurvedTerminalArrowGestureCategory::CollapsedSpan => {
+            PyCurvedTerminalArrowGestureCategory::CollapsedSpan
         }
-        CurvedElectronArrowGestureCategoryV1::ControlTooNearChord => {
-            PyCurvedElectronArrowGestureCategoryV1::ControlTooNearChord
+        CurvedTerminalArrowGestureCategory::ControlTooNearChord => {
+            PyCurvedTerminalArrowGestureCategory::ControlTooNearChord
         }
-        CurvedElectronArrowGestureCategoryV1::ExceedsGeometryLimit => {
-            PyCurvedElectronArrowGestureCategoryV1::ExceedsGeometryLimit
+        CurvedTerminalArrowGestureCategory::ExceedsGeometryLimit => {
+            PyCurvedTerminalArrowGestureCategory::ExceedsGeometryLimit
         }
-        CurvedElectronArrowGestureCategoryV1::RenderPreparation => {
-            PyCurvedElectronArrowGestureCategoryV1::RenderPreparation
+        CurvedTerminalArrowGestureCategory::RenderPreparation => {
+            PyCurvedTerminalArrowGestureCategory::RenderPreparation
         }
-        CurvedElectronArrowGestureCategoryV1::SessionConflict => {
-            PyCurvedElectronArrowGestureCategoryV1::SessionConflict
+        CurvedTerminalArrowGestureCategory::SessionConflict => {
+            PyCurvedTerminalArrowGestureCategory::SessionConflict
         }
     };
     let recovery = match error.recovery() {
-        CurvedElectronArrowGestureRecoveryV1::RefreshAndRestart => {
-            PyCurvedElectronArrowGestureRecoveryV1::RefreshAndRestart
+        CurvedTerminalArrowGestureRecovery::RefreshAndRestart => {
+            PyCurvedTerminalArrowGestureRecovery::RefreshAndRestart
         }
-        CurvedElectronArrowGestureRecoveryV1::ChangeGeometry => {
-            PyCurvedElectronArrowGestureRecoveryV1::ChangeGeometry
+        CurvedTerminalArrowGestureRecovery::ChangeGeometry => {
+            PyCurvedTerminalArrowGestureRecovery::ChangeGeometry
         }
-        CurvedElectronArrowGestureRecoveryV1::DocumentUnchanged => {
-            PyCurvedElectronArrowGestureRecoveryV1::DocumentUnchanged
+        CurvedTerminalArrowGestureRecovery::DocumentUnchanged => {
+            PyCurvedTerminalArrowGestureRecovery::DocumentUnchanged
         }
     };
-    let exception = CurvedElectronArrowGestureError::new_err(error.to_string());
+    let exception = CurvedTerminalArrowGestureError::new_err(error.to_string());
     let value = exception.value(py);
     value
         .setattr(
@@ -217,12 +229,13 @@ fn electron_error(py: Python<'_>, error: CurvedElectronArrowGestureErrorV1) -> P
 
 pub(crate) fn initialize(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add(
-        "CurvedElectronArrowGestureError",
-        module.py().get_type::<CurvedElectronArrowGestureError>(),
+        "CurvedTerminalArrowGestureError",
+        module.py().get_type::<CurvedTerminalArrowGestureError>(),
     )?;
-    module.add_class::<PyCurvedElectronArrowGestureCategoryV1>()?;
-    module.add_class::<PyCurvedElectronArrowGestureRecoveryV1>()?;
-    module.add_class::<PyCurvedElectronArrowGestureV1>()?;
-    module.add_class::<PyCurvedElectronArrowPreviewV1>()?;
+    module.add_class::<PyCurvedTerminalArrowKind>()?;
+    module.add_class::<PyCurvedTerminalArrowGestureCategory>()?;
+    module.add_class::<PyCurvedTerminalArrowGestureRecovery>()?;
+    module.add_class::<PyCurvedTerminalArrowGesture>()?;
+    module.add_class::<PyCurvedTerminalArrowPreview>()?;
     Ok(())
 }

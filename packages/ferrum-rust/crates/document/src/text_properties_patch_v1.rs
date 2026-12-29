@@ -2,29 +2,16 @@
 
 use std::collections::HashSet;
 
-use thiserror::Error;
-
 use super::{
-    AuthoredTextRunV1, AuthoredTextStyleV1, DocumentObjectIdV1, PresentationFontFaceV1, Rgb24V1,
-    normalize_authored_text_runs_v1,
+    AuthoredTextRun, DocumentObjectIdV1, PresentationFontFaceV1, Rgb24V1, TextAuthoringError,
+    authored_text_v1::{MAX_TEXT_FONT_SIZE, MIN_TEXT_FONT_SIZE, normalize_authored_text_runs},
 };
-
-/// Minimum Text font size represented by the established CDML editor control.
-pub const MIN_TEXT_FONT_SIZE_V1: u16 = 4;
-/// Maximum Text font size represented by the established CDML editor control.
-pub const MAX_TEXT_FONT_SIZE_V1: u16 = 144;
-
-/// Compatibility aliases for the pre-existing Text-properties Python surface.
-/// New document contracts use the source-neutral AuthoredText names directly.
-pub type TextEditStyleV1 = AuthoredTextStyleV1;
-/// Compatibility name for one authored text run used by Text property patches.
-pub type TextEditRunV1 = AuthoredTextRunV1;
 
 /// One supported durable direct-root Text property change.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub enum TextPropertyChangeV1 {
+pub enum TextPropertyChange {
     /// Replace the complete formatted character run sequence.
-    Runs(Vec<TextEditRunV1>),
+    Runs(Vec<AuthoredTextRun>),
     /// Select the closed semantic face emitted with its canonical CDML spelling.
     FontFace(PresentationFontFaceV1),
     /// Replace the direct font's integer size.
@@ -35,20 +22,20 @@ pub enum TextPropertyChangeV1 {
     BackgroundColor(Option<Rgb24V1>),
 }
 
-impl TextPropertyChangeV1 {
-    fn kind(&self) -> TextPropertyKindV1 {
+impl TextPropertyChange {
+    fn kind(&self) -> TextPropertyKind {
         match self {
-            Self::Runs(_) => TextPropertyKindV1::Runs,
-            Self::FontFace(_) => TextPropertyKindV1::FontFace,
-            Self::FontSize(_) => TextPropertyKindV1::FontSize,
-            Self::Color(_) => TextPropertyKindV1::Color,
-            Self::BackgroundColor(_) => TextPropertyKindV1::BackgroundColor,
+            Self::Runs(_) => TextPropertyKind::Runs,
+            Self::FontFace(_) => TextPropertyKind::FontFace,
+            Self::FontSize(_) => TextPropertyKind::FontSize,
+            Self::Color(_) => TextPropertyKind::Color,
+            Self::BackgroundColor(_) => TextPropertyKind::BackgroundColor,
         }
     }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-enum TextPropertyKindV1 {
+enum TextPropertyKind {
     Runs,
     FontFace,
     FontSize,
@@ -56,7 +43,7 @@ enum TextPropertyKindV1 {
     BackgroundColor,
 }
 
-impl TextPropertyKindV1 {
+impl TextPropertyKind {
     const fn name(self) -> &'static str {
         match self {
             Self::Runs => "runs",
@@ -70,31 +57,31 @@ impl TextPropertyKindV1 {
 
 /// One validated durable-ID-targeted direct-root Text properties patch.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct TextPropertiesPatchV1 {
+pub struct TextPropertiesPatch {
     text_object_id: DocumentObjectIdV1,
-    changes: Vec<TextPropertyChangeV1>,
+    changes: Vec<TextPropertyChange>,
 }
 
-impl TextPropertiesPatchV1 {
+impl TextPropertiesPatch {
     /// Validate and normalize one complete edit intent without reading a document.
     pub fn new(
         text_object_id: DocumentObjectIdV1,
-        mut changes: Vec<TextPropertyChangeV1>,
-    ) -> Result<Self, TextPropertiesPatchV1Error> {
+        mut changes: Vec<TextPropertyChange>,
+    ) -> Result<Self, TextAuthoringError> {
         let mut kinds = HashSet::with_capacity(changes.len());
         for change in &mut changes {
             let kind = change.kind();
             if !kinds.insert(kind) {
-                return Err(TextPropertiesPatchV1Error::DuplicateChange {
+                return Err(TextAuthoringError::DuplicateChange {
                     property: kind.name(),
                 });
             }
             match change {
-                TextPropertyChangeV1::Runs(runs) => normalize_runs(runs)?,
-                TextPropertyChangeV1::FontSize(value)
-                    if !(MIN_TEXT_FONT_SIZE_V1..=MAX_TEXT_FONT_SIZE_V1).contains(value) =>
+                TextPropertyChange::Runs(runs) => normalize_authored_text_runs(runs)?,
+                TextPropertyChange::FontSize(value)
+                    if !(MIN_TEXT_FONT_SIZE..=MAX_TEXT_FONT_SIZE).contains(value) =>
                 {
-                    return Err(TextPropertiesPatchV1Error::FontSizeOutOfRange);
+                    return Err(TextAuthoringError::FontSizeOutOfRange);
                 }
                 _ => {}
             }
@@ -113,40 +100,7 @@ impl TextPropertiesPatchV1 {
 
     /// Return unique normalized changes in caller order.
     #[must_use]
-    pub fn changes(&self) -> &[TextPropertyChangeV1] {
+    pub fn changes(&self) -> &[TextPropertyChange] {
         &self.changes
     }
-}
-
-fn normalize_runs(runs: &mut Vec<TextEditRunV1>) -> Result<(), TextPropertiesPatchV1Error> {
-    normalize_authored_text_runs_v1(runs)
-}
-
-/// Invalid Text-properties intent rejected before document lookup.
-#[derive(Clone, Debug, Error, Eq, PartialEq)]
-pub enum TextPropertiesPatchV1Error {
-    /// One formatted run was empty.
-    #[error("Text formatted runs must not be empty")]
-    EmptyRun,
-    /// A run contained a control other than the supported newline.
-    #[error("Text formatted runs do not support this control character")]
-    UnsupportedControlCharacter,
-    /// One style occurred more than once on a run.
-    #[error("Text formatted run styles must be unique")]
-    DuplicateRunStyle,
-    /// A run combined both vertical script directions.
-    #[error("Text formatted runs cannot combine subscript and superscript")]
-    ConflictingScriptStyles,
-    /// The complete replacement has no visible character.
-    #[error("Text content must contain a visible character")]
-    BlankText,
-    /// Font size falls outside the established editable CDML range.
-    #[error("Text font size must be from 4 through 144")]
-    FontSizeOutOfRange,
-    /// One closed property appeared more than once in one patch.
-    #[error("Text property change is duplicated: {property}")]
-    DuplicateChange {
-        /// Stable name of the repeated Text property.
-        property: &'static str,
-    },
 }

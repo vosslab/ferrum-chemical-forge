@@ -50,7 +50,7 @@ class FerrumNativePaperPropertiesMixin:
 		if any(type(change) is not engine.DocumentPaperPropertyChangeV1
 				for change in changes):
 			raise TypeError("Ferrum paper properties require exact frozen Ferrum changes")
-		operation = engine.DocumentOperationV1.set_paper_properties(changes)
+		operation = engine.SessionOperation.set_paper_properties(changes)
 		result = self._apply_current_document_operation_v1(operation)
 		self._install_mutation_result(result)
 		return result

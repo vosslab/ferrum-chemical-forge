@@ -44,7 +44,7 @@ impl PyDirectBondGesture {
         py: Python<'_>,
         session: PyRefMut<'_, PyDocumentSession>,
         end: PyRef<'_, PyDirectBondPointerProbe>,
-    ) -> PyResult<super::prepared_transition_binding::PySessionOperationTransitionRequestV1> {
+    ) -> PyResult<super::prepared_transition_binding::PySessionOperationTransitionRequest> {
         let gesture = self.take_for_resolution()?;
         let request = ferrum_document_render::resolve_direct_bond_end(
             &session.session,
@@ -53,7 +53,7 @@ impl PyDirectBondGesture {
         )
         .map_err(|error| admission_error(py, error))?;
         Ok(
-            super::prepared_transition_binding::PySessionOperationTransitionRequestV1::from_request(
+            super::prepared_transition_binding::PySessionOperationTransitionRequest::from_request(
                 request,
             ),
         )

@@ -1,16 +1,15 @@
 use super::*;
 use crate::{
     AttachedCompactGroupReleaseV1, DocumentCompactGroupMaterializationRequestV1, SessionOperation,
-    SessionOperationOutcomeV1, SessionOperationTransitionRequestV1, SessionOperationV1,
-    TransitionAuthorizationV1, TypedDocument, compose_complete_document_render_plan_v1,
-    document_molecule_coordinate_graph_v1,
+    SessionOperationOutcome, SessionOperationTransitionRequest, TransitionAuthorization,
+    TypedDocument, compose_complete_document_render_plan_v1, document_molecule_coordinate_graph_v1,
 };
 use ferrum_render::RenderOp;
 
 const SOURCE: &str = "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\"><atom id=\"a\" name=\"C\"><point x=\"0\" y=\"0\"/></atom></molecule></cdml>";
 
 fn fence(session: &DocumentSession) -> DocumentFenceV1 {
-    DocumentFenceV1::new(session.current_revision_v1(), session.current_digest_v1())
+    DocumentFenceV1::new(session.current_revision(), session.current_digest())
 }
 
 fn anchor(session: &DocumentSession) -> DocumentObjectIdV1 {
@@ -140,17 +139,16 @@ fn attached_phenyl_materialization_uses_the_generic_history_safe_cycle_recipe() 
         attached.compact_group_object_id().clone(),
     );
     let mut pending = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             attached_snapshot.revision(),
-            SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)),
-            TransitionAuthorizationV1::None,
+            SessionOperation::MaterializeCompactGroup(request),
+            TransitionAuthorization::None,
         ))
         .expect("Phenyl materialization prepares");
     let materialized = session
-        .commit_session_operation_transition_v1(&mut pending)
+        .commit_session_operation_transition(&mut pending)
         .expect("Phenyl materialization commits");
-    let SessionOperationOutcomeV1::CompactGroupMaterializedV1(outcome) = materialized.outcome()
-    else {
+    let SessionOperationOutcome::CompactGroupMaterialized(outcome) = materialized.outcome() else {
         panic!("Phenyl materialization returns the focused generic result");
     };
     assert_eq!(
@@ -270,17 +268,16 @@ fn materialize_authored_phenyl_cross_boundary_v1(anchor_is_start: bool) -> Cross
         group_id,
     );
     let mut pending = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             snapshot.revision(),
-            SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)),
-            TransitionAuthorizationV1::None,
+            SessionOperation::MaterializeCompactGroup(request),
+            TransitionAuthorization::None,
         ))
         .expect("generic Phenyl materialization prepares");
     let materialized = session
-        .commit_session_operation_transition_v1(&mut pending)
+        .commit_session_operation_transition(&mut pending)
         .expect("generic Phenyl materialization commits");
-    let SessionOperationOutcomeV1::CompactGroupMaterializedV1(outcome) = materialized.outcome()
-    else {
+    let SessionOperationOutcome::CompactGroupMaterialized(outcome) = materialized.outcome() else {
         panic!("materialization returns the focused generic result");
     };
     CrossBoundaryPhenylV1 {

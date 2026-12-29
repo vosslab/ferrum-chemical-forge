@@ -1,104 +1,104 @@
 //! Changed-state admission and append-slot preparation for admitted transitions.
 
 use super::super::types::{
-    ChangedSessionTransitionCommitRequestV1, ChangedSessionTransitionRequestV1,
-    ChangedTransitionCommitV1, PreparedChangedSessionTransitionV1, PreparedSessionTransitionKindV1,
-    PreparedSessionTransitionV1, SessionOperationOutcomeStagingV1, SessionTransitionEffectsV1,
+    ChangedSessionTransitionCommitRequest, ChangedSessionTransitionRequest,
+    ChangedTransitionCommit, PreparedChangedSessionTransition, PreparedSessionTransition,
+    PreparedSessionTransitionKind, SessionOperationOutcomeStaging, SessionTransitionEffects,
 };
 use crate::session::{
     DocumentSession, DocumentSessionError, GeneratedIdSequences, RendererAdmittedPending,
-    RevisionState, SessionOperationError, SessionOperationResultV1,
+    RevisionState, SessionOperationError, SessionOperationResult,
 };
 use crate::{
     AuthoringCapabilityClaimV1, IndexedDocument, PersistentId, SessionDocumentObservationV1,
-    session_operation::CreatedPresentationRootKindV1,
+    session_operation::CreatedPresentationRootKind,
 };
 
 impl DocumentSession {
     /// Build one changed renderer-admitted transition from a session-owned candidate.
-    pub(in crate::session) fn prepare_changed_session_transition_v1(
+    pub(in crate::session) fn prepare_changed_session_transition(
         &mut self,
         source_revision: u64,
         source_digest: [u8; 32],
         state: RevisionState,
-        effects: SessionTransitionEffectsV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
-        self.prepare_changed_session_transition_with_commit_v1(
-            ChangedSessionTransitionRequestV1::new(source_revision, source_digest, state, effects),
-            ChangedSessionTransitionCommitRequestV1::new(
-                ChangedTransitionCommitV1::Append,
-                SessionOperationOutcomeStagingV1::Standard,
+        effects: SessionTransitionEffects,
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
+        self.prepare_changed_session_transition_with_commit(
+            ChangedSessionTransitionRequest::new(source_revision, source_digest, state, effects),
+            ChangedSessionTransitionCommitRequest::new(
+                ChangedTransitionCommit::Append,
+                SessionOperationOutcomeStaging::Standard,
                 None,
             ),
         )
     }
 
-    pub(in crate::session) fn prepare_changed_session_transition_with_direct_bond_outcome_v1(
+    pub(in crate::session) fn prepare_changed_session_transition_with_direct_bond_outcome(
         &mut self,
         source_revision: u64,
         source_digest: [u8; 32],
         state: RevisionState,
-        effects: SessionTransitionEffectsV1,
-        outcome: crate::session::direct_bond::DirectBondOutcomeStagingV1,
+        effects: SessionTransitionEffects,
+        outcome: crate::session::direct_bond::DirectBondOutcomeStaging,
         authorization_claim: AuthoringCapabilityClaimV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
-        self.prepare_changed_session_transition_with_commit_v1(
-            ChangedSessionTransitionRequestV1::new(source_revision, source_digest, state, effects),
-            ChangedSessionTransitionCommitRequestV1::new(
-                ChangedTransitionCommitV1::Append,
-                SessionOperationOutcomeStagingV1::DirectBondV1(outcome),
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
+        self.prepare_changed_session_transition_with_commit(
+            ChangedSessionTransitionRequest::new(source_revision, source_digest, state, effects),
+            ChangedSessionTransitionCommitRequest::new(
+                ChangedTransitionCommit::Append,
+                SessionOperationOutcomeStaging::DirectBond(outcome),
                 Some(authorization_claim),
             ),
         )
     }
 
-    pub(in crate::session) fn prepare_changed_session_transition_with_presentation_outcome_v1(
+    pub(in crate::session) fn prepare_changed_session_transition_with_presentation_outcome(
         &mut self,
-        request: ChangedSessionTransitionRequestV1,
+        request: ChangedSessionTransitionRequest,
         root: crate::PresentationRootSelectorV1,
-        kind: CreatedPresentationRootKindV1,
+        kind: CreatedPresentationRootKind,
         authorization_claim: AuthoringCapabilityClaimV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
-        self.prepare_changed_session_transition_with_commit_v1(
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
+        self.prepare_changed_session_transition_with_commit(
             request,
-            ChangedSessionTransitionCommitRequestV1::new(
-                ChangedTransitionCommitV1::Append,
-                SessionOperationOutcomeStagingV1::CreatedPresentationRootV1(root, kind),
+            ChangedSessionTransitionCommitRequest::new(
+                ChangedTransitionCommit::Append,
+                SessionOperationOutcomeStaging::CreatedPresentationRoot(root, kind),
                 Some(authorization_claim),
             ),
         )
     }
 
-    pub(in crate::session) fn prepare_changed_session_transition_with_catalog_outcome_v1(
+    pub(in crate::session) fn prepare_changed_session_transition_with_catalog_outcome(
         &mut self,
         source_revision: u64,
         source_digest: [u8; 32],
         state: RevisionState,
-        effects: SessionTransitionEffectsV1,
-        outcome: crate::session::catalog_molecule_placement::CatalogMoleculePlacementOutcomeStagingV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
-        self.prepare_changed_session_transition_with_commit_v1(
-            ChangedSessionTransitionRequestV1::new(source_revision, source_digest, state, effects),
-            ChangedSessionTransitionCommitRequestV1::new(
-                ChangedTransitionCommitV1::Append,
-                SessionOperationOutcomeStagingV1::CatalogMoleculePlacementV1(outcome),
+        effects: SessionTransitionEffects,
+        outcome: crate::session::catalog_molecule_placement::CatalogMoleculePlacementOutcomeStaging,
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
+        self.prepare_changed_session_transition_with_commit(
+            ChangedSessionTransitionRequest::new(source_revision, source_digest, state, effects),
+            ChangedSessionTransitionCommitRequest::new(
+                ChangedTransitionCommit::Append,
+                SessionOperationOutcomeStaging::CatalogMoleculePlacement(outcome),
                 None,
             ),
         )
     }
 
-    pub(in crate::session) fn prepare_changed_session_transition_with_molecule_insertion_outcome_v1(
+    pub(in crate::session) fn prepare_changed_session_transition_with_molecule_insertion_outcome(
         &mut self,
-        request: ChangedSessionTransitionRequestV1,
+        request: ChangedSessionTransitionRequest,
         molecule_identifier: PersistentId,
         atom_identifiers: Vec<PersistentId>,
         bond_identifiers: Vec<PersistentId>,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
-        self.prepare_changed_session_transition_with_commit_v1(
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
+        self.prepare_changed_session_transition_with_commit(
             request,
-            ChangedSessionTransitionCommitRequestV1::new(
-                ChangedTransitionCommitV1::Append,
-                SessionOperationOutcomeStagingV1::MoleculeInsertedV1 {
+            ChangedSessionTransitionCommitRequest::new(
+                ChangedTransitionCommit::Append,
+                SessionOperationOutcomeStaging::MoleculeInserted {
                     molecule_identifier,
                     atom_identifiers,
                     bond_identifiers,
@@ -108,19 +108,19 @@ impl DocumentSession {
         )
     }
 
-    pub(in crate::session) fn prepare_changed_session_transition_with_authorized_molecule_insertion_outcome_v1(
+    pub(in crate::session) fn prepare_changed_session_transition_with_authorized_molecule_insertion_outcome(
         &mut self,
-        request: ChangedSessionTransitionRequestV1,
+        request: ChangedSessionTransitionRequest,
         molecule_identifier: PersistentId,
         atom_identifiers: Vec<PersistentId>,
         bond_identifiers: Vec<PersistentId>,
         authorization_claim: AuthoringCapabilityClaimV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
-        self.prepare_changed_session_transition_with_commit_v1(
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
+        self.prepare_changed_session_transition_with_commit(
             request,
-            ChangedSessionTransitionCommitRequestV1::new(
-                ChangedTransitionCommitV1::Append,
-                SessionOperationOutcomeStagingV1::MoleculeInsertedV1 {
+            ChangedSessionTransitionCommitRequest::new(
+                ChangedTransitionCommit::Append,
+                SessionOperationOutcomeStaging::MoleculeInserted {
                     molecule_identifier,
                     atom_identifiers,
                     bond_identifiers,
@@ -130,19 +130,19 @@ impl DocumentSession {
         )
     }
 
-    pub(in crate::session) fn prepare_changed_session_transition_with_interchange_batch_outcome_v1(
+    pub(in crate::session) fn prepare_changed_session_transition_with_interchange_batch_outcome(
         &mut self,
         source_revision: u64,
         source_digest: [u8; 32],
         state: RevisionState,
-        effects: SessionTransitionEffectsV1,
+        effects: SessionTransitionEffects,
         records: Vec<(PersistentId, Vec<PersistentId>, Vec<PersistentId>)>,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
-        self.prepare_changed_session_transition_with_commit_v1(
-            ChangedSessionTransitionRequestV1::new(source_revision, source_digest, state, effects),
-            ChangedSessionTransitionCommitRequestV1::new(
-                ChangedTransitionCommitV1::Append,
-                SessionOperationOutcomeStagingV1::InterchangeRecordBatchInsertedV1(records),
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
+        self.prepare_changed_session_transition_with_commit(
+            ChangedSessionTransitionRequest::new(source_revision, source_digest, state, effects),
+            ChangedSessionTransitionCommitRequest::new(
+                ChangedTransitionCommit::Append,
+                SessionOperationOutcomeStaging::InterchangeRecordBatchInserted(records),
                 None,
             ),
         )
@@ -159,29 +159,29 @@ impl DocumentSession {
             GeneratedIdSequences,
             &IndexedDocument,
         ) -> Result<(T, GeneratedIdSequences), SessionOperationError>,
-    ) -> Result<(T, SessionTransitionEffectsV1), SessionOperationError> {
+    ) -> Result<(T, SessionTransitionEffects), SessionOperationError> {
         let (value, next_generated_ids) = reserve(
             self.generated_ids,
             self.admitted_history.current().document().indexed(),
         )?;
         Ok((
             value,
-            SessionTransitionEffectsV1::none().installing_generated_ids(next_generated_ids),
+            SessionTransitionEffects::none().installing_generated_ids(next_generated_ids),
         ))
     }
 
-    pub(in crate::session) fn prepare_changed_session_transition_with_commit_v1(
+    pub(in crate::session) fn prepare_changed_session_transition_with_commit(
         &mut self,
-        request: ChangedSessionTransitionRequestV1,
-        commit_request: ChangedSessionTransitionCommitRequestV1,
-    ) -> Result<PreparedSessionTransitionV1, DocumentSessionError> {
-        let ChangedSessionTransitionRequestV1 {
+        request: ChangedSessionTransitionRequest,
+        commit_request: ChangedSessionTransitionCommitRequest,
+    ) -> Result<PreparedSessionTransition, DocumentSessionError> {
+        let ChangedSessionTransitionRequest {
             source_revision,
             source_digest,
             state,
             effects,
         } = request;
-        let ChangedSessionTransitionCommitRequestV1 {
+        let ChangedSessionTransitionCommitRequest {
             commit,
             outcome,
             authorization_claim,
@@ -212,26 +212,26 @@ impl DocumentSession {
         )
         .map_err(DocumentSessionError::Projection)?;
         let renderer_admission = match commit {
-            ChangedTransitionCommitV1::Append => RendererAdmittedPending::admit(self, &observation),
-            ChangedTransitionCommitV1::Navigate(_) => {
+            ChangedTransitionCommit::Append => RendererAdmittedPending::admit(self, &observation),
+            ChangedTransitionCommit::Navigate(_) => {
                 RendererAdmittedPending::admit_retained_history_target(self, &observation)
             }
         }
         .map_err(|_| DocumentSessionError::RendererAdmission)?;
         effects.verify_provisional_token(self)?;
-        if commit == ChangedTransitionCommitV1::Append {
+        if commit == ChangedTransitionCommit::Append {
             self.admitted_history.ensure_append_slot().map_err(|_| {
                 DocumentSessionError::Operation(SessionOperationError::HistoryResourceExhausted)
             })?;
         }
-        Ok(PreparedSessionTransitionV1 {
+        Ok(PreparedSessionTransition {
             issuer: self.authoring_capability_issuer_v1(),
             source_revision,
             source_digest,
-            kind: PreparedSessionTransitionKindV1::Changed(Box::new(
-                PreparedChangedSessionTransitionV1 {
+            kind: PreparedSessionTransitionKind::Changed(Box::new(
+                PreparedChangedSessionTransition {
                     state: Some(state),
-                    result: Some(SessionOperationResultV1::new(observation.clone())),
+                    result: Some(SessionOperationResult::new(observation.clone())),
                     observation,
                     renderer_admission,
                     effects,

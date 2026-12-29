@@ -2,7 +2,7 @@
 
 use ferrum_document::{
     ArrowLineWidthV1, ArrowPropertiesPatchV1, ArrowPropertyChangeV1, DocumentObjectIdV1, Rgb24V1,
-    SessionOperation, SessionOperationV1,
+    SessionOperation,
 };
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBool, PyFloat, PyInt, PyTuple};
@@ -95,9 +95,7 @@ pub(crate) fn set_arrow_properties(
         .collect::<PyResult<Vec<_>>>()?;
     let patch = ArrowPropertiesPatchV1::new(arrow_object_id, changes)
         .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(
-        SessionOperationV1::SetArrowProperties { patch },
-    ))
+    Ok(SessionOperation::SetArrowProperties { patch })
 }
 
 fn exact_bool(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<bool> {

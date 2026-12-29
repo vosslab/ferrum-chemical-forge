@@ -6,17 +6,17 @@
 
 use super::{
     AuthoringCapabilityIssuerV1, DocumentSession, DocumentSessionError, RendererAdmittedPending,
-    RevisionState, SessionDocumentObservationV1, SessionOperation, SessionOperationResultV1,
+    RevisionState, SessionDocumentObservationV1, SessionOperation, SessionOperationResult,
 };
 use crate::{
     AuthoringCapabilityClaimV1, AuthoringCapabilityV1,
-    session_operation::CreatedPresentationRootKindV1,
+    session_operation::CreatedPresentationRootKind,
 };
 
 #[cfg(test)]
 use super::SessionOperationError;
 #[cfg(test)]
-use crate::session_operation::{Candidate, SessionOperationOutcomeV1};
+use crate::session_operation::{Candidate, SessionOperationOutcome};
 
 use super::ProvisionalToken;
 

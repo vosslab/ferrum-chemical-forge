@@ -1,7 +1,7 @@
 //! Opaque PyO3 seam for Rust-owned direct straight normal-arrow authoring.
 
 use super::binding::PyDocumentSession;
-use super::prepared_transition_binding::PySessionOperationTransitionRequestV1;
+use super::prepared_transition_binding::PySessionOperationTransitionRequest;
 use super::presentation_render_plan_binding::{
     PyPresentationRenderBoundsV1, PyPresentationVectorOperationV1,
 };
@@ -272,7 +272,7 @@ impl PyDocumentSession {
         py: Python<'_>,
         mut gesture: PyRefMut<'_, PyPresentationCreationGestureV1>,
         preview: PyRef<'_, PyPresentationCreationPreviewV1>,
-    ) -> PyResult<PySessionOperationTransitionRequestV1> {
+    ) -> PyResult<PySessionOperationTransitionRequest> {
         let request =
             self.session
                 .resolve_presentation_creation_gesture_v1(
@@ -283,7 +283,7 @@ impl PyDocumentSession {
                 )
                 .map_err(|error| presentation_error(py, error))?;
         gesture.gesture = None;
-        Ok(PySessionOperationTransitionRequestV1::from_request(request))
+        Ok(PySessionOperationTransitionRequest::from_request(request))
     }
 }
 fn optional_u16(py: Python<'_>, value: Option<&Bound<'_, PyAny>>) -> PyResult<Option<u16>> {

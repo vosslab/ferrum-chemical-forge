@@ -7,14 +7,14 @@
 use super::binding::{
     PreparedOperationConsumedError, PreparedOperationForeignSessionError,
     PreparedOperationProvisionalCapabilityError, PreparedOperationRendererAdmissionError,
-    PreparedOperationStaleSnapshotError, PyDocumentSession, PySessionOperationResultV1,
+    PreparedOperationStaleSnapshotError, PyDocumentSession, PySessionOperationResult,
     document_result,
 };
 use super::render_binding::{PyRenderOperationV3, PyRenderPointV1, operation_from};
 use ferrum_document::{
-    AdmittedSessionTransitionRefusalV1, PreparedSessionTransitionPresentationRefusalV1,
-    PreparedSessionTransitionPresentationV1, PreparedSessionTransitionV1,
-    SessionOperationTransitionRequestV1,
+    AdmittedSessionTransitionRefusal, PreparedSessionTransition,
+    PreparedSessionTransitionPresentation, PreparedSessionTransitionPresentationRefusal,
+    SessionOperationTransitionRequest,
 };
 use ferrum_render::{
     BatchSpace, DocumentPrecommitOverlayV1, DocumentPrecommitPaintPrimitiveV1, RenderDisplayLayerV1,
@@ -23,33 +23,29 @@ use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 
 /// Opaque one-use generic document transition prepared by the renderer.
-#[pyclass(
-    unsendable,
-    module = "ferrum_chem",
-    name = "PreparedSessionTransitionV1"
-)]
-pub(crate) struct PyPreparedSessionTransitionV1 {
-    pub(crate) transition: PreparedSessionTransitionV1,
+#[pyclass(unsendable, module = "ferrum_chem", name = "PreparedSessionTransition")]
+pub(crate) struct PyPreparedSessionTransition {
+    pub(crate) transition: PreparedSessionTransition,
 }
 
 /// Opaque one-use generic input consumed by session-transition preparation.
 #[pyclass(
     unsendable,
     module = "ferrum_chem",
-    name = "SessionOperationTransitionRequestV1"
+    name = "SessionOperationTransitionRequest"
 )]
-pub(crate) struct PySessionOperationTransitionRequestV1 {
-    request: Option<SessionOperationTransitionRequestV1>,
+pub(crate) struct PySessionOperationTransitionRequest {
+    request: Option<SessionOperationTransitionRequest>,
 }
 
-impl PySessionOperationTransitionRequestV1 {
-    pub(crate) const fn from_request(request: SessionOperationTransitionRequestV1) -> Self {
+impl PySessionOperationTransitionRequest {
+    pub(crate) const fn from_request(request: SessionOperationTransitionRequest) -> Self {
         Self {
             request: Some(request),
         }
     }
 
-    fn take_for_preparation(&mut self) -> PyResult<SessionOperationTransitionRequestV1> {
+    fn take_for_preparation(&mut self) -> PyResult<SessionOperationTransitionRequest> {
         self.request.take().ok_or_else(|| {
             PreparedOperationConsumedError::new_err(
                 "session operation transition request was already transferred to preparation",
@@ -58,21 +54,18 @@ impl PySessionOperationTransitionRequestV1 {
     }
 }
 
-impl PyPreparedSessionTransitionV1 {
-    pub(crate) const fn from_transition(transition: PreparedSessionTransitionV1) -> Self {
+impl PyPreparedSessionTransition {
+    pub(crate) const fn from_transition(transition: PreparedSessionTransition) -> Self {
         Self { transition }
     }
 }
 
 #[pymethods]
-impl PyPreparedSessionTransitionV1 {
+impl PyPreparedSessionTransition {
     /// Copy immutable presentation facts without redeeming this receipt.
-    fn presentation_v1(
-        &self,
-        py: Python<'_>,
-    ) -> PyResult<PyPreparedSessionTransitionPresentationV1> {
+    fn presentation(&self, py: Python<'_>) -> PyResult<PyPreparedSessionTransitionPresentation> {
         self.transition
-            .presentation_v1()
+            .presentation()
             .map(|presentation| presentation_from(py, presentation))
             .map_err(presentation_refusal_error)?
     }
@@ -82,9 +75,9 @@ impl PyPreparedSessionTransitionV1 {
 #[pyclass(
     frozen,
     module = "ferrum_chem",
-    name = "PreparedSessionTransitionPresentationV1"
+    name = "PreparedSessionTransitionPresentation"
 )]
-pub(crate) struct PyPreparedSessionTransitionPresentationV1 {
+pub(crate) struct PyPreparedSessionTransitionPresentation {
     #[pyo3(get)]
     precommit_overlay: Option<PyDocumentPrecommitOverlayV1>,
 }
@@ -137,27 +130,26 @@ pub(crate) struct PyDocumentPrecommitPaintPrimitiveV1 {
 #[pymethods]
 impl PyDocumentSession {
     /// Prepare one opaque generic transition request without changing the session.
-    fn prepare_session_operation_transition_v1(
+    fn prepare_session_operation_transition(
         &mut self,
         py: Python<'_>,
-        mut request: PyRefMut<'_, PySessionOperationTransitionRequestV1>,
-    ) -> PyResult<PyPreparedSessionTransitionV1> {
+        mut request: PyRefMut<'_, PySessionOperationTransitionRequest>,
+    ) -> PyResult<PyPreparedSessionTransition> {
         let request = request.take_for_preparation()?;
         document_result(
             py,
-            self.session
-                .prepare_session_operation_transition_v1(request),
+            self.session.prepare_session_operation_transition(request),
         )
-        .map(PyPreparedSessionTransitionV1::from_transition)
+        .map(PyPreparedSessionTransition::from_transition)
     }
 
     /// Commit one renderer-admitted transition through the generic authority.
-    fn commit_session_operation_transition_v1(
+    fn commit_session_operation_transition(
         &mut self,
-        mut prepared: PyRefMut<'_, PyPreparedSessionTransitionV1>,
-    ) -> PyResult<PySessionOperationResultV1> {
+        mut prepared: PyRefMut<'_, PyPreparedSessionTransition>,
+    ) -> PyResult<PySessionOperationResult> {
         self.session
-            .commit_session_operation_transition_v1(&mut prepared.transition)
+            .commit_session_operation_transition(&mut prepared.transition)
             .map(Into::into)
             .map_err(commit_refusal_error)
     }
@@ -165,13 +157,13 @@ impl PyDocumentSession {
 
 pub(crate) fn presentation_from(
     py: Python<'_>,
-    presentation: PreparedSessionTransitionPresentationV1,
-) -> PyResult<PyPreparedSessionTransitionPresentationV1> {
+    presentation: PreparedSessionTransitionPresentation,
+) -> PyResult<PyPreparedSessionTransitionPresentation> {
     let precommit_overlay = presentation
         .precommit_overlay()
         .map(|overlay| overlay_from(py, overlay))
         .transpose()?;
-    Ok(PyPreparedSessionTransitionPresentationV1 { precommit_overlay })
+    Ok(PyPreparedSessionTransitionPresentation { precommit_overlay })
 }
 
 pub(crate) fn overlay_from(
@@ -212,9 +204,9 @@ fn paint_primitive_from(
     })
 }
 
-fn presentation_refusal_error(error: PreparedSessionTransitionPresentationRefusalV1) -> PyErr {
+fn presentation_refusal_error(error: PreparedSessionTransitionPresentationRefusal) -> PyErr {
     match error {
-        PreparedSessionTransitionPresentationRefusalV1::Consumed => {
+        PreparedSessionTransitionPresentationRefusal::Consumed => {
             PreparedOperationConsumedError::new_err(
                 "prepared session transition was already consumed",
             )
@@ -222,27 +214,27 @@ fn presentation_refusal_error(error: PreparedSessionTransitionPresentationRefusa
     }
 }
 
-fn commit_refusal_error(error: AdmittedSessionTransitionRefusalV1) -> PyErr {
+fn commit_refusal_error(error: AdmittedSessionTransitionRefusal) -> PyErr {
     match error {
-        AdmittedSessionTransitionRefusalV1::ForeignSession => {
+        AdmittedSessionTransitionRefusal::ForeignSession => {
             PreparedOperationForeignSessionError::new_err(
                 "prepared session transition belongs to another session",
             )
         }
-        AdmittedSessionTransitionRefusalV1::Consumed => PreparedOperationConsumedError::new_err(
+        AdmittedSessionTransitionRefusal::Consumed => PreparedOperationConsumedError::new_err(
             "prepared session transition was already consumed",
         ),
-        AdmittedSessionTransitionRefusalV1::StaleSnapshot => {
+        AdmittedSessionTransitionRefusal::StaleSnapshot => {
             PreparedOperationStaleSnapshotError::new_err(
                 "prepared session transition no longer matches the current document",
             )
         }
-        AdmittedSessionTransitionRefusalV1::RendererAdmission => {
+        AdmittedSessionTransitionRefusal::RendererAdmission => {
             PreparedOperationRendererAdmissionError::new_err(
                 "prepared session transition is no longer accepted by the renderer",
             )
         }
-        AdmittedSessionTransitionRefusalV1::ProvisionalCapability => {
+        AdmittedSessionTransitionRefusal::ProvisionalCapability => {
             PreparedOperationProvisionalCapabilityError::new_err(
                 "prepared session transition no longer has its provisional authorization",
             )
@@ -251,9 +243,9 @@ fn commit_refusal_error(error: AdmittedSessionTransitionRefusalV1) -> PyErr {
 }
 
 pub(crate) fn initialize(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    module.add_class::<PySessionOperationTransitionRequestV1>()?;
-    module.add_class::<PyPreparedSessionTransitionV1>()?;
-    module.add_class::<PyPreparedSessionTransitionPresentationV1>()?;
+    module.add_class::<PySessionOperationTransitionRequest>()?;
+    module.add_class::<PyPreparedSessionTransition>()?;
+    module.add_class::<PyPreparedSessionTransitionPresentation>()?;
     module.add_class::<PyDocumentPrecommitOverlayV1>()?;
     module.add_class::<PyDocumentPrecommitOverlayCoordinateSpaceV1>()?;
     module.add_class::<PyDocumentPrecommitPaintPrimitiveV1>()
@@ -268,23 +260,23 @@ mod tests {
         Python::initialize();
         Python::attach(|py| {
             assert!(
-                commit_refusal_error(AdmittedSessionTransitionRefusalV1::ForeignSession)
+                commit_refusal_error(AdmittedSessionTransitionRefusal::ForeignSession)
                     .is_instance_of::<PreparedOperationForeignSessionError>(py)
             );
             assert!(
-                commit_refusal_error(AdmittedSessionTransitionRefusalV1::Consumed)
+                commit_refusal_error(AdmittedSessionTransitionRefusal::Consumed)
                     .is_instance_of::<PreparedOperationConsumedError>(py)
             );
             assert!(
-                commit_refusal_error(AdmittedSessionTransitionRefusalV1::StaleSnapshot)
+                commit_refusal_error(AdmittedSessionTransitionRefusal::StaleSnapshot)
                     .is_instance_of::<PreparedOperationStaleSnapshotError>(py)
             );
             assert!(
-                commit_refusal_error(AdmittedSessionTransitionRefusalV1::RendererAdmission)
+                commit_refusal_error(AdmittedSessionTransitionRefusal::RendererAdmission)
                     .is_instance_of::<PreparedOperationRendererAdmissionError>(py)
             );
             assert!(
-                commit_refusal_error(AdmittedSessionTransitionRefusalV1::ProvisionalCapability)
+                commit_refusal_error(AdmittedSessionTransitionRefusal::ProvisionalCapability)
                     .is_instance_of::<PreparedOperationProvisionalCapabilityError>(py)
             );
         });

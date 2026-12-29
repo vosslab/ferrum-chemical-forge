@@ -37,8 +37,16 @@ class FerrumNativePresentationCreationGestureTabMixin:
 		if not _is_exact_point(start) or not _is_exact_point(control):
 			raise TypeError("Ferrum terminal-arrow points must be exact float pairs")
 		snapshot = self.current_snapshot
-		return ferrum_qt.ferrum.terminal_arrow.TerminalArrowOperation.begin(
-			self._session, snapshot.revision, snapshot.digest, kind, start, control,
+		import ferrum_qt.ferrum.engine as engine
+		native = engine.CurvedTerminalArrowKind
+		arrow = ferrum_qt.ferrum.terminal_arrow.TerminalArrowKind
+		native_kind = {
+			arrow.ELECTRON: native.electron,
+			arrow.RETRO: native.retro,
+			arrow.NORMAL_REACTION: native.normal,
+		}[kind]
+		return self._session.begin_curved_terminal_arrow_gesture(
+			snapshot.revision, snapshot.digest, *start, *control, native_kind,
 		)
 
 	#============================================
@@ -74,24 +82,18 @@ class FerrumNativePresentationCreationGestureTabMixin:
 		)
 
 	#============================================
-	def preview_terminal_arrow_gesture(self, kind: ferrum_qt.ferrum.terminal_arrow.TerminalArrowKind,
-			gesture: object, end: tuple[float, float]) -> object:
+	def preview_terminal_arrow_gesture(self, gesture: object, end: tuple[float, float]) -> object:
 		"""Return Rust's complete immutable terminal-arrow overlay for one endpoint."""
 		self._require_mutable()
 		if not _is_exact_point(end):
 			raise TypeError("Ferrum terminal-arrow endpoint must be an exact float pair")
-		return ferrum_qt.ferrum.terminal_arrow.TerminalArrowOperation.preview(
-			self._session, kind, gesture, end,
-		)
+		return self._session.preview_curved_terminal_arrow_gesture(gesture, *end)
 
 	#============================================
-	def resolve_terminal_arrow_gesture(self, kind: ferrum_qt.ferrum.terminal_arrow.TerminalArrowKind,
-			gesture: object, preview: object) -> object:
+	def resolve_terminal_arrow_gesture(self, gesture: object, preview: object) -> object:
 		"""Resolve one terminal-arrow gesture into a generic transition request."""
 		self._require_mutable()
-		return ferrum_qt.ferrum.terminal_arrow.TerminalArrowOperation.resolve(
-			self._session, kind, gesture, preview,
-		)
+		return self._session.resolve_curved_terminal_arrow_gesture(gesture, preview)
 
 	#============================================
 	def _begin_presentation_creation_gesture(

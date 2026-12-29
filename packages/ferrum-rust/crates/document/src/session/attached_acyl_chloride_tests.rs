@@ -1,14 +1,13 @@
 use super::*;
 use crate::{
     AttachedCompactGroupReleaseV1, DocumentCompactGroupMaterializationRequestV1, SessionOperation,
-    SessionOperationOutcomeV1, SessionOperationTransitionRequestV1, SessionOperationV1,
-    TransitionAuthorizationV1,
+    SessionOperationOutcome, SessionOperationTransitionRequest, TransitionAuthorization,
 };
 
 const SOURCE: &str = "<cdml xmlns=\"urn:ferrum:cdml\"><molecule id=\"m\"><atom id=\"a\" name=\"C\"><point x=\"0\" y=\"0\"/></atom></molecule></cdml>";
 
 fn fence(session: &DocumentSession) -> DocumentFenceV1 {
-    DocumentFenceV1::new(session.current_revision_v1(), session.current_digest_v1())
+    DocumentFenceV1::new(session.current_revision(), session.current_digest())
 }
 
 fn anchor(session: &DocumentSession) -> DocumentObjectIdV1 {
@@ -123,17 +122,16 @@ fn attached_acyl_chloride_materialization_retains_carbon_focus_and_exterior_iden
         attached_compact_group_id.clone(),
     );
     let mut pending = session
-        .prepare_session_operation_transition_v1(SessionOperationTransitionRequestV1::new(
+        .prepare_session_operation_transition(SessionOperationTransitionRequest::new(
             attached_snapshot.revision(),
-            SessionOperation::V1(SessionOperationV1::MaterializeCompactGroupV1(request)),
-            TransitionAuthorizationV1::None,
+            SessionOperation::MaterializeCompactGroup(request),
+            TransitionAuthorization::None,
         ))
         .expect("AcylChloride materialization prepares");
     let materialized = session
-        .commit_session_operation_transition_v1(&mut pending)
+        .commit_session_operation_transition(&mut pending)
         .expect("AcylChloride materialization commits");
-    let SessionOperationOutcomeV1::CompactGroupMaterializedV1(outcome) = materialized.outcome()
-    else {
+    let SessionOperationOutcome::CompactGroupMaterialized(outcome) = materialized.outcome() else {
         panic!("AcylChloride materialization returns a focused outcome");
     };
 

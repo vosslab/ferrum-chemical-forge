@@ -4,13 +4,16 @@ This topic owns the Qt contract for Rust-issued session observations and their d
 
 ## Session observations
 
-The initial Rust-facing session surface is revision guarded:
+Rust checks the session revision before applying an edit.
 
 - `observe(expected_revision)` returns a frozen snapshot and projection facts.
 - A mutation, undo, redo, save, or recovery export receives the expected revision.
-- `prepare_create_atom_v1` receives a current durable molecule selector, element,
-  and finite position; Rust alone supplies the new persistent atom identifier.
-- An accepted result returns the current authoritative observation and outcome.
+- `SessionOperation.create_atom` receives a current durable molecule selector,
+  element, and finite position. Rust supplies the new persistent atom identifier.
+- `SessionOperationResult.observation` contains the accepted document state.
+  Python receives the specific outcome object directly in `result.outcome`,
+  or `None` for an operation without additional facts. For example, an
+  `AtomCreatedOutcome` carries `atom_identifier`.
 - A revision conflict, rejected operation, publication failure, or render failure
   is a stable typed error with actionable context.
 

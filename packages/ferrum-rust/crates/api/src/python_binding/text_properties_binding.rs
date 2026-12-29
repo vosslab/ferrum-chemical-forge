@@ -1,8 +1,8 @@
 //! Closed Python Text edit values and bounded operation construction.
 
 use ferrum_document::{
-    DocumentObjectIdV1, PresentationFontFaceV1, Rgb24V1, SessionOperation, SessionOperationV1,
-    TextEditRunV1, TextEditStyleV1, TextPropertiesPatchV1, TextPropertyChangeV1,
+    AuthoredTextRun, AuthoredTextStyle, DocumentObjectIdV1, PresentationFontFaceV1, Rgb24V1,
+    SessionOperation, TextPropertiesPatch, TextPropertyChange,
 };
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBool, PyInt, PyTuple};
@@ -15,37 +15,37 @@ use super::binding::operation_validation_error;
     eq,
     hash,
     module = "ferrum_chem",
-    name = "DocumentTextEditStyleV1",
+    name = "AuthoredTextStyle",
     rename_all = "snake_case"
 )]
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
-pub(crate) enum PyDocumentTextEditStyleV1 {
+pub(crate) enum PyAuthoredTextStyle {
     Bold,
     Italic,
     Subscript,
     Superscript,
 }
 
-impl From<PyDocumentTextEditStyleV1> for TextEditStyleV1 {
-    fn from(value: PyDocumentTextEditStyleV1) -> Self {
+impl From<PyAuthoredTextStyle> for AuthoredTextStyle {
+    fn from(value: PyAuthoredTextStyle) -> Self {
         match value {
-            PyDocumentTextEditStyleV1::Bold => Self::Bold,
-            PyDocumentTextEditStyleV1::Italic => Self::Italic,
-            PyDocumentTextEditStyleV1::Subscript => Self::Subscript,
-            PyDocumentTextEditStyleV1::Superscript => Self::Superscript,
+            PyAuthoredTextStyle::Bold => Self::Bold,
+            PyAuthoredTextStyle::Italic => Self::Italic,
+            PyAuthoredTextStyle::Subscript => Self::Subscript,
+            PyAuthoredTextStyle::Superscript => Self::Superscript,
         }
     }
 }
 
 /// One exact validated character-data run accepted by a Rust Text patch.
-#[pyclass(frozen, module = "ferrum_chem", name = "DocumentTextEditRunV1")]
+#[pyclass(frozen, module = "ferrum_chem", name = "AuthoredTextRun")]
 #[derive(Clone)]
-pub(crate) struct PyDocumentTextEditRunV1 {
-    pub(crate) run: TextEditRunV1,
+pub(crate) struct PyAuthoredTextRun {
+    pub(crate) run: AuthoredTextRun,
 }
 
 #[pymethods]
-impl PyDocumentTextEditRunV1 {
+impl PyAuthoredTextRun {
     #[getter]
     fn text(&self) -> String {
         self.run.text().to_owned()
@@ -54,10 +54,10 @@ impl PyDocumentTextEditRunV1 {
     #[getter]
     fn styles(&self, py: Python<'_>) -> PyResult<Py<PyTuple>> {
         let values = self.run.styles().iter().map(|style| match style {
-            TextEditStyleV1::Bold => PyDocumentTextEditStyleV1::Bold,
-            TextEditStyleV1::Italic => PyDocumentTextEditStyleV1::Italic,
-            TextEditStyleV1::Subscript => PyDocumentTextEditStyleV1::Subscript,
-            TextEditStyleV1::Superscript => PyDocumentTextEditStyleV1::Superscript,
+            AuthoredTextStyle::Bold => PyAuthoredTextStyle::Bold,
+            AuthoredTextStyle::Italic => PyAuthoredTextStyle::Italic,
+            AuthoredTextStyle::Subscript => PyAuthoredTextStyle::Subscript,
+            AuthoredTextStyle::Superscript => PyAuthoredTextStyle::Superscript,
         });
         Ok(PyTuple::new(py, values)?.unbind())
     }
@@ -81,26 +81,26 @@ impl PyDocumentTextEditRunV1 {
             .iter()
             .map(|value| {
                 value
-                    .extract::<PyRef<'_, PyDocumentTextEditStyleV1>>()
-                    .map(|value| TextEditStyleV1::from(*value))
+                    .extract::<PyRef<'_, PyAuthoredTextStyle>>()
+                    .map(|value| AuthoredTextStyle::from(*value))
                     .map_err(Into::into)
             })
             .collect::<PyResult<Vec<_>>>()?;
-        let run = TextEditRunV1::new(text, styles)
+        let run = AuthoredTextRun::new(text, styles)
             .map_err(|error| operation_validation_error(py, error.to_string()))?;
         Ok(Self { run })
     }
 }
 
 /// One exact direct-root Text property change accepted by a Rust patch.
-#[pyclass(frozen, module = "ferrum_chem", name = "DocumentTextPropertyChangeV1")]
+#[pyclass(frozen, module = "ferrum_chem", name = "DocumentTextPropertyChange")]
 #[derive(Clone)]
-pub(crate) struct PyDocumentTextPropertyChangeV1 {
-    change: TextPropertyChangeV1,
+pub(crate) struct PyDocumentTextPropertyChange {
+    change: TextPropertyChange,
 }
 
 #[pymethods]
-impl PyDocumentTextPropertyChangeV1 {
+impl PyDocumentTextPropertyChange {
     /// Replace the complete formatted character run sequence.
     #[staticmethod]
     fn runs(py: Python<'_>, values: &Bound<'_, PyTuple>) -> PyResult<Self> {
@@ -114,12 +114,12 @@ impl PyDocumentTextPropertyChangeV1 {
             .iter()
             .map(|value| {
                 value
-                    .extract::<PyRef<'_, PyDocumentTextEditRunV1>>()
+                    .extract::<PyRef<'_, PyAuthoredTextRun>>()
                     .map(|value| value.run.clone())
                     .map_err(Into::into)
             })
             .collect::<PyResult<Vec<_>>>()?;
-        text_property_change(py, TextPropertyChangeV1::Runs(runs))
+        text_property_change(py, TextPropertyChange::Runs(runs))
     }
 
     /// Select the stable backend-owned face identity.
@@ -127,7 +127,7 @@ impl PyDocumentTextPropertyChangeV1 {
     fn font_face_id(py: Python<'_>, value: String) -> PyResult<Self> {
         let face = PresentationFontFaceV1::from_id(&value)
             .ok_or_else(|| operation_validation_error(py, "unsupported_text_face".to_owned()))?;
-        text_property_change(py, TextPropertyChangeV1::FontFace(face))
+        text_property_change(py, TextPropertyChange::FontFace(face))
     }
 
     /// Replace the direct font's integer size from 4 through 144.
@@ -145,7 +145,7 @@ impl PyDocumentTextPropertyChangeV1 {
                 "Text font size must be an exact integer from 4 through 144".to_owned(),
             )
         })?;
-        text_property_change(py, TextPropertyChangeV1::FontSize(value))
+        text_property_change(py, TextPropertyChange::FontSize(value))
     }
 
     /// Replace the direct font's foreground colour.
@@ -154,7 +154,7 @@ impl PyDocumentTextPropertyChangeV1 {
         let value = Rgb24V1::new(value).ok_or_else(|| {
             operation_validation_error(py, "Text color must be #rgb or #rrggbb".to_owned())
         })?;
-        text_property_change(py, TextPropertyChangeV1::Color(value))
+        text_property_change(py, TextPropertyChange::Color(value))
     }
 
     /// Replace the root background colour, or author explicit transparency.
@@ -169,7 +169,7 @@ impl PyDocumentTextPropertyChangeV1 {
             })?,
             None => None,
         };
-        text_property_change(py, TextPropertyChangeV1::BackgroundColor(value))
+        text_property_change(py, TextPropertyChange::BackgroundColor(value))
     }
 }
 
@@ -194,25 +194,23 @@ pub(crate) fn set_text_properties(
         .iter()
         .map(|value| {
             value
-                .extract::<PyRef<'_, PyDocumentTextPropertyChangeV1>>()
+                .extract::<PyRef<'_, PyDocumentTextPropertyChange>>()
                 .map(|value| value.change.clone())
                 .map_err(Into::into)
         })
         .collect::<PyResult<Vec<_>>>()?;
-    let patch = TextPropertiesPatchV1::new(text_object_id, changes)
+    let patch = TextPropertiesPatch::new(text_object_id, changes)
         .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(SessionOperation::V1(
-        SessionOperationV1::SetTextProperties { patch },
-    ))
+    Ok(SessionOperation::SetTextProperties { patch })
 }
 
 fn text_property_change(
     py: Python<'_>,
-    change: TextPropertyChangeV1,
-) -> PyResult<PyDocumentTextPropertyChangeV1> {
-    TextPropertiesPatchV1::new(validation_object_id(), vec![change.clone()])
+    change: TextPropertyChange,
+) -> PyResult<PyDocumentTextPropertyChange> {
+    TextPropertiesPatch::new(validation_object_id(), vec![change.clone()])
         .map_err(|error| operation_validation_error(py, error.to_string()))?;
-    Ok(PyDocumentTextPropertyChangeV1 { change })
+    Ok(PyDocumentTextPropertyChange { change })
 }
 
 fn validation_object_id() -> DocumentObjectIdV1 {

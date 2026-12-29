@@ -96,7 +96,7 @@ own contracts.
 Direct-bond gesture is the sole current unversioned in-process Rust/PyO3
 pointer capability for one direct covalent bond with a closed drawing
 presentation. Its lifecycle is: begin the direct-bond gesture, resolve the
-endpoint, prepare the generic `PreparedSessionTransitionV1`, then generically
+endpoint, prepare the generic `PreparedSessionTransition`, then generically
 commit that one-use transition. It is not a serialized or compatibility-bound
 V3 contract. No route-specific public admit or commit facade exists. The
 visible preview is the generic transition's retained operations; it is not a
@@ -106,7 +106,7 @@ Qt owns pointer events, viewport-to-scene conversion, and scene-item
 attribution. It submits a frozen finite pointer probe with exact `none`, unique,
 or ambiguous hit evidence. `ferrum-document-render` resolves that UI probe and
 the one-use authoring capability. `ferrum-document` owns the durable
-`CreateDirectBondV1` request and generic transition: endpoint forms,
+`CreateDirectBond` request and generic transition: endpoint forms,
 revision/digest fencing, chemistry, identity, renderer admission, history, and
 the sole commit. V1 remains only on these durable document, fence,
 presentation, snap, and transition values where it is the actual contract
@@ -156,94 +156,39 @@ stereo import/export. Those requirements need separate typed chemistry and
 interchange contracts. A fresh local build and `./all_test.sh` provide the
 current validation receipt for this capability.
 
-## Curved electron arrow V1
+## Curved terminal arrows
 
-`presentation.electron-arrow.gesture.v1` is the Rust-owned authoring route for
-one direct-root curved electron arrow. Its persistent CDML grammar is exactly
-one `<arrow type="electron">` with three finite ordered `<point>` children:
-`start`, `control`, and `end`. The closed grammar accepts neither extra points
-nor another arrow type.
+Electron, retro, and normal reaction arrows share one gesture. Qt captures
+three scene points in order. Rust owns the curve, terminal head, bounds,
+style, renderer preflight, and CDML serialization.
 
-Begin receives the current revision/digest. Preview receives only its opaque
-gesture and the three point roles. Rust owns quadratic geometry, its one-time
-cubic lowering, terminal-head derivation, bounds, style, identifier allocation,
-CDML serialization, renderer preflight, and every geometry refusal. It returns
-only a disposable Rust-resolved overlay; no preview mutates the document or
-allocates a persistent identifier.
+| Python `CurvedTerminalArrowKind` | CDML arrow type |
+| --- | --- |
+| `electron` | `electron` |
+| `retro` | `retro` |
+| `normal` | `curved-normal` |
 
-Prepare accepts only the exact gesture/preview pair and returns one opaque,
-fence-bound receipt. Commit consumes that receipt once, creates one history
-entry, and returns the accepted snapshot and durable root selector. Invalid
-points, stale sessions, renderer preflight failure, and receipt misuse are
-typed and atomic: document content and history remain unchanged.
+1. Call `begin_curved_terminal_arrow_gesture` with the current revision and
+   digest, the start and control coordinates, and the kind. The returned
+   gesture retains the kind for every later step.
+2. Call `preview_curved_terminal_arrow_gesture` with the gesture and proposed
+   endpoint. The disposable overlay leaves history and identifier allocation
+   unchanged. A correctable geometry error lets Qt request another endpoint.
+3. Call `resolve_curved_terminal_arrow_gesture` with the gesture and its
+   preview. Rust checks the kind, starting points, and session fence. A
+   mismatched preview leaves the document unchanged.
+4. Submit the request to `prepare_session_operation_transition`, then
+   `commit_session_operation_transition`. The accepted result contains one
+   `CreatedPresentationRootOutcome`. The new direct-root arrow retains the
+   three authored points as ordered `start`, `control`, and `end` coordinates.
 
-Qt captures the three scene points only. The first click records `start`; the
-second records `control` and begins the native gesture; preview comes only from
-Rust; the third records `end` and automatically commits the prepared receipt.
-Escape, focus loss, tab close, tool change, and gesture disposal cancel without
-a commit. Geometry refusals retain the appropriate recovery guidance; stale or
-session refusals refresh then restart. Qt never derives curve geometry, cubic
-controls, arrowhead, style, CDML, identifiers, or a replacement candidate.
+Escape, focus loss, closing a tab, or changing tools cancels the transient
+gesture. A stale session requires a refresh and a new gesture. Curved
+equilibrium arrows have two lanes and use their own geometry.
 
-## Curved retro arrow V1
+## Session authorization and identity
 
-`presentation.retro-arrow.gesture.v1` is the Rust-owned authoring route for
-one direct-root curved retro arrow. Its persistent CDML grammar is exactly one
-`<arrow type="retro">` with three finite ordered `<point>` children: `start`,
-`control`, and `end`. The closed grammar accepts neither extra points nor
-another arrow type.
-
-Electron and retro arrows share the closed Rust
-`CurvedTerminalArrowKindV1 { Electron, Retro, Normal }` model. For each kind,
-Rust owns semantic path admission, style, identifier allocation, CDML
-serialization, renderer preflight, and every geometry refusal. The renderer
-issues the cubic axis, terminal head, and bounds as plan operations for preview
-and final painting; the persistent projection retains authored curve facts and
-no frontend derives a parallel curve or head.
-
-Begin receives the current revision/digest. Preview receives only its opaque
-gesture and the three point roles. Prepare accepts only the exact
-gesture/preview pair and returns one opaque, fence-bound receipt. Commit
-consumes that receipt once, creates one history entry, and returns the accepted
-snapshot and durable root selector. Invalid points, stale sessions, renderer
-preflight failure, and receipt misuse are typed and atomic: document content
-and history remain unchanged.
-
-Qt exposes the named Curved Retro Arrow action and captures the three scene
-points only. The first click records `start`; the second records `control` and
-begins the native gesture; Rust returns the preview; the third records `end`
-and automatically commits the prepared receipt. Escape, focus loss, tab close,
-tool change, and gesture disposal cancel without a commit. Qt refreshes and
-restarts after stale or session refusals and never derives curve geometry,
-cubic controls, arrowhead, style, CDML, identifiers, or a replacement candidate.
-
-This contract excludes generic spline paths, variable point counts, start
-heads, property editing, reaction association, and curved equilibrium arrows.
-Each requires a separately named Rust record and interaction contract.
-
-## Curved normal reaction arrow V1
-
-`CurvedNormalReactionArrowV1` is the supported bounded Rust-owned curved-normal
-reaction-arrow sibling. Its exact PyO3 route is
-`begin_curved_normal_reaction_arrow_gesture_v1`,
-`preview_curved_normal_reaction_arrow_gesture_v1`,
-`prepare_curved_normal_reaction_arrow_gesture_v1`, and
-`commit_curved_normal_reaction_arrow_gesture_v1`. It persists exactly one
-direct-root `<arrow type="curved-normal">` with three finite ordered direct
-`<point>` children: `start`, `control`, and `end`. The route never overloads
-`<arrow type="normal">`.
-
-`CurvedTerminalArrowKindV1::Normal` gives the route the same one-time
-quadratic-to-cubic lowering and fixed terminal-head construction as the other
-closed terminal-arrow kinds. Rust owns bounds, style, identifiers, CDML
-serialization, renderer preflight, session-origin and fence validation, and atomic history
-commit. Begin/preview/prepare/commit exchange only opaque gesture, preview,
-and receipt handles. Geometry, stale/session, renderer-preflight, mismatched,
-foreign-session, and replayed-receipt failures are typed; they leave document content and
-history unchanged.
-
-Electron, Retro, and Curved Normal use this same terminal-arrow receipt
-lifecycle. Each gesture and prepared receipt is bound to the opaque origin of
+Each gesture and prepared receipt is bound to the opaque origin of
 the `DocumentSession` that began it, in addition to its revision/digest fence.
 All supported opaque authoring lifecycles use the document-owned
 `AuthoringCapabilityIssuerV1` and `AuthoringCapabilityV1` authority. A
@@ -282,22 +227,6 @@ membership patch/delete uses the embedded document issuer of its
 renderer-interaction origin only where that route's session fence requires it.
 Those origins and the document capability fence callers without becoming
 durable identifiers.
-
-The Qt Curved Normal Reaction Arrow action captures only three scene points:
-click one records `start`, click two records `control` and begins the native
-gesture, and click three supplies `end` and commits the prepared native
-receipt. Qt paints only the Rust overlay. Escape, focus loss, tab close, tool
-change, and gesture disposal cancel transient capture without a commit.
-Geometry refusals retain recovery guidance; stale or session refusals refresh
-then restart. Qt never derives a curve, cubic controls, head, style, CDML,
-identifier, or replacement candidate.
-
-This supported bounded route excludes spline compatibility, variable point counts,
-`start`, `end`, or `shape` facts, configurable heads, property editing,
-reaction association, generic arrow factories, and curved equilibrium arrows.
-Focused native/PyO3 and staged Qt evidence, followed by the full local suite,
-accept this exact capability. They do not claim support for the excluded grammar
-or editor workflows.
 
 ## Curved equilibrium arrow V1
 
